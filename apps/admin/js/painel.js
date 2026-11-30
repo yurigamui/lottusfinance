@@ -80,7 +80,10 @@
     onTabs(el.querySelector('.page-head'), (k) => { try { localStorage.setItem(KEY, k); } catch { /* ok */ } location.hash = `#/painel/${k}`; });
     const chart = () => {
       const [, label, fmt] = METRICS.find(([k]) => k === metric);
-      B.columnChart(el.querySelector('#ch'), series.map((r, i) => ({ ...monthRow(r.month, i), value: Number(r[metric]) })), { name: label, format: fmt });
+      const host = el.querySelector('#ch'), n = series.length, band = Math.max(1, ((host.clientWidth || 320) - 60) / Math.max(n, 1));
+      let N = Math.max(1, Math.ceil(40 / band)); if (N > 1 && N % 2) N += 1;
+      const keep = (i) => N === 1 || i === n - 1 || (i % N === 0 && n - 1 - i >= N / 2);
+      B.columnChart(host, series.map((r, i) => { const row = monthRow(r.month, i); return { ...row, long: row.long || row.label, label: keep(i) ? row.label : '', value: Number(r[metric]) }; }), { name: label, format: fmt });
     };
     onTabs(el.querySelector('#mt'), (k) => { metric = k; try { localStorage.setItem(MKEY, k); } catch { /* ok */ } el.querySelectorAll('#mt [data-tab]').forEach((b) => { b.classList.toggle('active', b.dataset.tab === k); b.setAttribute('aria-selected', String(b.dataset.tab === k)); }); chart(); });
     if (B.columnChart) chart();

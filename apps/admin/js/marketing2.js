@@ -56,7 +56,7 @@
     const first = new Date(y, m - 1, 1), daysIn = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
     const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`, next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
     const byDay = (d) => data.rows.filter((c) => c.publish_on === `${ym}-${String(d).padStart(2, '0')}`);
-    const chip = (c) => `<button class="cal-chip ch-${esc(c.channel)} st-${esc(c.status)}" data-id="${esc(c.id)}" title="${esc(CH[c.channel])} · ${esc(ST[c.status][0])}">${esc(c.title)}</button>`;
+    const chip = (c) => `<button class="cal-chip ch-${esc(c.channel)} st-${esc(c.status)}" data-id="${esc(c.id)}" title="${esc(c.title)} (${esc(CH[c.channel])} · ${esc(ST[c.status][0])})">${esc(c.title)}</button>`;
     const label = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     const cnt = (s) => data.rows.filter((c) => c.status === s && c.publish_on).length;
     el.innerHTML = `

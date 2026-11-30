@@ -1203,9 +1203,20 @@ table.stack-m td.st-actions { text-align: right; }
 .modal .field .help { overflow-wrap: anywhere; }
 
 /* Pacote 3 (correção): textos longos sem espaço não estouram cartões, abas, modais nem caixas de aviso */
-.card, .card li, .card h2, .card h3, .card dd, .card dt, .tile, .small { overflow-wrap: anywhere; min-width: 0; }
+.card, .card li, .card dd, .card dt, .tile, .small { overflow-wrap: anywhere; min-width: 0; }
+/* títulos: quebram só se a palavra não couber (break-word não encolhe o mínimo em flex) */
+.card h2, .card h3 { overflow-wrap: break-word; max-width: 100%; }
+.card-head { flex-wrap: wrap; }
+.card-head h2, .card-head h3, .row h2, .row h3, .page-head h1, .page-head h2 { overflow-wrap: break-word; min-width: auto; max-width: 100%; white-space: normal; }
 .card li > a, .card li > b, td a, .td-wrap, .queue-label { overflow-wrap: anywhere; word-break: normal; min-width: 0; }
 .modal p, .modal b, .modal dd, .modal dt, .modal li, .modal h2, .modal h3, .modal .small { overflow-wrap: anywhere; min-width: 0; }
 .error-box, .note-box, .ok-box, .warn-box, [role="alert"], [role="status"] { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 #atab, #tab, #ptab, [data-tabpanel] { min-width: 0; max-width: 100%; }
 a[href^="http"], .url-long { overflow-wrap: anywhere; word-break: break-all; }
+/* Pacote 3 (R-2): nomes longos em cartões de funil e tarefas */
+.kcard { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.kcard > *, .kcard b, .kcard span, .kcard small { min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+/* B-1: valores muito grandes nos totais encolhem pelo container */
+.kpi4 .tile { container-type: inline-size; }
+.kpi4 .tile .tile-value { font-size: clamp(8px, 7.8cqi, 24px); overflow-wrap: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpi4 .tile.hero .tile-value, .kpi4 .tile.main .tile-value { font-size: clamp(8px, 7.8cqi, 30px); }
