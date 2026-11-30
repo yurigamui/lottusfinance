@@ -1,4 +1,4 @@
-# STATUS: Admin · atualizado em 27/11/2026
+# STATUS: Admin · atualizado em 30/11/2026
 
 > **REPLANEJAMENTO (25/11):** o merge do `main` trouxe a **versão reformulada do Admin** (upload do Yuri em 23/11, commit f55fa8f): menu Início / Clientes / Comercial / Marketing / Financeiro / Produtos / Configurações (com Preços e planos e Régua de cobrança), 32 RPCs `bo_*` **todas existentes e liberadas só a `authenticated` em produção**. É a "demo" do pedido. As seções 1 a 3 da Parte 1 foram feitas sobre o Admin antigo (menu antigo, rotas antigas) e ficam **superadas** no `app.js`, `views.js` e `index.html` (restaurados para a versão do Yuri). Ficam aproveitáveis: componentes de `ui.js` (pageHead, list, more, skeleton) e a lógica de bloqueio por nível/destino pós-login, a portar. Novo plano: Modo Beta na versão reformulada (auditar), depois UX, vínculos, cobrança e preços. O plano das Partes 1 a 4 de `ficha-plataforma-v2.md` vale; `ficha-parte-1.md` é reescrita sobre a versão nova.
 
@@ -46,7 +46,8 @@ G1 (Ficha); D1 a D4 em `ficha-plataforma-v2.md`; D-01 (branch Supabase) para tes
 | Pacote 3 | Plano e preço, catálogo, em atraso, régua | sim | Aprovada com ressalvas | 1 |
 | Banco | `20261125120000` preços/cobrança (161 de 161 local) e `20261126120000` segurança Sign (24 de 24 local) | sim (local, stubs) | Aprovada com ressalvas | 1 |
 | Fase 6 | Plataforma | sim | Aprovada com ressalvas | 1 |
-| Pós-Fase 6 | Correções M-A (banco, testado local), M-B e M-C (front, varredura de 10 larguras só em 320 e 768 depois do último ajuste) | **sem reverificação independente** | — | — |
+| Pós-Fase 6 | M-A, M-B, M-C | sim (reverificação final, 6.780 telas/abas, 10 larguras) | Aprovada com ressalvas | 1 |
+| Pós-Fase 6 | R-1, R-2, B-1 (CSS) | **só teste do construtor** (h2 Evolução 74×20, 0 vazamentos, 0 estouros), sem verificação independente | — | — |
 
 ## Próximo passo exato
 1. Yuri: ler `release.md` (seções 3 e 8), decidir D2 a D4 e A-028; criar o branch do Supabase (D-01).
