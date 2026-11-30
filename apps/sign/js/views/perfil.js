@@ -1,10 +1,10 @@
 /* Seção 1.4: Conta > Perfil (#/conta/perfil). Nome sempre editável; CPF só se preenche (nunca se troca por aqui: R5).
    O formulário vive em perfil-form.js (o mesmo do passo 1 do onboarding). Tudo por DOM e textContent. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl } from '../lib/ui.js?v=20261129a';
-import { maskPhone } from '../lib/fmt.js?v=20261129a';
-import { classify } from '../lib/api.js?v=20261129a';
-import { levelOf, updateMe } from './shell.js?v=20261129a';
-import { T, suporte, naoConfirmado, perfilForm } from './perfil-form.js?v=20261129a';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl } from '../lib/ui.js?v=20261130a';
+import { maskPhone } from '../lib/fmt.js?v=20261130a';
+import { classify } from '../lib/api.js?v=20261130a';
+import { levelOf, updateMe } from './shell.js?v=20261130a';
+import { T, suporte, naoConfirmado, perfilForm } from './perfil-form.js?v=20261130a';
 
 const NIVEIS = { Simples: ['tag', 'conta'], 'Avançada': ['tag brand', 'check'], Qualificada: ['tag success', 'check'] };
 

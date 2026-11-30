@@ -10,12 +10,13 @@ export function isEmail(v) {
 
 export function normName(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 
-/* A14-B3: caracteres invisíveis de direção e largura zero não entram no nome (mesma regra do servidor) */
-export const INVISIVEL = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\u00AD\u180E\uFEFF]/;
+/* A14-B3 e C2-12 (A12-M2): faixas de invisíveis, controles, espaços especiais e marcas que o servidor recusa no nome (lista de permissão em _sign_name_ok); só conforto: quem decide é o servidor */
+export const INVISIVEL = /[\u0001-\u001F\u007F-\u00A0\u00AD\u034F\u0300-\u036F\u061C\u115F-\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]/;
 
 export function nameOk(v) {
   const s = normName(v);
-  return !INVISIVEL.test(s) && s.length >= 3 && s.length <= LIMITS.name && s.split(' ').filter(Boolean).length >= 2;
+  const w = s.normalize('NFC').split(' ').filter(Boolean);
+  return !INVISIVEL.test(s.normalize('NFC')) && s.length >= 3 && s.length <= LIMITS.name && w.length >= 2 && w.every((x) => /\p{L}/u.test(x)); /* 2+ palavras, cada uma com uma letra (como o servidor) */
 }
 
 /* ---- CPF e celular (seção 1.4). O servidor é a autoridade; aqui só conforto de uso. ---- */

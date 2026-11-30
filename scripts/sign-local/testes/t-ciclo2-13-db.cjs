@@ -25,7 +25,7 @@ const NOVAS = ['_sign_name_ok(text)', '_sign_name_visible(text)'];
 (async () => {
   console.info('recriando bancos locais isolados (ANTES, DEPOIS, MEIO)...');
   reset('antes13');
-  reset('depois');
+  reset('depois', { SIGN_SO_ATE: '1.2' }); /* 1.6: o DEPOIS deste pacote é o estado até 20261129120000 (sem o ciclo 2 da 1.2, que recusa invisíveis também entre palavras) */
   const env = (extra) => ({ ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', ...extra });
   cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: env({ SIGN_DB: DB_MEIO, SIGN_SO_ATE: '1.3' }), encoding: 'utf8' });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sign-c2-13-'));

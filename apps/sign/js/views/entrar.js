@@ -1,7 +1,8 @@
 /* Seção 1.1: Entrar e criar conta (e-mail e senha), confirmação de e-mail e reenvio. */
-import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261129a';
-import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261129a';
-import { classify } from '../lib/api.js?v=20261129a';
+import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261130a';
+import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261130a';
+import { classify } from '../lib/api.js?v=20261130a';
+import { setErr, pwField, textField } from './campo-senha.js?v=20261130a';
 
 const T = {
   login: 'E-mail ou senha incorretos.',
@@ -26,7 +27,7 @@ const local = safeStore('localStorage');
 const sess = safeStore('sessionStorage');
 
 /* Estado da view (um por aba do navegador). A senha NUNCA entra aqui. */
-const st = { ctx: null, tab: 'entrar', screen: 'form', confirm: null, flash: null, email: '', timers: [] };
+const st = { ctx: null, tab: 'entrar', screen: 'form', confirm: null, flash: null, email: '', timers: [], stop: null };
 
 /* ---------- reenvio: 60 s entre envios, 3 por hora por navegador ---------- */
 const cooldownMs = () => Number(st.ctx.cfg.resendCooldownMs) || 60000;
@@ -37,7 +38,7 @@ function recentSends() {
 }
 function noteSend() { const a = recentSends(); a.push(Date.now()); local.set(KEY_RESEND, JSON.stringify(a)); }
 
-function clearTimers() { st.timers.forEach((t) => clearInterval(t)); st.timers = []; }
+function clearTimers() { st.timers.forEach((t) => clearInterval(t)); st.timers = []; if (st.stop) { st.stop(); st.stop = null; } }
 
 function cool(btn) {
   const total = Math.ceil(cooldownMs() / 1000);
@@ -51,43 +52,7 @@ function cool(btn) {
   st.timers.push(t);
 }
 
-/* ---------- peças de formulário ---------- */
-function field({ id, label, type, autocomplete, help, value, maxlength, extra }) {
-  const err = h('div', { class: 'ferr', id: id + '-err', hidden: true });
-  const helpEl = help ? h('div', { class: 'help', id: id + '-help' }, help) : null;
-  const input = h('input', {
-    class: 'input', id, name: id, type: type || 'text', autocomplete, value: value || '', maxlength,
-    autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': help ? id + '-help' : null,
-  });
-  return { id, input, err, helpEl, base: help ? id + '-help' : '', label, extra };
-}
-function fieldNode(f, inner) {
-  return h('div', { class: 'field' }, h('label', { for: f.id }, f.label), inner || f.input, f.helpEl, f.err, f.extra);
-}
-export function setErr(f, msg) {
-  f.err.hidden = !msg;
-  f.err.textContent = msg || '';
-  if (msg) { f.input.setAttribute('aria-invalid', 'true'); f.input.setAttribute('aria-describedby', (f.base ? f.base + ' ' : '') + f.err.id); } else {
-    f.input.removeAttribute('aria-invalid');
-    if (f.base) f.input.setAttribute('aria-describedby', f.base); else f.input.removeAttribute('aria-describedby');
-  }
-  return !!msg;
-}
-/* rot: [mostrar, ocultar] (padrão Mostrar/Ocultar; a 1.2 usa "Mostrar senha"/"Ocultar senha" e a classe .long da caixa) */
-export function pwField(id, label, autocomplete, help, extra, rot) {
-  const f = field({ id, label, type: 'password', autocomplete, help, extra });
-  const [mostrar, ocultar] = rot || ['Mostrar', 'Ocultar'];
-  const btn = h('button', { class: 'sg-toggle', type: 'button', 'aria-controls': id, 'aria-pressed': 'false' }, mostrar);
-  btn.addEventListener('click', () => {
-    const show = f.input.type === 'password';
-    f.input.type = show ? 'text' : 'password';
-    btn.textContent = show ? ocultar : mostrar;
-    btn.setAttribute('aria-pressed', show ? 'true' : 'false');
-  });
-  f.node = fieldNode(f, h('div', { class: rot ? 'sg-pw long' : 'sg-pw' }, f.input, btn));
-  return f;
-}
-export function textField(o) { const f = field(o); f.node = fieldNode(f); return f; }
+/* ---------- peças de formulário: views/campo-senha.js ---------- */
 
 /* região de mensagens: a única com anúncio automático para o leitor de tela */
 function makeMsgs() {
@@ -132,6 +97,22 @@ async function doResend(email, m, btn, retry, onOk, onErr) {
 }
 
 /* ---------- tela "Confirme seu e-mail" ---------- */
+/* ---------- 1.6: etapa "Código de verificação" (aal2), carregada só quando aparece ---------- */
+async function drawCodigo(card) {
+  const ctx = st.ctx;
+  setTitle('Código de verificação');
+  setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
+  let mod;
+  try { mod = await import('./codigo.js?v=20261130a'); } catch (e) { setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), alertBox('err', T.geral), h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => drawCodigo(card) }, 'Tentar de novo')); return; }
+  if (st.screen !== 'codigo' || !cardEl) return;
+  st.stop = mod.etapaCodigo(card, ctx, {
+    title: 'Código de verificação',
+    onOk: async () => { st.screen = 'form'; try { await ctx.afterLogin(); } catch (e) { backTo('entrar'); } },
+    alt: { label: 'Usar outra conta', run: async () => { await ctx.api.dropSession(); st.email = ''; backTo('entrar'); } },
+  });
+}
+function showCodigo() { st.screen = 'codigo'; clearTimers(); draw(); }
+
 function drawConfirm(card) {
   const { email, mode } = st.confirm;
   setTitle('Confirme seu e-mail');
@@ -216,7 +197,7 @@ function drawForm(card, focusFirst) {
     if (kind === 'rede') { senha.input.value = ''; showErr(m, T.rede, run); focusEl(senha.input); return; }
     if (kind === 'senha' && criar) { setErr(senha, senhaCurta(passwordMissing(pw)) ); focusEl(senha.input); return; }
     showErr(m, kind === 'credenciais' ? T.login : kind === 'limite' ? T.limite : T.geral);
-    if (kind === 'credenciais' || kind === 'limite') focusEl(senha.input);
+    focusEl(kind === 'credenciais' || kind === 'limite' ? senha.input : m.err); /* AC-R8: erro sem campo leva o foco à mensagem */
   };
   form.addEventListener('submit', (ev) => { ev.preventDefault(); run(); });
 
@@ -266,7 +247,7 @@ function tabs() {
 let cardEl = null;
 function draw(focusFirst) {
   if (!cardEl) return;
-  if (st.screen === 'confirm') drawConfirm(cardEl); else drawForm(cardEl, focusFirst);
+  if (st.screen === 'confirm') drawConfirm(cardEl); else if (st.screen === 'codigo') drawCodigo(cardEl); else drawForm(cardEl, focusFirst);
 }
 
 function build(ctx) {
@@ -281,6 +262,7 @@ export const entrar = {
     st.ctx = ctx; st.tab = ctx.tab || 'entrar'; st.screen = 'form'; st.confirm = null; st.flash = ctx.flash; st.email = '';
     clearTimers();
     build(ctx);
+    if (st.flash === 'mfa') { st.flash = null; st.screen = 'codigo'; }
     draw(true);
     return () => { clearTimers(); cardEl = null; };
   },
@@ -289,7 +271,9 @@ export const entrar = {
     const hadTab = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('role') === 'tab';
     st.tab = ctx.tab || 'entrar';
     if (ctx.flash) st.flash = ctx.flash;
+    if (st.flash === 'mfa') { st.flash = null; st.screen = 'codigo'; }
     if (st.screen === 'confirm') { st.screen = 'form'; st.confirm = null; }
+    if (st.screen === 'codigo') { clearTimers(); draw(); return; }
     const old = cardEl.querySelector('#email');
     if (old) st.email = old.value;
     clearTimers();
@@ -301,8 +285,11 @@ export const entrar = {
 /* depois do login: sign_me decide o destino. Sem sessão ativa quando o e-mail não está confirmado. */
 async function finish(m, senha, submit) {
   try {
+    const lv = await st.ctx.api.mfaLevel(); /* 1.6: senha certa com MFA ativo: pede o código antes de montar o app */
+    if (!lv.error && lv.next === 'aal2' && lv.current !== 'aal2') { senha.input.value = ''; showCodigo(); return; }
     await st.ctx.afterLogin();
   } catch (e) {
+    if (classify(e) === 'mfa') { senha.input.value = ''; showCodigo(); return; }
     if (classify(e) === 'naoconfirmado') { await st.ctx.api.signOut(); showConfirm(st.email, 'login'); return; }
     senha.input.value = '';
     showErr(m, classify(e) === 'rede' ? T.rede : T.geral, () => finish(m, senha, submit));

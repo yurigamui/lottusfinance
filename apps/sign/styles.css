@@ -1742,3 +1742,42 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 .ob-sum { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 12px; }
 .ob-sum li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
 .ob-sum li > :last-child { justify-self: start; }
+
+/* ====================== Seção 1.6: Segurança da conta + pacote C2-12 ====================== */
+/* AC-R4 (V-02): a página de um cartão só fica alinhada ao topo; logo e cartão não se deslocam ao trocar de estado ou digitar em >= 1100 px */
+@media (min-width: 1100px) { .sg-single { align-content: start; align-items: start; min-height: 0; padding-top: 64px; } }
+/* AC-R6 (V-04): mostrar/ocultar senha só com ícone (44 x 44): o campo ganha o espaço do texto */
+.sg-pw.ico .input { padding-right: 52px; }
+.sg-toggle.ico { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0; }
+.sg-toggle.ico svg { width: 20px; height: 20px; }
+.sg-conta { margin: 0; overflow-wrap: anywhere; }
+.sg-alert .btn.sm { min-height: 44px; }
+/* AC-R10 (V-08): o nome no menu não quebra no meio da palavra; palavras longas viram reticências (o inteiro fica no title) */
+.menu-name { overflow-wrap: normal; word-break: normal; overflow: hidden; text-overflow: ellipsis; }
+.banner.success { background: var(--success-tint); color: var(--success); }
+.shell-aviso .banner { margin-bottom: 0; }
+
+.sx { display: grid; gap: 16px; align-items: start; }
+.sx-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.sx-card { display: grid; gap: 14px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.sx-card h2 { font-size: 16px; margin: 0; }
+.sx-card > *, .sx-body > * { min-width: 0; }
+.sx-body { display: grid; gap: 12px; }
+.sx-linha { margin: 0; }
+.sx-estado { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.sx-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.sx-card .banner { margin: 0; padding: 10px 14px; flex-wrap: wrap; }
+.sx-card .btn, .modal .sx-acoes .btn { min-height: 44px; height: auto; white-space: normal; text-align: center; line-height: 1.25; padding: 10px 14px; }
+.btn.danger-outline { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.btn.danger-outline:hover { background: var(--danger-tint); opacity: 1; }
+/* QR do TOTP: contêiner PRÓPRIO de 192 px com fundo branco nos dois temas (leitores de QR precisam de contraste).
+   Fica FORA do teto de 32 px dos svg de ícone (.banner svg, .toast svg, .empty svg): é uma <img> de dado, não um ícone. */
+.sx-qrbox { box-sizing: content-box; width: 192px; max-width: calc(100% - 2px); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 0; overflow: hidden; border: 1px solid var(--line); }
+.sx-qr { display: block; width: 192px; height: 192px; max-width: 100%; object-fit: contain; background: #fff; }
+.sx-secline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sx-secret { display: block; flex: 1 1 200px; padding: 10px 12px; border-radius: 12px; background: var(--field); font-size: 14px; letter-spacing: 0.04em; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+@media (max-width: 599px) { .btn.block-sm { width: 100%; justify-content: center; } .sx-acoes .btn { flex: 1 1 100%; } }
+@media (min-width: 600px) { .sx { max-width: 640px; margin-inline: auto; width: 100%; } .sx-card { padding: 20px; } }
+@media (min-width: 1024px) { .sx { max-width: 1100px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .sx-card { padding: 24px; } }
+/* botões de texto longo nos cartões de acesso (ex.: "Reenviar e-mail de confirmação" em 320 px): quebram em 2 linhas em vez de encostar nas bordas */
+.sg-card .btn.wrap { white-space: normal; text-align: center; line-height: 1.25; padding-inline: 14px; }

@@ -28,7 +28,7 @@ async function banco(db) {
   const base = `http://127.0.0.1:${port}`;
   async function rpc(fn, body, who) {
     const headers = { 'content-type': 'application/json' };
-    if (who) headers.authorization = 'Bearer ' + fake.mint(typeof who === 'string' ? who : who.email).access_token;
+    if (who) headers.authorization = 'Bearer ' + fake.mint(typeof who === 'string' ? who : who.email, typeof who === 'string' ? undefined : who.aal).access_token; /* who = e-mail | { email, aal: 'aal1'|'aal2' } */
     const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body || {}) });
     const txt = await r.text();
     let json = null; try { json = txt ? JSON.parse(txt) : null; } catch { json = txt; }
@@ -53,10 +53,10 @@ async function restaurar(q) {
 }
 
 /* recria os bancos locais (precisa do esquema fora do repositório em SIGN_SCHEMA; padrão /root/sign-schema.sql) */
-function reset(modo) {
+function reset(modo, extraEnv) {
   const schema = process.env.SIGN_SCHEMA || '/root/sign-schema.sql';
   if (!fs.existsSync(schema)) throw new Error('defina SIGN_SCHEMA com o esquema exportado (fora do repositório)');
-  return cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), [modo || 'ambos'], { env: { ...process.env, SIGN_SCHEMA: schema }, encoding: 'utf8' });
+  return cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), [modo || 'ambos'], { env: { ...process.env, SIGN_SCHEMA: schema, ...(extraEnv || {}) }, encoding: 'utf8' });
 }
 
 /* psql como arquivo (migração, reversão): lança erro se algo falhar */

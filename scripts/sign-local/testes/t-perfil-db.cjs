@@ -110,7 +110,8 @@ const p95 = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s
     const sp = await rpc('sign_profile_save', { p: { name: '  Ana    Maria   Silva  ', cpf: U.U3.cpfLivre } }, U.U3.email);
     check('AC-B5 espaços duplicados e nas pontas: grava "Ana Maria Silva"', sp.status === 200 && sp.body.name === 'Ana Maria Silva' && (await snap(U.U3.id)).full_name === 'Ana Maria Silva', sp);
     const tab = await rpc('sign_profile_save', { p: { name: 'Ana\t\nSilva', cpf: U.U3.cpfLivre } }, U.U3.email);
-    check('AC-B5 tab e quebra de linha entre palavras viram um espaço', tab.status === 200 && tab.body.name === 'Ana Silva', tab);
+    /* C2-12 (A12-M2, lista de permissão): TAB e quebra de linha são controles C0 e agora são RECUSADOS (antes eram colapsados em espaço); PD-8 */
+    check('AC-B5 (alterado no C2-12) tab e quebra de linha entre palavras são recusados com invalid_name (controles C0 fora da lista de permissão)', tab.status === 400 && /invalid_name/.test(tab.msg), tab);
     const nul = await rpc('sign_profile_save', { p: { cpf: U.U3.cpfLivre } }, U.U3.email);
     check('AC-B5 sem a chave name: invalid_name', nul.status === 400 && /invalid_name/.test(nul.msg), nul);
   }

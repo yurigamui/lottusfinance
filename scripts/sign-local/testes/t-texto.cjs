@@ -42,7 +42,7 @@ async function senhaTelas(d, w) {
   d.fake.state.mode = { expired: true }; await p.click('form button[type=submit]'); await p.waitForSelector('text=Link inválido'); await varre(p, `Nova senha: 401 na troca (Link inválido) ${w}`);
   d.fake.state.mode = {}; await link({ expired: true }); await varre(p, `Nova senha: link vencido (otp_expired) ${w}`);
   await link({ used: true }); await varre(p, `Nova senha: link já usado (setSession falha) ${w}`);
-  d.fake.state.mode = { others500: true }; await link({}); await p.fill('#nova', SENHA); await p.fill('#confirma', SENHA); await p.click('form button[type=submit]'); await p.waitForSelector('.toast'); await varre(p, `Nova senha: sucesso com aviso de sessões não encerradas ${w}`); await semSenha('sucesso');
+  d.fake.state.mode = { others500: true }; await link({}); await p.fill('#nova', SENHA); await p.fill('#confirma', SENHA); await p.click('form button[type=submit]'); await p.waitForSelector('.shell-aviso .banner'); await varre(p, `Nova senha: sucesso com aviso de sessões não encerradas (banner, 1.6 V-05) ${w}`); await semSenha('sucesso');
   d.fake.state.mode = {}; d.fake.seed();
 }
 
@@ -196,6 +196,80 @@ async function varre(p, rotulo) {
   });
 
   // ---------- confirm() genérico ----------
+  // ================================================================================================ 1.6 Segurança da conta, etapa do código, Nova senha com MFA
+  // 4 larguras x 2 temas; Auth em memória. Além do texto ruim (null, undefined, [object Object], NaN, {n}, {mm}, inglês, códigos crus),
+  // a senha, o segredo TOTP e os códigos NUNCA podem aparecer no DOM depois do uso, nem em storage, URL ou console.
+  const SEGREDOS = [PW, SENHA, '123456'];
+  for (const w of [320, 768, 1280, 2560]) for (const tema of ['light', 'dark']) await t(`textos da Segurança e da etapa do código em ${w} (${tema})`, open, { width: w, height: w >= 1280 ? 1000 : 900, theme: tema, cfg: { timeoutMs: 1500 } }, async (d) => {
+    const p = d.page; const R = `${w} ${tema}`;
+    const calls = (k) => d.fake.state.calls.n[k] || 0;
+    /* dom=false: em estado de ERRO a senha digitada continua no campo (o usuário corrige); só storage, URL e console são exigidos limpos */
+    const sem = async (rot, extra = [], dom0 = true) => {
+      const dom = !dom0 ? '' : await p.evaluate(() => document.documentElement.outerHTML + [...document.querySelectorAll('input')].map((i) => i.value).join('|'));
+      const st = await p.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage));
+      const ruim = [...SEGREDOS, ...extra].filter((x) => x && (dom.includes(x) || st.includes(x) || p.url().includes(x) || d.consoleAll.join('\n').includes(x)));
+      check(`segredos fora do DOM, storage, URL e console (${rot} ${R})`, ruim.length === 0, ruim);
+    };
+    const setTema = async () => { if (tema === 'dark') await d.setTheme('dark'); };
+    await logged(d, { hash: '#/conta/seguranca' }); await setTema(); await p.waitForFunction(() => !document.querySelector('.sx-body[aria-busy=true]'));
+    await varre(p, `Segurança: inicial ${R}`);
+    const sub = 'form[aria-label="Trocar a senha"] button[type=submit]';
+    const env = async (a, n, c) => { await p.fill('#atual', a); await p.fill('#nova', n); await p.fill('#confirma', c === undefined ? n : c); await p.click(sub); };
+    await p.click(sub); await varre(p, `Segurança: senha atual vazia ${R}`);
+    await env(PW, 'curta'); await varre(p, `Segurança: nova curta ${R}`);
+    await env(PW, SENHA, SENHA + 'x'); await varre(p, `Segurança: confirmação diferente ${R}`);
+    await env(PW, PW); await varre(p, `Segurança: nova igual à atual ${R}`);
+    await env('errada-errada-1', SENHA); await p.waitForSelector('#atual-err:not([hidden])'); await varre(p, `Segurança: senha atual incorreta ${R}`);
+    for (const [modo, rot] of [[{ same: true }, 'same_password'], [{ weak: true }, 'weak_password'], [{ rl429: { update: true } }, '429 no PUT'], [{ rl429: { token: true } }, '429 na conferência'], [{ updateDown: true }, 'rede no PUT'], [{ down: true }, 'rede na conferência'], [{ mfa500: {}, userFail: 0 }, '(controle)']]) {
+      if (rot === '(controle)') continue;
+      d.fake.state.mode = modo; await env(PW, SENHA); await p.waitForTimeout(rot.startsWith('rede') ? 2200 : 500); await varre(p, `Segurança: ${rot} ${R}`); await sem(rot, [], false);
+    }
+    d.fake.state.mode = { logout: { others: 500 } }; await env(PW, SENHA); await p.waitForSelector('#view .banner.warn'); await varre(p, `Segurança: troca ok, mas logout others falhou (banner) ${R}`); await sem('banner de atenção');
+    d.fake.state.mode = {}; await env(SENHA, 'terceira-senha-789'); await p.waitForSelector('.toast'); await varre(p, `Segurança: senha alterada (toast) ${R}`); await sem('senha alterada', ['terceira-senha-789']);
+    // outros aparelhos
+    await p.getByRole('button', { name: 'Sair de todos os outros aparelhos' }).click(); await p.waitForSelector('.modal'); await p.waitForTimeout(400); await varre(p, `Segurança: confirmação de sair dos outros ${R}`);
+    await p.getByRole('button', { name: 'Cancelar' }).click();
+    for (const [modo, rot] of [[404, '404'], [500, '500'], [429, '429'], ['abort', 'rede'], [204, '204'], [200, '200']]) {
+      d.fake.state.mode = { logout: { others: modo } }; await p.getByRole('button', { name: 'Sair de todos os outros aparelhos' }).click(); await p.waitForSelector('.modal'); await p.getByRole('button', { name: 'Sair dos outros' }).click();
+      await p.waitForSelector('#seg-outros ~ .sg-msg .banner', { timeout: 9000 }); await varre(p, `Segurança: sair dos outros, resposta ${rot} ${R}`);
+    }
+    // MFA: aviso, QR, segredo, erros, ativa, desativar
+    d.fake.state.mode = {};
+    await p.getByRole('button', { name: 'Ativar verificação em duas etapas' }).click(); await varre(p, `Segurança: aviso antes de ativar ${R}`);
+    await p.getByRole('button', { name: 'Continuar' }).click(); await p.waitForSelector('img.sx-qr'); await varre(p, `Segurança: QR e segredo ${R}`);
+    const segredo = d.fake.state.users.get('pronto@teste.example').factors.find((f) => f.status === 'unverified').secret;
+    await p.getByRole('button', { name: 'Ativar' }).click(); await varre(p, `Segurança: código vazio ${R}`);
+    await p.fill('#seg-codigo', '000000'); await p.getByRole('button', { name: 'Ativar' }).click(); await p.waitForFunction(() => /incorreto/.test(document.querySelector('#seg-codigo-err').textContent)); await varre(p, `Segurança: código errado ${R}`);
+    d.fake.state.mode = { rl429: { verify: true } }; await p.fill('#seg-codigo', '123456'); await p.getByRole('button', { name: 'Ativar' }).click(); await p.waitForSelector('text=Muitas tentativas'); await varre(p, `Segurança: 429 na ativação ${R}`);
+    d.fake.state.mode = {}; await p.fill('#seg-codigo', '123456'); await p.getByRole('button', { name: 'Ativar' }).click(); await p.waitForSelector('#seg-mfa ~ .sx-body .tag:text("Ativa")'); await p.waitForTimeout(300);
+    await varre(p, `Segurança: MFA ativa ${R}`); await sem('MFA ativa, depois do uso', [segredo, segredo.slice(0, 8), 'data:image/svg']);
+    await p.getByRole('button', { name: 'Desativar verificação em duas etapas' }).click(); await p.waitForSelector('.modal'); await p.waitForTimeout(400); await varre(p, `Segurança: modal de desativar ${R}`);
+    await p.click('.modal button[type=submit]'); await varre(p, `Segurança: desativar com código vazio ${R}`);
+    await p.fill('#seg-codigo-atual', '000000'); await p.click('.modal button[type=submit]'); await p.waitForFunction(() => /incorreto/.test(document.querySelector('#seg-codigo-atual-err').textContent)); await varre(p, `Segurança: desativar com código errado ${R}`);
+    await p.fill('#seg-codigo-atual', '123456'); await p.click('.modal button[type=submit]'); await p.waitForSelector('.modal', { state: 'detached' }); await p.waitForSelector('#seg-mfa ~ .sx-body .tag:text("Inativa")'); await varre(p, `Segurança: MFA desativada ${R}`); await sem('desativada');
+    // erro de carga
+    d.fake.state.mode = { userFail: 500 }; await p.evaluate(() => { location.hash = '#/conta/perfil'; }); await p.waitForSelector('.pf'); await p.evaluate(() => { location.hash = '#/conta/seguranca'; }); await p.waitForSelector('#seg-mfa ~ .sx-body .banner.danger'); await varre(p, `Segurança: erro ao carregar ${R}`);
+    d.fake.state.mode = {};
+    // etapa do código no Entrar
+    await p.getByRole('button', { name: 'Sair desta sessão' }).click(); await p.waitForSelector('#senha'); await setTema();
+    await login(p, 'mfa@teste.example', PW); await p.waitForSelector('#codigo'); await varre(p, `Código de verificação: etapa ${R}`);
+    await p.click('form button[type=submit]'); await varre(p, `Código de verificação: vazio ${R}`);
+    for (let i = 0; i < 5; i++) { await p.fill('#codigo', '000000'); await p.click('form button[type=submit]'); await p.waitForTimeout(200); }
+    await varre(p, `Código de verificação: errado, bloqueado por 30 s ${R}`);
+    await p.reload(); await p.waitForSelector('#codigo'); await setTema(); d.fake.state.mode = { rl429: { verify: true } }; await p.fill('#codigo', '123456'); await p.click('form button[type=submit]'); await p.waitForSelector('text=Muitas tentativas'); await varre(p, `Código de verificação: 429 ${R}`);
+    d.fake.state.mode = { updateDown: true, down: true }; await p.fill('#codigo', '123456'); await p.click('form button[type=submit]'); await p.waitForSelector('text=Sem conexão', { timeout: 9000 }); await varre(p, `Código de verificação: rede caída ${R}`);
+    d.fake.state.mode = { userFail: 500 }; await p.reload(); await p.waitForSelector('text=Tentar de novo'); await varre(p, `Código de verificação: falha ao obter o fator ${R}`);
+    d.fake.state.mode = {}; await p.getByRole('button', { name: 'Tentar de novo' }).click(); await p.waitForSelector('#codigo'); await p.fill('#codigo', '123456'); await p.click('form button[type=submit]'); await p.waitForSelector('.shell', { timeout: 9000 }); await sem('código certo no Entrar');
+    // Nova senha com MFA, banner de troca de usuário e Link inválido
+    d.fake.state.mode = { recReuse: true }; await p.goto(d.origin + '/?t=9' + d.fake.recoveryHash('mfa@teste.example')); await p.waitForSelector('#codigo'); await setTema(); await varre(p, `Nova senha com MFA: Confirme que é você ${R}`);
+    await p.fill('#codigo', '123456'); await p.click('form button[type=submit]'); await p.waitForSelector('#nova'); await varre(p, `Nova senha com MFA: formulário com a conta ${R}`);
+    d.fake.state.mode = {}; await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await d.go('#/entrar'); await login(p, 'ok@teste.example', PW); await p.waitForFunction(() => /^#\/onboarding/.test(location.hash));
+    await p.evaluate((x) => { location.hash = x; }, d.fake.recoveryHash('pronto@teste.example').slice(1)); await p.waitForSelector('#nova'); await varre(p, `Nova senha: banner "Você entrou como" ${R}`);
+    await p.goto(d.origin + '/?t=10' + d.fake.recoveryHash('x', { expired: true })); await p.waitForSelector('text=Link inválido'); await setTema(); await varre(p, `Nova senha: Link inválido com os dois botões ${R}`);
+    d.fake.state.mode = {}; d.fake.seed();
+  });
+
   await t('textos do confirm() em 320', open, { width: 320 }, async (d) => {
     const p = d.page; await logged(d);
     await p.evaluate(async (v) => { const u = await import('/js/lib/ui.js?v=' + v); u.confirm('Título de teste', 'Texto de teste', 'Confirmar', true, 'Voltar'); }, VER);

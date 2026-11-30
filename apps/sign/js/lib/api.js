@@ -47,9 +47,68 @@ export async function recover(email) {
 export async function updatePassword(password) {
   try { return await sb.auth.updateUser({ password }); } catch (e) { return { error: e }; }
 }
-/* encerra as OUTRAS sessões e mantém esta (sem SIGNED_OUT) */
+/* 1.6 D2: encerra as OUTRAS sessões e mantém esta. O signOut do supabase-js engole 401, 403 e 404 (A12-B2), por isso é fetch direto:
+   só 204 ou 200 é sucesso. Devolve { error: null } ou { error } com status (0 = rede) e nunca lança. */
 export async function signOutOthers() {
-  try { return await sb.auth.signOut({ scope: 'others' }); } catch (e) { return { error: e }; }
+  const sess = await getSession();
+  if (!sess || !sess.access_token) { const e = new Error('sem sessão'); e.status = 401; return { error: e }; }
+  try {
+    const r = await timedFetch(String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/auth/v1/logout?scope=others', {
+      method: 'POST', headers: { apikey: cfg.supabaseKey, authorization: 'Bearer ' + sess.access_token, 'content-type': 'application/json' }, body: '{}',
+    });
+    if (r.status === 204 || r.status === 200) return { error: null };
+    const e = new Error('logout ' + r.status); e.status = r.status; return { error: e };
+  } catch (x) { const e = new Error('network'); e.name = 'AuthRetryableFetchError'; e.status = 0; return { error: e }; }
+}
+
+/* 1.6 D1: confere a senha atual num cliente DESCARTÁVEL (sem armazenamento, sem renovação, sem hash). O cliente principal não é tocado
+   (signInWithPassword nele derrubaria a sessão aal2). Depois da conferência a sessão descartável é revogada no servidor (scope local). */
+export async function confirmPassword(email, password) {
+  let tmp;
+  try {
+    tmp = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'lottus-sign-reauth' },
+      global: { fetch: timedFetch },
+    });
+    const { error } = await tmp.auth.signInWithPassword({ email, password });
+    if (error) return { error };
+    try { await tmp.auth.signOut({ scope: 'local' }); } catch (e) { /* a sessão descartável some com a página */ }
+    return { error: null };
+  } catch (e) { return { error: e }; }
+}
+
+/* 1.6: usuário lido do servidor (e-mail da conta, last_sign_in_at e fatores) */
+export async function getUser() {
+  try { const { data, error } = await sb.auth.getUser(); return error ? { error } : { user: data && data.user }; } catch (e) { return { error: e }; }
+}
+
+/* 1.6 MFA (TOTP). Tudo devolve { error } e nunca lança; segredo, QR e código nunca vão a storage, URL ou console. */
+export async function mfaLevel() {
+  try { const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); return error ? { error } : { current: data.currentLevel, next: data.nextLevel }; } catch (e) { return { error: e }; }
+}
+export async function mfaFactors() {
+  try { const { data, error } = await sb.auth.mfa.listFactors(); return error ? { error } : { all: (data && data.all) || [] }; } catch (e) { return { error: e }; }
+}
+/* O QR vem como SVG (data URI do supabase-js sem codificação). Só SVG é aceito; é recodificado para uma data URI segura. */
+function qrSrc(raw) {
+  let t = String(raw || '');
+  if (/^data:image\/svg\+xml/i.test(t)) t = t.slice(t.indexOf(',') + 1);
+  try { t = decodeURIComponent(t); } catch (e) { /* já era SVG cru */ }
+  return /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(t) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t) : '';
+}
+export async function mfaEnroll() {
+  try {
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Aplicativo autenticador' });
+    if (error) return { error };
+    return { id: data.id, qr: qrSrc(data.totp && data.totp.qr_code), secret: String((data.totp && data.totp.secret) || '') };
+  } catch (e) { return { error: e }; }
+}
+/* challenge + verify: com sucesso a sessão passa a aal2 (o cliente guarda a nova) */
+export async function mfaVerify(factorId, code) {
+  try { meCache = null; meFlight = null; const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code }); return { error: error || null }; } catch (e) { return { error: e }; }
+}
+export async function mfaUnenroll(factorId) {
+  try { const { error } = await sb.auth.mfa.unenroll({ factorId }); return { error: error || null }; } catch (e) { return { error: e }; }
 }
 
 export async function setSessionFrom(access_token, refresh_token) {
@@ -77,11 +136,21 @@ export function onSignedOut(cb) {
 }
 
 /* Erro de RPC (PostgREST) -> Error com code/status/name. A mensagem crua nunca vai para a tela; ela só serve ao classify. */
+let onMfa = null;
+export function onMfaRequired(cb) { onMfa = cb; }
+/* aviso a mostrar na próxima tela logada (ex.: a troca de senha não conseguiu sair dos outros aparelhos) e pedido de foco, só em memória */
+let notice = null; let next = null;
+export const setNotice = (n) => { notice = n; };
+export const takeNotice = () => { const n = notice; notice = null; return n; };
+export const setNext = (k) => { next = k; };
+export const takeNext = () => { const k = next; next = null; return k; };
+
 function rpcError(e, status) {
   const err = new Error(String(e.message || ''));
-  err.code = /email_not_confirmed/.test(err.message) ? 'email_not_confirmed' : /onboarding_incomplete/.test(err.message) ? 'onboarding_incomplete' : (e.code || '');
+  err.code = /email_not_confirmed/.test(err.message) ? 'email_not_confirmed' : /aal2_required/.test(err.message) ? 'aal2_required' : /onboarding_incomplete/.test(err.message) ? 'onboarding_incomplete' : (e.code || '');
   err.status = e.status ?? status;
   err.name = e.name || 'Error';
+  if (err.code === 'aal2_required' && onMfa) setTimeout(onMfa, 0);
   return err;
 }
 
@@ -162,7 +231,7 @@ let draft = null;
 export const setDraft = (uid, data) => { draft = uid ? { uid, data } : null; };
 export const takeDraft = (uid) => { const d = draft && draft.uid === uid ? draft.data : null; draft = null; return d; };
 
-/* Classifica um erro em: naoconfirmado | incompleto | sessao | limite | credenciais | senha | mesma | existe | nome | cpf | cpf_travado | cpf_usado | cpf_limite | entrada | rede | geral */
+/* Classifica um erro em: mfa | codigo | naoconfirmado | incompleto | sessao | limite | credenciais | senha | mesma | existe | nome | cpf | cpf_travado | cpf_usado | cpf_limite | entrada | rede | geral */
 export function classify(e) {
   if (!e) return null;
   const code = String(e.code || e.error_code || '');
@@ -170,6 +239,8 @@ export function classify(e) {
   const st = e.status;
   if (code === 'email_not_confirmed' || /email not confirmed|email_not_confirmed/i.test(msg)) return 'naoconfirmado';
   if (code === 'onboarding_incomplete' || /onboarding_incomplete/.test(msg)) return 'incompleto';
+  if (code === 'aal2_required' || code === 'insufficient_aal' || /aal2_required|insufficient_aal|AAL2/i.test(msg)) return 'mfa'; /* antes de 'sessao': 401/403 de aal não é sessão morta */
+  if (code === 'mfa_verification_failed' || code === 'mfa_challenge_expired' || /invalid totp|mfa_verification_failed|mfa_challenge_expired/i.test(code + ' ' + msg)) return 'codigo';
   if (/invalid_name/.test(msg)) return 'nome';
   if (/invalid_cpf/.test(msg)) return 'cpf';
   if (/cpf_locked/.test(msg)) return 'cpf_travado';

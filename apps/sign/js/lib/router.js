@@ -1,6 +1,7 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261129a';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261129a';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261130a';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261130a';
+import { classify } from './api.js?v=20261130a';
 
 export const WHITELIST = ['#/documentos', '#/envio/novo', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
@@ -23,7 +24,7 @@ const ROUTES = {
   '#/plano': { view: 'plano' },
   '#/conta/perfil': { view: 'perfil', gate: false },
   '#/conta/verificacao': { view: 'verificacao', gate: false },
-  '#/conta/seguranca': { view: 'conta', gate: false },
+  '#/conta/seguranca': { view: 'seguranca', gate: false },
 };
 
 /* hash do Auth (link do e-mail): #access_token=..., #error_code=..., #error=...; nunca é rota (R-6) */
@@ -135,8 +136,14 @@ export function createRouter({ root, api, views, cfg }) {
     const sess = await api.getSession();
     if (stale()) return;
 
-    if (r && r.pub && sess && (hash === '#/entrar' || hash === '#/criar')) {
-      try { await afterLogin(); return; } catch (e) { if (stale()) return; /* sem sign_me: mostra o formulário */ }
+    if (r && r.pub && sess && (hash === '#/entrar' || hash === '#/criar') && flash !== 'mfa') {
+      try { await afterLogin(); return; } catch (e) { if (stale()) return; if (classify(e) === 'mfa') flash = 'mfa'; /* 1.6: sessão aal1 com MFA ativo: a tela abre na etapa do código */ }
+    }
+    /* 1.6 (D5): sessão aal1 de quem tem MFA ativo nunca monta a área logada: volta para a etapa do código */
+    if (r && !r.pub && sess) {
+      const lv = await api.mfaLevel();
+      if (stale()) return;
+      if (!lv.error && lv.next === 'aal2' && lv.current !== 'aal2') { reset(); flash = 'mfa'; go('#/entrar', true); return; }
     }
     if (r && !r.pub && !sess) {
       if (WHITELIST.includes(hash)) session.set(DE_KEY, hash);
@@ -159,7 +166,7 @@ export function createRouter({ root, api, views, cfg }) {
     const view = views[name];
     const uid = sess && sess.user ? sess.user.id : '';
     if (current && current.uid && current.uid !== uid) guard = null; /* outro usuário: a tela anterior não segura a navegação */
-    const ctx = { root, route: hash, tab: r && r.tab, hasSession: !!sess, session: sess, flash: null, api, cfg, go, afterLogin, safeDe, setGuard, canLeave, sessionEnded, entrada, first: current === null };
+    const ctx = { root, route: hash, tab: r && r.tab, hasSession: !!sess, session: sess, flash: null, api, cfg, go, setFlash, afterLogin, safeDe, setGuard, canLeave, sessionEnded, entrada, first: current === null };
     entrada = false;
     if (name === 'entrar') { ctx.flash = flash; flash = null; }
     if (view.shell) {
@@ -199,6 +206,11 @@ export function createRouter({ root, api, views, cfg }) {
   function release() { held = false; handle(); }
 
   function start() {
+    /* 1.6: qualquer RPC que volte aal2_required (MFA ligado em outro aparelho) leva à etapa do código */
+    api.onMfaRequired(() => {
+      const r = ROUTES[currentHash()];
+      if (r && !r.pub) { flash = 'mfa'; reset(); go('#/entrar', true); } /* em rota pública a própria tela já trata (sem deixar o aviso pendente para a próxima visita) */
+    });
     window.addEventListener('hashchange', handle);
     /* AC15 e M-1: saída vinda de outra aba (o Supabase guarda a sessão em localStorage) */
     window.addEventListener('storage', (e) => {

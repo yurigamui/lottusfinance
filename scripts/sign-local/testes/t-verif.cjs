@@ -522,7 +522,8 @@ const sai = async (d) => { await d.page.evaluate(async (v) => { const u = await 
     for (const f of lista) { const rel = 'apps/sign/js/' + path.relative(root, f).split(path.sep).join('/'); const b = fs.readFileSync(f); agora += gz(b); try { const old = cp.execFileSync('git', ['show', '655ac83:' + rel], { cwd: path.resolve(__dirname, '../../..'), stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 }); antes += gz(old); } catch { /* arquivo novo */ } novos[rel] = gz(b); }
     const delta = agora - antes;
     console.info(`  medido: JS do app (gzip) ${(antes / 1024).toFixed(1)} kB (commit 655ac83, 1.4 aprovada) -> ${(agora / 1024).toFixed(1)} kB (+${(delta / 1024).toFixed(1)} kB); verificacao.js ${(novos['apps/sign/js/views/verificacao.js'] / 1024).toFixed(1)} kB`);
-    check('Desempenho: o JS cresce no máximo 20 kB (gzip) em relação à 1.4 aprovada (655ac83): 15 kB da 1.3/1.5 + 5 kB da 1.2 (a spec da 1.2 pede +3 kB; excedido, ver PD-3)', delta <= 20 * 1024, delta);
+    /* AFROUXADO NA 1.6 (registrado em decisoes.md, 30/11/2026, e PD-5): 20 -> 33 kB. A 1.6 soma +12,4 kB gzip (5,0 kB no caminho de entrada e 7,4 kB em seguranca.js + codigo.js, carregados por import()). O teto da PRÓPRIA 1.6 (entrada <= 6 kB) é conferido em t-seg.cjs. */
+    check('Desempenho: o JS cresce no máximo 33 kB (gzip) em relação à 1.4 aprovada (655ac83): 15 kB da 1.3/1.5 + 5 kB da 1.2 + 13 kB da 1.6 (era 20 kB antes da 1.6; ver PD-3 e PD-5)', delta <= 33 * 1024, delta);
   }
 
   console.info('limpando: reset.sh depois'); reset('depois');

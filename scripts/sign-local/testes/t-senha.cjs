@@ -95,7 +95,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     await p.fill('#email', 'isso-nao-e-email'); await p.click('form button[type=submit]');
     check('e-mail inválido: "Confira o e-mail digitado."', (await text(p, '#email-err')) === 'Confira o e-mail digitado.' && d.fake.state.log.filter((l) => /recover/.test(l.path)).length === 0);
     await p.fill('#email', 'pronto@teste.example'); d.fake.state.mode.rl429 = { recover: true };
-    await p.click('form button[type=submit]'); await p.waitForSelector('text=/Você já pediu 3 links/');
+    await p.click('form button[type=submit]'); await p.waitForSelector('text=Muitas tentativas. Aguarde um pouco e tente de novo.'); /* 1.6 AC-R9: o 429 do Auth tem texto próprio; "Você já pediu 3 links" ficou só para o limite local */
     check('AC5 429: texto de limite (sem expor a causa) e o botão volta a "Enviar link"', (await p.getByRole('button', { name: 'Enviar link' }).isEnabled()) && !/429|rate|limit exceeded/i.test(await text(p, '#sign')));
     d.fake.state.mode = { down: true };
     await p.click('form button[type=submit]'); await p.waitForSelector('text=Sem conexão. Verifique a internet e tente de novo.', { timeout: 9000 });
@@ -129,9 +129,9 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     for (const [pw, nivel] of [['abcdefghij', 'Fraca'], ['abcdefghijkl', 'Média'], ['Abcdefghij12345!', 'Forte']]) { await p.fill('#nova', pw); check(`medidor: "${pw.length} caracteres" mostra ${nivel} (texto, não só cor)`, new RegExp('Força da senha: ' + nivel).test(await text(p, '.sg-meter')), await text(p, '.sg-meter')); }
     // AC9
     const tg = p.locator('.sg-toggle').first();
-    check('AC9 olho: texto "Mostrar senha", aria-pressed=false, tipo password', (await tg.innerText()) === 'Mostrar senha' && (await tg.getAttribute('aria-pressed')) === 'false' && (await p.getAttribute('#nova', 'type')) === 'password');
+    check('AC9 olho: texto "Mostrar senha", aria-pressed=false, tipo password', (await tg.getAttribute('aria-label')) === 'Mostrar senha' && (await tg.innerText()) === '' && /* 1.6 AC-R6: só ícone */ (await tg.getAttribute('aria-pressed')) === 'false' && (await p.getAttribute('#nova', 'type')) === 'password');
     await tg.click();
-    check('AC9 1º clique: tipo text, aria-pressed=true, "Ocultar senha"', (await p.getAttribute('#nova', 'type')) === 'text' && (await tg.getAttribute('aria-pressed')) === 'true' && (await tg.innerText()) === 'Ocultar senha');
+    check('AC9 1º clique: tipo text, aria-pressed=true, "Ocultar senha"', (await p.getAttribute('#nova', 'type')) === 'text' && (await tg.getAttribute('aria-pressed')) === 'true' && (await tg.getAttribute('aria-label')) === 'Ocultar senha');
     await tg.click();
     check('AC9 2º clique volta a password', (await p.getAttribute('#nova', 'type')) === 'password' && (await tg.getAttribute('aria-pressed')) === 'false');
     await preencher(p, NEW); await p.click('form button[type=submit]');
@@ -186,9 +186,10 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
   await t('AC12 signOut others com erro: a troca vale e aparece o aviso', open, { width: 390 }, async (d) => {
     const p = d.page; d.fake.state.mode.others500 = true;
     await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]');
-    await p.waitForSelector('.toast'); await wait(p, () => location.hash === '#/documentos');
-    const tx = await p.locator('#toast-root').innerText();
-    check('AC12 a troca vale (1 PUT), o logout others foi tentado e o aviso de sessões não encerradas aparece', d.fake.state.calls.update === 1 && d.fake.state.calls.logout[0] === 'others' && /Senha alterada\./.test(tx) && /Não conseguimos encerrar as outras sessões; entre em Perfil para sair dos outros aparelhos\./.test(tx), tx);
+    await p.waitForSelector('.shell-aviso .banner'); await wait(p, () => location.hash === '#/documentos');
+    const tx = await p.locator('.shell-aviso').innerText();
+    /* 1.6 AC-R7 (V-05): o aviso é um banner de atenção que aponta para a Segurança, não um toast verde de sucesso */
+    check('AC12 a troca vale (1 PUT), o logout others foi tentado e o banner de atenção aparece (sem toast de sucesso)', d.fake.state.calls.update === 1 && d.fake.state.calls.logout[0] === 'others' && /Senha alterada\. Não conseguimos sair dos outros aparelhos\. Em Segurança, use Sair de todos os outros aparelhos\./.test(tx) && (await p.locator('.toast').count()) === 0 && (await p.locator('.shell-aviso a[href="#/conta/seguranca"]').innerText()) === 'Abrir Segurança', tx);
     check('AC12 mesmo assim o usuário foi ao destino, logado', (await hash(p)) === '#/documentos' && (await p.locator('.shell').count()) === 1);
   });
 

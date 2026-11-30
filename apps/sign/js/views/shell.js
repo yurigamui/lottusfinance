@@ -1,5 +1,5 @@
 /* Seção 1.0: esqueleto da área logada (menu, barra superior, aviso e #view). Montado por DOM; texto do usuário só por textContent. */
-import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261129a';
+import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261130a';
 
 /* Itens do menu. Só entra quem tem built:true; as seções futuras ligam o seu item sem mudar a estrutura. */
 export const NAV = [
@@ -88,8 +88,18 @@ function paintMe(st, me) {
   st.orgSub.hidden = false;
   st.avatar.textContent = initialsOf(name, email);
   st.menuName.textContent = name || email;
+  st.menuName.title = name || email;
   st.menuSub.textContent = name ? email : '';
   st.menuSub.hidden = !name;
+}
+
+/* 1.2/1.6 (V-05): aviso de atenção vindo de outra tela (ex.: a troca de senha não conseguiu sair dos outros aparelhos). Fica até o usuário fechar. */
+function takeAviso(st) {
+  const n = st.ctx.api.takeNotice && st.ctx.api.takeNotice();
+  if (!n) return;
+  const fechar = h('button', { class: 'btn secondary sm', type: 'button', onclick: () => setKids(st.aviso, ) }, 'Fechar aviso');
+  const abrir = n.href ? h('a', { class: 'btn secondary sm', href: n.href, onclick: () => { if (st.ctx.api.setNext) st.ctx.api.setNext('outros'); } }, n.label) : null;
+  setKids(st.aviso, h('div', { class: 'banner warn', role: 'status' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, n.text), abrir, fechar));
 }
 
 function showNotice(st, retry) {
@@ -124,6 +134,7 @@ export function ensureShell(ctx, { minimal = false, ownMe = false } = {}) {
     S.ctx = ctx;
     S.ownMe = !!ownMe;
     paintNav(S, ctx.route, !!minimal);
+    takeAviso(S);
     if (S.meOk === false && !ownMe) loadMe(S); /* saiu de uma tela que cuidava do erro: o shell volta a avisar */
     return S.view;
   }
@@ -152,10 +163,11 @@ export function ensureShell(ctx, { minimal = false, ownMe = false } = {}) {
   const profile = h('div', { class: 'profile' }, st.avatar, st.menu);
 
   st.notice = h('div', { class: 'shell-notice' });
+  st.aviso = h('div', { class: 'shell-notice shell-aviso' });
   st.view = h('div', { class: 'content', id: 'view' });
   st.shell = h('div', { class: 'shell' }, skip,
     st.side,
-    h('div', { class: 'frame' }, h('div', { class: 'surface' }, h('header', { class: 'topbar' }, org, h('div', { class: 'topbar-right' }, profile)), st.notice, st.view)));
+    h('div', { class: 'frame' }, h('div', { class: 'surface' }, h('header', { class: 'topbar' }, org, h('div', { class: 'topbar-right' }, profile)), st.notice, st.aviso, st.view)));
 
   st.avatar.addEventListener('click', () => setMenu(st, !st.menuOpen));
   profile.addEventListener('focusout', (e) => { if (st.menuOpen && e.relatedTarget && !profile.contains(e.relatedTarget)) setMenu(st, false); });
@@ -173,6 +185,7 @@ export function ensureShell(ctx, { minimal = false, ownMe = false } = {}) {
   S = st;
   paintNav(st, ctx.route, !!minimal);
   mount(ctx.root, st.shell);
+  takeAviso(st);
   loadMe(st);
   return st.view;
 }

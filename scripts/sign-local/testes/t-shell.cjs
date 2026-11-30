@@ -2,10 +2,22 @@
 const { open, overflow } = require('./drv.cjs');
 const { check, t, done, hash, text, active, logged } = require('./lib.cjs');
 const fs = require('fs');
-const SHOTS = process.env.SHOTS || '/tmp/sign-shots-shell';
+/* AC-R11 / T-SHELL: causa da falha intermitente do AC21 "56 capturas": o teste CONTAVA arquivos rota-* na pasta, e a pasta padrão fixa guardava capturas de execuções
+   anteriores (outra lista de rotas, outro commit, execução paralela). Com resíduo, a contagem passava de 56 mesmo sem erro nenhum. Agora cada execução usa uma pasta
+   própria (mkdtemp) e a contagem é das capturas feitas NESTA execução. Com SHOTS definido a pasta é usada, mas os arquivos antigos de captura são apagados antes. */
+const SHOTS = process.env.SHOTS || fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'sign-shots-shell-'));
 fs.mkdirSync(SHOTS, { recursive: true });
+for (const f of fs.readdirSync(SHOTS)) if (/^(rota-|doc-menu-|onb-rota-).*\.png$/.test(f)) fs.unlinkSync(require('path').join(SHOTS, f));
+let capturas = 0;
 const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 6000 });
 const L = [320, 360, 390, 768, 1024, 1280, 1920, 2560];
+/* vai para a rota e espera a tela NOVA: o h1 da tela anterior já existe, e desde a 1.6 o roteador faz uma conferência assíncrona (nível de MFA) antes de trocar.
+   Esperar só "há um h1" lia a tela velha (T-SHELL, 2ª causa de intermitência). */
+const ir = async (p, r, ms) => {
+  const igual = await p.evaluate((x) => location.hash === x, r);
+  await p.evaluate((x) => { window.__h1 = document.querySelector('#view h1'); location.hash = x; }, r);
+  await p.waitForFunction((a) => location.hash === a[0] && document.querySelector('#view h1') && (a[1] || document.querySelector('#view h1') !== window.__h1), [r, igual], { timeout: ms || 8000 });
+};
 const ROTAS = ['#/documentos', '#/envio/novo', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca', '#/onboarding/1', '#/inexistente'];
 // 1.3: o onboarding é real; quem já terminou (conta usada nestes testes) é levado a Documentos. Ele é testado à parte com a conta pendente (AC4b, AC21b, AC5).
 const ROTAS_FEITO = ROTAS.filter((x) => x !== '#/onboarding/1');
@@ -55,10 +67,11 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     check('AC2 rótulos Documentos e Conta', JSON.stringify(await p.$$eval('.nav-btn', (a) => a.map((x) => x.getAttribute('aria-label')))) === '["Documentos","Conta"]');
     check('AC2 Documentos tem aria-current=page', (await p.getAttribute('.nav-btn[aria-label=Documentos]', 'aria-current')) === 'page' && (await p.getAttribute('.nav-btn[aria-label=Conta]', 'aria-current')) === null);
     await p.evaluate(() => { location.hash = '#/conta/seguranca'; });
-    await wait(p, () => document.querySelector('#view h1').textContent === 'Conta');
+    await wait(p, () => document.querySelector('#view h1') && document.querySelector('#view h1').textContent === 'Conta');
     check('AC2 em Conta, o item Conta fica ativo', (await p.getAttribute('.nav-btn[aria-label=Conta]', 'aria-current')) === 'page' && (await p.getAttribute('.nav-btn[aria-label=Documentos]', 'aria-current')) === null);
     for (const h of ['#/envio/novo', '#/plano']) {
-      await p.evaluate((x) => { location.hash = x; }, h); await wait(p, (x) => location.hash === x && document.querySelector('#view h1'), h);
+      /* 1.6: o roteador confere o nível de MFA (assíncrono) antes de trocar a tela; o h1 da tela ANTERIOR já existe, então espera o h1 da nova (T-SHELL: 2ª causa de intermitência, espera fraca) */
+      await p.evaluate((x) => { location.hash = x; }, h); await wait(p, (x) => location.hash === x[0] && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === x[1], [h, h === '#/plano' ? 'Plano e uso' : 'Novo envio']);
       check(`AC2 ${h}: nenhum item ativo`, (await p.locator('.nav-btn[aria-current]').count()) === 0);
     }
   });
@@ -83,15 +96,16 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
 
   await t('AC4 rotas privadas dentro do shell e saídas', open, { width: 1280 }, async (d) => {
     const p = d.page; await logged(d);
-    const SAIDA = { '#/documentos': ['Ir para Conta', '#/conta/perfil'], '#/envio/novo': ['Ir para Documentos', '#/documentos'], '#/plano': ['Ir para Documentos', '#/documentos'], '#/conta/perfil': ['Ir para Documentos', '#/documentos'], '#/conta/verificacao': ['Voltar ao perfil', '#/conta/perfil'], '#/conta/seguranca': ['Ir para Documentos', '#/documentos'], '#/inexistente': ['Ir para Documentos', '#/documentos'] };
+    const SAIDA = { '#/documentos': ['Ir para Conta', '#/conta/perfil'], '#/envio/novo': ['Ir para Documentos', '#/documentos'], '#/plano': ['Ir para Documentos', '#/documentos'], '#/conta/perfil': ['Ir para Documentos', '#/documentos'], '#/conta/verificacao': ['Voltar ao perfil', '#/conta/perfil'], '#/conta/seguranca': ['(tela real da 1.6)', '#/conta/seguranca'], '#/inexistente': ['Ir para Documentos', '#/documentos'] };
     const H1 = { '#/documentos': 'Documentos', '#/envio/novo': 'Novo envio', '#/plano': 'Plano e uso', '#/conta/perfil': 'Conta', '#/conta/verificacao': 'Conta', '#/conta/seguranca': 'Conta', '#/inexistente': 'Página não encontrada' };
     for (const r of Object.keys(SAIDA)) {
-      await p.evaluate((x) => { location.hash = x; }, r); await wait(p, (x) => location.hash === x && document.querySelector('#view h1'), r);
+      await ir(p, r);
       const ok = (await p.locator('.shell').count()) === 1 && (await p.locator('#view h1').count()) === 1 && (await text(p, '#view h1')) === H1[r] && (await p.locator('#view .page-head').count()) === 1;
       check(`AC4 ${r}: dentro do shell com h1 "${H1[r]}" e .page-head`, ok, await text(p, '#view h1'));
       check(`AC4 ${r}: nenhum texto "null" ou "undefined" perdido na tela`, !/\b(null|undefined)\b/.test(await text(p, '#sign')), await text(p, '#view'));
       if (r === '#/inexistente') check('AC4 rota desconhecida mostra "Não encontramos esta página."', /Não encontramos esta página\./.test(await text(p, '#view')));
       const s = SAIDA[r];
+      if (r === '#/conta/seguranca') { await p.waitForSelector('.sx-card'); /* o título aparece na hora e o conteúdo vem do módulo lazy (flake achado na 24ª execução de 30) */ check('AC4 #/conta/seguranca: é a tela real da 1.6 (4 cartões e a aba Segurança); a saída é pelas abas e pelo menu', (await p.locator('.sx-card').count()) === 4 && (await text(p, 'nav.tabs a.active')) === 'Segurança'); continue; }
       if (!s) { check(`AC4 ${r}: sem botão de menu (saída pelo avatar)`, (await p.locator('#view a.btn, #view button').count()) === 0 && (await p.locator('.sidenav-items .nav-sec').count()) === 0); continue; }
       const btn = r === '#/conta/perfil' ? p.locator('#view a.btn', { hasText: 'Ir para Documentos' }) : r === '#/conta/verificacao' ? p.locator('#view a.btn', { hasText: 'Voltar ao perfil' }) : p.locator('#view a.btn'); // 1.5: a Verificação é uma tela real (vários botões) // 1.4: o Perfil tem também "Ir para Verificação"
       check(`AC4 ${r}: botão "${s[0]}"`, (await btn.count()) === 1 && (await btn.innerText()) === s[0] && (await btn.getAttribute('href')) === s[1], await btn.allInnerTexts());
@@ -197,7 +211,7 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
         const bad = [];
         for (const e of document.querySelectorAll('#toast-root *, .menu, .menu *, .topbar *')) { const b = e.getBoundingClientRect(); if (b.width && (b.right > innerWidth + 0.5 || b.left < -0.5)) bad.push(e.className || e.tagName); }
         const av = document.getElementById('avatar').getBoundingClientRect();
-        const wraps = ['.org-name', '.menu-name', '.menu-sub'].map((s) => { const e = document.querySelector(s); return e ? [s, e.scrollWidth <= e.clientWidth + 1] : [s, true]; });
+        const wraps = ['.org-name', '.menu-name', '.menu-sub'].map((s) => { const e = document.querySelector(s); if (!e) return [s, true]; const c = getComputedStyle(e); /* 1.6 AC-R10: o .menu-name não quebra no meio da palavra: palavra longa vira reticências (overflow oculto), com o inteiro no title */ return [s, e.scrollWidth <= e.clientWidth + 1 || (s === '.menu-name' && c.textOverflow === 'ellipsis' && c.overflow === 'hidden' && c.overflowWrap === 'normal' && e.title === e.textContent)]; });
         return { bad, avatar: { l: av.left, r: av.right, t: av.top, b: av.bottom, w: av.width, h: av.height }, wraps, vw: innerWidth };
       });
       check(`AC21 ${w}: topbar, menu e toasts dentro da tela`, f.bad.length === 0, f.bad.slice(0, 4));
@@ -213,14 +227,15 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     for (const w of L) {
       await p.setViewportSize({ width: w, height: w >= 1280 ? 900 : 800 });
       for (const r of ROTAS_FEITO) {
-        await p.evaluate((x) => { location.hash = x; }, r); await wait(p, (x) => location.hash === x && document.querySelector('#view h1'), r);
+        await ir(p, r);
         await p.waitForTimeout(60);
         const o = await overflow(p);
         if (o.hscroll || o.over.length) check(`AC21 ${w} ${r}: sem corte`, false, o);
-        await p.screenshot({ path: `${SHOTS}/rota-${w}-${r.replace(/[#/]+/g, '_')}.png`, animations: 'disabled', caret: 'hide' });
+        await p.evaluate(() => document.fonts.ready); /* fontes carregadas antes de medir e capturar */
+        await p.screenshot({ path: `${SHOTS}/rota-${w}-${r.replace(/[#/]+/g, '_')}.png`, animations: 'disabled', caret: 'hide' }); capturas += 1;
       }
     }
-    check(`AC21 ${L.length * ROTAS_FEITO.length} capturas (1 por largura e rota), sem corte em nenhuma`, fs.readdirSync(SHOTS).filter((f) => f.startsWith('rota-')).length === L.length * ROTAS_FEITO.length);
+    check(`AC21 ${L.length * ROTAS_FEITO.length} capturas (1 por largura e rota), sem corte em nenhuma`, capturas === L.length * ROTAS_FEITO.length && fs.readdirSync(SHOTS).filter((f) => f.startsWith('rota-')).length === L.length * ROTAS_FEITO.length, [capturas, fs.readdirSync(SHOTS).filter((f) => f.startsWith('rota-')).length]);
   });
 
   await t('AC21b onboarding (1.3) por largura com a conta pendente: sem corte', open, { width: 390 }, async (d) => {
@@ -325,7 +340,7 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     await via('aba Segurança', 'nav.tabs >> text=Segurança', '#/conta/seguranca');
     await via('aba Perfil', 'nav.tabs >> text=Perfil', '#/conta/perfil');
     for (const r of ROTAS_FEITO) {
-      await p.evaluate((x) => { location.hash = x; }, r); await wait(p, (x) => location.hash === x && document.querySelector('#view h1'), r);
+      await ir(p, r);
       const h1 = await text(p, '#view h1');
       await p.reload(); await p.waitForSelector('.shell #view h1'); await p.waitForTimeout(200);
       check(`AC28 F5 em ${r}: mesma rota, dentro do shell, mesmo h1`, (await hash(p)) === r && (await p.locator('.shell').count()) === 1 && (await text(p, '#view h1')) === h1, [await hash(p), await text(p, '#view h1')]);

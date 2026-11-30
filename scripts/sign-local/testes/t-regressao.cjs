@@ -5,6 +5,7 @@ const { t, done, check } = require('./lib.cjs');
 const fs = require('fs');
 const SHOTS = process.env.SHOTS || '/tmp/sign-regressao';
 fs.mkdirSync(SHOTS, { recursive: true });
+for (const f of fs.readdirSync(SHOTS)) if (f.endsWith('.png')) fs.unlinkSync(SHOTS + '/' + f); /* sem resíduo de execução anterior (mesma causa do T-SHELL: contagem de arquivos da pasta) */
 const W = [320, 360, 390, 768, 1280, 1920];
 const EMAIL = 'a'.repeat(240) + '@teste.example';
 const NOME = 'N'.repeat(140);
