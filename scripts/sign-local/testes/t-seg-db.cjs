@@ -8,12 +8,23 @@ if (!process.env.SIGN_DB || !process.env.SIGN_DB_ANTES) { console.error('defina 
 const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const { mk } = require('./onb-lib.cjs');
 const MIG = path.join(ROOT, 'supabase/migrations/20261130130000_sign_aal2.sql');
+const MIG2 = path.join(ROOT, 'supabase/migrations/20261130140000_sign_aal2_demais.sql');
+const DB_MEIO2 = DB + '_meio2';
 const DB_MEIO = DB + '_meio';
 const sec = (n) => res.lines.push('# ' + n);
 const snap = async (db) => (await db.q(`select p.oid::regprocedure::text as sig, md5(pg_get_functiondef(p.oid)) as d, coalesce(p.proacl::text, '') as acl from pg_proc p where p.pronamespace = 'public'::regnamespace order by 1`)).reduce((m, x) => { m[x.sig] = x; return m; }, {});
 const priv = async (db, sig, role) => (await db.q(`select has_function_privilege($1, ('public.' || $2)::regprocedure, 'execute') as ok`, [role, sig]))[0].ok;
 const pubGrant = async (db, sig) => (await db.q(`select exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = ('public.' || $1)::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') as ok`, [sig]))[0].ok;
 const RPCS = [['sign_me', {}], ['sign_profile_save', { p: { name: 'Ana Souza', cpf: '' } }], ['sign_phone_send', { p_phone: '', p_channel: 'email' }], ['sign_phone_verify', { p_code: '000000' }], ['sign_cert_challenge', {}], ['sign_onboarding_done', {}]];
+/* 28 RPCs authenticated do Sign que receberam o portão na 20261130140000 (A1 do ciclo 1) e os argumentos mínimos para chamá-las (o portão vem antes de qualquer validação) */
+const U0 = '00000000-0000-4000-8000-000000000000';
+const MAIS = { sign_account_save: { p: {} }, sign_company_decide: { p_id: U0, p_approve: true }, sign_company_doc_open: { p_link: U0, p_src: 'x', p_id: 'x' }, sign_company_docs: { p_link: U0 }, sign_company_link: { p_cnpj: '' },
+  sign_company_requests: {}, sign_company_unlink: { p_id: U0 }, sign_contact_delete: { p_id: U0 }, sign_contact_save: { p: {} }, sign_contacts_list: {}, sign_env_cancel: { p_id: U0 }, sign_env_create: { p: {} }, sign_env_get: { p_id: U0 },
+  sign_env_inbox: {}, sign_env_list: {}, sign_env_my_link: { p_signer: U0 }, sign_env_pdf: { p_id: U0 }, sign_env_remind: { p_signer: U0 }, sign_messaging_get: {}, sign_messaging_save: { p: {} }, sign_my_documents: {}, sign_my_link: { p_signer: U0 },
+  sign_otp_delivery: {}, sign_plan_request: { p_plan: 'free' }, sign_plan_state: {}, sign_root_add: { p_name: 'x', p_pem: 'x' }, sign_root_toggle: { p_id: U0, p_active: true }, sign_roots_list: {} };
+/* EXCEÇÕES justificadas no cabeçalho da migração 20261130140000: RPC authenticated SEM o portão só pode ser uma destas */
+const EXCECOES = new Set(['is_staff', 'signature_receipt']);
+const PUBLICA = /^(sign_public_|sign_env_public_|sign_collection_|verify_)/; /* por token público (anon), sem conta */
 const SIGS = ['sign_me()', 'sign_profile_save(jsonb)', 'sign_phone_send(text,text)', 'sign_phone_verify(text)', 'sign_cert_challenge()', 'sign_onboarding_done()'];
 const aalErr = (r) => r.status === 400 && /aal2_required/.test(r.msg);
 const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'Aplicativo autenticador', 'totp', $2)`, [uid, status]);
@@ -22,10 +33,11 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
   console.info('recriando bancos locais isolados (ANTES, DEPOIS, MEIO)...');
   reset('antes16'); reset('depois');
   cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: { ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', SIGN_DB: DB_MEIO, SIGN_SO_ATE: '1.6a' }, encoding: 'utf8' });
+  cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: { ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', SIGN_DB: DB_MEIO2, SIGN_SO_ATE: '1.6b' }, encoding: 'utf8' });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sign-1-6-'));
-  const A = await banco(process.env.SIGN_DB_ANTES), D = await banco(DB), M = await banco(DB_MEIO);
+  const A = await banco(process.env.SIGN_DB_ANTES), D = await banco(DB), M = await banco(DB_MEIO), M2 = await banco(DB_MEIO2);
   // contas completas (perfil, CPF e e-mail verificado): 601 = com MFA verified; 602 = sem fator; 603 = só fator unverified; 604 = outro usuário com MFA (IDOR)
-  for (const X of [A, D, M]) {
+  for (const X of [A, D, M, M2]) {
     for (const n of [601, 602, 603, 604]) await mk(X.q, n, { verif: 'email' });
     const id = (n) => `e1000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     await addF(X, id(601)); await addF(X, id(603), 'unverified'); await addF(X, id(604));
@@ -75,6 +87,49 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     check('_sign_aal_ok é interna: authenticated não a chama (403) e anon não (401)', f.status === 403 && (await D.rpc('_sign_aal_ok', {})).status === 401, [f.status]);
   }
 
+  sec('A1 (ciclo 2): o portão cobre TODA RPC authenticated do schema, salvo as exceções justificadas');
+  {
+    const todas = await D.q(`select p.proname, p.oid::regprocedure::text as sig, has_function_privilege('anon', p.oid, 'execute') as anon, p.prosrc ~ '_sign_aal_ok' as gate
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
+    const semPortao = todas.filter((f) => !f.gate && !EXCECOES.has(f.proname) && !(f.anon && PUBLICA.test(f.proname)) && !f.proname.startsWith('_'));
+    check('NENHUMA RPC authenticated fica sem o portão e fora da lista de exceções (o teste falha se aparecer uma nova)', semPortao.length === 0, semPortao.map((f) => f.sig));
+    /* funções puras (sem acesso a tabela) que o esquema deixou com execute para PUBLIC por padrão (auditoria B3): lista fechada; qualquer outra "_" aberta falha */
+    const PURAS = new Set(['_cnpj_ok', '_email_html', '_html_escape', '_sha256', '_sign_mask_phone', '_signature_statement', '_cpf_ok', '_email_funder']); /* _email_funder NÃO é pura: é SECURITY DEFINER e resolve o fundo de um e-mail (Wealth); fica na lista como achado pendente (PD-9: revogar de authenticated depois de conferir quem a chama) */
+    const internasAbertas = todas.filter((f) => f.proname.startsWith('_') && !PURAS.has(f.proname));
+    check('nenhuma função interna (_*) com grant a authenticated fora da lista fechada de funções PURAS (sem dado)', internasAbertas.length === 0, internasAbertas.map((f) => f.sig));
+    const publicasSemToken = todas.filter((f) => f.anon && !PUBLICA.test(f.proname) && !PURAS.has(f.proname));
+    check('toda função com grant a anon é uma RPC por token público ou uma função pura da lista fechada', publicasSemToken.length === 0, publicasSemToken.map((f) => f.sig));
+    const comPortao = todas.filter((f) => f.gate).map((f) => f.proname).sort();
+    check(`as ${SIGS.length + Object.keys(MAIS).length} RPCs esperadas têm o portão e só elas (34 no total)`, JSON.stringify(comPortao) === JSON.stringify([...RPCS.map((x) => x[0]), ...Object.keys(MAIS)].sort()), comPortao.length);
+    check('as exceções existem e continuam sem o portão (cada uma está justificada no cabeçalho da migração)', [...EXCECOES].every((n) => todas.some((f) => f.proname === n && !f.gate)));
+    const topo = fs.readFileSync(MIG2, 'utf8').slice(0, 4500);
+    check('cabeçalho da 20261130140000: "O que NÃO reverte", "Como reverter", "NÃO APLICADA" e as exceções listadas', /O que NÃO reverte/.test(topo) && /Como reverter/.test(topo) && /NÃO APLICADA/.test(topo) && /is_staff/.test(topo) && /signature_receipt/.test(topo));
+    const aprovado = (r) => !aalErr(r);
+    for (const [fn, args] of Object.entries(MAIS)) {
+      if (fn === 'sign_company_doc_open') continue; /* o esquema local não tem fund_documents (tipo do DECLARE): a função não executa aqui; o portão dela é conferido só por texto (checagem acima) e fica NÃO testada em comportamento */
+      const a1 = await A.rpc(fn, args, { email: e(601), aal: 'aal1' });
+      const d1 = await D.rpc(fn, args, { email: e(601), aal: 'aal1' });
+      const d2 = await D.rpc(fn, args, { email: e(601), aal: 'aal2' });
+      const d3 = await D.rpc(fn, args, { email: e(602), aal: 'aal1' });
+      const d4 = await D.rpc(fn, args, { email: e(603), aal: 'aal1' });
+      check(`${fn}: ANTES aal1+fator passa; DEPOIS aal1+fator = aal2_required; aal2 passa; sem fator passa; fator pendente passa`, aprovado(a1) && aalErr(d1) && aprovado(d2) && aprovado(d3) && aprovado(d4), [a1.msg, d1.msg, d2.msg, d3.msg, d4.msg]);
+    }
+    const anon = await D.rpc('sign_env_list', {}); check('anon: sign_env_list é 401 (sem aal2_required)', anon.status === 401, anon.status);
+    const lst = await D.rpc('sign_env_list', {}, { email: e(601), aal: 'aal2' });
+    check('aal2: sign_env_list devolve só os envelopes do próprio usuário (nenhum do 604)', lst.status === 200 && !JSON.stringify(lst.body).includes(e(604)));
+    // desempenho (medido): custo do portão por chamada, no banco (20 mil chamadas numa só consulta) e ponta a ponta (200 chamadas HTTP de sign_env_list, p95)
+    const idDe = async (em) => (await D.q(`select id from auth.users where email = $1`, [em]))[0].id;
+    const custo = async (em, aal) => { const t0 = Date.now(); await D.q(`with c as (select set_config('request.jwt.claims', $1, false)) select count(*) from c, generate_series(1, 20000) g where public._sign_aal_ok() is not null`, [JSON.stringify({ sub: await idDe(em), role: 'authenticated', aal })]); return (Date.now() - t0) / 20; };
+    await custo(e(602), 'aal1');
+    const cAal2 = await custo(e(601), 'aal2'), cSem = await custo(e(602), 'aal1'), cFator = await custo(e(601), 'aal1');
+    res.lines.push(`  (medido) _sign_aal_ok por chamada no banco: aal2 ${(cAal2 * 1000).toFixed(1)} µs, sem fator ${(cSem * 1000).toFixed(1)} µs, aal1 com fator (índice user_id) ${(cFator * 1000).toFixed(1)} µs`);
+    check('o portão custa < 0,2 ms por chamada em qualquer caso (índice por user_id em auth.mfa_factors)', Math.max(cAal2, cSem, cFator) < 0.2, [cAal2, cSem, cFator]);
+    const p95 = async (X, em) => { const ms = []; for (let i = 0; i < 200; i++) { const t0 = process.hrtime.bigint(); await X.rpc('sign_env_list', {}, { email: em, aal: 'aal2' }); ms.push(Number(process.hrtime.bigint() - t0) / 1e6); } ms.sort((x, y) => x - y); return ms[190]; };
+    const pA = await p95(A, e(601)), pD = await p95(D, e(601));
+    res.lines.push(`  (medido) sign_env_list ponta a ponta (HTTP do falso + banco), p95 de 200 chamadas: ANTES ${pA.toFixed(1)} ms, DEPOIS ${pD.toFixed(1)} ms (conta com fator, token aal2)`);
+    check('o portão não degrada o p95 de sign_env_list além de 3 ms (meta do manual: 150 ms)', pD - pA < 3 && pD < 150, [pA, pD]);
+  }
+
   sec('Grants e segurança (DEPOIS)');
   {
     check('_sign_aal_ok: nem anon, nem authenticated, nem public executam', !(await priv(D, '_sign_aal_ok()', 'anon')) && !(await priv(D, '_sign_aal_ok()', 'authenticated')) && !(await pubGrant(D, '_sign_aal_ok()')));
@@ -111,6 +166,27 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     check('rev: reaplicar a migração depois da reversão volta ao mesmo estado', JSON.stringify(await snap(M)) === JSON.stringify(s1));
   }
 
-  await Promise.all([A, D, M].map((x) => x.close()));
+  sec('Idempotência (2x) e reversão da 20261130140000 (banco MEIO2 = até 20261130130000)');
+  {
+    const rev = path.join(tmp, 'reversao-1-6b.sql');
+    cp.execFileSync(path.join(ROOT, 'scripts/sign-local/gerar-reversao-1-6b.sh'), [DB_MEIO2, rev], { encoding: 'utf8' });
+    check('reversão gerada FORA do repositório com as 28 funções', (fs.readFileSync(rev, 'utf8').match(/CREATE OR REPLACE FUNCTION/g) || []).length === 28 && !rev.startsWith(ROOT));
+    check('o gerador recusa gravar dentro do repositório', (() => { try { cp.execFileSync(path.join(ROOT, 'scripts/sign-local/gerar-reversao-1-6b.sh'), [DB_MEIO2, path.join(ROOT, 'x-rev.sql')], { stdio: 'pipe' }); return false; } catch (x) { return x.status === 2; } })());
+    const s0 = await snap(M2);
+    psqlFile(DB_MEIO2, MIG2); const s1 = await snap(M2); psqlFile(DB_MEIO2, MIG2); const s2 = await snap(M2);
+    check('idem: 2ª aplicação sem erro; definições e ACLs idênticas', JSON.stringify(s1) === JSON.stringify(s2));
+    const mudou = Object.keys(s1).filter((k) => !s0[k] || s0[k].d !== s1[k].d);
+    check('a migração muda exatamente as 28 funções esperadas, sem criar nenhuma', mudou.length === 28 && Object.keys(s1).length === Object.keys(s0).length, mudou.length);
+    check('ACLs das 28 não mudam (authenticated executa; anon e public não)', mudou.every((f) => s0[f].acl === s1[f].acl));
+    await M2.fake.loadUsers();
+    check('com a migração: aal1+fator é barrado em sign_env_list e em sign_company_requests (era sql)', aalErr(await M2.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })) && aalErr(await M2.rpc('sign_company_requests', {}, { email: e(601), aal: 'aal1' })));
+    psqlFile(DB_MEIO2, rev); const s3 = await snap(M2);
+    check('rev: as 28 voltam à definição anterior (hash idêntico, inclusive as 3 que eram sql)', mudou.every((f) => s3[f] && s3[f].d === s0[f].d));
+    check('rev: depois da reversão o aal1 com fator volta a passar nelas', !aalErr(await M2.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })));
+    psqlFile(DB_MEIO2, MIG2);
+    check('rev: reaplicar volta ao mesmo estado', JSON.stringify(await snap(M2)) === JSON.stringify(s1));
+  }
+
+  await Promise.all([A, D, M, M2].map((x) => x.close()));
   done();
 })().catch((x) => { console.error('ERRO NO TESTE:', x); process.exit(2); });

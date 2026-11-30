@@ -7,7 +7,7 @@
   - `supabase/migrations/20261130130000_sign_aal2.sql` (D5): `_sign_aal_ok()` (JWT `aal2` ou nenhum fator `verified` em `auth.mfa_factors`) e `raise exception 'aal2_required'` no início de `sign_me`, `sign_profile_save`, `sign_phone_send`, `sign_phone_verify`, `sign_cert_challenge` e `sign_onboarding_done` (corpo restante idêntico à versão anterior, copiado de `pg_get_functiondef`).
   - Locale do Postgres local: **`C.UTF-8` (UTF8)**; nele `[[:alpha:]]` reconhece é, ç e 中 (medido). Locale de produção: NÃO testado.
   - `scripts/sign-local/`: `prelude.sql` (stub de `auth.mfa_factors`), `reset.sh` (modos `antes12` e `antes16`), `gerar-reversao-c2-12.sh`, `gerar-reversao-1-6.sh`.
-- **Front** (`?v=20261130a` em todo o grafo de módulos):
+- **Front** (`?v=20261130b` em todo o grafo (bump no ciclo 2) de módulos):
   - `views/seguranca.js` (novo, lazy por `import()` em `app.js`): 4 cartões (Esta sessão, Senha, Verificação em duas etapas, Outros aparelhos), grade de 2 colunas em ≥ 1024 (máx. 1100 px), 1 coluna até 640 px abaixo disso.
   - `views/codigo.js` (novo, lazy): etapa "Código de verificação" (aal2), usada no Entrar, na Nova senha ("Confirme que é você") e quando uma RPC volta `aal2_required`. 5 erros seguidos bloqueiam o botão por 30 s (visual); 429 não conta como erro de código.
   - `views/campo-senha.js` (novo): `field`, `pwField`, `textField`, `setErr`, `nivel` e `novasSenhas` (contador, medidor, confirmação), extraídos de `entrar.js` e `senha.js`, reaproveitados por Entrar, Nova senha e Segurança. Botão ver/ocultar só com ícone (44x44, `aria-label`) quando recebe os rótulos (1.2 e 1.6).
@@ -61,3 +61,52 @@ Ver `decisoes.md` (linhas de 30/11): CSP inalterada; QR recodificado; etapa do c
 
 ## Dúvidas para o Maestro
 1. PD-5: qual conta de JS vale (entrada +5,0 kB ou total +12,4 kB)? 2. P1.6-05: estender `_sign_aal_ok` a `sign_account_save`, `sign_plan_*`, `sign_env_*` e afins antes de dizer que o MFA "protege a conta". 3. PD-7: confirmar no Auth real o que a spec marcou como hipótese. 4. PD-8: rodar a consulta comentada da migração do nome antes de aplicar.
+
+---
+
+# Ciclo 2 (30/11/2026): correções da reprovação do ciclo 1
+Construído, NÃO verificado. Nada aplicado em produção; nada commitado; só Postgres local isolado (SIGN_DB e SIGN_DB_ANTES exportados). Base: `verificacao-1-6-ciclo-1.md` e `auditoria-1-6-ciclo-1.md`.
+
+## O que foi corrigido
+- **A1 (Alta): o MFA vale em TODA RPC `authenticated` do Sign.** Migração nova `supabase/migrations/20261130140000_sign_aal2_demais.sql` (NÃO aplicada; idempotente; reversão e "NÃO REVERTE" no topo; grants explícitos): 28 RPCs ganham `if not _sign_aal_ok() then raise exception 'aal2_required'` (`sign_account_save`, `sign_company_*`, `sign_contact_*`, `sign_contacts_list`, `sign_env_*` salvo as públicas, `sign_messaging_*`, `sign_my_*`, `sign_otp_delivery`, `sign_plan_*`, `sign_root*`). Com as 6 da 20261130130000, são **34**. Três eram `language sql` e viraram plpgsql com o mesmo SELECT. A 20261130130000 ficou como estava.
+  - **Exceções (cada uma justificada no cabeçalho da migração):** `is_staff` (já tem a política de MFA própria do backoffice), `signature_receipt` (função do Wealth, que não tem a etapa do código), RPCs por token público (anon: `sign_public_*`, `sign_env_public_*`, `sign_collection_*`, `verify_*`) e funções `_*`.
+  - **Teste que falha se aparecer RPC `authenticated` sem portão e fora da lista:** `t-seg-db` (seção "A1 (ciclo 2)"): lista fechada de exceções, lista fechada de funções puras com `execute` aberto, conjunto exato das 34 com portão, e, por RPC (27 das 28), ANTES passa / DEPOIS aal1+fator = `aal2_required` / aal2 passa / sem fator passa / fator pendente passa. `sign_company_doc_open` só é conferida por texto (o esquema local não tem `fund_documents`).
+  - **O que o teste achou:** `_email_funder` (SECURITY DEFINER, `authenticated`, lê `funders`) e 6 funções puras com `execute` aberto (`_cnpj_ok`, `_email_html`, `_html_escape`, `_sha256`, `_sign_mask_phone`, `_signature_statement`): ficam na lista fechada e viraram PD-9 (revogar em produção).
+  - **Desempenho medido:** `_sign_aal_ok` ~0,10 a 0,15 ms por chamada no banco (aal2, sem fator e aal1 com fator, com o índice por `user_id` que o Auth real tem); `sign_env_list` ponta a ponta p95 de 200 chamadas: ANTES 1,6 ms, DEPOIS 2,0 ms (meta do manual: 150 ms).
+  - **Promessa da tela:** inalterada ("a conta pede um código … a cada entrada" passa a ser verdade no servidor para o Sign inteiro). Resta de fora a função de borda do certificado (P1.6-02), que não é RPC. P1.6-05 deixou de ser pendência. Novo risco registrado: PD-11 (o MFA é da conta; Admin/Partners/Wealth que chamem essas RPCs com aal1 serão barrados).
+  - Reversão da nova migração: `gerar-reversao-1-6b.sh` (fora do repositório), testada (28 funções, hash idêntico, reaplicar volta ao mesmo estado); `reset.sh` ganhou `antes16b`.
+- **M1 da auditoria (fixação de sessão):** qualquer link com `#access_token` avisa de quem é a conta, **inclusive sem sessão anterior** e para confirmação de cadastro: banner "Você entrou como x. Não é você?" na Nova senha e, nos outros links, no shell, com "Sair" (logout local) e "Fechar aviso". Teste com link `type=signup`.
+- **M2/B3 da auditoria (nome):** `_sign_name_ok` (migração 20261130120000, ainda não aplicada) agora recusa as categorias Cc, Cf, Cs, Co, Cn, Zs (exceto o espaço), Zl, Zp, Mn, Mc, Me, mais U+00AA, U+00BA e as letras-invisíveis da spec (777 faixas do Unicode 15.1, escapes `\u`/`\U`, 0 invisíveis literais). **Varredura de todos os 1.112.064 pontos de código** em `t-ciclo2-12-db`: 0 aceitos em categoria proibida (conferido por `\p{...}` do Node, independente da lista), tags U+E0020-E007F, não atribuídos, uso privado, marcas, seletores e ª º recusados; 147.095 aceitos, 136.661 letras. 9.973 pontos atribuídos só em Unicode mais novo que o 15.1 ficam recusados (fail-closed). O cliente (`fmt.js`) espelha a regra. **Limitação aceita:** toda marca combinante é recusada (nomes devanágari etc. ficam fora). Nomes de signatário e contato NÃO passam por ela: PD-10.
+- **M1 do verificador:** colar "123 456" (ou "12-34-56") vira 123456 nos 3 campos de código (Entrar, ativação, modal); letras e excesso são cortados (evento `paste`).
+- **M4 do verificador:** a asserção vazia do AC10 virou uma checagem real (sem etapa do código, shell montado, fator inexistente).
+- **Baixos:** texto "login gratuito do Supabase" trocado por "O Lottus não mostra a lista de aparelhos conectados à sua conta…"; foco do campo no modal sem tom de erro (anel neutro; o erro continua vermelho por `aria-invalid`), com teste.
+- **I1 (copiar segredo):** mantido, com aviso na tela e limpeza da área de transferência ao ativar ou cancelar (teste lê o clipboard depois de ativar).
+
+## Registrado como pendência (sem código)
+P1.6-06 (limite de 5 erros é só visual; o real é do Auth, B1), P1.6-07 (B2: ativar MFA com token aal1 de conta sem MFA; mitigação: pedir a senha antes e avisar o dono por e-mail), P1.6-08 (M3: "Secure password change" no painel, Yuri), **P1.6-09 (bloqueio para ligar o MFA em produção: `supportEmail` vazio; não inventei e-mail)**, PD-9, PD-10, PD-11. PD-5 (JS) mantida para decisão, sem cortar função.
+
+## Números do ciclo 2 (execução final, código congelado)
+| Suíte | Resultado |
+| --- | --- |
+| t-seg-db (AC13 + A1 + desempenho + 2 reversões) | 102 de 102 |
+| t-ciclo2-12-db (AC14 + varredura de todos os code points + 2x + reversão) | 102 de 102 |
+| t-seg | 259 de 259 |
+| t-texto | 837 de 837 |
+| t-senha | 278 de 278 |
+| t-shell, 30 execuções seguidas | 30 de 30 verdes (190 de 190 cada) |
+| t-ciclo2-13-db / t-onb-db / t-verif-db / t-perfil-db | 103 / 108 / 205 / 141 |
+| t-onb / t-verif / t-perfil | 496 / 321 / 247 |
+| t-ac / t-layout / t-comp / t-corr | 95 / 99 / 63 / 45 |
+| t-regressao (HEAD x atual) | 30 de 36 idênticas (as 6 de "link vencido", esperadas) |
+| t-regr-pv | 29 a 33 de 35 idênticas, variando entre execuções do MESMO código: só o logo da topbar em 1280/1920 (caixa 28x27 px, desvio máx. 50 de 765); anti-aliasing não determinístico, não é regressão (2 execuções do código atual diferem entre si na mesma caixa) |
+| check.mjs / smoke.mjs sign | 0 erros / "nenhum problema" |
+
+**JS (gzip -9 contra b95f901):** caminho de entrada **+5,5 kB** (teto 6 kB), lazy `seguranca.js` + `codigo.js` **7,6 kB**, total **+13,1 kB** (PD-5). O teto de 33 kB do `t-verif` segue valendo (não foi mexido).
+
+**Flakes achados e corrigidos nos testes (não no app):** `t-senha` AC17 (esperava o shell logo após o hash; a conferência assíncrona de MFA do roteador alarga a janela: agora espera o `.shell`); nenhum outro.
+
+## Mudanças em suítes anteriores neste ciclo
+`t-seg` (AC-R1 agora espera o banner "Você entrou como" também sem sessão anterior; testes novos de colar, clipboard, foco do modal, link de cadastro), `t-seg-db` (seção A1, MEIO2), `t-ciclo2-12-db` (varredura), `t-senha` (espera do shell), `perfil-lib.cjs` (`check_function_bodies=off` no `psqlFile`, porque o esquema local não tem `fund_documents`), `prelude.sql` (índice `user_id` no stub de `auth.mfa_factors`), `reset.sh` (`antes16b`). Nenhum limite foi alterado.
+
+## NÃO testado (ciclo 2)
+Tudo o que já constava (Auth real, apps autenticadores, leitor de tela, Safari/Firefox, locale de produção, borda do certificado, duas abas). Além disso: `sign_company_doc_open` em comportamento (falta `fund_documents` local); as 28 RPCs com payload VÁLIDO em aal2 (só o portão e a ausência de `aal2_required` foram provados, não a regra de negócio de cada uma); chamadores reais de Admin/Partners (PD-11); revogação dos helpers `_*` em produção (PD-9); desempenho do portão em produção (o índice de `auth.mfa_factors` real não foi consultado); capturas novas deste ciclo não foram abertas (as mudanças visuais são o banner do shell com "Sair", o texto do cartão "Outros aparelhos" e o foco do modal; medidas por teste).

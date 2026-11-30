@@ -1,13 +1,13 @@
 /* Lottus Sign: entrada. Cria o cliente, trata o link do e-mail (hash) ANTES do roteador e inicia as rotas. */
-import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261130a';
-import * as api from './lib/api.js?v=20261130a';
-import { entrar } from './views/entrar.js?v=20261130a';
-import { naoencontrada, privadas } from './views/construcao.js?v=20261130a';
-import { perfil } from './views/perfil.js?v=20261130a';
-import { verificacao } from './views/verificacao.js?v=20261130a';
-import { onboarding } from './views/onboarding.js?v=20261130a';
-import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261130a';
-import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261130a';
+import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261130b';
+import * as api from './lib/api.js?v=20261130b';
+import { entrar } from './views/entrar.js?v=20261130b';
+import { naoencontrada, privadas } from './views/construcao.js?v=20261130b';
+import { perfil } from './views/perfil.js?v=20261130b';
+import { verificacao } from './views/verificacao.js?v=20261130b';
+import { onboarding } from './views/onboarding.js?v=20261130b';
+import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261130b';
+import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261130b';
 
 /* 1.6: a tela de Segurança (e o MFA) só é baixada ao abrir a rota (import() preguiçoso) */
 const seguranca = {
@@ -18,7 +18,7 @@ const seguranca = {
     /* o título e as abas aparecem já (h1 existe e recebe o foco do roteador); o conteúdo vem com o módulo */
     setKids(ctx.view, pageHead('Conta', 'Seus dados, verificação e segurança.'), abasConta(ctx.route), loading());
     const carregar = () => {
-      import('./views/seguranca.js?v=20261130a').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
+      import('./views/seguranca.js?v=20261130b').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
         if (morto) return;
         setKids(ctx.view, h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });
@@ -55,15 +55,17 @@ async function processAuthHash(router) {
       const res = await api.setSessionFrom(info.token, info.refresh || '');
       /* A10-MA: o link trouxe outro usuário: nada do anterior (nome, e-mail, iniciais, tela) fica no DOM */
       if (!res.error && before && before.user && res.data && res.data.user && res.data.user.id !== before.user.id) router.reset();
-      const trocou = !res.error && before && before.user && res.data && res.data.user && res.data.user.id !== before.user.id;
+      const quem = !res.error && res.data && res.data.user ? String(res.data.user.email || '') : '';
+      const trocou = !!quem; /* auditoria 1.6 M1: QUALQUER link que abre sessão avisa de quem é a conta (com ou sem sessão anterior, recuperação ou confirmação) */
       if (res.error) {
         /* B-2: a sessão não abriu; nunca dizer "E-mail confirmado". Recuperação cai no mesmo aviso de link vencido. */
         if (info.type === 'recovery') { marcarRec('fail'); setHash('#/nova-senha'); } else { router.setFlash('invalido'); setHash('#/entrar'); }
       } else if (info.type === 'recovery') {
-        if (trocou) marcarRec('troca'); /* AC-R1 / A12-M1: o link trocou o usuário da sessão; a tela avisa */
+        if (trocou) marcarRec('troca'); /* AC-R1 / A12-M1 e M1 da auditoria: a Nova senha sempre mostra "Você entrou como…" */
         marcarRec('ok'); /* marcador sem segredo: a tela de nova senha só abre com ele e com a sessão do link */
         setHash('#/nova-senha');
       } else {
+        if (trocou) api.setNotice({ text: `Você entrou como ${quem}. Não é você?`, sair: true }); /* banner no shell, com "Sair" (logout local) */
         let feito = false;
         try { feito = !!(await api.me()).onboarding_done; } catch (e) { feito = false; }
         if (!feito) router.markEntry(); /* 1.3: vindo do link do e-mail, abre no primeiro passo pendente */

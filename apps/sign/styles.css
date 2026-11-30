@@ -1781,3 +1781,6 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 @media (min-width: 1024px) { .sx { max-width: 1100px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .sx-card { padding: 24px; } }
 /* botões de texto longo nos cartões de acesso (ex.: "Reenviar e-mail de confirmação" em 320 px): quebram em 2 linhas em vez de encostar nas bordas */
 .sg-card .btn.wrap { white-space: normal; text-align: center; line-height: 1.25; padding-inline: 14px; }
+/* ciclo 2 da 1.6 (verificador B2): no modal o foco do campo não pode parecer estado de erro (borda rosa/vermelha): anel neutro; o erro continua vermelho por aria-invalid */
+.modal .input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }
+.modal .input[aria-invalid='true']:focus { border-color: var(--danger); }

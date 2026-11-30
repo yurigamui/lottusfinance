@@ -1,11 +1,11 @@
 /* Seção 1.6: Conta > Segurança (#/conta/seguranca). Esta sessão, Senha, Verificação em duas etapas (TOTP) e Outros aparelhos.
    Carregada por import() só ao abrir a rota. Tudo por DOM e textContent. Senha, segredo TOTP, QR e códigos NUNCA vão a storage, URL nem console
    e saem do DOM (valor do campo, textContent, img) depois do uso. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261130a';
-import { classify } from '../lib/api.js?v=20261130a';
-import { alertBox, busy } from './entrar.js?v=20261130a';
-import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261130a';
-import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261130a';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261130b';
+import { classify } from '../lib/api.js?v=20261130b';
+import { alertBox, busy } from './entrar.js?v=20261130b';
+import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261130b';
+import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261130b';
 
 const T = {
   atualErrada: 'Senha atual incorreta.',
@@ -171,16 +171,17 @@ export function render(ctx) {
     const btn = h('button', { class: 'btn block-sm', type: 'submit' }, 'Ativar');
     const secreto = h('code', { class: 'sx-secret' }, grupos4(e.secret));
     const copiar = h('button', { class: 'btn secondary sm', type: 'button' }, 'Copiar');
-    let t = null;
+    let t = null; let copiou = false;
+    const limparClip = () => { if (copiou) { copiou = false; try { navigator.clipboard.writeText('').catch(() => {}); } catch (x) { /* sem clipboard */ } } }; /* I1 da auditoria: o segredo não fica na área de transferência depois do uso */
     copiar.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(e.secret); copiar.textContent = 'Copiado'; clearTimeout(t); t = setTimeout(() => { copiar.textContent = 'Copiar'; }, 2000); } catch (x) {
+      try { await navigator.clipboard.writeText(e.secret); copiou = true; copiar.textContent = 'Copiado'; clearTimeout(t); t = setTimeout(() => { copiar.textContent = 'Copiar'; }, 2000); } catch (x) {
         const r = document.createRange(); r.selectNodeContents(secreto); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); /* sem clipboard: o texto fica selecionado */
       }
     });
     /* O QR é um contêiner de 192 px com fundo branco: fora do teto de 32 px dos svg de ícone (CSS .sx-qr). É <img> montada por DOM, nunca HTML em texto. */
     const img = e.qr ? h('img', { class: 'sx-qr', src: e.qr, alt: 'QR code para o aplicativo autenticador', width: '192', height: '192' }) : null;
     const form = h('form', { class: 'sg-form', novalidate: true, 'aria-label': 'Confirmar o código' }, cod.node, msg, h('div', { class: 'sx-acoes' }, btn,
-      h('button', { class: 'btn secondary', type: 'button', onclick: async () => { clearTimeout(t); await descartar(); if (!st.dead) desenharInativa(); focusEl(titulo()); } }, 'Cancelar')));
+      h('button', { class: 'btn secondary', type: 'button', onclick: async () => { clearTimeout(t); limparClip(); await descartar(); if (!st.dead) desenharInativa(); focusEl(titulo()); } }, 'Cancelar')));
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       if (st.ocupado.ativar) return;
@@ -194,7 +195,7 @@ export function render(ctx) {
       busy(btn, false, 'Ativar');
       cod.input.value = '';
       if (!r.error) {
-        st.enroll = null; clearTimeout(t);
+        st.enroll = null; clearTimeout(t); limparClip();
         e.secret = ''; e.qr = '';
         await carregarMfa(); /* o segredo e o QR saem do DOM: o cartão é redesenhado */
         toast('Verificação em duas etapas ativada.', null, 'ok');
@@ -209,7 +210,7 @@ export function render(ctx) {
     setKids(boxMfa, h('div', { class: 'sx-estado' }, chip(false)),
       h('p', { class: 'sx-linha' }, '1. No aplicativo autenticador, leia o QR code.'),
       img ? h('div', { class: 'sx-qrbox' }, img) : null,
-      h('p', { class: 'sx-linha muted' }, 'Não consegue ler o QR? Digite este código no aplicativo:'),
+      h('p', { class: 'sx-linha muted' }, 'Não consegue ler o QR? Digite este código no aplicativo. Se usar Copiar, limpamos a área de transferência quando você ativar.'),
       h('div', { class: 'sx-secline' }, secreto, copiar),
       h('p', { class: 'sx-linha' }, '2. Digite o código de 6 números que o aplicativo mostra.'), form);
     focusEl(img || secreto);
@@ -270,7 +271,7 @@ export function render(ctx) {
     setKids(msgOutros, banner('danger', k === 'limite' ? T.limite : k === 'rede' ? T.rede : T.naoEncerrou)); focusEl(msgOutros); /* nunca sucesso falso */
   });
   const cOutros = card('seg-outros', 'Outros aparelhos',
-    h('p', { class: 'sx-linha' }, 'O Lottus usa o login gratuito do Supabase, que não lista aparelhos individuais. Você pode sair de todos os outros aparelhos de uma vez; esta sessão continua aberta.'), btnOutros, msgOutros);
+    h('p', { class: 'sx-linha' }, 'O Lottus não mostra a lista de aparelhos conectados à sua conta. Você pode sair de todos os outros aparelhos e navegadores de uma vez; esta sessão continua aberta.'), btnOutros, msgOutros);
 
   setKids(ctx.view, pageHead('Conta', 'Seus dados, verificação e segurança.'), abasConta(ctx.route),
     h('div', { class: 'sx' }, h('div', { class: 'sx-col' }, cSessao, cSenha), h('div', { class: 'sx-col' }, cMfa, cOutros)));

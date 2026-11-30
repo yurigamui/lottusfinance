@@ -15,6 +15,7 @@ create table auth.sessions (id uuid primary key default gen_random_uuid(), user_
 -- 1.6: stub de auth.mfa_factors (só as colunas que _sign_aal_ok lê; em produção o Auth do Supabase a mantém; status é enum lá)
 create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, friendly_name text, factor_type text default 'totp',
   status text not null default 'unverified' check (status in ('unverified', 'verified')), created_at timestamptz default now(), updated_at timestamptz default now());
+create index if not exists factor_id_created_at_idx on auth.mfa_factors (user_id, created_at);  -- o Auth real tem este índice por usuário
 
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif((nullif(current_setting('request.jwt.claims', true), '')::jsonb) ->> 'sub', '')::uuid $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;

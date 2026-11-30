@@ -78,6 +78,28 @@ const C = (...n) => String.fromCodePoint(...n);
   check('_sign_name_ok(null) e vazio são falsos; _sign_name_norm continua igual', (await D.q(`select public._sign_name_ok(null) a, public._sign_name_ok('') b, public._sign_name_norm('  Ana   Souza ') c`)).every((r) => r.a === false && r.b === false && r.c === 'Ana Souza'));
   check('o contrato de sign_me não mudou (mesmas chaves antes e depois)', JSON.stringify(Object.keys((await A.rpc('sign_me', {}, 'onb717@teste.example')).body).sort()) === JSON.stringify(Object.keys((await D.rpc('sign_me', {}, 'onb717@teste.example')).body).sort()));
 
+  sec('Varredura de TODOS os pontos de código (auditoria 1.6, M2 e B3): "Ana " + caractere + "Souza"');
+  {
+    const t0 = Date.now();
+    const aceitos = new Set((await D.q(`select cp from generate_series(1, 1114111) cp where cp not between 55296 and 57343 and public._sign_name_ok('Ana ' || chr(cp) || 'Souza')`)).map((r) => r.cp));
+    const ruim = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zs}\p{Zl}\p{Zp}\p{M}]/u; /* categorias que a lista de permissão recusa (Node) */
+    const perigosos = []; let recusadosNovos = 0; let letras = 0;
+    for (const cp of aceitos) { const ch = String.fromCodePoint(cp); if (cp !== 0x20 && ruim.test(ch)) perigosos.push('U+' + cp.toString(16).toUpperCase()); }
+    for (let cp = 1; cp < 0x110000; cp++) { if (cp >= 0xd800 && cp <= 0xdfff) continue; const ch = String.fromCodePoint(cp); if (!aceitos.has(cp) && !ruim.test(ch) && !/[\u00AA\u00BA]/.test(ch)) recusadosNovos++; if (/\p{L}/u.test(ch) && aceitos.has(cp)) letras++; }
+    res.lines.push(`  (medido) varredura de 1.112.064 pontos de código em ${((Date.now() - t0) / 1000).toFixed(0)} s: ${aceitos.size} aceitos; ${recusadosNovos} recusados que o Node (Unicode mais novo) considera atribuídos; ${letras} letras aceitas`);
+    check('nenhum ponto de código de categoria Cc, Cf, Cs, Co, Cn, Zs, Zl, Zp ou de marca (M) é aceito (incl. tags U+E0020-E007F, não atribuídos e uso privado)', perigosos.length === 0, perigosos.slice(0, 12));
+    for (const [rot, cp] of [['tag U+E0041', 0xe0041], ['tag U+E0001', 0xe0001], ['Cf U+0600', 0x600], ['Cf U+FFF9', 0xfff9], ['Cn U+0378', 0x378], ['Co U+E000', 0xe000], ['Co U+F8FF', 0xf8ff], ['marca U+0483', 0x483], ['marca U+20E3', 0x20e3], ['seletor U+E0100', 0xe0100], ['ordinal ª', 0xaa], ['ordinal º', 0xba], ['U+3164', 0x3164], ['U+2800', 0x2800]]) check(`${rot} recusado`, !aceitos.has(cp));
+    for (const [rot, cp] of [['espaço comum', 0x20], ['apóstrofo', 0x27], ['hífen', 0x2d], ['ponto', 0x2e], ['é', 0xe9], ['ç', 0xe7], ['Á', 0xc1], ['ã', 0xe3], ['A', 0x41], ['dígito 3', 0x33], ['中', 0x4e2d], ['я', 0x44f]]) check(`${rot} aceito`, aceitos.has(cp));
+    check('o conjunto aceito é grande o bastante (≥ 100 mil letras de todos os alfabetos pré-compostos)', letras >= 100000, letras);
+    // nomes com o caractere no começo, no fim, e o mesmo resultado nas 3 portas para um caso do conjunto novo
+    for (const [rot, ch] of [['tag U+E0041', String.fromCodePoint(0xe0041)], ['ordinal ª', 'ª']]) {
+      const w = 950 + rot.length; await mk(D.q, w, { nome: 'Davi ' + ch + 'Sem Acesso', verif: 'email' }); await D.fake.loadUsers();
+      const em = `onb${w}@teste.example`; const pc = (await D.rpc('sign_me', {}, em)).body.profile_complete; const od = await D.rpc('sign_onboarding_done', {}, em);
+      await mk(D.q, w + 100, { nome: null, verif: 'email' }); await D.fake.loadUsers(); const sv = await D.rpc('sign_profile_save', { p: { name: 'Davi ' + ch + 'Sem Acesso', cpf: '' } }, `onb${w + 100}@teste.example`);
+      check(`${rot} dentro do nome: profile_complete=false, sign_onboarding_done recusa e sign_profile_save recusa (invalid_name)`, pc === false && od.status === 400 && sv.status === 400 && /invalid_name/.test(sv.msg), [pc, od.status, sv.msg]);
+    }
+  }
+
   sec('Grants e segurança (DEPOIS)');
   {
     for (const f of ['_sign_name_ok(text)', '_sign_profile_apply(uuid,text,text,text)']) check(`${f}: nem anon, nem authenticated, nem public executam`, !(await priv(D, f, 'anon')) && !(await priv(D, f, 'authenticated')) && !(await pubGrant(D, f)));

@@ -179,14 +179,14 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       check(`AC11 [${email}] Voltar não reabre o formulário`, !/nova-senha/.test(p.url()) && (await p.locator('#nova').count()) === 0, p.url());
       await p.goto(d.origin + '/#/entrar'); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     }
-    d.fake.seed(); await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos');
+    d.fake.seed(); await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos' && document.querySelector('.shell'));
     check('a senha nova passa a valer no fake (entra de novo com ela)', await (async () => { await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await d.go('#/entrar'); await login(p, 'pronto@teste.example', NEW); await wait(p, () => location.hash === '#/documentos', null, 8000); return true; })());
   });
 
   await t('AC12 signOut others com erro: a troca vale e aparece o aviso', open, { width: 390 }, async (d) => {
     const p = d.page; d.fake.state.mode.others500 = true;
     await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]');
-    await p.waitForSelector('.shell-aviso .banner'); await wait(p, () => location.hash === '#/documentos');
+    await p.waitForSelector('.shell-aviso .banner'); await wait(p, () => location.hash === '#/documentos' && document.querySelector('.shell'));
     const tx = await p.locator('.shell-aviso').innerText();
     /* 1.6 AC-R7 (V-05): o aviso é um banner de atenção que aponta para a Segurança, não um toast verde de sucesso */
     check('AC12 a troca vale (1 PUT), o logout others foi tentado e o banner de atenção aparece (sem toast de sucesso)', d.fake.state.calls.update === 1 && d.fake.state.calls.logout[0] === 'others' && /Senha alterada\. Não conseguimos sair dos outros aparelhos\. Em Segurança, use Sair de todos os outros aparelhos\./.test(tx) && (await p.locator('.toast').count()) === 0 && (await p.locator('.shell-aviso a[href="#/conta/seguranca"]').innerText()) === 'Abrir Segurança', tx);
@@ -245,7 +245,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     const p2 = await d.ctx.newPage();
     await p2.goto(link); await p2.waitForSelector('#sign h1');
     check('AC16 a 2ª aba, com o mesmo link, mostra "Este link venceu ou já foi usado. Peça um novo."', (await text(p2, '#sign h1')) === 'Link inválido' && /Este link venceu ou já foi usado\. Peça um novo\./.test(await text(p2, '#sign')), await text(p2, '#sign'));
-    check('AC16 a 1ª aba segue com o formulário e consegue trocar a senha (1 PUT)', await (async () => { await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos'); return d.fake.state.calls.update === 1; })());
+    check('AC16 a 1ª aba segue com o formulário e consegue trocar a senha (1 PUT)', await (async () => { await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos' && document.querySelector('.shell')); return d.fake.state.calls.update === 1; })());
     const p3 = await d.ctx.newPage(); await p3.goto(link); await p3.waitForSelector('#sign h1');
     check('AC16 depois que a 1ª aba trocou a senha, uma 3ª tentativa com o mesmo link também cai em "link vencido"', /Este link venceu ou já foi usado/.test(await text(p3, '#sign')));
   });
@@ -263,7 +263,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     check('AC17 "Voltar ao Entrar" na nova senha abandona: sai da sessão do link e mostra o Entrar (não entra no app)', (await p.locator('#senha').count()) === 1 && !(await p.evaluate(() => Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))) && (await p.evaluate(() => sessionStorage.getItem('lottus.sign.rec_ok'))) === null);
     await novaPagina(d, 'pronto@teste.example', { expired: true }); await p.waitForSelector('text=Link inválido');
     await p.getByRole('link', { name: 'Voltar ao Entrar' }).click(); await wait(p, () => location.hash === '#/entrar');
-    await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos');
+    await novaPagina(d); await p.waitForSelector('#nova'); await preencher(p, NEW); await p.click('form button[type=submit]'); await wait(p, () => location.hash === '#/documentos' && document.querySelector('.shell'));
     check('AC17 o percurso termina no destino (Documentos) com sessão; nenhuma tela sem saída', (await p.locator('.shell').count()) === 1);
     check('AC17 sem erro de JS/CSP', d.errors.length === 0, d.errors);
   });
@@ -361,7 +361,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       } else {
         check('AC-R4 com certificado vinculado: aparece "Certificado vinculado" e não há "Pular certificado"', /Certificado vinculado/.test(await text(p, '.vf-card')) && (await p.getByRole('button', { name: 'Pular certificado' }).count()) === 0);
         await p.screenshot({ path: `${SHOTS}/r4-passo3-com-cert.png`, fullPage: true });
-        await p.getByRole('button', { name: 'Concluir' }).click(); await wait(p, () => location.hash === '#/documentos');
+        await p.getByRole('button', { name: 'Concluir' }).click(); await wait(p, () => location.hash === '#/documentos' && document.querySelector('.shell'));
         check('AC-R4 "Concluir" com certificado leva a Documentos (onboarding_done)', (await q(d, `select onboarding_done from public.sign_identity where user_id = $1`, [b.id]))[0].onboarding_done === true);
       }
     }

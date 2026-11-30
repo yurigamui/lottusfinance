@@ -61,7 +61,7 @@ function reset(modo, extraEnv) {
 
 /* psql como arquivo (migração, reversão): lança erro se algo falhar */
 function psqlFile(db, file) {
-  return cp.execFileSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', PORT, '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1', '-f', file], { encoding: 'utf8', env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning' } });
+  return cp.execFileSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', PORT, '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1', '-f', file], { encoding: 'utf8', env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning -c check_function_bodies=off' } });
 }
 
 module.exports = { U, banco, restaurar, reset, psqlFile, DB, DB_ANTES, MIGRACAO, ROOT, PORT };

@@ -180,11 +180,13 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     check('o "Copiado" volta a "Copiar" em ~2 s', true);
     const inp = await p.evaluate(() => { const i = document.querySelector('#seg-codigo'); return [i.getAttribute('inputmode'), i.getAttribute('autocomplete'), i.getAttribute('maxlength')]; });
     check('campo "Código de 6 dígitos": inputmode=numeric, autocomplete=one-time-code, maxlength=6', JSON.stringify(inp) === '["numeric","one-time-code","6"]', inp);
+    check('M1 (ciclo 2): colar "123 456" no campo da ativação vira 123456', (await p.evaluate(() => { const i = document.querySelector('#seg-codigo'); const dt = new DataTransfer(); dt.setData('text', '123 456'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return i.value; })) === '123456');
     await p.fill('#seg-codigo', '12ab34'); check('só dígitos (12ab34 vira 1234); maxlength=6 limita o resto', (await p.inputValue('#seg-codigo')) === '1234'); await p.fill('#seg-codigo', '123456');
     await SHOT(p, 'ativar-qr-1280');
     await p.click('form[aria-label="Confirmar o código"] button[type=submit]');
     await p.waitForSelector('#view .tag:text("Ativa")'); await p.waitForTimeout(200);
     check('AC6 chip "Ativa" e "Ativada em dd/mm/aaaa"; challenge + verify chamados; toast "Verificação em duas etapas ativada."', (await text(p, '#view .tag')) === 'Ativa' && /Ativada em \d{2}\/\d{2}\/\d{4}/.test(await text(p, '#view')) && /Verificação em duas etapas ativada\./.test(await text(p, '#toast-root')) && calls(d, 'POST /auth/v1/factors/:id/challenge') === 1 && d.fake.state.calls.factors.verify.length === 1);
+    check('I1 (ciclo 2): depois de ativar, a área de transferência foi limpa (o segredo copiado não fica nela)', (await p.evaluate(() => navigator.clipboard.readText()).catch(() => '')) === '');
     check('AC6 o foco vai para o título do cartão', (await p.evaluate(() => document.activeElement.id)) === 'seg-mfa');
     check('AC6 segredo e QR sumiram do DOM, de localStorage, sessionStorage, URL e console (segredo, código 123456 e o prefixo do QR)', (await p.locator('img.sx-qr, .sx-secret, .sx-qrbox').count()) === 0 && (await vazou(d, [secret, secret.slice(0, 8), '123456', 'data:image/svg'])).length === 0, await vazou(d, [secret, '123456', 'data:image/svg']));
     check('depois de ativar, o botão passa a ser "Desativar verificação em duas etapas" e há o aviso de perda do aplicativo', (await p.getByRole('button', { name: 'Desativar verificação em duas etapas' }).count()) === 1 && /só a equipe da Lottus consegue remover/.test(await text(p, '#view')));
@@ -244,6 +246,8 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     check('AC8 abrir #/documentos com sessão aal1 e MFA: volta ao código (nunca monta o app)', (await hash(p)) === '#/entrar' && (await p.locator('.shell').count()) === 0);
     await p.evaluate(() => { location.hash = '#/conta/seguranca'; }); await p.waitForSelector('#codigo');
     check('AC8 o mesmo para a rota gate:false #/conta/seguranca', (await p.locator('.sx-card').count()) === 0);
+    const colar = (sel, txt) => p.evaluate(([q, t2]) => { const i = document.querySelector(q); i.value = ''; const dt = new DataTransfer(); dt.setData('text', t2); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return i.value; }, [sel, txt]);
+    check('M1 (ciclo 2): colar "123 456" (com espaço, como mostram os autenticadores) vira 123456, e "12-34-56" também; letras e excesso são cortados', (await colar('#codigo', '123 456')) === '123456' && (await colar('#codigo', '12-34-56')) === '123456' && (await colar('#codigo', 'abc 1234567890')) === '123456' && (await colar('#codigo', 'sem números')) === '');
     await p.fill('#codigo', '12'); await p.click('form button[type=submit]');
     check('código curto: "Digite os 6 números do aplicativo." (sem chamada ao verify)', (await text(p, '#codigo-err')) === 'Digite os 6 números do aplicativo.' && d.fake.state.calls.factors.verify.length === 0);
     await p.fill('#codigo', '000000'); await p.click('form button[type=submit]'); await p.waitForFunction(() => /incorreto/.test(document.querySelector('#codigo-err').textContent));
@@ -317,6 +321,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     check('MFA ativo: chip "Ativa", "Ativada em 05/10/2026" (updated_at do fator, America/Sao_Paulo) e botão desativar', (await text(p, '#view .tag')) === 'Ativa' && /Ativada em 05\/10\/2026/.test(await text(p, '#view')) && (await p.getByRole('button', { name: 'Desativar verificação em duas etapas' }).count()) === 1, await text(p, '#seg-mfa ~ .sx-body'));
     await p.getByRole('button', { name: 'Desativar verificação em duas etapas' }).click(); await p.waitForSelector('.modal');
     check('modal: campo "Código de 6 dígitos atual" e o texto "A conta volta a pedir só a senha."', /A conta volta a pedir só a senha\./.test(await text(p, '.modal')) && (await p.getByLabel('Código de 6 dígitos atual').count()) === 1);
+    check('B2 (ciclo 2): o campo do modal, com foco e sem erro, NÃO tem borda nem anel avermelhado e tem aria-invalid ausente; M1: colar "123 456" vira 123456', await p.evaluate(() => { const i = document.querySelector('#seg-codigo-atual'); i.focus(); const c = getComputedStyle(i); const dt = new DataTransfer(); dt.setData('text', '123 456'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); const v = i.value; i.value = ''; return !/199, 48, 83/.test(c.borderColor + c.boxShadow) && !i.hasAttribute('aria-invalid') && v === '123456'; }));
     await p.fill('#seg-codigo-atual', '000000'); await p.click('.modal button[type=submit]'); await p.waitForFunction(() => /incorreto/.test(document.querySelector('#seg-codigo-atual-err').textContent));
     check('AC10 código errado: nada é removido (0 DELETE, fator verified, chip "Ativa")', nDel(d) === 0 && d.fake.state.users.get('mfa@teste.example').factors[0].status === 'verified' && (await text(p, '#seg-mfa ~ .sx-body .tag')) === 'Ativa' && (await text(p, '#seg-codigo-atual-err')) === 'Código incorreto ou vencido. Confira a hora do celular e tente de novo.');
     await p.fill('#seg-codigo-atual', '12'); await p.click('.modal button[type=submit]');
@@ -328,7 +333,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     // próximo login: só senha
     await p.getByRole('button', { name: 'Sair desta sessão' }).click(); await p.waitForSelector('#senha'); await login(p, 'mfa@teste.example', PW);
     await wait(p, () => /^#\/documentos/.test(location.hash) && document.querySelector('.shell'));
-    check('depois de desativar, o login volta a pedir só a senha (sem etapa do código)', true);
+    check('M4 (ciclo 2): depois de desativar, o login volta a pedir só a senha: nenhuma etapa do código, shell montado e o fator não existe mais', (await p.locator('#codigo').count()) === 0 && (await p.locator('.shell').count()) === 1 && d.fake.state.users.get('mfa@teste.example').factors.length === 0 && (await hash(p)) === '#/documentos');
   });
 
   // ================================================================================================ AC11 capturas + AC12
@@ -437,7 +442,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
   await t('AC-R1 / A12-M1: e-mail da conta na Nova senha; link de outro usuário avisa "Você entrou como…"', open, { width: 390 }, async (d) => {
     const p = d.page;
     await p.goto(d.origin + '/' + d.fake.recoveryHash('pronto@teste.example')); await p.waitForSelector('#nova');
-    check('AC-R1 "Conta: pronto@teste.example" na tela de Nova senha e sem banner de troca quando não havia outra sessão', /Conta: pronto@teste\.example/.test(await text(p, '#sign')) && !/Você entrou como/.test(await text(p, '#sign')));
+    check('AC-R1 "Conta: pronto@teste.example" na tela de Nova senha e, desde o ciclo 2 (auditoria M1), o banner "Você entrou como…" aparece MESMO sem sessão anterior', /Conta: pronto@teste\.example/.test(await text(p, '#sign')) && /Você entrou como pronto@teste\.example\. Não é você\?/.test(await text(p, '#sign')));
     // outra pessoa com sessão local neste navegador; depois chega o link de outro usuário
     await d.go('#/entrar'); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await d.go('#/entrar'); await login(p, 'ok@teste.example', PW); await wait(p, () => /^#\/onboarding/.test(location.hash));
@@ -448,6 +453,15 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     const antes = nLocal(d);
     await p.getByRole('button', { name: 'Sair' }).click(); await wait(p, () => location.hash === '#/entrar' && document.querySelector('#senha'));
     check('AC-R1 "Sair": signOut LOCAL (scope=local) e volta ao Entrar, sem confirmar nada em silêncio', nLocal(d) === antes + 1 && calls(d, 'POST /auth/v1/logout?scope=global') === 0 && nPut(d) === 0);
+  });
+  await t('M1 da auditoria: QUALQUER link com #access_token avisa de quem é a conta (confirmação de cadastro, sem sessão anterior)', open, { width: 390 }, async (d) => {
+    const p = d.page; const k = d.fake.mint('ok@teste.example');
+    await p.goto(d.origin + '/#access_token=' + k.access_token + '&refresh_token=' + k.refresh_token + '&type=signup'); await p.waitForSelector('.shell-aviso .banner', { timeout: 9000 });
+    check('link de confirmação: banner "Você entrou como ok@teste.example. Não é você?" no shell, com Sair e Fechar aviso', /^Você entrou como ok@teste\.example\. Não é você\?/.test((await text(p, '.shell-aviso')).trim()) && (await p.locator('.shell-aviso').getByRole('button', { name: 'Sair' }).count()) === 1 && (await p.locator('.shell-aviso').getByRole('button', { name: 'Fechar aviso' }).count()) === 1, await text(p, '.shell-aviso'));
+    check('o token saiu da URL e o app foi ao onboarding', !/access_token/.test(p.url()) && /^#\/onboarding/.test(await hash(p)));
+    const antes = nLocal(d);
+    await p.locator('.shell-aviso').getByRole('button', { name: 'Sair' }).click(); await wait(p, () => location.hash === '#/entrar' && document.querySelector('#senha'));
+    check('"Sair" do banner: logout LOCAL (scope=local) e volta ao Entrar', nLocal(d) === antes + 1 && calls(d, 'POST /auth/v1/logout?scope=global') === 0);
   });
   await t('AC-R3 / AC-R5: "Voltar ao Entrar" usa scope=local; "Link inválido" oferece as duas saídas', open, { width: 390 }, async (d) => {
     const p = d.page;

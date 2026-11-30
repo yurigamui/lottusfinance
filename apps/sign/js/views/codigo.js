@@ -1,10 +1,10 @@
 /* Seção 1.6: etapa "Código de verificação" (aal2). Usada no Entrar, na Nova senha (recuperação) e quando uma sessão aal1 com MFA ativo tenta abrir o app.
    Carregada por import() só quando a etapa aparece. O código nunca vai a storage, URL nem console e é apagado do campo depois do uso. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261130a';
-import { classify } from '../lib/api.js?v=20261130a';
-import { textField, setErr } from './campo-senha.js?v=20261130a';
-import { alertBox, busy } from './entrar.js?v=20261130a';
-import { suporte } from './perfil-form.js?v=20261130a';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261130b';
+import { classify } from '../lib/api.js?v=20261130b';
+import { textField, setErr } from './campo-senha.js?v=20261130b';
+import { alertBox, busy } from './entrar.js?v=20261130b';
+import { suporte } from './perfil-form.js?v=20261130b';
 
 export const TXT = {
   curto: 'Digite os 6 números do aplicativo.',
@@ -19,6 +19,14 @@ const BLOQUEIO_S = 30;
 /* Campo de código de 6 dígitos (só números). Compartilhado com o assistente de ativação e o modal de desativação. */
 export function campoCodigo(id, label) {
   const f = textField({ id, label, autocomplete: 'one-time-code', maxlength: 6, inputmode: 'numeric', pattern: '[0-9]*' });
+  /* M1 do verificador: o maxlength corta "123 456" colado em "123 45" ANTES do filtro; na colagem pegamos só os dígitos do texto inteiro */
+  f.input.addEventListener('paste', (ev) => {
+    const t = ev.clipboardData ? ev.clipboardData.getData('text') : '';
+    if (!t) return;
+    ev.preventDefault();
+    f.input.value = t.replace(/\D/g, '').slice(0, 6);
+    f.input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   f.input.addEventListener('input', () => { const v = f.input.value.replace(/\D/g, '').slice(0, 6); if (v !== f.input.value) f.input.value = v; if (f.err.textContent) setErr(f, ''); });
   return f;
 }

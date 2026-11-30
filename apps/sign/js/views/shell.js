@@ -1,5 +1,5 @@
 /* Seção 1.0: esqueleto da área logada (menu, barra superior, aviso e #view). Montado por DOM; texto do usuário só por textContent. */
-import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261130a';
+import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261130b';
 
 /* Itens do menu. Só entra quem tem built:true; as seções futuras ligam o seu item sem mudar a estrutura. */
 export const NAV = [
@@ -98,8 +98,9 @@ function takeAviso(st) {
   const n = st.ctx.api.takeNotice && st.ctx.api.takeNotice();
   if (!n) return;
   const fechar = h('button', { class: 'btn secondary sm', type: 'button', onclick: () => setKids(st.aviso, ) }, 'Fechar aviso');
+  const sair = n.sair ? h('button', { class: 'btn secondary sm', type: 'button', onclick: async () => { await st.ctx.api.dropSession(); st.ctx.go('#/entrar', true); } }, 'Sair') : null;
   const abrir = n.href ? h('a', { class: 'btn secondary sm', href: n.href, onclick: () => { if (st.ctx.api.setNext) st.ctx.api.setNext('outros'); } }, n.label) : null;
-  setKids(st.aviso, h('div', { class: 'banner warn', role: 'status' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, n.text), abrir, fechar));
+  setKids(st.aviso, h('div', { class: 'banner warn', role: 'status' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, n.text), sair, abrir, fechar));
 }
 
 function showNotice(st, retry) {

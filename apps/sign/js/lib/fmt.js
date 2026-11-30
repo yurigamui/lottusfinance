@@ -11,7 +11,7 @@ export function isEmail(v) {
 export function normName(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 
 /* A14-B3 e C2-12 (A12-M2): faixas de invisíveis, controles, espaços especiais e marcas que o servidor recusa no nome (lista de permissão em _sign_name_ok); só conforto: quem decide é o servidor */
-export const INVISIVEL = /[\u0001-\u001F\u007F-\u00A0\u00AD\u034F\u0300-\u036F\u061C\u115F-\u1160\u1680\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]/;
+export const INVISIVEL = /(?! )[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zs}\p{Zl}\p{Zp}\p{M}\u00AA\u00BA\u115F\u1160\u2800\u3164\uFFA0]/u; /* categorias recusadas pelo servidor (auditoria 1.6 M2/B3); o espaço comum é a exceção */
 
 export function nameOk(v) {
   const s = normName(v);
