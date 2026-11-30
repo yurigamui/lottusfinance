@@ -23,17 +23,14 @@ Fase atual: **3 (Parte 1: Conta e identidade; G2 liberado em 24/11/2026)** · Se
 | 1 | 1.4 Perfil e conta (+ pacote 1.0-C2) | sim | sim | sim | **Aprovada com ressalvas** (26/11, ciclo 3; 2 reprovações antes: V-01 ícone quebrado, N-01 texto null) | 3 |
 | 1 | 1.5 Verificação de identidade | sim | sim | sim | **Aprovada com ressalvas** (27/11, ciclo 1; ciclo 2 pendente com a 1.3) | 1 |
 | 1 | 1.3 Onboarding (+ ciclo 2 da 1.5) | sim | sim | sim | **Aprovada com ressalvas** (27/11, ciclo 1) | 1 |
-| 1 | 1.2 Recuperar senha (+ ciclo 2 da 1.3) | sim | sim | sim | **Aprovada com ressalvas** (27/11, ciclo 1; ciclo 2 pendente com a 1.6) | 1 | não | não | — | 0 |
-| 1 | 1.3 Onboarding | não | não | não | — | 0 |
-| 1 | 1.4 Perfil e conta | não | não | não | — | 0 |
-| 1 | 1.5 Verificação de identidade | não | não | não | — | 0 |
-| 1 | 1.6 Segurança da conta | não | não | não | — | 0 |
+| 1 | 1.2 Recuperar senha (+ ciclo 2 da 1.3) | sim | sim | sim | **Aprovada com ressalvas** (27/11, ciclo 1; ciclo 2 entregue na 1.6) | 1 |
+| 1 | 1.6 Segurança da conta + C2-12 | sim | sim | sim | **Aprovada com ressalvas** (30/11, ciclo 2; reprovada no ciclo 1 por A1, MFA em só 6 RPCs). Migrações 20261130120000/130000/140000 NÃO aplicadas. Ciclo 3 pequeno pendente: N1 (Admin), N2 (ordem de reversão), N3, B1, B2 | 2 |
 
 ## Modo de operação (25/11/2026)
 Autônomo: sem perguntas ao Yuri; produção só leitura; jurídico `[preencher]`. Em andamento: `ux-alinhamento.md` (designer) e Fichas das Partes 2 a 6 (idealizador).
 
 ## Próximo passo exato
-1. **1.6 Segurança da conta** (troca de senha logada, MFA TOTP opcional, sair dos outros aparelhos) + **pacote C2-12** da 1.2: micro-especificação (idealizador) → construir → verificar.
+1. **Ciclo 3 da 1.6** (pacote pequeno: N1 mensagem aal2_required no Admin, N2 avisos de ordem de reversão, N3 texto da área de transferência, B1 revoke de `_email_funder`, B2 insertText) e depois **Fase 5**.
 2. **Fase 5 (fechamento da Parte 1)**: jornada ponta a ponta com cada papel, Mapa de Vínculos fechado, coerência entre seções, volume realista, regressão geral, consolidação das pendências. Depois a **Ficha da Parte 2** (Envio e acompanhamento).
 
 ## Bloqueios que dependem do Yuri
