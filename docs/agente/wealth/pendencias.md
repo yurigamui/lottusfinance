@@ -72,3 +72,4 @@ Origem: documentos do Projeto (lottus-wealth e vinculos-wealth). Severidade "a c
 | W-065 | `w_equity` (v2) com 60 meses × 1.000 lançamentos oscila entre 270 e 304 ms, no limite da meta de 300 ms (ver W-050) | Baixa | Agente | no branch | 24/11 |
 | W-066 | Acessibilidade: ao fechar um modal (Esc ou Fechar), o foco não volta ao botão que o abriu (provavelmente em todos os modais) | Baixa | Agente | próxima rodada | verificação Trio ciclo 3 |
 | W-067 | Ativos personalizados importados como "outro" (LCI/LCA/CDB com taxa no nome) ficam sem valorização; ler indexador/taxa/vencimento do nome ao importar ou orientar a edição em lote | Média | Agente | próxima rodada | Geraldo 25/11 |
+| W-068 | **Resolvida (01/12/2026):** conta do Yuri no plano Fund com isenção de cobrança (migração `20261127100000` aplicada em produção com OK do Yuri; `billing_exempt = true`; sem faturas) | — | — | — | 27/11 |
