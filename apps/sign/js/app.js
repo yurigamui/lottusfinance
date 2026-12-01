@@ -1,13 +1,13 @@
 /* Lottus Sign: entrada. Cria o cliente, trata o link do e-mail (hash) ANTES do roteador e inicia as rotas. */
-import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261201a';
-import * as api from './lib/api.js?v=20261201a';
-import { entrar } from './views/entrar.js?v=20261201a';
-import { naoencontrada, privadas } from './views/construcao.js?v=20261201a';
-import { perfil } from './views/perfil.js?v=20261201a';
-import { verificacao } from './views/verificacao.js?v=20261201a';
-import { onboarding } from './views/onboarding.js?v=20261201a';
-import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261201a';
-import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261201a';
+import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261201b';
+import * as api from './lib/api.js?v=20261201b';
+import { entrar } from './views/entrar.js?v=20261201b';
+import { naoencontrada, privadas } from './views/construcao.js?v=20261201b';
+import { perfil } from './views/perfil.js?v=20261201b';
+import { verificacao } from './views/verificacao.js?v=20261201b';
+import { onboarding } from './views/onboarding.js?v=20261201b';
+import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261201b';
+import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261201b';
 
 /* 1.6: a tela de Segurança (e o MFA) só é baixada ao abrir a rota (import() preguiçoso) */
 const seguranca = {
@@ -18,7 +18,7 @@ const seguranca = {
     /* o título e as abas aparecem já (h1 existe e recebe o foco do roteador); o conteúdo vem com o módulo */
     setKids(ctx.view, pageHead('Conta', 'Seus dados, verificação e segurança.'), abasConta(ctx.route), loading());
     const carregar = () => {
-      import('./views/seguranca.js?v=20261201a').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
+      import('./views/seguranca.js?v=20261201b').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
         if (morto) return;
         setKids(ctx.view, h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });

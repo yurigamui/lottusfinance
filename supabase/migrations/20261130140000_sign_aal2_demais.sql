@@ -8,15 +8,20 @@
 --   NÃO REVERTE: nada é gravado por esta migração (só funções). Sessões aal1 que já chamaram as RPCs antes não são desfeitas.
 --   AVISO DE COMPORTAMENTO: quem tem fator TOTP "verified" e usa token aal1 recebe 'aal2_required' em TODAS as RPCs abaixo. Como o MFA é da CONTA no Supabase Auth
 --   (não do Sign), uma plataforma sem a etapa do código (Admin, Partners, Wealth) que chame alguma destas RPCs com token aal1 de quem ligou o MFA no Sign será barrada.
---   Estas RPCs são só do Sign (prefixo sign_*), mas sign_messaging_*, sign_root_* e sign_company_* podem ser chamadas pelo Admin/Partners: conferir antes de aplicar.
+--   Estas RPCs são só do Sign (prefixo sign_*). As de BACKOFFICE (sign_messaging_*, sign_root*), que o Admin chama, FICAM FORA do portão (exceção 5): ver abaixo.
 --
--- O que faz: as 28 RPCs authenticated abaixo passam a começar por "if not _sign_aal_ok() then raise exception 'aal2_required'". O resto de cada função é idêntico
+-- O que faz: as 23 RPCs authenticated abaixo (com as 6 da 20261130130000, são 29) passam a começar por "if not _sign_aal_ok() then raise exception 'aal2_required'". O resto de cada função é idêntico
 --   à versão anterior (copiado de pg_get_functiondef). Três funções eram "language sql" (sign_company_requests, sign_contacts_list, sign_otp_delivery) e viraram plpgsql
 --   com o mesmo SELECT em "return (...)", para poder levantar o erro.
 -- EXCEÇÕES (RPCs authenticated SEM o portão, cada uma justificada; o teste t-seg-db falha se aparecer outra):
 --   1. is_staff(): predicado do backoffice, já tem a PRÓPRIA política de MFA (aal2 quando backoffice_settings.require_mfa); sem dado de usuário.
 --   2. signature_receipt(uuid): função compartilhada com o Wealth (operações de fundo, _require_company), não é do Sign; o portão quebraria o Wealth, que não tem a etapa do código.
 --   3. RPCs por token público (sign_public_*, sign_env_public_*, sign_collection_*, verify_*): o signatário não tem conta nem sessão; o acesso é pelo token do link (anon).
+--   5. RPCs de BACKOFFICE do Sign, chamadas só pelo Admin: sign_messaging_get, sign_messaging_save, sign_roots_list, sign_root_add e sign_root_toggle (ciclo 4, F1/A1).
+--      O Admin só pede o código quando backoffice_settings.require_mfa, então o portão aqui o deixaria sem saída (staff com fator verificado e require_mfa=false). A política
+--      deles é a do próprio Admin: is_staff()/_staff('admin') (nível admin + MFA conforme require_mfa) e, na 20261126120000_admin_seguranca_sign_mensageria.sql (outra
+--      migração, ainda não aplicada, que renomeia as 3 de escrita para _<nome>_impl e as recria com _staff('admin') e log), a trilha de auditoria. ESTA MIGRAÇÃO NÃO DEVE
+--      redefinir essas 5 (um create or replace aqui desfaria o invólucro da outra migração, que é aplicada ANTES por ordem de nome).
 --   4. Funções internas (prefixo _): o esquema as deixa com execute para PUBLIC por padrão. Esta migração REVOGA `_email_funder(jsonb)` de public, anon e authenticated
 --      (SECURITY DEFINER que lê funders; era um oráculo de UUID; os chamadores locais são funções DEFINER, que seguem como dono). As funções PURAS (_cnpj_ok, _email_html,
 --      _html_escape, _sha256, _sign_mask_phone, _signature_statement) continuam abertas e estão numa lista fechada no teste (PD-9). Conferir em produção quem chama
@@ -27,9 +32,19 @@
 -- O QUE NÃO REVERTE (acréscimo): o revoke de _email_funder (a reversão não devolve o execute a authenticated; devolva à mão se algum chamador authenticated aparecer).
 -- Como reverter
 --   1. ANTES de aplicar, salve as definições atuais FORA do repositório (público): scripts/sign-local/gerar-reversao-1-6b.sh <banco> <arquivo fora do repo>
---   2. Para reverter, execute esse arquivo (devolve as 28 funções, inclusive as 3 que eram sql). Os grants continuam como estão (authenticated).
+--   2. Para reverter, execute esse arquivo (devolve as 23 funções, inclusive as 3 que eram sql). Os grants continuam como estão (authenticated).
 --
 -- Idempotente: create or replace e revoke/grant repetidos não mudam nada na 2ª execução.
+
+-- PRÉ-CONDIÇÃO (M2 do ciclo 4): a 20261130130000 (cria _sign_aal_ok) TEM de estar aplicada. Sem isto o plpgsql não valida o corpo, a migração "passa" e toda RPC abaixo
+-- falha com "function public._sign_aal_ok() does not exist" (queda total do Sign). Aborta a migração inteira. Aplique com psql -v ON_ERROR_STOP=1 --single-transaction
+-- (o Supabase já aplica cada migração numa transação; meta-comandos do psql como \set NÃO são SQL válido no executor de migrações e por isso não estão neste arquivo).
+do $pre$
+begin
+  if to_regprocedure('public._sign_aal_ok()') is null then
+    raise exception 'pré-condição: aplique a 20261130130000_sign_aal2.sql antes desta migração (public._sign_aal_ok() não existe)';
+  end if;
+end $pre$;
 
 CREATE OR REPLACE FUNCTION public.sign_account_save(p jsonb)
  RETURNS jsonb
@@ -386,49 +401,6 @@ begin
   perform public._senv_notify(s.id, true);
 end $function$;
 
-CREATE OR REPLACE FUNCTION public.sign_messaging_get()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare c public.sign_messaging_config;
-begin
-  if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
-  if not public.is_staff() then raise exception 'forbidden'; end if;
-  select * into c from public.sign_messaging_config where id = 1;
-  return jsonb_build_object('whatsapp_enabled', c.whatsapp_enabled, 'whatsapp_phone_number_id', c.whatsapp_phone_number_id, 'whatsapp_template', c.whatsapp_template, 'whatsapp_lang', c.whatsapp_lang,
-    'whatsapp_api_version', c.whatsapp_api_version, 'has_token', c.whatsapp_secret_id is not null, 'key_hint', c.whatsapp_key_hint, 'sms_enabled', c.sms_enabled, 'sms_provider', c.sms_provider);
-end $function$;
-
-CREATE OR REPLACE FUNCTION public.sign_messaging_save(p jsonb)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare c public.sign_messaging_config; v_tok text := nullif(trim(coalesce(p ->> 'whatsapp_token', '')), ''); v_sid uuid;
-begin
-  if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
-  if not public.is_staff() then raise exception 'forbidden'; end if;
-  select * into c from public.sign_messaging_config where id = 1;
-  v_sid := c.whatsapp_secret_id;
-  if v_tok is not null then
-    if v_sid is null then v_sid := vault.create_secret(v_tok, 'sign_whatsapp_token_' || substr(md5(random()::text), 1, 8), 'Token da API do WhatsApp (Lottus Sign)');
-    else perform vault.update_secret(v_sid, v_tok); end if;
-  end if;
-  if coalesce((p ->> 'whatsapp_enabled')::boolean, false) and (v_sid is null or coalesce(nullif(trim(p ->> 'whatsapp_phone_number_id'), ''), c.whatsapp_phone_number_id) is null) then raise exception 'whatsapp_incomplete'; end if;
-  update public.sign_messaging_config set
-    whatsapp_enabled = coalesce((p ->> 'whatsapp_enabled')::boolean, whatsapp_enabled),
-    whatsapp_phone_number_id = coalesce(nullif(trim(p ->> 'whatsapp_phone_number_id'), ''), whatsapp_phone_number_id),
-    whatsapp_template = coalesce(nullif(trim(p ->> 'whatsapp_template'), ''), whatsapp_template),
-    whatsapp_lang = coalesce(nullif(trim(p ->> 'whatsapp_lang'), ''), whatsapp_lang),
-    whatsapp_api_version = coalesce(nullif(trim(p ->> 'whatsapp_api_version'), ''), whatsapp_api_version),
-    whatsapp_secret_id = v_sid, whatsapp_key_hint = case when v_tok is not null then right(v_tok, 4) else whatsapp_key_hint end,
-    sms_enabled = coalesce((p ->> 'sms_enabled')::boolean, sms_enabled), updated_at = now() where id = 1;
-  return public.sign_messaging_get();
-end $function$;
-
 CREATE OR REPLACE FUNCTION public.sign_my_documents()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -522,47 +494,6 @@ begin
     'history', (select coalesce(jsonb_agg(jsonb_build_object('month', d, 'used', public._sign_used(v_uid, d)) order by d desc), '[]'::jsonb) from (select (m - make_interval(months => g))::date d from generate_series(0, 5) g) q));
 end $function$;
 
-CREATE OR REPLACE FUNCTION public.sign_root_add(p_name text, p_pem text)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare v_b64 text; v_der bytea;
-begin
-  if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
-  if not public.is_staff() then raise exception 'forbidden'; end if;
-  if p_pem !~ '-----BEGIN CERTIFICATE-----' then raise exception 'invalid_pem'; end if;
-  v_b64 := regexp_replace(regexp_replace(p_pem, '-----(BEGIN|END) CERTIFICATE-----', '', 'g'), '\s', '', 'g');
-  v_der := decode(v_b64, 'base64');
-  insert into public.sign_trusted_roots (name, pem, sha256, added_by) values (left(trim(p_name), 120), trim(p_pem), encode(extensions.digest(v_der, 'sha256'), 'hex'), auth.uid()) on conflict (sha256) do nothing;
-  return public.sign_roots_list();
-end $function$;
-
-CREATE OR REPLACE FUNCTION public.sign_root_toggle(p_id uuid, p_active boolean)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
-  if not public.is_staff() then raise exception 'forbidden'; end if;
-  update public.sign_trusted_roots set active = p_active where id = p_id;
-  return public.sign_roots_list();
-end $function$;
-
-CREATE OR REPLACE FUNCTION public.sign_roots_list()
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-begin
-  if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
-  if not public.is_staff() then raise exception 'forbidden'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'sha256', sha256, 'active', active, 'created_at', created_at) order by name), '[]'::jsonb) from public.sign_trusted_roots);
-end $function$;
 
 revoke all on function public.sign_account_save(jsonb) from public, anon;
 revoke all on function public.sign_company_decide(uuid,boolean) from public, anon;
@@ -582,16 +513,11 @@ revoke all on function public.sign_env_list() from public, anon;
 revoke all on function public.sign_env_my_link(uuid) from public, anon;
 revoke all on function public.sign_env_pdf(uuid) from public, anon;
 revoke all on function public.sign_env_remind(uuid) from public, anon;
-revoke all on function public.sign_messaging_get() from public, anon;
-revoke all on function public.sign_messaging_save(jsonb) from public, anon;
 revoke all on function public.sign_my_documents() from public, anon;
 revoke all on function public.sign_my_link(uuid) from public, anon;
 revoke all on function public.sign_otp_delivery() from public, anon;
 revoke all on function public.sign_plan_request(text) from public, anon;
 revoke all on function public.sign_plan_state() from public, anon;
-revoke all on function public.sign_root_add(text,text) from public, anon;
-revoke all on function public.sign_root_toggle(uuid,boolean) from public, anon;
-revoke all on function public.sign_roots_list() from public, anon;
 grant execute on function public.sign_account_save(jsonb) to authenticated;
 grant execute on function public.sign_company_decide(uuid,boolean) to authenticated;
 grant execute on function public.sign_company_doc_open(uuid,text,text) to authenticated;
@@ -610,16 +536,11 @@ grant execute on function public.sign_env_list() to authenticated;
 grant execute on function public.sign_env_my_link(uuid) to authenticated;
 grant execute on function public.sign_env_pdf(uuid) to authenticated;
 grant execute on function public.sign_env_remind(uuid) to authenticated;
-grant execute on function public.sign_messaging_get() to authenticated;
-grant execute on function public.sign_messaging_save(jsonb) to authenticated;
 grant execute on function public.sign_my_documents() to authenticated;
 grant execute on function public.sign_my_link(uuid) to authenticated;
 grant execute on function public.sign_otp_delivery() to authenticated;
 grant execute on function public.sign_plan_request(text) to authenticated;
 grant execute on function public.sign_plan_state() to authenticated;
-grant execute on function public.sign_root_add(text,text) to authenticated;
-grant execute on function public.sign_root_toggle(uuid,boolean) to authenticated;
-grant execute on function public.sign_roots_list() to authenticated;
 
 -- B1 (ciclo 3): funções internas que não podem ser chamadas pelo cliente
 revoke all on function public._email_funder(jsonb) from public, anon, authenticated;

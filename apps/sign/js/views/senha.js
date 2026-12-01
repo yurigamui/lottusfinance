@@ -1,9 +1,9 @@
 /* Seção 1.2: Recuperar senha (#/recuperar) e Nova senha (#/nova-senha). Só o Supabase Auth. A senha nunca vai ao DOM como texto, a storage, URL nem console. */
-import { h, mount, setKids, setTitle, focusEl, brandLogo, safeStore, toast } from '../lib/ui.js?v=20261201a';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261201a';
-import { classify } from '../lib/api.js?v=20261201a';
-import { KEY_REC, alertBox, busy } from './entrar.js?v=20261201a';
-import { setErr, textField, novasSenhas } from './campo-senha.js?v=20261201a';
+import { h, mount, setKids, setTitle, focusEl, brandLogo, safeStore, toast } from '../lib/ui.js?v=20261201b';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261201b';
+import { classify } from '../lib/api.js?v=20261201b';
+import { KEY_REC, alertBox, busy } from './entrar.js?v=20261201b';
+import { setErr, textField, novasSenhas } from './campo-senha.js?v=20261201b';
 
 const T = {
   rede: 'Sem conexão. Verifique a internet e tente de novo.',
@@ -137,7 +137,7 @@ export const novasenha = {
     async function etapaCodigo() {
       tela(card, 'Confirme que é você', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
       let mod;
-      try { mod = await import('./codigo.js?v=20261201a'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
+      try { mod = await import('./codigo.js?v=20261201b'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
       if (morto) return;
       parar = mod.etapaCodigo(card, ctx, { title: 'Confirme que é você', lead: 'Sua conta usa verificação em duas etapas. Digite o código de 6 números do aplicativo autenticador para criar a nova senha.', onOk: () => { parar = null; formulario(); }, alt: { label: 'Voltar ao Entrar', run: async () => { limpar('ok'); await ctx.api.dropSession(); ctx.go('#/entrar', true); } } });
     }
@@ -170,10 +170,9 @@ export const novasenha = {
         if (o.error) ctx.api.setNotice({ text: T.aviso, href: '#/conta/seguranca', label: 'Abrir Segurança' }); else toast('Senha alterada.', null, 'ok');
         try { await ctx.afterLogin(); } catch (e) { ctx.go('#/documentos', true); }
       });
+      /* F9 do ciclo 4: aviso discreto e neutro (não é alarme para quem pediu o link). A conta aparece sempre; o "Sair" só como saída para quem não reconhece a conta. */
       const topo = [h('p', { class: 'sg-lead sg-conta' }, 'Conta: ', h('strong', { class: 'sg-any' }, email))];
-      if (temRec('troca')) { /* A12-M1: o link abriu a sessão de OUTRA pessoa neste navegador: nunca confirma em silêncio */
-        topo.push(alertBox('warn', h('span', null, 'Você entrou como ', h('strong', { class: 'sg-any' }, email), '. Não é você?'), h('button', { class: 'btn secondary sm', type: 'button', onclick: sairConta }, 'Sair')));
-      }
+      if (temRec('troca')) topo.push(h('p', { class: 'help sg-troca' }, 'Este link abriu a conta acima neste navegador. Não reconhece? ', h('button', { class: 'sg-link', type: 'button', onclick: sairConta }, 'Sair')));
       tela(card, 'Criar nova senha', ...topo, form, h('div', { class: 'sg-links' }, voltar(ctx, async () => { limpar('ok'); limpar('troca'); await ctx.api.dropSession(); }))); /* AC-R3: abandonar encerra só a sessão local aberta pelo link */
     }
 

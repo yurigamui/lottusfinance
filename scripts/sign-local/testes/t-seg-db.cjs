@@ -16,14 +16,16 @@ const snap = async (db) => (await db.q(`select p.oid::regprocedure::text as sig,
 const priv = async (db, sig, role) => (await db.q(`select has_function_privilege($1, ('public.' || $2)::regprocedure, 'execute') as ok`, [role, sig]))[0].ok;
 const pubGrant = async (db, sig) => (await db.q(`select exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = ('public.' || $1)::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') as ok`, [sig]))[0].ok;
 const RPCS = [['sign_me', {}], ['sign_profile_save', { p: { name: 'Ana Souza', cpf: '' } }], ['sign_phone_send', { p_phone: '', p_channel: 'email' }], ['sign_phone_verify', { p_code: '000000' }], ['sign_cert_challenge', {}], ['sign_onboarding_done', {}]];
-/* 28 RPCs authenticated do Sign que receberam o portão na 20261130140000 (A1 do ciclo 1) e os argumentos mínimos para chamá-las (o portão vem antes de qualquer validação) */
+/* 23 RPCs authenticated do Sign que receberam o portão na 20261130140000 (A1 do ciclo 1) e os argumentos mínimos para chamá-las (o portão vem antes de qualquer validação) */
 const U0 = '00000000-0000-4000-8000-000000000000';
 const MAIS = { sign_account_save: { p: {} }, sign_company_decide: { p_id: U0, p_approve: true }, sign_company_doc_open: { p_link: U0, p_src: 'x', p_id: 'x' }, sign_company_docs: { p_link: U0 }, sign_company_link: { p_cnpj: '' },
   sign_company_requests: {}, sign_company_unlink: { p_id: U0 }, sign_contact_delete: { p_id: U0 }, sign_contact_save: { p: {} }, sign_contacts_list: {}, sign_env_cancel: { p_id: U0 }, sign_env_create: { p: {} }, sign_env_get: { p_id: U0 },
-  sign_env_inbox: {}, sign_env_list: {}, sign_env_my_link: { p_signer: U0 }, sign_env_pdf: { p_id: U0 }, sign_env_remind: { p_signer: U0 }, sign_messaging_get: {}, sign_messaging_save: { p: {} }, sign_my_documents: {}, sign_my_link: { p_signer: U0 },
-  sign_otp_delivery: {}, sign_plan_request: { p_plan: 'free' }, sign_plan_state: {}, sign_root_add: { p_name: 'x', p_pem: 'x' }, sign_root_toggle: { p_id: U0, p_active: true }, sign_roots_list: {} };
+  sign_env_inbox: {}, sign_env_list: {}, sign_env_my_link: { p_signer: U0 }, sign_env_pdf: { p_id: U0 }, sign_env_remind: { p_signer: U0 }, sign_my_documents: {}, sign_my_link: { p_signer: U0 },
+  sign_otp_delivery: {}, sign_plan_request: { p_plan: 'free' }, sign_plan_state: {} };
 /* EXCEÇÕES justificadas no cabeçalho da migração 20261130140000: RPC authenticated SEM o portão só pode ser uma destas */
-const EXCECOES = new Set(['is_staff', 'signature_receipt']);
+/* is_staff e signature_receipt (ver cabeçalho da 140000) e as 5 RPCs de BACKOFFICE do Sign, que só o Admin chama (ciclo 4, F1/A1): a política delas é a do Admin (is_staff/_staff + require_mfa) */
+const BACKOFFICE = ['sign_messaging_get', 'sign_messaging_save', 'sign_roots_list', 'sign_root_add', 'sign_root_toggle'];
+const EXCECOES = new Set(['is_staff', 'signature_receipt', ...BACKOFFICE]);
 const PUBLICA = /^(sign_public_|sign_env_public_|sign_collection_|verify_)/; /* por token público (anon), sem conta */
 const SIGS = ['sign_me()', 'sign_profile_save(jsonb)', 'sign_phone_send(text,text)', 'sign_phone_verify(text)', 'sign_cert_challenge()', 'sign_onboarding_done()'];
 const aalErr = (r) => r.status === 400 && /aal2_required/.test(r.msg);
@@ -105,8 +107,13 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     const publicasSemToken = todas.filter((f) => f.anon && !PUBLICA.test(f.proname) && !PURAS.has(f.proname));
     check('toda função com grant a anon é uma RPC por token público ou uma função pura da lista fechada', publicasSemToken.length === 0, publicasSemToken.map((f) => f.sig));
     const comPortao = todas.filter((f) => f.gate).map((f) => f.proname).sort();
-    check(`as ${SIGS.length + Object.keys(MAIS).length} RPCs esperadas têm o portão e só elas (34 no total)`, JSON.stringify(comPortao) === JSON.stringify([...RPCS.map((x) => x[0]), ...Object.keys(MAIS)].sort()), comPortao.length);
+    check(`as ${SIGS.length + Object.keys(MAIS).length} RPCs esperadas têm o portão e só elas (29 no total)`, JSON.stringify(comPortao) === JSON.stringify([...RPCS.map((x) => x[0]), ...Object.keys(MAIS)].sort()), comPortao.length);
     check('as exceções existem e continuam sem o portão (cada uma está justificada no cabeçalho da migração)', [...EXCECOES].every((n) => todas.some((f) => f.proname === n && !f.gate)));
+    const sem = todas.filter((f) => BACKOFFICE.includes(f.proname));
+    check('ciclo 4 (F1): as 5 RPCs de backoffice (sign_messaging_*, sign_root*) existem, são authenticated e estão SEM o portão (o Admin só pede o código com require_mfa)', sem.length === 5 && sem.every((f) => !f.gate), sem.map((f) => [f.sig, f.gate]));
+    const srcM2 = fs.readFileSync(MIG2, 'utf8').replace(/--.*$/gm, '');
+    check('a 140000 NÃO redefine nem dá grant às 5 de backoffice (um create or replace aqui desfaria o invólucro da 20261126120000_admin_seguranca_sign_mensageria.sql, aplicada antes por ordem de nome)', BACKOFFICE.every((n) => !new RegExp('public\\.' + n + '\\b').test(srcM2)) && fs.existsSync(path.join(ROOT, 'supabase/migrations/20261126120000_admin_seguranca_sign_mensageria.sql')));
+    check('o cabeçalho da 140000 lista a exceção 5 (backoffice) e cita a migração do Admin', /5\. RPCs de BACKOFFICE/.test(fs.readFileSync(MIG2, 'utf8').slice(0, 6000)) && /20261126120000_admin_seguranca_sign_mensageria/.test(fs.readFileSync(MIG2, 'utf8').slice(0, 6000)));
     const topo = fs.readFileSync(MIG2, 'utf8').slice(0, 4500);
     check('cabeçalho da 20261130140000: "O que NÃO reverte", "Como reverter", "NÃO APLICADA" e as exceções listadas', /O que NÃO reverte/.test(topo) && /Como reverter/.test(topo) && /NÃO APLICADA/.test(topo) && /is_staff/.test(topo) && /signature_receipt/.test(topo));
     const aprovado = (r) => !aalErr(r);
@@ -175,18 +182,18 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
   {
     const rev = path.join(tmp, 'reversao-1-6b.sql');
     cp.execFileSync(path.join(ROOT, 'scripts/sign-local/gerar-reversao-1-6b.sh'), [DB_MEIO2, rev], { encoding: 'utf8' });
-    check('reversão gerada FORA do repositório com as 28 funções', (fs.readFileSync(rev, 'utf8').match(/CREATE OR REPLACE FUNCTION/g) || []).length === 28 && !rev.startsWith(ROOT));
+    check('reversão gerada FORA do repositório com as 23 funções', (fs.readFileSync(rev, 'utf8').match(/CREATE OR REPLACE FUNCTION/g) || []).length === 23 && !rev.startsWith(ROOT));
     check('o gerador recusa gravar dentro do repositório', (() => { try { cp.execFileSync(path.join(ROOT, 'scripts/sign-local/gerar-reversao-1-6b.sh'), [DB_MEIO2, path.join(ROOT, 'x-rev.sql')], { stdio: 'pipe' }); return false; } catch (x) { return x.status === 2; } })());
     const s0 = await snap(M2);
     psqlFile(DB_MEIO2, MIG2); const s1 = await snap(M2); psqlFile(DB_MEIO2, MIG2); const s2 = await snap(M2);
     check('idem: 2ª aplicação sem erro; definições e ACLs idênticas', JSON.stringify(s1) === JSON.stringify(s2));
     const mudou = Object.keys(s1).filter((k) => !s0[k] || s0[k].d !== s1[k].d);
-    check('a migração muda exatamente as 28 funções esperadas, sem criar nenhuma', mudou.length === 28 && Object.keys(s1).length === Object.keys(s0).length, mudou.length);
-    check('ACLs das 28 não mudam (authenticated executa; anon e public não)', mudou.every((f) => s0[f].acl === s1[f].acl));
+    check('a migração muda exatamente as 23 funções esperadas, sem criar nenhuma', mudou.length === 23 && Object.keys(s1).length === Object.keys(s0).length, mudou.length);
+    check('ACLs das 23 não mudam (authenticated executa; anon e public não)', mudou.every((f) => s0[f].acl === s1[f].acl));
     await M2.fake.loadUsers();
     check('com a migração: aal1+fator é barrado em sign_env_list e em sign_company_requests (era sql)', aalErr(await M2.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })) && aalErr(await M2.rpc('sign_company_requests', {}, { email: e(601), aal: 'aal1' })));
     psqlFile(DB_MEIO2, rev); const s3 = await snap(M2);
-    check('rev: as 28 voltam à definição anterior (hash idêntico, inclusive as 3 que eram sql)', mudou.every((f) => s3[f] && s3[f].d === s0[f].d));
+    check('rev: as 23 voltam à definição anterior (hash idêntico, inclusive as 3 que eram sql)', mudou.every((f) => s3[f] && s3[f].d === s0[f].d));
     check('rev: depois da reversão o aal1 com fator volta a passar nelas', !aalErr(await M2.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })));
     psqlFile(DB_MEIO2, MIG2);
     check('rev: reaplicar volta ao mesmo estado', JSON.stringify(await snap(M2)) === JSON.stringify(s1));
@@ -203,6 +210,15 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     check('os dois cabeçalhos avisam a ORDEM: aplicar 130000 antes de 140000 e reverter a 140000 ANTES da 130000', /ORDEM DE APLICAÇÃO/.test(top130) && /ORDEM DE REVERSÃO/.test(top130) && /ANTES da 20261130130000|PRIMEIRO a 20261130140000/.test(top130) && /ORDEM DE APLICAÇÃO/.test(top140) && /ORDEM DE REVERSÃO/.test(top140) && /PRIMEIRO/.test(top140));
     check('o arquivo de reversão da 130000 também carrega o aviso de ordem e o guarda', /ORDEM: reverta a 20261130140000 ANTES/.test(fs.readFileSync(rev16, 'utf8')) && /recusado: ainda há RPCs/.test(fs.readFileSync(rev16, 'utf8')));
     const antes = await snap(M3);
+    /* F2 do ciclo 4: em psql SEM ON_ERROR_STOP a recusa tem de ser atômica (begin/commit): nada é derrubado */
+    const plain = (db, file) => { const r = cp.spawnSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', process.env.PGPORT || '54350', '-U', 'postgres', '-d', db, '-f', file], { encoding: 'utf8', env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning -c check_function_bodies=off' } }); return { status: r.status, txt: String(r.stdout) + String(r.stderr) }; };
+    const sem_set = path.join(tmp, 'rev16-sem-set.sql'); fs.writeFileSync(sem_set, fs.readFileSync(rev16, 'utf8').replace(/^\\set ON_ERROR_STOP on\n/m, ''));
+    check('o arquivo de reversão traz \\set ON_ERROR_STOP on, begin; e commit; (e a cópia de teste sem o \\set de fato não o tem)', /^\\set ON_ERROR_STOP on$/m.test(fs.readFileSync(rev16, 'utf8')) && /^begin;$/m.test(fs.readFileSync(rev16, 'utf8')) && /^commit;$/m.test(fs.readFileSync(rev16, 'utf8')) && !/ON_ERROR_STOP/.test(fs.readFileSync(sem_set, 'utf8')));
+    for (const [rot, file] of [['como gerado (com \\set)', rev16], ['SEM \\set e SEM ON_ERROR_STOP (só begin/commit protege)', sem_set]]) {
+      const r = plain(DB_MEIO3, file);
+      const dep = await snap(M3);
+      check(`psql padrão, ${rot}: a recusa aparece e NADA é derrubado (definições e ACLs idênticas, _sign_aal_ok existe, RPCs respondem, portão vale)`, /recusado: ainda há RPCs/.test(r.txt) && JSON.stringify(dep) === JSON.stringify(antes) && !!dep['_sign_aal_ok()'] && (await M3.rpc('sign_env_list', {}, { email: e(602), aal: 'aal1' })).status === 200 && aalErr(await M3.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })), r.txt.slice(0, 200));
+    }
     let recusou = false, msg = '';
     try { psqlFile(DB_MEIO3, rev16); } catch (x) { recusou = true; msg = String(x.stderr || x.message); }
     check('reverter SÓ a 130000 com a 140000 aplicada é RECUSADO (exceção "recusado: ainda há RPCs que chamam _sign_aal_ok")', recusou && /recusado: ainda há RPCs/.test(msg), msg.slice(0, 200));
@@ -210,11 +226,30 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     check('a recusa não alterou nada: definições e ACLs idênticas, _sign_aal_ok existe e o portão segue valendo', JSON.stringify(antes) === JSON.stringify(meio) && !!meio['_sign_aal_ok()'] && aalErr(await M3.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })) && aalErr(await M3.rpc('sign_me', {}, { email: e(601), aal: 'aal1' })));
     check('o Sign continua de pé para quem não tem MFA depois da tentativa recusada', !aalErr(await M3.rpc('sign_env_list', {}, { email: e(602), aal: 'aal1' })) && (await M3.rpc('sign_env_list', {}, { email: e(602), aal: 'aal1' })).status === 200);
     psqlFile(DB_MEIO3, rev16b);
-    check('na ORDEM CERTA: reverte a 140000 primeiro (as 28 sem portão; _sign_aal_ok ainda existe)', !!(await snap(M3))['_sign_aal_ok()'] && !aalErr(await M3.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })) && aalErr(await M3.rpc('sign_me', {}, { email: e(601), aal: 'aal1' })));
+    check('na ORDEM CERTA: reverte a 140000 primeiro (as 23 sem portão; _sign_aal_ok ainda existe)', !!(await snap(M3))['_sign_aal_ok()'] && !aalErr(await M3.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })) && aalErr(await M3.rpc('sign_me', {}, { email: e(601), aal: 'aal1' })));
     psqlFile(DB_MEIO3, rev16);
     const fim = await snap(M3);
     check('...depois a 130000: reversão aceita, _sign_aal_ok removida e nenhuma RPC quebrada (sign_me e sign_env_list respondem 200 com aal1 e fator)', !fim['_sign_aal_ok()'] && (await M3.rpc('sign_me', {}, { email: e(601), aal: 'aal1' })).status === 200 && (await M3.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })).status === 200);
     await M3.close();
+  }
+
+  sec('M2 (ciclo 4): a 140000 ABORTA se a 130000 não foi aplicada (banco MEIO4 = até 20261130120000)');
+  {
+    const DB_MEIO4 = DB + '_meio4';
+    cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: { ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', SIGN_DB: DB_MEIO4, SIGN_SO_ATE: '1.6a' }, encoding: 'utf8' });
+    const M4 = await banco(DB_MEIO4);
+    const a0 = await snap(M4);
+    check('o banco de teste não tem _sign_aal_ok (130000 não aplicada)', !a0['_sign_aal_ok()']);
+    let out = '', falhou = false;
+    try { psqlFile(DB_MEIO4, MIG2); } catch (x) { falhou = true; out = String(x.stderr || x.message); }
+    check('aplicar a 140000 sem a 130000 FALHA com a mensagem de pré-condição', falhou && /pré-condição: aplique a 20261130130000/.test(out), out.slice(0, 160));
+    const r = cp.spawnSync('psql', ['-X', '-q', '-h', '127.0.0.1', '-p', process.env.PGPORT || '54350', '-U', 'postgres', '-d', DB_MEIO4, '--single-transaction', '-f', MIG2], { encoding: 'utf8', env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning -c check_function_bodies=off' } });
+    check('com --single-transaction (sem ON_ERROR_STOP) também aborta e NADA muda: nenhuma função alterada, nenhum revoke aplicado', /pré-condição/.test(String(r.stderr)) && JSON.stringify(await snap(M4)) === JSON.stringify(a0));
+    await mk(M4.q, 601, { verif: 'email' }); await M4.fake.loadUsers();
+    check('o Sign continua de pé no banco sem a 130000 depois da tentativa (sign_env_list responde)', (await M4.rpc('sign_env_list', {}, { email: e(601), aal: 'aal1' })).status === 200);
+    psqlFile(DB_MEIO4, path.join(ROOT, 'supabase/migrations/20261130130000_sign_aal2.sql')); psqlFile(DB_MEIO4, MIG2);
+    check('na ordem certa (130000 e depois 140000) a 140000 aplica sem erro', !!(await snap(M4))['_sign_aal_ok()']);
+    await M4.close();
   }
 
   await Promise.all([A, D, M, M2].map((x) => x.close()));

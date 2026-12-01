@@ -11,8 +11,11 @@ case "$(cd "$(dirname "$OUT")" && pwd)/" in
   "$(cd "$(dirname "$0")/../.." && pwd)"/*) echo "recuso gravar dentro do repositório: $OUT" >&2; exit 2 ;;
 esac
 psql -X -q -h 127.0.0.1 -p "${PGPORT:-54350}" -U postgres -d "$DB" -v ON_ERROR_STOP=1 -tA -c "
+  select '\\set ON_ERROR_STOP on';
+  select 'begin;';
   select '-- reversão do ciclo 2 da 1.2 (gerada de ' || current_database() || ')';
   select pg_get_functiondef(p.oid) || ';' from pg_proc p where p.pronamespace = 'public'::regnamespace
    and p.proname in ('_sign_name_ok','_sign_profile_apply') order by p.proname;
-  select '-- nada a remover: as duas funções já existiam';" > "$OUT"
+  select '-- nada a remover: as duas funções já existiam';
+  select 'commit;';" > "$OUT"
 echo "reversão gravada em $OUT ($(grep -c 'CREATE OR REPLACE FUNCTION' "$OUT") funções)"

@@ -1,30 +1,39 @@
 # Mapa de Vínculos: Lottus Sign
-Vínculos reais hoje (código lido, 24/11/2026). Preenchido por seção à medida que forem aprovadas.
+Vínculos reais da Parte 1, **fechado em 01/12/2026** (código lido; jornada ponta a ponta do verificador em 01/12). Colunas "Verificado em" dizem o que foi visto e o que não foi.
 | Seção de origem | Elemento | Destino | Existe volta? | Verificado em |
 | --- | --- | --- | --- | --- |
 | index.html | "Verificar documento" | verificar.html | Sim (logo) | 23/11 |
 | assinar.html | "Verificar autenticidade" (após assinar) | verificar.html?c= | Parcial | 23/11 |
 | verificar.html | "Verificar outro documento" | verificar.html | Sim | 23/11 |
-| `#/entrar` | Esqueci a senha (grava `rec_email` só se o e-mail for válido) | `#/recuperar` (1.2, construída; não verificada) | Sim (Voltar ao Entrar) | 28/11 |
+| `#/entrar` | Esqueci minha senha (grava `rec_email` só se o e-mail for válido) | `#/recuperar` (1.2) | Sim (Voltar ao Entrar) | 28/11 |
 | `#/entrar` | Verificar um documento | verificar.html | Sim (logo) | 24/11 |
-| `#/entrar` | Login confirmado, onboarding pendente | `#/onboarding/1` (1.3, hoje "Em construção") | Sim (Sair) | 24/11 |
-| `#/entrar` | Login confirmado, onboarding feito | rota de origem na lista branca ou `#/documentos` (Parte 2, hoje "Em construção") | Sim (Sair) | 24/11 |
+| `#/entrar` | Login confirmado, onboarding pendente | `#/onboarding/1` (1.3) | Sim (Sair) | 24/11 |
+| `#/entrar` | Login confirmado, onboarding feito | rota de origem na lista branca ou `#/documentos` (tela "em construção" da Parte 2, com saída "Ir para Conta") | Sim (Sair) | 24/11 |
 | `#/criar` | Cadastro enviado | tela "Confirme seu e-mail" → Reenviar, Usar outro e-mail, Entrar | Sim | 24/11 |
 | e-mail do Auth | link de confirmação | `#/onboarding/1` ou `#/entrar` com aviso | Sim | 24/11 |
-| e-mail do Auth | link de recuperação válido | `#/nova-senha` (marcador `rec_ok`) → Salvar → destino normal (`#/documentos` ou `#/onboarding/1`) | Sim (Voltar ao Entrar sai da sessão do link) | 28/11 (não verificado) |
-| e-mail do Auth | link vencido/usado (`#error_code=...`) ou `setSession` com erro | `#/nova-senha` estado "Link inválido" → Pedir novo link (`#/recuperar`) / Voltar ao Entrar | Sim | 28/11 (não verificado) |
-| `#/recuperar` | Enviar link | tela neutra "Verifique seu e-mail" → Reenviar, Usar outro e-mail, Voltar ao Entrar | Sim | 28/11 (não verificado) |
-| `#/nova-senha` sem `rec_ok`/sessão | aberta direto | `#/recuperar` com aviso | Sim | 28/11 (não verificado) |
+| e-mail do Auth | link de recuperação válido | `#/nova-senha` (marcador `rec_ok`) → Salvar → destino normal (`#/documentos` ou `#/onboarding/1`) | Sim (Voltar ao Entrar sai da sessão do link) | 28/11; verificado na jornada de 01/12 |
+| e-mail do Auth | link vencido/usado (`#error_code=...`) ou `setSession` com erro | `#/nova-senha` estado "Link inválido" → Pedir novo link (`#/recuperar`) / Voltar ao Entrar | Sim | 28/11; verificado na jornada de 01/12 |
+| `#/recuperar` | Enviar link | tela neutra "Verifique seu e-mail" → Reenviar, Usar outro e-mail, Voltar ao Entrar | Sim | 28/11; verificado na jornada de 01/12 |
+| `#/nova-senha` sem `rec_ok`/sessão | aberta direto | `#/recuperar` com aviso | Sim | 28/11; verificado na jornada de 01/12 |
 | `#/conta/perfil` | abas Verificação e Segurança | `#/conta/verificacao`, `#/conta/seguranca` | Sim (menu, abas, Documentos) | 26/11 |
 | `#/conta/perfil` | "Verificar contato" | `#/conta/verificacao` | Sim | 26/11 |
 | shell | menu Documentos / Conta; avatar → Conta, Sair | `#/documentos`, `#/conta/perfil`, `#/entrar` | Sim | 26/11 |
 | `#/conta/verificacao` | Voltar ao perfil / Ir para meus documentos / Corrigir meu CPF | `#/conta/perfil`, `#/documentos`, `#/conta/perfil` | Sim | 27/11 |
 | `#/onboarding/1..3` | Salvar e continuar / Continuar / Concluir / Pular certificado / Voltar / Sair | passo seguinte, `#/documentos`, passo anterior, `#/entrar` | Sim | 27/11 |
-| `#/entrar` | Esqueci a senha | `#/recuperar` → e-mail → link → `#/nova-senha` → destino | Sim (Voltar ao Entrar) | 27/11 |
-| `#/nova-senha` | link vencido / Pedir novo link | `#/recuperar` | Sim | 27/11 |
-| `#/conta/seguranca` | Sair desta sessão / Sair de todos os outros aparelhos (confirma) / Salvar nova senha / Ativar e Desativar verificação em duas etapas | `#/entrar`; permanece na tela com banner ou toast; 401/403 = `#/entrar` com aviso de sessão | Sim | 30/11 (não verificado) |
-| `#/entrar` | senha certa com MFA ativo | etapa "Código de verificação" (`views/codigo.js`) → código certo → destino normal; "Usar outra conta" (logout local) / "Preciso de ajuda" (mailto do suporte) | Sim | 30/11 (não verificado) |
-| `#/nova-senha` | link de recuperação de conta com MFA | "Confirme que é você" (código) → formulário → destino; `insufficient_aal` na troca volta ao código | Sim (Voltar ao Entrar, logout local) | 30/11 (não verificado) |
-| `#/nova-senha` | link vencido ("Link inválido") | "Pedir novo link de senha" (`#/recuperar`) / "Reenviar e-mail de confirmação" (`#/entrar` com o reenvio) / Voltar ao Entrar | Sim | 30/11 (não verificado) |
-| qualquer rota privada | sessão aal1 com MFA ativo, ou RPC com `aal2_required` | `#/entrar` na etapa do código (o app nunca monta) | Sim | 30/11 (não verificado) |
-| shell | aviso "Senha alterada. Não conseguimos sair dos outros aparelhos…" → Abrir Segurança | `#/conta/seguranca` com foco em "Outros aparelhos" | Sim (Fechar aviso) | 30/11 (não verificado) |
+| `#/conta/seguranca` | Sair desta sessão / Sair de todos os outros aparelhos (confirma) / Salvar nova senha / Ativar e Desativar verificação em duas etapas | `#/entrar`; permanece na tela com banner ou toast; 401/403 = `#/entrar` com aviso de sessão | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| `#/entrar` | senha certa com MFA ativo | etapa "Código de verificação" (`views/codigo.js`) → código certo → destino normal; "Usar outra conta" (logout local) / "Preciso de ajuda" (mailto do suporte) | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| `#/nova-senha` | link de recuperação de conta com MFA | "Confirme que é você" (código) → formulário → destino; `insufficient_aal` na troca volta ao código | Sim (Voltar ao Entrar, logout local) | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| `#/nova-senha` | link vencido ("Link inválido") | "Pedir novo link de senha" (`#/recuperar`) / "Reenviar e-mail de confirmação" (`#/entrar` com o reenvio) / Voltar ao Entrar | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| qualquer rota privada | sessão aal1 com MFA ativo, ou RPC com `aal2_required` | `#/entrar` na etapa do código (o app nunca monta) | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| shell | aviso "Senha alterada. Não conseguimos sair dos outros aparelhos…" → Abrir Segurança | `#/conta/seguranca` com foco em "Outros aparelhos" | Sim (Fechar aviso) | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
+| `#/entrar` | etapa "Código de verificação": "Preciso de ajuda" | mailto do suporte (`supportEmail` vazio hoje: sem destinatário; P1.6-09 bloqueia ligar o MFA em produção) | Sim | 01/12 (mailto sem destino real) |
+| `#/nova-senha` | e-mail da conta + "Não reconhece? Sair" (ciclo 4, texto neutro) | logout local → `#/entrar` | Sim | 01/12 |
+| `#/conta/verificacao` | "Gerar desafio" → assinar o texto com o certificado → "Vincular" (borda `sign-cert-validate` + `_sign_cert_save`) | cartão do certificado vinculado (nível Qualificada); "Pular certificado" no onboarding só sem certificado | Sim (Voltar ao perfil) | 01/12 (borda SIMULADA no teste; a real, T-07, não foi testada) |
+| `#/onboarding/3` | Certificado (opcional): Gerar desafio / Pular / Concluir | `#/conta/verificacao` (certificado) ou `#/documentos` | Sim (Voltar) | 01/12 |
+| `#/conta/perfil` | "Níveis de assinatura": Ir para Verificação; Ir para Documentos | `#/conta/verificacao`, `#/documentos` | Sim | 01/12 |
+| `#/documentos`, `#/envio/novo`, `#/plano` | tela "em construção" (Partes 2 e 5) | saída "Ir para Conta" / "Ir para Documentos"; menu lateral só mostra Documentos e Conta | Sim (menu) | 01/12 (tela provisória por desenho; links de volta das Partes 2 e 5 a definir nas fichas) |
+| qualquer rota inexistente | `#/inexistente` (com sessão: dentro do shell; sem sessão: página pública) | "Ir para Documentos" / "Ir para o início" (`#/entrar`) | Sim | 01/12 |
+| shell | avatar → Conta, Sair; "Ir para o conteúdo" | `#/conta/perfil`, `#/entrar` (logout), foco no h1 | Sim | 01/12 |
+| shell | aviso "Você entrou como x. Não é você?" (link de cadastro) → Sair / Fechar aviso | logout local → `#/entrar`; fecha | Sim | 01/12 |
+| Admin `#/mensageria` | aba Certificados: adicionar raiz ICP-Brasil (`sign_root_add`), ativar/desativar (`sign_root_toggle`); aba Canais (`sign_messaging_save`) | tabelas `sign_trusted_roots`/config lidas por `sign_cert_challenge` e pela borda do certificado: a cadeia aceita no vínculo (Sign `#/conta/verificacao`) depende destas raízes. Fora do portão aal2 (ciclo 4); exigem nível admin + MFA do Admin (migração 20261126120000_admin_seguranca_sign_mensageria, não aplicada) | Sim (Admin: menu) | NÃO testado em navegador (Admin); só leitura de código e `t-admin-aal` |
+| Admin `#/mensageria` | erro `aal2_required` | mensagem PT-BR sem caminho prometido + "Tentar de novo" (errorCard); sem derrubar a sessão | Sim | 01/12 (teste do core.js e de código) |

@@ -1784,3 +1784,8 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 /* ciclo 2 da 1.6 (verificador B2): no modal o foco do campo não pode parecer estado de erro (borda rosa/vermelha): anel neutro; o erro continua vermelho por aria-invalid */
 .modal .input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }
 .modal .input[aria-invalid='true']:focus { border-color: var(--danger); }
+/* ciclo 4 (F10): o h1 focado por programa (tabindex -1) mostra um contorno fino em vez do anel largo de 3 px; segue visível (rosa sobre claro/escuro >= 3:1) */
+h1[tabindex='-1']:focus-visible, .page-head h1:focus-visible { box-shadow: none; outline: 2px solid var(--rosa); outline-offset: 4px; border-radius: 6px; }
+.sg-troca { margin: -6px 0 0; }
+.sg-troca .sg-link { display: inline-flex; }
+.sg-troca .sg-link { min-width: 44px; justify-content: center; }

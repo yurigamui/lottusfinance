@@ -1,12 +1,12 @@
 /* Seção 1.3: Onboarding (#/onboarding/1 a 3): 1 Seus dados, 2 Verificar contato, 3 Certificado (opcional) e concluir.
    Reaproveita perfil-form.js, verificacao-contato.js e o certCard de verificacao.js. Quem decide concluir é o servidor (sign_onboarding_done).
    Só DOM e textContent. Nada em storage além do hash. */
-import { h, icon, ICON, setKids, pageHead, toast, focusH1, focusEl } from '../lib/ui.js?v=20261201a';
-import { classify } from '../lib/api.js?v=20261201a';
-import { levelOf, updateMe } from './shell.js?v=20261201a';
-import { perfilForm, naoConfirmado } from './perfil-form.js?v=20261201a';
-import { contatoCard, NIVEIS, tag } from './verificacao-contato.js?v=20261201a';
-import { certCard } from './verificacao.js?v=20261201a';
+import { h, icon, ICON, setKids, pageHead, toast, focusH1, focusEl } from '../lib/ui.js?v=20261201b';
+import { classify } from '../lib/api.js?v=20261201b';
+import { levelOf, updateMe } from './shell.js?v=20261201b';
+import { perfilForm, naoConfirmado } from './perfil-form.js?v=20261201b';
+import { contatoCard, NIVEIS, tag } from './verificacao-contato.js?v=20261201b';
+import { certCard } from './verificacao.js?v=20261201b';
 
 const T = {
   rotulos: ['Seus dados', 'Verificar contato', 'Certificado (opcional)'], /* rótulos das etapas e h1 de cada passo */
