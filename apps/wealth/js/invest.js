@@ -28,8 +28,6 @@
     if (!f && !to) { q.set('de', 'inicio'); q.delete('ate'); } else { if (f) q.set('de', f); else q.delete('de'); if (to) q.set('ate', to); else q.delete('ate'); }
     location.hash = `${path}?${q}`;
   });
-  // rendimento do benchmark no período, aplicado aos aportes (mesmo dinheiro, mesmas datas)
-  const benchKpi = (eq, bm) => { const l = eq[eq.length - 1]; if (!bm || !l || l.benchmark === null || l.benchmark === undefined || !(Number(l.aportes) > 0)) return null; return { val: Number(l.benchmark), diff: Number(l.investimentos) - Number(l.benchmark) }; };
   // desempenho de um trecho escolhido no gráfico (arrastando): "rent" = investimentos sem o efeito dos aportes (TWR diário); "pl" = variação do total
   const retInfo = (rows, mode) => (i0, i1) => {
     const a = rows[i0], b = rows[i1]; if (!a || !b || i1 <= i0) return null;
@@ -40,60 +38,14 @@
     const m = Number(b.a) - Number(a.a); return { money: m, pct: Number(a.a) ? m / Math.abs(Number(a.a)) : null, from: a.long, to: b.long };
   };
   const kpi = (l, v, sub, c = '') => `<div class="kpi"><div class="kpi-label">${l}</div><div class="big ${c}" title="${esc(String(v).replace(/<[^>]+>/g, ''))}">${v}</div>${sub ? `<div class="muted small one-line">${sub}</div>` : ''}</div>`;
+  W.inv = { get periodOf() { return periodOf; }, get periodBar() { return periodBar; }, get retInfo() { return retInfo; }, get kpi() { return kpi; }, get resultSub() { return resultSub; }, BM, KIND };
   const resultSub = (nw) => `${W.sign(nw.resultado, W.brl)}${nw.rentabilidade === null ? '' : ` (${W.sign(nw.rentabilidade, (v) => W.pct(v, 2))})`}`;
 
   /* ================= Patrimônio ================= */
-  const LIQ_N = 3;
-  const liquidityCard = (liq) => {
-    const rows = liq.buckets.filter((b) => b.count > 0);
-    if (!rows.length) return '';
-    return `<div class="card flush" style="margin-bottom:16px"><div class="card-head" style="padding:18px 24px 0"><h2>Vencimentos e liquidez</h2></div><div class="table-wrap"><table class="tight fit liq"><thead><tr><th>Prazo</th><th class="num">Valor</th><th class="num">% da carteira</th><th class="num hide-sm">Acumulado</th></tr></thead><tbody>${rows.map((b) => `<tr><td><b>${esc(b.label)}</b><div class="muted small one-line">${b.items.slice(0, LIQ_N).map((i) => esc(i.ticker || i.name)).join(' · ')}${b.count > LIQ_N ? ` · +${b.count - LIQ_N}` : ''}</div></td><td class="num">${W.brl(b.value)}</td><td class="num"><span class="bar" style="--w:${Math.round((b.share || 0) * 100)}%"></span>${W.pct(b.share || 0, 1)}</td><td class="num hide-sm">${W.pct(b.cumulative || 0, 1)}</td></tr>`).join('')}</tbody><tfoot><tr><td><b>Total</b></td><td class="num"><b>${W.brl(liq.total)}</b></td><td class="num">100%</td><td class="hide-sm"></td></tr></tfoot></table></div></div>`;
-  };
-  W.route('/w/:id/patrimonio', async (ctx) => {
-    const id = ctx.w.id; const mode = W.viewMode(ctx); const per = periodOf(ctx);
-    const [nw, rg, pos, liq] = await Promise.all([W.rpc('w_networth', { p_wallet: id, p_mode: mode }), W.rpc('w_equity_range', { p_wallet: id, p_from: per.from, p_to: per.to, p_mode: mode }), W.rpc('w_positions', { p_wallet: id, p_mode: mode, p_perf: false }), W.rpc('w_liquidity', { p_wallet: id, p_mode: mode })]);
-    const eq = rg.points; const lab = rangeLabel(rg); const bm = BM[nw.benchmark] || ''; const bk = benchKpi(eq, bm);
-    ctx.after = () => {
-      W.cur = ctx;
-      const rows = eq.map((p) => ({ label: lab(p), long: W.dt(p.date), a: p.total, b: p.aportes, inv: p.investimentos, c: p.benchmark }));
-      const draw = (m) => W.lineChart(document.getElementById('ch-eq'), m === 'rent' ? rows.map((r) => ({ label: r.label, long: r.long, a: r.inv, b: r.b, ...(bm ? { c: r.c } : {}) })) : rows.map((r) => ({ label: r.label, long: r.long, a: r.a })), { names: m === 'rent' ? ['Investimentos', 'Aportes líquidos', `Aportes rendendo ${bm}`] : ['Patrimônio líquido'], name: 'Evolução', onRange: retInfo(rows, m) });
-      draw('pl');
-      document.querySelectorAll('[data-chart]').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('[data-chart]').forEach((x) => x.classList.toggle('active', x === b)); document.getElementById('lg-rent').hidden = b.dataset.chart !== 'rent'; draw(b.dataset.chart); }));
-      const kinds = {}; pos.forEach((p) => { kinds[KIND[p.kind] || 'Outro'] = (kinds[KIND[p.kind] || 'Outro'] || 0) + Number(p.value); });
-      W.donut(document.getElementById('ch-alloc'), Object.entries(kinds).map(([name, value]) => ({ name, value })), { name: 'Alocação por tipo de ativo' });
-      W.donut(document.getElementById('ch-comp'), [{ name: 'Investimentos', value: nw.investimentos }, { name: 'Contas', value: Math.max(nw.contas, 0) }], { name: 'Composição do patrimônio' });
-    };
-    return `${W.pageHead('Patrimônio', '', `${W.modeBar(mode)}<button class="btn secondary" data-act="reports-open">${ico('file')} Relatórios</button>${ctx.canWrite ? `<a class="btn" href="#/w/${id}/transacoes?new=1">${ico('plus')} Nova transação</a>` : ''}`)}
-      <div class="kpis">${kpi('Patrimônio líquido', W.brl(nw.total))}${kpi('Investimentos', W.brl(nw.investimentos), resultSub(nw))}${Number(nw.contas) !== 0 ? kpi('Contas', W.brl(nw.contas)) : ''}${bk ? kpi(`Comparado ao ${bm}`, W.sign(bk.diff, W.brl), '', W.cls(bk.diff)) : ''}</div>
-      <div class="card" style="margin-bottom:16px" data-evo-range><div class="card-head"><h2>Evolução</h2><div class="row"><div class="tabs"><button class="active" data-chart="pl">Patrimônio</button><button data-chart="rent">Investimentos × aportes</button></div></div></div>
-        ${periodBar(ctx, per)}<div class="legend-bench" id="lg-rent" hidden><span><i></i>Investimentos</span><span><i class="alt"></i>Aportes líquidos</span>${bm ? `<span><i class="bench"></i>Aportes rendendo ${bm}</span>` : ''}</div><div id="ch-eq"></div></div>
-      ${liquidityCard(liq)}
-      <div class="grid-2"><div class="card"><div class="card-head"><h2>Composição</h2></div><div id="ch-comp"></div></div><div class="card"><div class="card-head"><h2>Investimentos por tipo</h2></div><div id="ch-alloc"></div></div></div>`;
-  });
   // Bens e dívidas saiu na v2: o endereço antigo leva ao Patrimônio
   W.route('/w/:id/bens', async (ctx) => { W.go(`/w/${ctx.w.id}/patrimonio`); return ''; }, { wallet: true });
   const curId = () => (location.hash.match(/#\/w\/([^/?]+)/) || [])[1];
   W.curId = curId;
-
-  /* ================= Visão geral de investimentos ================= */
-  W.route('/w/:id/investimentos', async (ctx) => {
-    const id = ctx.w.id; const mode = W.viewMode(ctx); const per = periodOf(ctx);
-    const [nw, rg, pos] = await Promise.all([W.rpc('w_networth', { p_wallet: id, p_mode: mode }), W.rpc('w_equity_range', { p_wallet: id, p_from: per.from, p_to: per.to, p_mode: mode }), W.rpc('w_positions', { p_wallet: id, p_mode: mode, p_perf: false })]);
-    const eq = rg.points; const lab = rangeLabel(rg); const bm = BM[nw.benchmark] || ''; const bk = benchKpi(eq, bm);
-    const top = [...pos].sort((a, b) => Number(b.value) - Number(a.value)).slice(0, 6); const tot = pos.reduce((x, p) => x + Number(p.value), 0);
-    ctx.after = () => {
-      W.cur = ctx;
-      const rows = eq.map((p) => ({ label: lab(p), long: W.dt(p.date), a: p.investimentos, b: p.aportes, inv: p.investimentos, ...(bm ? { c: p.benchmark } : {}) }));
-      W.lineChart(document.getElementById('ch-inv'), rows, { names: ['Investimentos', 'Aportes líquidos', `Aportes rendendo ${bm}`], name: 'Evolução dos investimentos', onRange: retInfo(rows, 'rent') });
-      const kinds = {}; pos.forEach((p) => { kinds[KIND[p.kind] || 'Outro'] = (kinds[KIND[p.kind] || 'Outro'] || 0) + Number(p.value); });
-      W.donut(document.getElementById('ch-alloc'), Object.entries(kinds).map(([name, value]) => ({ name, value })), { name: 'Alocação por tipo de ativo' });
-    };
-    return `${W.pageHead('Visão geral', '', `${W.modeBar(mode)}${ctx.canWrite ? `<button class="btn secondary" data-act="imp-open">Importar arquivo</button><a class="btn" href="#/w/${id}/transacoes?new=1">${ico('plus')} Nova transação</a>` : ''}`)}
-      <div class="kpis">${kpi('Valor atual', W.brl(nw.investimentos))}${kpi('Aportes líquidos', W.brl(nw.aportes))}${kpi('Resultado', W.sign(nw.resultado, W.brl), nw.rentabilidade === null ? '' : W.sign(nw.rentabilidade, (v) => W.pct(v, 2)), W.cls(nw.resultado))}${bk ? kpi(`Comparado ao ${bm}`, W.sign(bk.diff, W.brl), '', W.cls(bk.diff)) : kpi('Maior posição', top.length && tot > 0 ? W.pct(Number(top[0].value) / tot, 1) : '—', top.length ? esc(top[0].ticker || top[0].name) : '')}</div>
-      <div class="card" style="margin-bottom:16px" data-evo-range><div class="card-head"><h2>Evolução</h2></div>${periodBar(ctx, per)}<div class="legend-bench"><span><i></i>Investimentos</span><span><i class="alt"></i>Aportes líquidos</span>${bm ? `<span><i class="bench"></i>Aportes rendendo ${bm}</span>` : ''}</div><div id="ch-inv"></div></div>
-      <div class="grid-2"><div class="card"><div class="card-head"><h2>Alocação por tipo</h2></div><div id="ch-alloc"></div></div>
-        <div class="card flush"><div class="card-head" style="padding:18px 24px 0"><h2>Maiores posições</h2><a href="#/w/${id}/posicao" class="muted small">Ver todas</a></div>${top.length ? `<div class="table-wrap"><table class="tight fit"><thead><tr><th>Ativo</th><th class="num">Valor</th><th class="num">Peso</th></tr></thead><tbody>${top.map((p) => `<tr class="link" data-href="#/w/${id}/ativo/${esc(p.asset_id)}"><td class="cell-name" title="${esc(p.name)}"><b>${esc(p.ticker || p.name)}</b></td><td class="num">${W.brl(p.value)}</td><td class="num">${tot > 0 ? W.pct(Number(p.value) / tot, 1) : '—'}</td></tr>`).join('')}</tbody></table></div>` : empty('Nenhum investimento registrado.')}</div></div>`;
-  });
 
   /* ================= Posição (classes → subclasses → ativos, com TWR, P&L e custodiante) ================= */
   const classOf = (p) => {
@@ -139,7 +91,7 @@
     const id = ctx.w.id; const mode = W.viewMode(ctx); const per = periodOf(ctx, true);
     const pos = await W.rpc('w_positions', { p_wallet: id, p_mode: mode, p_from: per.from, p_to: per.to });
     ctx.after = () => {
-      W.cur = ctx; const host = document.getElementById('pos-table');
+      W.cur = ctx; const host = document.getElementById('pos-table'); if (!host) return;
       const paint = () => {
         const r = renderPos(id, pos); host.querySelector('tbody').innerHTML = r.body; host.querySelector('tfoot').innerHTML = r.foot; host.__keys = r.keys;
         host.querySelectorAll('th[data-sort]').forEach((th) => { th.setAttribute('aria-sort', th.dataset.sort === posSort.key ? (posSort.dir > 0 ? 'ascending' : 'descending') : 'none'); th.querySelector('.srt').textContent = th.dataset.sort === posSort.key ? (posSort.dir > 0 ? '▲' : '▼') : '↕'; });
@@ -154,7 +106,7 @@
     };
     return `${W.pageHead('Posição', '', `${W.modeBar(mode)}${ctx.canWrite ? `<button class="btn secondary" data-act="imp-open">Importar arquivo</button><a class="btn" href="#/w/${id}/transacoes?new=1">${ico('plus')} Nova transação</a>` : ''}`)}
       <div data-evo-range>${periodBar(ctx, per)}</div>
-      <div class="card flush">${pos.length ? `<div class="table-wrap"><table class="pos" id="pos-table"><thead><tr><th class="allpos"><button type="button" class="ghost-ico" data-allpos aria-label="Expandir ou recolher tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5 5-5M7 13l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></th>${POS_COLS.slice(1).map(([k, l, c]) => `<th class="${c}" data-sort="${k}" aria-sort="none" tabindex="0"><span>${l}</span> <span class="srt" aria-hidden="true">↕</span></th>`).join('')}<th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>` : empty('Nenhuma posição na data escolhida.')}</div>`;
+      <div class="card flush">${pos.length ? `<div class="table-wrap"><table class="pos" id="pos-table"><thead><tr><th class="allpos"><button type="button" class="ghost-ico" data-allpos aria-label="Expandir ou recolher tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l5 5 5-5M7 13l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></th>${POS_COLS.slice(1).map(([k, l, c]) => `<th class="${c}" data-sort="${k}" aria-sort="none" tabindex="0"><span>${l}</span> <span class="srt" aria-hidden="true">↕</span></th>`).join('')}<th></th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>` : empty('Nenhuma posição na data escolhida.', ctx.canWrite ? `<button class="btn secondary" data-act="imp-open">Importar arquivo</button> <a class="btn" href="#/w/${id}/transacoes?new=1">Nova transação</a>` : '')}</div>`;
   });
   document.addEventListener('click', (e) => { const r = e.target.closest('tr.link[data-href]'); if (r && !e.target.closest('a,button')) location.hash = r.dataset.href.slice(1); });
 
@@ -183,7 +135,7 @@
   W.acts['imp-open'] = () => {
     const id = curId();
     W.modal({ title: 'Importar arquivo', wide: true, body: '<p class="muted small">Arraste aqui o CSV com todas as suas posições (ativo, quantidade e preço médio) ou o extrato de negociação da corretora. Você confere as colunas antes de importar; linhas repetidas não entram duas vezes.</p><div id="imp-host" style="margin-top:14px"></div>' });
-    W.importUI(document.getElementById('imp-host'), { mode: 'invest', label: 'Arraste o CSV de posições aqui', onImport: async (rows, name) => { const r = await W.rpc('w_tx_import', { p_wallet: id, p_filename: name, p_rows: rows }); return `<p><b>${r.new}</b> lançamentos novos · ${r.duplicates} já existiam · ${r.invalid} inválidos.</p><button class="btn" data-act="imp-done">Concluir</button>`; } });
+    W.importUI(document.getElementById('imp-host'), { mode: 'invest', label: 'Arraste o CSV de posições aqui', onImport: async (rows, name) => { const r = await W.rpc('w_tx_import', { p_wallet: id, p_filename: name, p_rows: rows }); return `<p><b>${r.new}</b> lançamentos novos${r.renda_fixa ? ` (${r.renda_fixa} ${r.renda_fixa === 1 ? 'título' : 'títulos'} de renda fixa com a curva calculada)` : ''} · ${r.duplicates} já existiam · ${r.invalid} inválidos.</p><button class="btn" data-act="imp-done">Concluir</button>`; } });
   };
   W.acts['imp-done'] = () => { W.closeModal(); W.refresh(); };
   W.acts['tx-edit'] = (el) => openTx(W.cur, W.txRows.find((t) => t.id === el.dataset.id));
@@ -330,12 +282,12 @@
   /* ================= Detalhe do ativo ================= */
   W.route('/w/:id/ativo/:aid', async (ctx) => {
     const d = await W.rpc('w_asset_detail', { p_wallet: ctx.w.id, p_asset: ctx.params.aid }); const a = d.asset, p = d.position; const id = ctx.w.id; const per = periodOf(ctx, true);
-    ctx.after = () => { W.cur = ctx; W.assets = [a]; const pr = d.prices.filter((x) => (!per.from || x.date >= per.from) && x.date <= per.to); const host = document.getElementById('ch-px'); if (pr.length > 1) { const rows = pr.map((x) => ({ label: W.dt(x.date).slice(0, 5), long: W.dt(x.date), a: x.pu, b: x.pu_mercado === null ? undefined : x.pu_mercado })); W.lineChart(host, rows, { names: ['P.U.', 'P.U. a mercado'], format: (v) => W.num(v, 4), name: 'Histórico do P.U.', onRange: (i0, i1) => { const x = rows[i0], y = rows[i1]; if (!x || !y || !(Number(x.a) > 0)) return null; return { money: Number(y.a) - Number(x.a), pct: Number(y.a) / Number(x.a) - 1, from: x.long, to: y.long, fmt: (v) => W.num(v, 4) }; } }); } else host.innerHTML = empty('Não há histórico de P.U. neste período.'); };
+    ctx.after = () => { W.cur = ctx; W.assets = [a]; const pr = d.prices.filter((x) => (!per.from || x.date >= per.from) && x.date <= per.to); const host = document.getElementById('ch-px'); if (pr.length > 1) { const rows = pr.map((x) => ({ label: W.dt(x.date).slice(0, 5), long: W.dt(x.date), a: x.pu, })); W.lineChart(host, rows, { names: ['P.U.'], format: (v) => W.num(v, 4), name: 'Histórico do P.U.', onRange: (i0, i1) => { const x = rows[i0], y = rows[i1]; if (!x || !y || !(Number(x.a) > 0)) return null; return { money: Number(y.a) - Number(x.a), pct: Number(y.a) / Number(x.a) - 1, from: x.long, to: y.long, fmt: (v) => W.num(v, 4) }; } }); } else host.innerHTML = empty('Não há histórico de P.U. neste período.'); };
     const own = a.wallet_id === id;
     return `${W.pageHead(a.ticker || a.name, `${KIND[a.kind] || ''}${a.ticker ? ' · ' + a.name : ''}${a.maturity ? ' · vence ' + W.dt(a.maturity) : ''}`, ctx.canWrite && own ? `<button class="btn secondary" data-act="price-new" data-id="${esc(a.id)}">Atualizar valor</button><button class="btn secondary" data-act="asset-edit" data-id="${esc(a.id)}">Editar ativo</button>` : '', [`/w/${id}/posicao`, 'Posição'])}
       <div class="kpis"><div class="kpi"><div class="kpi-label">Quantidade</div><div class="big">${p ? W.qty(p.qty) : '0'}</div></div><div class="kpi"><div class="kpi-label">P.U. médio</div><div class="big">${p ? W.num(p.avg_pu, 4) : '—'}</div></div><div class="kpi"><div class="kpi-label">P.U. atual</div><div class="big">${p ? W.num(p.pu, 4) : '—'}</div><div class="muted small">${p && p.pu_date ? W.dt(p.pu_date) : ''}</div></div><div class="kpi"><div class="kpi-label">Valor</div><div class="big">${p ? W.brl(p.qty * p.pu) : '—'}</div></div>
       <div class="kpi"><div class="kpi-label">Resultado</div><div class="big ${p ? W.cls(p.qty * (p.pu - p.avg_pu)) : ''}">${p ? W.sign(p.qty * (p.pu - p.avg_pu), W.brl) : '—'}</div></div></div>
-      ${a.indexer ? `<div class="banner info">${ico('trend')}<div class="grow">Remuneração: <b>${remun(a)}</b>, valorizada pela curva todo dia útil${a.indexer === 'PRE' || a.indexer === 'IPCA' ? '. O P.U. “a mercado” é uma estimativa: taxa do Tesouro de prazo parecido hoje + o spread que o título tinha na emissão.' : a.indexer === 'CDI' ? '. Em % do CDI, o valor a mercado é igual ao da curva.' : '.'}</div></div>` : ''}
+      ${a.indexer ? `<div class="banner info">${ico('trend')}<div class="grow">Remuneração: <b>${remun(a)}</b>, valorizada pela curva todo dia útil${'.'}</div></div>` : ''}
       ${d.valuation && (d.valuation.missing || []).length && own ? `<div class="banner warn">${ico('alert')}<div class="grow">Para valorizar automaticamente falta: <b>${esc(d.valuation.missing.join(', '))}</b>. Até lá vale o preço da última transação ou o valor informado.</div>${ctx.canWrite ? `<button class="btn secondary sm" data-act="asset-edit" data-id="${esc(a.id)}">Completar</button>` : ''}</div>` : ''}
       <div class="card" style="margin-bottom:16px" data-evo-range><div class="card-head"><h2>Histórico do P.U.</h2></div>${periodBar(ctx, per)}<div id="ch-px"></div></div>
       ${own && d.prices.some((x) => x.source === 'manual') ? `<div class="card flush" style="margin-bottom:16px"><div class="card-head" style="padding:18px 24px 0"><h2>Valores informados</h2></div><div class="table-wrap"><table class="tight fit"><thead><tr><th>Data</th><th class="num">P.U.</th><th></th></tr></thead><tbody>${d.prices.filter((x) => x.source === 'manual').reverse().map((x) => `<tr><td>${W.dt(x.date)}</td><td class="num">${W.num(x.pu, 4)}</td><td class="actions">${ctx.canWrite ? `<button class="btn ghost sm" data-act="price-del" data-asset="${esc(a.id)}" data-date="${esc(x.date)}" aria-label="Excluir valor de ${W.dt(x.date)}">${ico('trash')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
