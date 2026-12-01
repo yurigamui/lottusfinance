@@ -1,5 +1,5 @@
 # Pacote de release: Lottus Admin v2 · 27/11/2026
-> **ATUALIZAÇÃO 01/12/2026 (OK do Yuri: "Pode aplicar no supabase"):** as migrações 2 e 3 abaixo foram **aplicadas em produção** (projeto Lottus Finance) via `apply_migration` e conferidas em leitura (ver seção 10). A migração 1 (NF-e) já estava aplicada desde 24/11. **O front (`apps/admin`) ainda NÃO foi publicado** (o OK foi só para o Supabase).
+> **ATUALIZAÇÃO 01/12/2026 (OK do Yuri: "Pode aplicar no supabase"):** as migrações 2 e 3 abaixo foram **aplicadas em produção** (projeto Lottus Finance) via `apply_migration` e conferidas em leitura (ver seção 10). A migração 1 (NF-e) já estava aplicada desde 24/11. **Front:** o PR #5 (esta branch) foi mesclado no `main` em 01/12/2026 15:48 (-03) e o projeto Cloudflare Pages `admin-lottus` publicou o commit `5b44449` com sucesso ("Deploy successful", prévia https://c13ba150.admin-lottus.pages.dev). O `apps/admin` do `main` é idêntico ao desta branch. **Não consegui abrir admin.lottusfinance.com.br daqui (o proxy bloqueia o domínio): o teste de fumaça em produção é seu (roteiro de 5 minutos).**
 
 [MAESTRO] ~~Nada foi aplicado em produção nem publicado.~~ (histórico, vale até 30/11) Este documento é o roteiro para o Yuri (ou quem ele indicar) executar com OK explícito (Fase 7, gate G7). Hipóteses de negócio marcadas como **[hipótese]** foram adotadas em modo sem supervisão e precisam de revisão antes de publicar.
 
@@ -57,3 +57,8 @@ Acompanhar: execução do job `lottus-billing-auto` no dia 2 (`select * from cro
 - **Não foi executado de propósito:** nenhuma RPC de escrita (nenhum preço, plano ou fatura foi criado em produção) e nem `_platform_fee_run`/`_bill_generate_auto`. **Primeira execução automática do job: 02/01/2027, 10h (Brasília), competência dezembro/2026.**
 - **Efeito imediato:** analista e aprovador deixam de conseguir salvar Mensageria e raízes de confiança do Sign (erro de nível); só administrador.
 - **Falta (depende do Yuri):** publicar `apps/admin` (README e P-01), rodar o roteiro de 5 minutos, decidir D2 a D4 e A-028 antes de 02/01/2027, e confirmar no uso real `bo_inv_list` (A-036) e a ficha de um fundo em contrato.
+
+## 11. Publicação do front (01/12/2026) — registro
+- Publicado por merge no `main` (PR #5) + deploy automático do Cloudflare Pages (`admin-lottus`, sucesso). Nada foi publicado por mim diretamente.
+- Não verificado daqui: se o domínio `admin.lottusfinance.com.br` aponta para esse projeto/ramo de produção e serve a versão nova (ver no painel do Cloudflare: Pages › admin-lottus › Deployments; Root directory = `apps/admin`, P-01).
+- Alertas de CI no `main` que **não são do Admin**: "Varredura de segredos" (3 achados `generic-api-key` em `docs/agente/sign/evidencias-1-4/explain-1-4.txt`, arquivo da frente Sign: provável saída de EXPLAIN, a revisar por quem cuida do Sign) e "Migrações em Postgres local" (falha em `20261123125000` por falta de `_w_pos` no stub; é a pendência A-048/M-D, o teste completo das migrações do Wealth). Deploys `app-lottus`, `lottus-blog` e `news-lottus` falharam: não são do Admin.
