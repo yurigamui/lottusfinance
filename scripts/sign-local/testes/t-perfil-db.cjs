@@ -1,5 +1,5 @@
 // Seção 1.4 (Perfil e conta), BANCO: AC-B1 a AC-B14 contra o Postgres LOCAL real, chamando as RPCs como o PostgREST faz (pelo Supabase falso em modo repasse).
-// Bancos: "sign" (DEPOIS: esquema + migração 20261126120000) e "sign_antes" (ANTES: só o esquema atual, para provar a regressão corrigida).
+// Bancos: "sign" (DEPOIS: esquema + migração 20261126130000) e "sign_antes" (ANTES: só o esquema atual, para provar a regressão corrigida).
 // Uso: [SIGN_SCHEMA=/root/sign-schema.sql] [EVID=<pasta>] node t-perfil-db.cjs   (recria os bancos com reset.sh no início e no fim)
 // Medições: EXPLAIN (ANALYZE, BUFFERS) e p95 em 10 mil perfis semeados ficam em EVID (padrão docs/agente/sign/evidencias-1-4).
 const { check, done, res } = require('./lib.cjs');

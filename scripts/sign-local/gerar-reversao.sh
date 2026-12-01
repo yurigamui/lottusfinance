@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gera o arquivo de reversão da migração 20261126120000_sign_perfil_fonte_unica.sql: as definições ATUAIS das 5 funções que ela substitui
+# Gera o arquivo de reversão da migração 20261126130000_sign_perfil_fonte_unica.sql: as definições ATUAIS das 5 funções que ela substitui
 # (pg_get_functiondef) mais os drops das 3 funções novas. Só lê o banco indicado (padrão: banco local "sign_antes", porta 54350).
 # O arquivo gerado contém código das funções do banco: grave FORA do repositório (que é público). Ex.:
 #   scripts/sign-local/gerar-reversao.sh sign_antes ~/sign-reversao-1-4.sql

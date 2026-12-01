@@ -2,7 +2,7 @@
 -- Plataforma: Lottus Sign · ciclo 2 da seção 1.3 (pacote C2-13, itens de banco: M-01 e B-6/A13-B3)
 -- Origem: docs/agente/sign/secao-1-2-recuperar-senha.md (AC-R1 e AC-R7) e docs/agente/sign/verificacao-1-3-ciclo-1.md
 -- Estado: PRONTA, NÃO APLICADA. Testada só no Postgres local do Sign (scripts/sign-local). NADA foi aplicado em produção.
--- Depende de: 20261126120000, 20261127120000 e 20261128120000 já aplicadas (as duas funções públicas abaixo são redefinidas a partir da 20261128120000).
+-- Depende de: 20261126130000, 20261127120000 e 20261128120000 já aplicadas (as duas funções públicas abaixo são redefinidas a partir da 20261128120000).
 --
 -- O que NÃO reverte:
 --   NÃO REVERTE: dados já gravados. Nomes com caracteres invisíveis continuam como estão em profiles.full_name; só a conta passa a não os contar.

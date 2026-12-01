@@ -1,4 +1,4 @@
--- 20261126120000_sign_perfil_fonte_unica.sql
+-- 20261126130000_sign_perfil_fonte_unica.sql
 -- Plataforma: Lottus Sign, seção 1.4 (Perfil e conta) · Origem: docs/agente/sign/secao-1-4-perfil-e-conta.md; decisões de 26/11/2026 (R5, M2, R3, T-02 etapa A)
 -- Estado: PRONTA, NÃO APLICADA. Testada só no Postgres local do Sign (scripts/sign-local). Nada foi aplicado em produção.
 --

@@ -33,3 +33,5 @@ Atualizado em 23/11/2026. Branch git: `agentes-autonomo` (enviada ao GitHub; có
 
 ## Admin v2 (27/11/2026)
 Versão reformulada (upload do Yuri) adotada como base; auditada (B1), corrigida em 3 pacotes e verificada na Fase 6 (aprovada com ressalvas). Entregue: menu/gaveta, bloqueio por nível, telas divididas, aba Plano e preço (trocar plano, preço personalizado com validade, motivo e alçada de 20%), catálogo, em atraso, régua; 2 migrações novas (preços/cobrança automática e segurança do Sign) testadas só em Postgres local. **Nada em produção.** Ver `docs/agente/admin/status.md` e `release.md`.
+
+- **Sign (01/12):** Parte 1 (conta e identidade, seções 1.0–1.6) fechada com ressalvas; migrações não aplicadas. Próximo: Ficha da Parte 2. `sign/status.md`.

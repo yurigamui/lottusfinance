@@ -61,7 +61,7 @@ async function processAuthHash(router) {
         /* B-2: a sessão não abriu; nunca dizer "E-mail confirmado". Recuperação cai no mesmo aviso de link vencido. */
         if (info.type === 'recovery') { marcarRec('fail'); setHash('#/nova-senha'); } else { router.setFlash('invalido'); setHash('#/entrar'); }
       } else if (info.type === 'recovery') {
-        if (trocou) marcarRec('troca'); /* AC-R1 / A12-M1 e M1 da auditoria: a Nova senha sempre mostra "Você entrou como…" */
+        if (trocou) marcarRec('troca'); /* AC-R1: a Nova senha mostra a conta aberta pelo link, com aviso neutro */
         marcarRec('ok'); /* marcador sem segredo: a tela de nova senha só abre com ele e com a sessão do link */
         setHash('#/nova-senha');
       } else {

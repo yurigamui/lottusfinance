@@ -2,7 +2,7 @@
 # Recria o(s) banco(s) LOCAL(is) do Sign: prelúdio (auth/roles/stubs) + esquema real + [migração candidata] + seed fictício.
 # Uso: reset.sh [antes|depois|ambos|antes15|antes13|antes12|antes16|antes16b]  (1.6: MIG30A = nome por lista de permissão; MIG30B = _sign_aal_ok)   (padrão: ambos)
 #   antes  -> banco "sign_antes": esquema atual, SEM a migração da 1.4 (prova a diferença nos testes)
-#   depois -> banco "sign":       esquema atual + migrações 20261126120000 (1.4), 20261127120000 (1.5), 20261128120000 (1.3 + ciclo 2 da 1.5) e 20261129120000 (ciclo 2 da 1.3), nessa ordem
+#   depois -> banco "sign":       esquema atual + migrações 20261126130000 (1.4), 20261127120000 (1.5), 20261128120000 (1.3 + ciclo 2 da 1.5) e 20261129120000 (ciclo 2 da 1.3), nessa ordem
 #   antes15 -> banco "sign_antes": esquema atual + 1.4 + 1.5 (SEM a 1.3): o ANTES da seção 1.3 e do pacote C2-15
 #   antes13 -> banco "sign_antes": esquema atual + 1.4 + 1.5 + 1.3 (SEM a 20261129120000, ciclo 2 da 1.3): o ANTES do pacote C2-13
 #   Com SIGN_SO_ATE=1.3 o "depois" recebe até 20261128120000 (sem o ciclo 2 da 1.3). Com SIGN_SO_ATE=1.4 o "depois" recebe só a migração da 1.4 (prova a 1.5 sobre a 1.4); com SIGN_SO_ATE=1.5, 1.4 e 1.5 (prova a 1.3 sobre a 1.5).
@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 MODO="${1:-ambos}"
 BD_DEPOIS="${SIGN_DB:-sign}"          # SIGN_DB=sign_dev: banco isolado de quem testa (não mexe no "sign" de outros)
 BD_ANTES="${SIGN_DB_ANTES:-sign_antes}"
-MIG="../../supabase/migrations/20261126120000_sign_perfil_fonte_unica.sql"
+MIG="../../supabase/migrations/20261126130000_sign_perfil_fonte_unica.sql"
 MIG15="../../supabase/migrations/20261127120000_sign_verificacao_identidade.sql"
 MIG13="../../supabase/migrations/20261128120000_sign_onboarding_e_ciclo2_1_5.sql"
 MIG29="../../supabase/migrations/20261129120000_sign_ciclo2_1_3.sql"

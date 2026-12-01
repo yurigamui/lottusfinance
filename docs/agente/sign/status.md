@@ -30,8 +30,8 @@ Fase atual: **3 (Parte 1: Conta e identidade; G2 liberado em 24/11/2026)** · Se
 Autônomo: sem perguntas ao Yuri; produção só leitura; jurídico `[preencher]`. Em andamento: `ux-alinhamento.md` (designer) e Fichas das Partes 2 a 6 (idealizador).
 
 ## Próximo passo exato
-1. **Ciclo 3 da 1.6** (pacote pequeno: N1 mensagem aal2_required no Admin, N2 avisos de ordem de reversão, N3 texto da área de transferência, B1 revoke de `_email_funder`, B2 insertText) e depois **Fase 5**.
-2. **Fase 5 (fechamento da Parte 1)**: jornada ponta a ponta com cada papel, Mapa de Vínculos fechado, coerência entre seções, volume realista, regressão geral, consolidação das pendências. Depois a **Ficha da Parte 2** (Envio e acompanhamento).
+1. **Parte 1 FECHADA com ressalvas (01/12/2026)**: 1.0–1.6 aprovadas; fechamento aprovado no ciclo 4 (`verificacao-parte-1-ciclo-4.md`). Migrações da Parte 1 preparadas e NÃO aplicadas (aplicar só com OK do Yuri, com backup, transação única).
+2. **Ficha da Parte 2 (Envio e acompanhamento)**: idealizador → seções 2.1–2.9, uma de cada vez.
 
 ## Bloqueios que dependem do Yuri
 Ver `pendencias.md` (J-01 a J-04, jurídico) e `docs/agente/depende-de-mim.md` (D-01 branch Supabase).
