@@ -1,5 +1,7 @@
 # Pacote de release: Lottus Admin v2 · 27/11/2026
-[MAESTRO] **Nada foi aplicado em produção nem publicado.** Este documento é o roteiro para o Yuri (ou quem ele indicar) executar com OK explícito (Fase 7, gate G7). Hipóteses de negócio marcadas como **[hipótese]** foram adotadas em modo sem supervisão e precisam de revisão antes de publicar.
+> **ATUALIZAÇÃO 01/12/2026 (OK do Yuri: "Pode aplicar no supabase"):** as migrações 2 e 3 abaixo foram **aplicadas em produção** (projeto Lottus Finance) via `apply_migration` e conferidas em leitura (ver seção 10). A migração 1 (NF-e) já estava aplicada desde 24/11. **O front (`apps/admin`) ainda NÃO foi publicado** (o OK foi só para o Supabase).
+
+[MAESTRO] ~~Nada foi aplicado em produção nem publicado.~~ (histórico, vale até 30/11) Este documento é o roteiro para o Yuri (ou quem ele indicar) executar com OK explícito (Fase 7, gate G7). Hipóteses de negócio marcadas como **[hipótese]** foram adotadas em modo sem supervisão e precisam de revisão antes de publicar.
 
 ## 1. O que muda
 - **Front (`apps/admin`)**: versão reformulada (upload do Yuri, f55fa8f) com menu em gaveta no celular, bloqueio por nível nas rotas de administrador, datas no fuso de Brasília, modal em folha inferior, tabelas que viram cartões, busca global, telas divididas em abas/"Ver mais", ficha do cliente com aba **Plano e preço** (trocar plano, preço personalizado com validade e motivo, histórico), **Catálogo** e **Preços personalizados** em Preços e planos, fila **Em atraso** em A receber e bloco de geração automática na Régua.
@@ -46,3 +48,12 @@ Acompanhar: execução do job `lottus-billing-auto` no dia 2 (`select * from cro
 
 ## 9. Alertas do Supabase hoje (segurança, produção, leitura)
 5 grupos de avisos: `rls_enabled_no_policy` (INFO), `function_search_path_mutable` (WARN), `anon_security_definer_function_executable` (WARN, 1 grupo), `authenticated_security_definer_function_executable` (WARN, esperado nas RPCs `bo_*`), `auth_leaked_password_protection` (WARN, ver S-02 em `depende-de-mim.md`). Nenhum ERROR. Reler depois de aplicar as migrações.
+
+
+## 10. Aplicação em produção (01/12/2026) — registro
+- **Antes:** conferido em produção (leitura): `_platform_fee_run(date)` idêntico ao do arquivo de definições; `_plan_fee`, `_staff`, `_staff_log` (void), `_funder_pl`, `_today_br` e `bo_inv_generate` com as assinaturas esperadas; nenhuma função, gatilho ou cron chamava `sign_messaging_save`, `sign_root_add` ou `sign_root_toggle`; `price_overrides` não existia; as 3 funções do Sign retornavam `jsonb` com os argumentos esperados. Backup manual **não foi feito** (as ferramentas disponíveis não criam backup; o Supabase mantém os backups do plano): as mudanças são aditivas, com reversão testada (seção 4).
+- **Aplicado:** `admin_planos_precos_cobranca` (tabela `price_overrides`, 7 RPCs `bo_*`, 7 internas, `_platform_fee_run` redefinida, job `lottus-billing-auto`) e `admin_seguranca_sign_mensageria` (escritas do Sign só para administrador, com log). A de NF-e já existia.
+- **Conferido depois (leitura):** 7 `bo_*` novas executáveis só por `authenticated`; 7 internas só por `service_role`; todas SECURITY DEFINER com `search_path` vazio; `price_overrides` com RLS ligada, sem acesso para anon/authenticated e 2 gatilhos de proteção; job `lottus-billing-auto` ativo (`0 13 2 * *`); 0 overrides e 0 faturas (nada foi gerado); as 3 funções do Sign públicas com `_staff('admin')` e as 3 `_impl` só `service_role`; alertas de segurança do Supabase: os mesmos 5 grupos de antes, nenhum novo e nenhum ERROR.
+- **Não foi executado de propósito:** nenhuma RPC de escrita (nenhum preço, plano ou fatura foi criado em produção) e nem `_platform_fee_run`/`_bill_generate_auto`. **Primeira execução automática do job: 02/01/2027, 10h (Brasília), competência dezembro/2026.**
+- **Efeito imediato:** analista e aprovador deixam de conseguir salvar Mensageria e raízes de confiança do Sign (erro de nível); só administrador.
+- **Falta (depende do Yuri):** publicar `apps/admin` (README e P-01), rodar o roteiro de 5 minutos, decidir D2 a D4 e A-028 antes de 02/01/2027, e confirmar no uso real `bo_inv_list` (A-036) e a ficha de um fundo em contrato.

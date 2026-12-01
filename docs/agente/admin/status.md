@@ -1,4 +1,6 @@
-# STATUS: Admin · atualizado em 30/11/2026
+# STATUS: Admin · atualizado em 01/12/2026
+
+> **01/12/2026:** por OK explícito do Yuri ("Pode aplicar no supabase") as migrações `admin_planos_precos_cobranca` e `admin_seguranca_sign_mensageria` foram aplicadas em produção e conferidas (release.md, seção 10). Front não publicado. Job `lottus-billing-auto` ativo; primeira execução 02/01/2027.
 
 > **REPLANEJAMENTO (25/11):** o merge do `main` trouxe a **versão reformulada do Admin** (upload do Yuri em 23/11, commit f55fa8f): menu Início / Clientes / Comercial / Marketing / Financeiro / Produtos / Configurações (com Preços e planos e Régua de cobrança), 32 RPCs `bo_*` **todas existentes e liberadas só a `authenticated` em produção**. É a "demo" do pedido. As seções 1 a 3 da Parte 1 foram feitas sobre o Admin antigo (menu antigo, rotas antigas) e ficam **superadas** no `app.js`, `views.js` e `index.html` (restaurados para a versão do Yuri). Ficam aproveitáveis: componentes de `ui.js` (pageHead, list, more, skeleton) e a lógica de bloqueio por nível/destino pós-login, a portar. Novo plano: Modo Beta na versão reformulada (auditar), depois UX, vínculos, cobrança e preços. O plano das Partes 1 a 4 de `ficha-plataforma-v2.md` vale; `ficha-parte-1.md` é reescrita sobre a versão nova.
 
@@ -50,6 +52,6 @@ G1 (Ficha); D1 a D4 em `ficha-plataforma-v2.md`; D-01 (branch Supabase) para tes
 | Pós-Fase 6 | R-1, R-2, B-1 (CSS) | **só teste do construtor** (h2 Evolução 74×20, 0 vazamentos, 0 estouros), sem verificação independente | — | — |
 
 ## Próximo passo exato
-1. Yuri: ler `release.md` (seções 3 e 8), decidir D2 a D4 e A-028; criar o branch do Supabase (D-01).
+1. Yuri: publicar `apps/admin` (OK explícito), rodar o roteiro de 5 minutos, decidir D2 a D4 e A-028 antes de 02/01/2027 (primeira geração automática).
 2. No branch: aplicar as migrações do Admin, rodar `supabase/tests/admin_*.sql`, confirmar `bo_inv_list` (`funder_id`/`sign_account_id`) e o mínimo do contrato; reverificar M-A, M-B e M-C com o app contra o branch e auditar as telas logadas (usuário de teste com MFA).
 3. Só então, com OK explícito, G7: backup, aplicar, publicar `apps/admin`, roteiro de 5 minutos e 48 h de acompanhamento.
