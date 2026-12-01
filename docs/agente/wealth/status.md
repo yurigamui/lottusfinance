@@ -90,3 +90,6 @@ Na tela Patrimônio publicada, os cartões "Investimentos" e "Gastos" ficavam es
 3. Relatórios: janela nova (3 cartões, PDF e planilha para cada um) e PDFs no estilo da marca (cabeçalho, cartões de resumo, tabelas com cabeçalho repetido, total, rodapé). Posição, transações e gastos.
 4. Sempre na curva: removidos o seletor "A mercado", a opção em Configurações e o P.U. a mercado do ativo (o cálculo continua no banco).
 5. Conta do Yuri como Fund: ver pendência com o Yuri (cobrança).
+
+## Produção — conta Fund sem cobrança (01/12/2026, com OK explícito do Yuri)
+Aplicada `20261127100000` (coluna `billing_exempt`; o fechamento mensal pula contas isentas) e a conta do Yuri passou a plano Fund com isenção. Conferido: plano `fund`, isenta, 2 carteiras ativas, 0 faturas, `w_billing_close` sem execute para `anon` e `authenticated`.
