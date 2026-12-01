@@ -150,3 +150,7 @@
 | P2-R1 | Parte 2, R1: e-mails de recusa/progresso apontam para `app.html#/doc/<id>` (inexistente); corrigir para `#/documentos/<id>` (migração, combinar com Parte 3) | Alta | Maestro | Parte 2/3 | ficha Parte 2 | aberta |
 | P2-R5 | Parte 2, R5: `sign_env_get` sem `last_remind_at`; ON-1, PD-10, PD-14 reclassificados "em andamento (Parte 2)" | Média | Maestro | 2.6/2.5 | ficha Parte 2 | aberta |
 | P2-R8 | Parte 2, R8: `sign_my_documents`/`sign_my_link` não testáveis localmente (tabelas do Partners); 2.8 fica "não verificado" para essa fonte | Média | Maestro | 2.8 | ficha Parte 2 | aberta |
+| P2.1-01 | `sign_env_list` sem `updated_at`/`cancelled_at`/`declined_at`; migração da Parte 2 (junto de `last_remind_at`, PD-14) | Média | Maestro | 2.2 | micro-spec 2.1 | aberta |
+| P2.1-02 | Confirmar com designer: "Criado em", escopo da busca, `role=status` do contador, largura máx. em 2560, contraste `.tag.muted` | Baixa | Maestro | verificação 2.1 | micro-spec 2.1 | aberta |
+| P2.1-03 | 2.2 deve substituir a rota provisória `#/documentos/<id>` e incluir retorno pós-login do e-mail | Média | Maestro | 2.2 | micro-spec 2.1 | aberta |
+| P2.1-05 | Dívida: consolidar `fmtData` (verificacao-contato.js) com `fmtDataBR` (fmt.js) | Baixa | Maestro | Parte 2 | micro-spec 2.1 | aberta |
