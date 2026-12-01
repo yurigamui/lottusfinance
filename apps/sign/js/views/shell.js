@@ -1,5 +1,5 @@
 /* Seção 1.0: esqueleto da área logada (menu, barra superior, aviso e #view). Montado por DOM; texto do usuário só por textContent. */
-import { h, mount, icon, ICON, focusH1 } from '../lib/ui.js?v=20261125a';
+import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261201a';
 
 /* Itens do menu. Só entra quem tem built:true; as seções futuras ligam o seu item sem mudar a estrutura. */
 export const NAV = [
@@ -21,9 +21,13 @@ export function levelOf(me) {
   return 'Simples';
 }
 
+/* P-02: caracteres invisíveis (U+200B etc.) não contam como nome; nome só com eles cai no e-mail */
+const INVISIVEIS = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\u00AD\u180E\uFEFF]/g;
+export const cleanName = (s) => String(s || '').replace(INVISIVEIS, '').trim();
+
 /* 1ª letra da 1ª e da última palavra; sem nome, 1ª letra do e-mail. */
 export function initialsOf(name, email) {
-  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  const words = cleanName(name).split(/\s+/).filter(Boolean);
   const first = (w) => Array.from(w)[0].toLocaleUpperCase('pt-BR');
   if (words.length >= 2) return first(words[0]) + first(words[words.length - 1]);
   if (words.length === 1) return first(words[0]);
@@ -32,6 +36,12 @@ export function initialsOf(name, email) {
 }
 
 let S = null;
+
+/* Atualiza nome, e-mail, iniciais e nível do cabeçalho com um sign_me já carregado (ex.: depois de salvar o perfil). */
+export function updateMe(me) { if (S && !S.dead && me) { S.meOk = true; paintMe(S, me); setKids(S.notice, ); } }
+
+/* A10-MA: tira o shell do ar (ex.: a sessão mudou para outro usuário). O próximo ensureShell monta um novo, sem dado do anterior. */
+export function dropShell() { releaseShell(); }
 
 export function releaseShell() {
   if (!S) return;
@@ -51,7 +61,7 @@ function paintNav(st, route, minimal) {
   if (st.minimal !== minimal) {
     st.minimal = minimal;
     st.items = minimal ? [] : NAV.filter((n) => n.built).map(navItem);
-    st.nav.replaceChildren(...st.items.map((i) => i.sec));
+    setKids(st.nav, ...st.items.map((i) => i.sec));
     st.side.classList.toggle('minimal', minimal);
   }
   for (const i of st.items) {
@@ -69,20 +79,33 @@ function setMenu(st, open) {
 }
 
 function paintMe(st, me) {
-  const name = String(me.name || '').trim();
+  const name = cleanName(me.name);
   const email = String(me.email || st.email || '');
   st.orgName.textContent = name || email;
+  st.orgName.title = name || email; /* V-07: o nome é cortado em 2 linhas na vista; o inteiro fica no title */
+  st.orgName.classList.toggle('is-email', !name); /* B-2: e-mail não quebra no meio; reticências (CSS) */
   st.orgSub.textContent = levelOf(me);
   st.orgSub.hidden = false;
   st.avatar.textContent = initialsOf(name, email);
   st.menuName.textContent = name || email;
+  st.menuName.title = name || email;
   st.menuSub.textContent = name ? email : '';
   st.menuSub.hidden = !name;
 }
 
+/* 1.2/1.6 (V-05): aviso de atenção vindo de outra tela (ex.: a troca de senha não conseguiu sair dos outros aparelhos). Fica até o usuário fechar. */
+function takeAviso(st) {
+  const n = st.ctx.api.takeNotice && st.ctx.api.takeNotice();
+  if (!n) return;
+  const fechar = h('button', { class: 'btn secondary sm', type: 'button', onclick: () => setKids(st.aviso, ) }, 'Fechar aviso');
+  const sair = n.sair ? h('button', { class: 'btn secondary sm', type: 'button', onclick: async () => { await st.ctx.api.dropSession(); st.ctx.go('#/entrar', true); } }, 'Sair') : null;
+  const abrir = n.href ? h('a', { class: 'btn secondary sm', href: n.href, onclick: () => { if (st.ctx.api.setNext) st.ctx.api.setNext('outros'); } }, n.label) : null;
+  setKids(st.aviso, h('div', { class: 'banner warn', role: 'status' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, n.text), sair, abrir, fechar));
+}
+
 function showNotice(st, retry) {
   const btn = h('button', { class: 'btn secondary sm', type: 'button', onclick: retry }, 'Tentar de novo');
-  st.notice.replaceChildren(h('div', { class: 'banner danger' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, TXT_ERRO), btn));
+  setKids(st.notice, h('div', { class: 'banner danger' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, TXT_ERRO), btn));
   return btn;
 }
 
@@ -90,10 +113,13 @@ async function loadMe(st) {
   try {
     const me = await st.ctx.api.me();
     if (st.dead) return;
+    st.meOk = true;
     paintMe(st, me);
-    st.notice.replaceChildren();
+    setKids(st.notice, );
   } catch (e) {
     if (st.dead) return;
+    st.meOk = false;
+    if (st.ownMe) return; /* a tela mostra o próprio aviso (evita dois "Tentar de novo") */
     const btn = showNotice(st, async () => {
       btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
       await loadMe(st);
@@ -102,20 +128,25 @@ async function loadMe(st) {
 }
 
 /* Monta o shell uma vez e devolve #view. Nas rotas seguintes só atualiza o item ativo; o nó .shell permanece. */
-export function ensureShell(ctx, { minimal = false } = {}) {
-  if (S && S.root === ctx.root && S.shell.isConnected) {
+export function ensureShell(ctx, { minimal = false, ownMe = false } = {}) {
+  const uid = ctx.session && ctx.session.user ? ctx.session.user.id : '';
+  /* A10-MA: shell reaproveitado só para o MESMO usuário; outro usuário (hash do Auth, outra aba) remonta tudo */
+  if (S && S.root === ctx.root && S.shell.isConnected && S.uid === uid) {
     S.ctx = ctx;
+    S.ownMe = !!ownMe;
     paintNav(S, ctx.route, !!minimal);
+    takeAviso(S);
+    if (S.meOk === false && !ownMe) loadMe(S); /* saiu de uma tela que cuidava do erro: o shell volta a avisar */
     return S.view;
   }
   releaseShell();
-  const st = { ctx, root: ctx.root, dead: false, menuOpen: false, minimal: null, items: [], email: ctx.session && ctx.session.user ? ctx.session.user.email || '' : '' };
+  const st = { ctx, uid, ownMe: !!ownMe, meOk: null, root: ctx.root, dead: false, menuOpen: false, minimal: null, items: [], email: ctx.session && ctx.session.user ? ctx.session.user.email || '' : '' };
 
   const skip = h('button', { class: 'sr-only skip-link', type: 'button', onclick: () => focusH1(st.view) }, 'Ir para o conteúdo');
   st.nav = h('nav', { class: 'sidenav-items', 'aria-label': 'Menu principal' });
   st.side = h('aside', { class: 'sidenav' }, h('a', { class: 'sidenav-mark', href: '#/documentos', 'aria-label': 'Lottus, início' }), st.nav);
 
-  st.orgName = h('div', { class: 'org-name' }, st.email);
+  st.orgName = h('div', { class: 'org-name is-email', title: st.email }, st.email);
   st.orgSub = h('div', { class: 'org-sub', hidden: true });
   const org = h('div', { class: 'org' },
     h('a', { class: 'org-link', href: '#/documentos', tabindex: '-1' }, h('span', { class: 'org-mark logo', role: 'img', 'aria-label': 'Lottus' })),
@@ -133,15 +164,17 @@ export function ensureShell(ctx, { minimal = false } = {}) {
   const profile = h('div', { class: 'profile' }, st.avatar, st.menu);
 
   st.notice = h('div', { class: 'shell-notice' });
+  st.aviso = h('div', { class: 'shell-notice shell-aviso' });
   st.view = h('div', { class: 'content', id: 'view' });
   st.shell = h('div', { class: 'shell' }, skip,
     st.side,
-    h('div', { class: 'frame' }, h('div', { class: 'surface' }, h('header', { class: 'topbar' }, org, h('div', { class: 'topbar-right' }, profile)), st.notice, st.view)));
+    h('div', { class: 'frame' }, h('div', { class: 'surface' }, h('header', { class: 'topbar' }, org, h('div', { class: 'topbar-right' }, profile)), st.notice, st.aviso, st.view)));
 
   st.avatar.addEventListener('click', () => setMenu(st, !st.menuOpen));
   profile.addEventListener('focusout', (e) => { if (st.menuOpen && e.relatedTarget && !profile.contains(e.relatedTarget)) setMenu(st, false); });
   sair.addEventListener('click', async () => {
     setMenu(st, false);
+    if (st.ctx.canLeave && !(await st.ctx.canLeave())) return; /* formulário com alterações: pergunta antes de sair */
     await st.ctx.api.signOut();
     st.ctx.go('#/entrar', true);
   });
@@ -153,6 +186,7 @@ export function ensureShell(ctx, { minimal = false } = {}) {
   S = st;
   paintNav(st, ctx.route, !!minimal);
   mount(ctx.root, st.shell);
+  takeAviso(st);
   loadMe(st);
   return st.view;
 }

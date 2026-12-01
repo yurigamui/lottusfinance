@@ -19,6 +19,7 @@
     buyback_overdue: 'O cedente tem recompra vencida: novas antecipações ficam suspensas até o pagamento.',
     forbidden: 'Este login não faz parte da equipe Lottus.',
     mfa_required: 'Confirme o código do autenticador para continuar.',
+    aal2_required: 'Esta ação exige a verificação em duas etapas. Saia e entre de novo, digitando o código de 6 números do aplicativo autenticador.',
     insufficient_level: 'Seu nível de acesso não permite esta ação.',
     not_found: 'Não encontrado. Atualize a página.',
     note_required: 'Escreva o motivo. Ele aparece para o cliente.',

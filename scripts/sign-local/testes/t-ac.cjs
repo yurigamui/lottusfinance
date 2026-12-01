@@ -34,7 +34,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     check('rota #/onboarding/1', (await hash(p)) === '#/onboarding/1');
     check('sign_me chamada', authCalls(d, /rpc\/sign_me/).length >= 1);
     await p.click('#avatar'); /* spec 1.0: onboarding dentro do shell reduzido; Sair fica no menu do avatar */
-    check('tela provisória com Sair', (await text(p, 'h1')) === 'Primeiros passos' && await p.getByRole('button', { name: 'Sair' }).isVisible());
+    check('1.3: o onboarding real (passo 1 "Seus dados") com Sair no avatar', (await text(p, 'h1')) === 'Seus dados' && await p.getByRole('button', { name: 'Sair' }).isVisible());
   });
 
   await t('AC3 retorno à origem', open, {}, async (d) => {
@@ -183,13 +183,10 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     const p = d.page;
     await p.goto(d.origin + '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
     await p.waitForSelector('h1');
+    /* 1.2 (AC13): o link vencido vai a #/nova-senha com "Pedir novo link" (antes ia a #/entrar com "Reenviar e-mail"; o reenvio do e-mail de confirmação segue em t-corr AC15, via link de cadastro inválido) */
     check('texto de link vencido', /Este link venceu ou já foi usado\. Peça um novo\./.test(await text(p, '#sign')));
-    check('botão Reenviar e-mail', await p.getByRole('button', { name: 'Reenviar e-mail' }).isVisible());
-    check('hash limpo e na tela Entrar', (await hash(p)) === '#/entrar' && !/error/.test(p.url()), p.url());
-    await p.fill('#email', 'ok@teste.example');
-    await p.getByRole('button', { name: 'Reenviar e-mail' }).click();
-    await p.waitForSelector('text=Enviamos de novo. Verifique também a caixa de spam.');
-    check('reenvio a partir do link vencido', authCalls(d, /resend/).length === 1);
+    check('botão Pedir novo link', await p.getByRole('link', { name: 'Pedir novo link' }).isVisible());
+    check('hash limpo e na tela de nova senha (estado link inválido)', (await hash(p)) === '#/nova-senha' && !/error/.test(p.url()) && (await text(p, 'h1')) === 'Link inválido', p.url());
   });
 
   await t('AC12 link de recuperação', open, {}, async (d) => {
@@ -198,7 +195,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     await wait(p, () => location.hash === '#/nova-senha');
     check('vai a #/nova-senha', (await hash(p)) === '#/nova-senha');
     check('sem formulário de entrar', (await p.locator('#email').count()) === 0 && (await p.locator('#senha').count()) === 0);
-    check('tela provisória com saída', (await p.getByRole('button', { name: 'Sair' }).count()) === 1);
+    check('1.2: tela "Criar nova senha" com saída "Voltar ao Entrar"', (await text(p, 'h1')) === 'Criar nova senha' && (await p.getByRole('link', { name: 'Voltar ao Entrar' }).count()) === 1);
   });
 
   await t('AC15 sessão válida e saída em outra aba', open, {}, async (d) => {
@@ -300,8 +297,11 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     const src = ['index.html', 'js/app.js', ...fs.readdirSync(path.join(ROOT, 'apps/sign/js/lib')).map((f) => 'js/lib/' + f), ...fs.readdirSync(path.join(ROOT, 'apps/sign/js/views')).map((f) => 'js/views/' + f)];
     const bad = src.filter((f) => { const s = fs.readFileSync(path.join(ROOT, 'apps/sign', f), 'utf8'); return /style\s*=\s*"|setAttribute\(\s*'style'|\.style\.|innerHTML|<script(?![^>]*\bsrc=)/.test(s); });
     check('AC18 sem <script> inline, style="" nem innerHTML nas views/libs', bad.length === 0, bad);
-    const diff = cp.spawnSync('git', ['diff', '--stat', '--', 'apps/sign/_headers'], { cwd: ROOT, encoding: 'utf8' }).stdout;
-    check('AC18 CSP (_headers) inalterada', diff.trim() === '', diff);
+    // 1.4: o _headers ganhou Cache-Control no-store nos HTML (A10-MB); a CSP (e o resto do bloco /*) continua idêntica à do último commit
+    const bloco = (txt) => txt.split('\n').filter((l) => /^\s*(Content-Security-Policy|X-Frame-Options|X-Content-Type-Options|Referrer-Policy|Permissions-Policy|Strict-Transport-Security|Cross-Origin-Opener-Policy|X-Robots-Tag):/.test(l)).join('\n');
+    const antes = cp.spawnSync('git', ['show', 'HEAD:apps/sign/_headers'], { cwd: ROOT, encoding: 'utf8' }).stdout;
+    const agora = fs.readFileSync(path.join(ROOT, 'apps/sign/_headers'), 'utf8');
+    check('AC18 CSP (_headers) inalterada', bloco(antes) !== '' && bloco(antes) === bloco(agora), [bloco(antes).length, bloco(agora).length]);
   })();
 
   await t('AC19 marca', open, {}, async (d) => {

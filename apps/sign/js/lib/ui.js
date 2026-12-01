@@ -17,12 +17,24 @@ export function h(tag, attrs, ...children) {
 
 function append(el, children) {
   for (const c of children.flat()) {
-    if (c == null || c === false) continue;
+    if (c == null || c === false || c === true) continue;
     el.append(c.nodeType ? c : document.createTextNode(String(c)));
   }
 }
 
-export function mount(root, ...nodes) { root.replaceChildren(...nodes.flat().filter(Boolean)); }
+/* Troca os filhos de um elemento ignorando null, undefined e false. O replaceChildren nativo escreveria o texto "null" (achado N-01):
+   por isso nenhum código do Sign o chama direto; use setKids. Strings e números viram nós de texto; arrays são achatados. */
+export function setKids(el, ...children) {
+  const out = [];
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false || c === true) continue;
+    out.push(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  el.replaceChildren(...out);
+  return el;
+}
+
+export function mount(root, ...nodes) { setKids(root, ...nodes); }
 
 export function spinner() { return h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }); }
 
@@ -38,6 +50,7 @@ export function focusH1(root) { focusEl((root || document).querySelector('h1'));
 
 /* Link externo: só http(s). Qualquer outra coisa (javascript:, data:) vira ''. */
 export function safeUrl(u) {
+  if (u == null || String(u).trim() === '') return ''; /* P-01: vazio não vira a URL da própria página */
   try {
     const x = new URL(String(u || ''), location.href);
     return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : '';
@@ -72,6 +85,8 @@ export const ICON = {
   x: 'M6 6l12 12M18 6L6 18',
   circuloCortado: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M5.6 5.6l12.8 12.8'],
   interrogacao: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17h.01'],
+  olho: ['M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z', 'M12 9a3 3 0 100 6 3 3 0 000-6z'],
+  olhoRiscado: ['M17.9 17.9A10.9 10.9 0 0112 19c-7 0-11-7-11-7a19.8 19.8 0 015.1-5.9M9.9 5.1A10.9 10.9 0 0112 5c7 0 11 7 11 7a19.7 19.7 0 01-3.2 4.2M14.1 14.1a3 3 0 11-4.2-4.2', 'M1 1l22 22'],
   alerta: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
 };
 
@@ -112,7 +127,7 @@ export function toast(titulo, msg, kind = 'ok') {
   };
   const arm = () => { clearTimeout(timer); timer = setTimeout(close, ms); };
   const closeBtn = h('button', { class: 'toast-close', type: 'button', 'aria-label': 'Fechar aviso', onclick: close }, icon(ICON.x));
-  const el = h('div', { class: 'toast ' + (err ? 'error' : 'ok'), role: err ? 'alert' : null },
+  const el = h('div', { class: 'toast ' + (err ? 'error' : 'ok'), role: err ? 'alert' : 'status' },
     h('div', { class: 'toast-body' },
       h('div', { class: 'toast-icon' }, icon(err ? ICON.x : ICON.check)),
       h('div', { class: 'toast-text' }, h('div', { class: 'toast-title' }, titulo), msg ? h('div', { class: 'toast-msg' }, msg) : null),
@@ -180,10 +195,10 @@ export function modal({ title, sub, body, foot, wide, drawer, onClose } = {}) {
   return { el, close };
 }
 
-export function confirm(titulo, texto, rotulo = 'Confirmar', danger = false) {
+export function confirm(titulo, texto, rotulo = 'Confirmar', danger = false, cancelar = 'Cancelar') {
   return new Promise((resolve) => {
     let result = false;
-    const cancel = h('button', { class: 'btn secondary', type: 'button', onclick: () => m.close() }, 'Cancelar');
+    const cancel = h('button', { class: 'btn secondary', type: 'button', onclick: () => m.close() }, cancelar);
     const ok = h('button', { class: danger ? 'btn danger' : 'btn', type: 'button', onclick: () => { result = true; m.close(); } }, rotulo);
     const m = modal({ title: titulo, body: h('p', null, texto), foot: [cancel, ok], onClose: () => resolve(result) });
     (danger ? cancel : ok).focus();
@@ -191,12 +206,25 @@ export function confirm(titulo, texto, rotulo = 'Confirmar', danger = false) {
 }
 
 /* ---------- cabeçalho de página, estado vazio e carregando ---------- */
+/* A10-B1: o link "voltar" só vale para rota interna (#/...). javascript:, https://x e //x não viram link.
+   pageHead(titulo, sub, acoes, voltar). Também aceita pageHead(titulo, sub, { href, label }) (voltar no 3º argumento). */
+export const safeHashHref = (v) => (typeof v === 'string' && /^#\/[^\s\\]*$/.test(v) && !v.startsWith('#//') ? v : '');
+const isBack = (v) => v && typeof v === 'object' && !Array.isArray(v) && !v.nodeType && 'href' in v;
 export function pageHead(titulo, sub, acoes, voltar) {
-  const back = voltar && voltar.href ? h('a', { class: 'back', href: voltar.href }, voltar.label) : null;
+  if (isBack(acoes) && !voltar) { voltar = acoes; acoes = null; }
+  const href = voltar ? safeHashHref(voltar.href) : '';
+  const back = href ? h('a', { class: 'back', href }, voltar.label) : null;
   const list = [].concat(acoes || []).filter(Boolean);
   return h('div', { class: 'page-head' },
     h('div', null, back, h('h1', { tabindex: '-1' }, titulo), sub ? h('p', { class: 'page-sub' }, sub) : null),
     list.length ? h('div', { class: 'row' }, list) : null);
+}
+
+/* abas da área Conta (links de rota): Perfil, Verificação e Segurança */
+const ABAS_CONTA = [['Perfil', '#/conta/perfil'], ['Verificação', '#/conta/verificacao'], ['Segurança', '#/conta/seguranca']];
+export function abasConta(route) {
+  return h('nav', { class: 'tabs', 'aria-label': 'Conta' }, ABAS_CONTA.map(([rotulo, href]) =>
+    h('a', { class: 'tab-link' + (route === href ? ' active' : ''), href, 'aria-current': route === href ? 'page' : null }, rotulo)));
 }
 
 export function emptyState(titulo, texto, acao) {

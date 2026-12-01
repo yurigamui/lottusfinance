@@ -10,9 +10,51 @@ export function isEmail(v) {
 
 export function normName(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
 
+/* A14-B3 e C2-12 (A12-M2): faixas de invisíveis, controles, espaços especiais e marcas que o servidor recusa no nome (lista de permissão em _sign_name_ok); só conforto: quem decide é o servidor */
+export const INVISIVEL = /(?! )[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zs}\p{Zl}\p{Zp}\p{M}\u00AA\u00BA\u115F\u1160\u2800\u3164\uFFA0]/u; /* categorias recusadas pelo servidor (auditoria 1.6 M2/B3); o espaço comum é a exceção */
+
 export function nameOk(v) {
   const s = normName(v);
-  return s.length <= LIMITS.name && s.split(' ').filter(Boolean).length >= 2;
+  const w = s.normalize('NFC').split(' ').filter(Boolean);
+  return !INVISIVEL.test(s.normalize('NFC')) && s.length >= 3 && s.length <= LIMITS.name && w.length >= 2 && w.every((x) => /\p{L}/u.test(x)); /* 2+ palavras, cada uma com uma letra (como o servidor) */
+}
+
+/* ---- CPF e celular (seção 1.4). O servidor é a autoridade; aqui só conforto de uso. ---- */
+export const onlyDigits = (v) => String(v == null ? '' : v).replace(/\D/g, '');
+
+/* 11 dígitos, sem sequência repetida, com os dois dígitos verificadores (mesma regra do servidor, _cpf_ok) */
+export function cpfOk(v) {
+  const d = onlyDigits(v);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+
+/* máscara só visual: 000.000.000-00 (aceita menos de 11 dígitos enquanto se digita) */
+export function fmtCpf(v) {
+  const d = onlyDigits(v).slice(0, 11);
+  return d.replace(/^(\d{3})(\d{1,3})?(\d{1,3})?(\d{1,2})?$/, (m, a, b, c, e) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (e ? '-' + e : ''));
+}
+
+/* CPF travado: mostra só os 6 dígitos do meio (•••.456.789-••) */
+export function maskCpf(v) {
+  const d = onlyDigits(v);
+  return d.length === 11 ? '•••.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-••' : '';
+}
+
+/* V6-05: o titular do certificado (ex.: "CN=NOME:12345678909") nunca mostra o CPF inteiro; mesma regra do servidor (_sign_mask_cpf_text).
+   Só troca sequências de 11 dígitos (com ou sem pontuação); CNPJ de 14 dígitos fica como está. */
+export function maskSubject(v) {
+  return String(v == null ? '' : v).replace(/(?<!\d)\d{3}\.?(\d{3})\.?(\d{3})-?\d{2}(?!\d)/g, '•••.$1.$2-••');
+}
+
+/* celular com código do país (5511987651234) -> (11) •••••-1234; só DDD e os 4 últimos dígitos aparecem */
+export function maskPhone(v) {
+  let d = onlyDigits(v);
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  if (d.length < 8) return d ? '•••' + d.slice(-2) : '';
+  const ddd = d.length >= 10 ? '(' + d.slice(0, 2) + ') ' : '';
+  return ddd + (d.length - (ddd ? 2 : 0) >= 9 ? '•••••' : '••••') + '-' + d.slice(-4);
 }
 
 export function passwordMissing(v) { return Math.max(0, LIMITS.passwordMin - String(v || '').length); }

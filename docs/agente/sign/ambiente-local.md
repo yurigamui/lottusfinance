@@ -25,6 +25,8 @@ Criado em 24/11/2026. Como subir: `scripts/sign-local/README.md`. Banco Postgres
 - `vault.decrypted_secrets`, `vault.create_secret`, `vault.update_secret`: tabela comum, sem criptografia. Há um token falso do Postmark (`token-falso-local`) para `_send_email` seguir o caminho "com token" (a função real foi mantida; o e-mail fica `queued` em `email_log`).
 - `pgcrypto` no schema `extensions` (como no Supabase).
 - Tabelas de outras plataformas só com as colunas que o Sign lê: `profiles`, `companies`, `company_members`, `api_partners`, `funders`, `funder_members`, `operations`, `platform_flags`, `staff_users`, `backoffice_settings`, `app_settings` (valores `exemplo.com.br`), `email_log`, `crm_leads`, `crm_activities`, `customer_events`, `customer_meta`, `admin_notifications`, `one_contracts`, `one_contract_events`.
+- `auth.mfa_factors` (1.6): só as colunas que `_sign_aal_ok` lê (`user_id`, `status` unverified/verified, `factor_type`, datas). Em produção o Auth a mantém e `status` é um enum. Os testes inserem fatores direto e emitem JWT com `aal` aal1/aal2 (o Supabase falso repassa a claim `aal` ao banco).
+- `reset.sh` (1.6): modos `antes12` (até 20261129120000) e `antes16` (até 20261130120000, sem o aal2); `SIGN_SO_ATE=1.2` e `1.6a` fazem o mesmo para o banco "depois".
 - Funções reconstruídas ou vazias: `_my_funder_id` (lê `funder_members`), `_one_first_billing` (devolve `null`).
 - `sign_plans` do seed são inventados (`free`, `pro`); a função real exige o plano `free` (default da conta).
 
