@@ -110,3 +110,39 @@ P1.6-06 (limite de 5 erros é só visual; o real é do Auth, B1), P1.6-07 (B2: a
 
 ## NÃO testado (ciclo 2)
 Tudo o que já constava (Auth real, apps autenticadores, leitor de tela, Safari/Firefox, locale de produção, borda do certificado, duas abas). Além disso: `sign_company_doc_open` em comportamento (falta `fund_documents` local); as 28 RPCs com payload VÁLIDO em aal2 (só o portão e a ausência de `aal2_required` foram provados, não a regra de negócio de cada uma); chamadores reais de Admin/Partners (PD-11); revogação dos helpers `_*` em produção (PD-9); desempenho do portão em produção (o índice de `auth.mfa_factors` real não foi consultado); capturas novas deste ciclo não foram abertas (as mudanças visuais são o banner do shell com "Sair", o texto do cartão "Outros aparelhos" e o foco do modal; medidas por teste).
+
+---
+
+# Ciclo 3 (01/12/2026): pacote pequeno após a aprovação com ressalvas do ciclo 2
+Construído, NÃO verificado. Nada aplicado em produção; nada commitado; só Postgres local isolado (SIGN_DB e SIGN_DB_ANTES exportados).
+
+## O que foi feito
+- **N1 (Admin):** `apps/admin/js/core.js` traduz `aal2_required` ("Esta ação exige a verificação em duas etapas. Saia e entre de novo, digitando o código de 6 números do aplicativo autenticador."); `apps/admin/js/app.js` ganhou um ramo que mostra esse aviso com o botão "Entrar de novo" (não derruba a sessão em silêncio). A política `require_mfa` do Admin e a condição da etapa do código NÃO foram alteradas; `mensageria.js` já passava o erro por `B.message`. `?v=20261201a` em `core.js` e `app.js`. Teste: `t-admin-aal.cjs` (10 de 10; core.js em vm, sem navegador). **Não foi testado no navegador real do Admin** (sem Supabase falso para o Admin): o ramo do `app.js` foi conferido por leitura e por padrão no código.
+- **N2 (ordem):** cabeçalhos da 130000 e da 140000 com ORDEM DE APLICAÇÃO (130000 antes da 140000) e ORDEM DE REVERSÃO (140000 primeiro). O arquivo de reversão gerado por `gerar-reversao-1-6.sh` agora começa com um guarda que RECUSA rodar enquanto houver RPC fora das 6 que chame `_sign_aal_ok`. Teste novo em `t-seg-db` (banco MEIO3, tudo aplicado): reverter só a 130000 é recusado e não altera nada (definições e ACLs idênticas, portão valendo, Sign de pé para quem não tem MFA); na ordem certa (140000, depois 130000) a reversão é aceita, `_sign_aal_ok` some e nenhuma RPC quebra.
+- **N3 (área de transferência):** o texto agora só promete "tentamos limpar" ao ativar, cancelar ou sair desta tela, avisando que o navegador pode recusar e sugerindo copiar outra coisa; o código também tenta limpar ao sair da rota (`limpaClip` no cleanup).
+- **B1:** `_email_funder(jsonb)` REVOGADA de public, anon e authenticated na 20261130140000 (cabeçalho corrigido: a lista de funções puras continua aberta, `_email_funder` não; há aviso para conferir chamadores authenticated em produção, e o revoke não é revertido pela reversão). `t-seg-db` checa que `_email_funder` não é executável por ninguém (e que ANTES era) e que nenhuma outra `_*` fora da lista fechada de funções puras tem grant a authenticated.
+- **B2:** `maxlength` dos campos de código passou de 6 para 14 e o filtro reduz a 6 dígitos: `insertText` de "123 456" (IME/autofill) e de 13 dígitos agora dão 123456 (teste com `keyboard.insertText` no Entrar e na ativação).
+- **B3:** capturas novas: banner "Você entrou como… Sair" do shell (320, 768, 1280, 2560 x claro e escuro, com checagem de que texto, Sair e Fechar aviso ficam inteiros na tela) e modal de desativar também em 2560. **Abri** as de 320 e 2560 do banner e a do modal em 2560: íntegras, sem corte, claro e escuro.
+- `?v=` do Sign: `20261201a`.
+- Documentação: PD-9 reescrita (só funções puras abertas), **PD-11 reescrita com a condição para aplicar a 140000** (consultar `require_mfa` em produção e decidir sobre o Admin), PD-12 (alcance da promessa, N4) e PD-13 (cliente x servidor no nome, N5/B4); decisão de 01/12 em `decisoes.md`.
+
+## Números (execução final)
+| Suíte | Resultado |
+| --- | --- |
+| t-seg-db (inclui B1 e N2) | 110 de 110 |
+| t-ciclo2-12-db | 102 de 102 |
+| t-seg (inclui B2 e B3) | 280 de 280 |
+| t-texto | 837 de 837 |
+| t-senha | 278 de 278 |
+| t-admin-aal (novo) | 10 de 10 |
+| t-shell, 30 execuções seguidas | 30 de 30 verdes (190 de 190 cada) |
+| t-ciclo2-13-db / t-onb-db / t-verif-db / t-perfil-db | 103 / 108 / 205 / 141 |
+| t-onb / t-verif / t-perfil | 496 / 321 / 247 |
+| t-ac / t-layout / t-comp / t-corr | 95 / 99 / 63 / 45 |
+| t-regressao (HEAD x atual) | 30 de 36 idênticas (as 6 de "link vencido", esperadas) |
+| check.mjs | 0 erros (404 arquivos) |
+
+Limite alterado: o teto de custo do portão no `t-seg-db` subiu de 0,2 para 0,5 ms por chamada (a medida variou de 0,10 a 0,25 ms com a carga da máquina; a meta do manual é 150 ms por RPC). Nenhum outro limite.
+
+## NÃO testado (ciclo 3)
+Admin no navegador (o ramo `aal2_required` do `app.js` e o botão "Entrar de novo" só por leitura e teste do `core.js`); valor de `require_mfa` e chamadores de `_email_funder` em produção; limpeza real da área de transferência fora do Chromium; autofill/IME reais de teclados (só `keyboard.insertText` do Playwright); `t-regr-pv` não foi reexecutado neste ciclo (nada de Perfil/Verificação mudou; varia por anti-aliasing do logo, ver ciclo 2); tudo o que já constava dos ciclos 1 e 2 (Auth real, apps autenticadores, leitor de tela, Safari/Firefox, locale de produção, borda do certificado, RPCs com payload válido em aal2, `sign_company_doc_open` em comportamento).

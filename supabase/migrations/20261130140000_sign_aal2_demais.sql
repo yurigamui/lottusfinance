@@ -17,9 +17,14 @@
 --   1. is_staff(): predicado do backoffice, já tem a PRÓPRIA política de MFA (aal2 quando backoffice_settings.require_mfa); sem dado de usuário.
 --   2. signature_receipt(uuid): função compartilhada com o Wealth (operações de fundo, _require_company), não é do Sign; o portão quebraria o Wealth, que não tem a etapa do código.
 --   3. RPCs por token público (sign_public_*, sign_env_public_*, sign_collection_*, verify_*): o signatário não tem conta nem sessão; o acesso é pelo token do link (anon).
---   4. RPCs internas (prefixo _): sem grant a authenticated.
+--   4. Funções internas (prefixo _): o esquema as deixa com execute para PUBLIC por padrão. Esta migração REVOGA `_email_funder(jsonb)` de public, anon e authenticated
+--      (SECURITY DEFINER que lê funders; era um oráculo de UUID; os chamadores locais são funções DEFINER, que seguem como dono). As funções PURAS (_cnpj_ok, _email_html,
+--      _html_escape, _sha256, _sign_mask_phone, _signature_statement) continuam abertas e estão numa lista fechada no teste (PD-9). Conferir em produção quem chama
+--      `_email_funder` com papel authenticated antes de aplicar (nenhum chamador no repositório).
 --   Continua FORA: a função de borda do certificado (P1.6-02), que não é RPC.
 --
+-- ORDEM DE APLICAÇÃO: depois da 20261130130000. ORDEM DE REVERSÃO: esta é revertida PRIMEIRO; só depois a 20261130130000 (ver o cabeçalho dela).
+-- O QUE NÃO REVERTE (acréscimo): o revoke de _email_funder (a reversão não devolve o execute a authenticated; devolva à mão se algum chamador authenticated aparecer).
 -- Como reverter
 --   1. ANTES de aplicar, salve as definições atuais FORA do repositório (público): scripts/sign-local/gerar-reversao-1-6b.sh <banco> <arquivo fora do repo>
 --   2. Para reverter, execute esse arquivo (devolve as 28 funções, inclusive as 3 que eram sql). Os grants continuam como estão (authenticated).
@@ -615,3 +620,6 @@ grant execute on function public.sign_plan_state() to authenticated;
 grant execute on function public.sign_root_add(text,text) to authenticated;
 grant execute on function public.sign_root_toggle(uuid,boolean) to authenticated;
 grant execute on function public.sign_roots_list() to authenticated;
+
+-- B1 (ciclo 3): funções internas que não podem ser chamadas pelo cliente
+revoke all on function public._email_funder(jsonb) from public, anon, authenticated;

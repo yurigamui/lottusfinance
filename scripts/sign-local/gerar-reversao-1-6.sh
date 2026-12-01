@@ -11,7 +11,12 @@ case "$(cd "$(dirname "$OUT")" && pwd)/" in
   "$(cd "$(dirname "$0")/../.." && pwd)"/*) echo "recuso gravar dentro do repositório: $OUT" >&2; exit 2 ;;
 esac
 psql -X -q -h 127.0.0.1 -p "${PGPORT:-54350}" -U postgres -d "$DB" -v ON_ERROR_STOP=1 -tA -c "
-  select '-- reversão do ciclo 2 da 1.3 (gerada de ' || current_database() || ')';
+  select '-- reversão da 20261130130000 (gerada de ' || current_database() || '). ORDEM: reverta a 20261130140000 ANTES deste arquivo.';
+  select \$g\$do \$\$ begin
+  if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname <> '_sign_aal_ok'
+      and p.proname not in ('sign_me','sign_profile_save','sign_phone_send','sign_phone_verify','sign_cert_challenge','sign_onboarding_done') and p.prosrc like '%_sign_aal_ok%') then
+    raise exception 'recusado: ainda há RPCs que chamam _sign_aal_ok (20261130140000 aplicada). Reverta a 20261130140000 antes da 20261130130000; nada foi alterado.';
+  end if; end \$\$;\$g\$;
   select pg_get_functiondef(p.oid) || ';' from pg_proc p where p.pronamespace = 'public'::regnamespace
    and p.proname in ('sign_me','sign_profile_save','sign_phone_send','sign_phone_verify','sign_cert_challenge','sign_onboarding_done') order by p.proname;
   select 'drop function if exists public._sign_aal_ok();';" > "$OUT"

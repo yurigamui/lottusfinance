@@ -606,6 +606,12 @@
     } catch (e) {
       const msg = message(e);
       if (/mfa_required|forbidden|JWT|session/i.test(e.message || '')) { signOut(); return; }
+      if (/aal2_required/.test(e.message || '')) { /* conta com verificação em duas etapas aberta só com a senha (sessão aal1): não derruba em silêncio; explica e oferece sair para entrar com o código. A política require_mfa NÃO muda. */
+        el.innerHTML = `<div class="card"><div class="error-box" role="alert">${esc(msg)}</div>
+          <div style="margin-top:12px"><button class="btn" data-relogin>Entrar de novo</button></div></div>`;
+        const rb = el.querySelector('[data-relogin]'); if (rb) rb.onclick = () => signOut();
+        return;
+      }
       el.innerHTML = `<div class="card"><div class="error-box">${esc(msg)}</div>
         <div style="margin-top:12px"><button class="btn secondary" data-reload>Tentar de novo</button></div></div>`;
     }

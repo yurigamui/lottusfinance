@@ -15,6 +15,10 @@
 --      "if not _sign_aal_ok() then raise exception 'aal2_required'". Todo o resto de cada função é idêntico à versão anterior.
 --      NÃO cobertas (fora do escopo da spec): sign_account_save, sign_plan_state, sign_env_* (pendência P1.6-05).
 --
+-- ORDEM DE APLICAÇÃO: depois da 20261130120000 e ANTES da 20261130140000 (esta usa a _sign_aal_ok criada aqui).
+-- ORDEM DE REVERSÃO (ao contrário): reverta PRIMEIRO a 20261130140000 e só depois esta. Reverter só esta com a 140000 aplicada faria o `drop function _sign_aal_ok`
+--   deixar as 28 RPCs da 140000 falhando com "function public._sign_aal_ok() does not exist" (queda total do Sign, também para quem não tem MFA).
+--   O arquivo de reversão gerado por gerar-reversao-1-6.sh RECUSA rodar (exceção no início, nada alterado) enquanto houver RPC fora das 6 que chame _sign_aal_ok.
 -- Como reverter
 --   1. ANTES de aplicar, salve as definições atuais FORA do repositório (público): scripts/sign-local/gerar-reversao-1-6.sh <banco> <arquivo fora do repo>
 --   2. Para reverter, execute esse arquivo (devolve as 6 funções e remove _sign_aal_ok). Os grants continuam como estão (authenticated).

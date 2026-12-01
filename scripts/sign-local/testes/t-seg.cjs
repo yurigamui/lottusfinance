@@ -179,7 +179,11 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await p.waitForFunction(() => document.querySelector('.sx-secline .btn').textContent === 'Copiar', null, { timeout: 4000 });
     check('o "Copiado" volta a "Copiar" em ~2 s', true);
     const inp = await p.evaluate(() => { const i = document.querySelector('#seg-codigo'); return [i.getAttribute('inputmode'), i.getAttribute('autocomplete'), i.getAttribute('maxlength')]; });
-    check('campo "Código de 6 dígitos": inputmode=numeric, autocomplete=one-time-code, maxlength=6', JSON.stringify(inp) === '["numeric","one-time-code","6"]', inp);
+    check('campo "Código de 6 dígitos": inputmode=numeric, autocomplete=one-time-code, maxlength=14 (ciclo 3, B2: o filtro reduz a 6 dígitos)', JSON.stringify(inp) === '["numeric","one-time-code","14"]', inp);
+    await p.focus('#seg-codigo'); await p.fill('#seg-codigo', ''); await p.keyboard.insertText('123 456');
+    check('B2 (ciclo 3): insertText (IME/autofill, sem evento paste) de "123 456" vira 123456 no campo da ativação', (await p.inputValue('#seg-codigo')) === '123456');
+    await p.fill('#seg-codigo', ''); await p.keyboard.insertText('1234567890123');
+    check('B2: 13 dígitos por insertText são cortados em 6', (await p.inputValue('#seg-codigo')) === '123456');
     check('M1 (ciclo 2): colar "123 456" no campo da ativação vira 123456', (await p.evaluate(() => { const i = document.querySelector('#seg-codigo'); const dt = new DataTransfer(); dt.setData('text', '123 456'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return i.value; })) === '123456');
     await p.fill('#seg-codigo', '12ab34'); check('só dígitos (12ab34 vira 1234); maxlength=6 limita o resto', (await p.inputValue('#seg-codigo')) === '1234'); await p.fill('#seg-codigo', '123456');
     await SHOT(p, 'ativar-qr-1280');
@@ -246,6 +250,8 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     check('AC8 abrir #/documentos com sessão aal1 e MFA: volta ao código (nunca monta o app)', (await hash(p)) === '#/entrar' && (await p.locator('.shell').count()) === 0);
     await p.evaluate(() => { location.hash = '#/conta/seguranca'; }); await p.waitForSelector('#codigo');
     check('AC8 o mesmo para a rota gate:false #/conta/seguranca', (await p.locator('.sx-card').count()) === 0);
+    await p.focus('#codigo'); await p.fill('#codigo', ''); await p.keyboard.insertText('123 456');
+    check('B2 (ciclo 3): insertText de "123 456" no Entrar vira 123456', (await p.inputValue('#codigo')) === '123456'); await p.fill('#codigo', '');
     const colar = (sel, txt) => p.evaluate(([q, t2]) => { const i = document.querySelector(q); i.value = ''; const dt = new DataTransfer(); dt.setData('text', t2); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return i.value; }, [sel, txt]);
     check('M1 (ciclo 2): colar "123 456" (com espaço, como mostram os autenticadores) vira 123456, e "12-34-56" também; letras e excesso são cortados', (await colar('#codigo', '123 456')) === '123456' && (await colar('#codigo', '12-34-56')) === '123456' && (await colar('#codigo', 'abc 1234567890')) === '123456' && (await colar('#codigo', 'sem números')) === '');
     await p.fill('#codigo', '12'); await p.click('form button[type=submit]');
@@ -381,7 +387,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await p.getByRole('button', { name: 'Desativar verificação em duas etapas' }).click(); await p.waitForSelector('.modal'); await p.waitForTimeout(500); /* a animação de entrada do modal termina */
     for (const tema of ['light', 'dark']) {
       await d.setTheme(tema);
-      for (const w of [320, 768, 1280]) {
+      for (const w of [320, 768, 1280, 2560]) { /* B3 do verificador: o modal também em 2560 */
         await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(60);
         const o = await overflow(p); const m = await p.evaluate(() => { const b = document.querySelector('.modal').getBoundingClientRect(); return b.right <= innerWidth + 0.5 && b.left >= -0.5 && b.bottom <= innerHeight + 0.5; });
         check(`AC11 ${tema} ${w} modal de desativar: dentro da tela, alvos ≥ 44 px`, !o.hscroll && m && (await tocar(p)).length === 0, [o, m, await tocar(p)]);
@@ -426,6 +432,11 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await varre('nova-senha', async (r, n) => { await med(r, n); });
     await p.fill('#nova', 'outra-nova-senha-77'); await p.fill('#confirma', 'outra-nova-senha-77'); await p.click('form button[type=submit]'); await p.waitForSelector('.shell-aviso .banner');
     await varre('aviso-shell', async (r, n) => { await med(r, n); });
+    // B3 do verificador: banner "Você entrou como… Sair" do shell (link de cadastro) nas 4 larguras x 2 temas
+    d.fake.state.mode = {}; await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    { const k = d.fake.mint('ok@teste.example'); await p.goto(d.origin + '/#access_token=' + k.access_token + '&refresh_token=' + k.refresh_token + '&type=signup'); await p.waitForSelector('.shell-aviso .banner'); }
+    await varre('aviso-signup', async (r, n) => { await med(r, n); check(`${r}: o banner "Você entrou como… Sair" está inteiro na tela (texto, Sair e Fechar aviso visíveis)`, await p.evaluate(() => { const a = document.querySelector('.shell-aviso'); const bs = [...a.querySelectorAll('button')]; return /Você entrou como ok@teste\.example/.test(a.textContent) && bs.length === 2 && bs.every((b) => { const x = b.getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth + 0.5; }); })); });
+    await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     // Nova senha: Confirme que é você, banner de troca de usuário, Link inválido
     d.fake.state.mode = { recReuse: true };
     await p.goto(d.origin + '/' + d.fake.recoveryHash('mfa@teste.example')); await p.waitForSelector('#codigo');

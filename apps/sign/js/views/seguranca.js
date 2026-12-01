@@ -1,11 +1,11 @@
 /* Seção 1.6: Conta > Segurança (#/conta/seguranca). Esta sessão, Senha, Verificação em duas etapas (TOTP) e Outros aparelhos.
    Carregada por import() só ao abrir a rota. Tudo por DOM e textContent. Senha, segredo TOTP, QR e códigos NUNCA vão a storage, URL nem console
    e saem do DOM (valor do campo, textContent, img) depois do uso. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261130b';
-import { classify } from '../lib/api.js?v=20261130b';
-import { alertBox, busy } from './entrar.js?v=20261130b';
-import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261130b';
-import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261130b';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261201a';
+import { classify } from '../lib/api.js?v=20261201a';
+import { alertBox, busy } from './entrar.js?v=20261201a';
+import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261201a';
+import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261201a';
 
 const T = {
   atualErrada: 'Senha atual incorreta.',
@@ -173,6 +173,7 @@ export function render(ctx) {
     const copiar = h('button', { class: 'btn secondary sm', type: 'button' }, 'Copiar');
     let t = null; let copiou = false;
     const limparClip = () => { if (copiou) { copiou = false; try { navigator.clipboard.writeText('').catch(() => {}); } catch (x) { /* sem clipboard */ } } }; /* I1 da auditoria: o segredo não fica na área de transferência depois do uso */
+    st.limpaClip = limparClip; /* também ao sair da rota (melhor esforço: sem gesto, o navegador pode recusar) */
     copiar.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(e.secret); copiou = true; copiar.textContent = 'Copiado'; clearTimeout(t); t = setTimeout(() => { copiar.textContent = 'Copiar'; }, 2000); } catch (x) {
         const r = document.createRange(); r.selectNodeContents(secreto); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); /* sem clipboard: o texto fica selecionado */
@@ -210,7 +211,7 @@ export function render(ctx) {
     setKids(boxMfa, h('div', { class: 'sx-estado' }, chip(false)),
       h('p', { class: 'sx-linha' }, '1. No aplicativo autenticador, leia o QR code.'),
       img ? h('div', { class: 'sx-qrbox' }, img) : null,
-      h('p', { class: 'sx-linha muted' }, 'Não consegue ler o QR? Digite este código no aplicativo. Se usar Copiar, limpamos a área de transferência quando você ativar.'),
+      h('p', { class: 'sx-linha muted' }, 'Não consegue ler o QR? Digite este código no aplicativo. Se usar Copiar, tentamos limpar a área de transferência quando você ativar, cancelar ou sair desta tela, mas o navegador pode não permitir: depois de colar, copie outra coisa por garantia.'),
       h('div', { class: 'sx-secline' }, secreto, copiar),
       h('p', { class: 'sx-linha' }, '2. Digite o código de 6 números que o aplicativo mostra.'), form);
     focusEl(img || secreto);
@@ -280,5 +281,5 @@ export function render(ctx) {
   if (ctx.focoH1) focusEl(ctx.view.querySelector('h1'));
   if (api.takeNext && api.takeNext() === 'outros') focusEl(cOutros.querySelector('h2'));
 
-  return () => { st.dead = true; descartar(); };
+  return () => { st.dead = true; if (st.limpaClip) st.limpaClip(); descartar(); };
 }
