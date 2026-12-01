@@ -31,7 +31,7 @@ Autônomo: sem perguntas ao Yuri; produção só leitura; jurídico `[preencher]
 
 ## Próximo passo exato
 1. **Parte 1 FECHADA com ressalvas (01/12/2026)**: 1.0–1.6 aprovadas; fechamento aprovado no ciclo 4 (`verificacao-parte-1-ciclo-4.md`). Migrações da Parte 1 preparadas e NÃO aplicadas (aplicar só com OK do Yuri, com backup, transação única).
-2. **Ficha da Parte 2 (Envio e acompanhamento)**: idealizador → seções 2.1–2.9, uma de cada vez.
+2. **Parte 2:** Ficha pronta e G2 autônomo registrado (01/12). Próximo: micro-spec da **2.1 Lista de documentos** (idealizador → arquiteto → designer), depois construir e verificar. Ordem: 2.1 > 2.3/2.4/2.5 > 2.2 > 2.6/2.7 > 2.8 > 2.9 (3.x intercalada conforme o plano).
 
 ## Bloqueios que dependem do Yuri
 Ver `pendencias.md` (J-01 a J-04, jurídico) e `docs/agente/depende-de-mim.md` (D-01 branch Supabase).
