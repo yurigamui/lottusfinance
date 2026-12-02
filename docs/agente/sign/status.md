@@ -26,12 +26,13 @@ Fase atual: **3 (Parte 1: Conta e identidade; G2 liberado em 24/11/2026)** · Se
 | 1 | 1.2 Recuperar senha (+ ciclo 2 da 1.3) | sim | sim | sim | **Aprovada com ressalvas** (27/11, ciclo 1; ciclo 2 entregue na 1.6) | 1 |
 | 1 | 1.6 Segurança da conta + C2-12 | sim | sim | sim | **Aprovada com ressalvas** (30/11, ciclo 2; reprovada no ciclo 1 por A1, MFA em só 6 RPCs). Migrações 20261130120000/130000/140000 NÃO aplicadas. Ciclo 3 pequeno pendente: N1 (Admin), N2 (ordem de reversão), N3, B1, B2 | 2 |
 
+| 2 Envio e acompanhamento | 2.1 Lista de documentos | sim | sim | sim | **Aprovada com ressalvas** (02/12, ciclo 1; M-01 JS +6,24 kB aceito por decisão, M-02 paginação no servidor na migração da Parte 2, B-01..B-04 e P3 da auditoria no ciclo 2 junto da 2.3) | 1 |
 ## Modo de operação (25/11/2026)
 Autônomo: sem perguntas ao Yuri; produção só leitura; jurídico `[preencher]`. Em andamento: `ux-alinhamento.md` (designer) e Fichas das Partes 2 a 6 (idealizador).
 
 ## Próximo passo exato
 1. **Parte 1 FECHADA com ressalvas (01/12/2026)**: 1.0–1.6 aprovadas; fechamento aprovado no ciclo 4 (`verificacao-parte-1-ciclo-4.md`). Migrações da Parte 1 preparadas e NÃO aplicadas (aplicar só com OK do Yuri, com backup, transação única).
-2. **Parte 2:** Ficha pronta e G2 autônomo registrado (01/12). Próximo: micro-spec da **2.1 Lista de documentos** (idealizador → arquiteto → designer), depois construir e verificar. Ordem: 2.1 > 2.3/2.4/2.5 > 2.2 > 2.6/2.7 > 2.8 > 2.9 (3.x intercalada conforme o plano).
+2. **Parte 2:** 2.1 aprovada com ressalvas. Próximo: micro-spec única de **2.3+2.4+2.5 (Novo envio, 3 passos)**, verificada em conjunto; junto vai o ciclo 2 da 2.1 (aviso de sessão em storage/onSignedOut, zerar memória do filtro no sessionEnded, placeholder cortado em 320, reapertar teto do t-seg para ~7,5 kB, registrar remoção do ícone lapis) e o desenho da migração da Parte 2 (arquiteto: `sign_env_page`, `last_remind_at`, `updated_at`/`cancelled_at`, máscara de CPF, ON-1, `_sign_me()` na lista).
 
 ## Bloqueios que dependem do Yuri
 Ver `pendencias.md` (J-01 a J-04, jurídico) e `docs/agente/depende-de-mim.md` (D-01 branch Supabase).
