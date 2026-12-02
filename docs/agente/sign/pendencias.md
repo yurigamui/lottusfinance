@@ -157,3 +157,13 @@
 | P2.1-06 | 2.1: o item "Documentos" do menu não fica ativo em `#/documentos/<id>` (NAV.on do shell só casa `#/documentos`; fora do limite da regra 14 da 2.1). A 2.2 ajusta | Baixa | Desenvolvedor | 2.2 | nota 2.1 | aberta |
 | P2.1-07 | 2.1 medido: JS de entrada +6,24 kB gzip (meta provisória +3,5 kB); filtro com 1.000 itens e CPU 4x = ~100 ms (meta 50 ms, vale com CPU normal: ~20 ms); `sign_env_list` com 10.000 envelopes: p95 ~560 a 660 ms e 1,35 MB gzip (gatilho de paginação no servidor, P2-05, vale a partir de volume bem acima de 1.000). Decisão do Maestro (PD-5) | Média | Maestro | 2.1 | nota 2.1 | aberta |
 | P2.1-08 | `sign_env_list` responde 200 com e-mail não confirmado (só exige `auth.uid()`); o ramo `email_not_confirmed` da tela é defensivo. Decidir se o RPC deve exigir (migração) | Baixa | Arquiteto | Parte 2 | t-docs-db 2.1 | aberta |
+| P2-13 | Medir `counts` de `sign_env_page` com 10 mil envelopes; cache ou denormalização se > 100 ms | Média | Arquiteto | 2.0 | arquitetura Parte 2 | aberta |
+| P2-14 | Trilha de acesso ao CPF completo de terceiros (LGPD/DPO) | Média | Yuri/DPO | G7 | arquitetura Parte 2 | aguarda Yuri |
+| P2-15 | `sign_contacts_list` e oráculo `cpf_in_use`/`phone_in_use` (metade restante do PD-14) | Média | Arquiteto | Parte 6 | arquitetura Parte 2 | aberta |
+| P2-16 | Consolidar classe de caracteres de `_sign_name_ok`/`_sign_text_safe`; usar `_sign_profile_complete` em `sign_me`/`sign_onboarding_done` | Baixa | Desenvolvedor | Parte 2 | arquitetura Parte 2 | aberta |
+| P2-17 | Aposentar/limitar `sign_env_list` após a tela migrar para `page` | Média | Maestro | 2.x | arquitetura Parte 2 | aberta |
+| P2-18 | Parte 3 deve partir do corpo da M6 em `sign_env_public_*` e usar `_senv_detail_url` | Alta | Maestro | Parte 3 | arquitetura Parte 2 | aberta |
+| P2-19 | Front: chave de idempotência em `sessionStorage` (sem PDF); `next` como string opaca | Média | Desenvolvedor | 2.3-2.5 | arquitetura Parte 2 | aberta |
+| P2-20 | Edge Functions da 2.9 versionadas no repo; limites de Storage/requisição medidos | Alta | Yuri/time | 2.9 | arquitetura Parte 2 | aguarda Yuri |
+| P2-21 | Opcional: `_sign_me()` também em `get/pdf/cancel/remind` | Baixa | Arquiteto | 2.2 | arquitetura Parte 2 | aberta |
+| P2-22 | Impacto do ON-1: contar remetentes atuais que reprovam `profile_complete` (Verificação 0 em produção, leitura) antes de aplicar | Alta | Yuri | Fase 7 | arquitetura Parte 2 | aguarda Yuri |
