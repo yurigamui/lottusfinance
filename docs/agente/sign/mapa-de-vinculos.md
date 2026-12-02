@@ -8,7 +8,7 @@ Vínculos reais da Parte 1, **fechado em 01/12/2026** (código lido; jornada pon
 | `#/entrar` | Esqueci minha senha (grava `rec_email` só se o e-mail for válido) | `#/recuperar` (1.2) | Sim (Voltar ao Entrar) | 28/11 |
 | `#/entrar` | Verificar um documento | verificar.html | Sim (logo) | 24/11 |
 | `#/entrar` | Login confirmado, onboarding pendente | `#/onboarding/1` (1.3) | Sim (Sair) | 24/11 |
-| `#/entrar` | Login confirmado, onboarding feito | rota de origem na lista branca ou `#/documentos` (tela "em construção" da Parte 2, com saída "Ir para Conta") | Sim (Sair) | 24/11 |
+| `#/entrar` | Login confirmado, onboarding feito | rota de origem na lista branca ou `#/documentos` (lista real da 2.1) | Sim (Sair) | 24/11; 2.1 em 01/12 (construída, não verificada) |
 | `#/criar` | Cadastro enviado | tela "Confirme seu e-mail" → Reenviar, Usar outro e-mail, Entrar | Sim | 24/11 |
 | e-mail do Auth | link de confirmação | `#/onboarding/1` ou `#/entrar` com aviso | Sim | 24/11 |
 | e-mail do Auth | link de recuperação válido | `#/nova-senha` (marcador `rec_ok`) → Salvar → destino normal (`#/documentos` ou `#/onboarding/1`) | Sim (Voltar ao Entrar sai da sessão do link) | 28/11; verificado na jornada de 01/12 |
@@ -31,7 +31,14 @@ Vínculos reais da Parte 1, **fechado em 01/12/2026** (código lido; jornada pon
 | `#/conta/verificacao` | "Gerar desafio" → assinar o texto com o certificado → "Vincular" (borda `sign-cert-validate` + `_sign_cert_save`) | cartão do certificado vinculado (nível Qualificada); "Pular certificado" no onboarding só sem certificado | Sim (Voltar ao perfil) | 01/12 (borda SIMULADA no teste; a real, T-07, não foi testada) |
 | `#/onboarding/3` | Certificado (opcional): Gerar desafio / Pular / Concluir | `#/conta/verificacao` (certificado) ou `#/documentos` | Sim (Voltar) | 01/12 |
 | `#/conta/perfil` | "Níveis de assinatura": Ir para Verificação; Ir para Documentos | `#/conta/verificacao`, `#/documentos` | Sim | 01/12 |
-| `#/documentos`, `#/envio/novo`, `#/plano` | tela "em construção" (Partes 2 e 5) | saída "Ir para Conta" / "Ir para Documentos"; menu lateral só mostra Documentos e Conta | Sim (menu) | 01/12 (tela provisória por desenho; links de volta das Partes 2 e 5 a definir nas fichas) |
+| `#/envio/novo`, `#/plano` | tela "em construção" (Partes 2 e 5) | saída "Ir para Documentos"; menu lateral só mostra Documentos e Conta | Sim (menu) | 01/12 (tela provisória por desenho) |
+| `#/documentos` (2.1) | menu Documentos, logo, `.org`; login concluído; link `de=` | lista (sign_env_list) | Sim | 2.1: construída em 01/12, não verificada |
+| `#/documentos` (2.1) | botão "Novo envio" (page-head e CTA do vazio total) | `#/envio/novo` (em construção, saída "Ir para Documentos") | Sim | 2.1: percorrido no t-docs.cjs (AC3), 01/12 |
+| `#/documentos` (2.1) | linha (nome, "Abrir" ou clique na linha; no celular a linha inteira) | `#/documentos/<id>` (provisório "Detalhe do documento", em construção; a 2.2 troca a tela) | Sim ("Voltar para Documentos"; a busca e o filtro continuam) | 2.1: t-docs.cjs (AC10), 01/12 |
+| `#/documentos` (2.1) | "Tentar de novo", "Limpar filtros", "Mostrar mais N" | a própria lista | n/a | 2.1: t-docs.cjs (AC4 a AC6) |
+| `#/documentos` (2.1) | estado sem permissão: "Ir para Conta" | `#/conta/perfil` | Sim | 2.1: t-docs.cjs (AC8) |
+| `#/documentos` (2.1) | sessão morta (401 ou `not_authenticated`, no gate, no shell ou na lista) | `#/entrar` (replace) com "Sua sessão terminou. Entre de novo para continuar."; depois do login volta a `#/documentos` | Sim | 2.1: t-docs.cjs (AC7), 01/12 |
+| `#/documentos/<id>` | rota dinâmica provisória; fora da lista branca do `de=` (a 2.2 decide o retorno do e-mail "assinou/recusou", P2.1-03) | `#/documentos` | Sim | 2.1: t-docs.cjs (AC10) |
 | qualquer rota inexistente | `#/inexistente` (com sessão: dentro do shell; sem sessão: página pública) | "Ir para Documentos" / "Ir para o início" (`#/entrar`) | Sim | 01/12 |
 | shell | avatar → Conta, Sair; "Ir para o conteúdo" | `#/conta/perfil`, `#/entrar` (logout), foco no h1 | Sim | 01/12 |
 | shell | aviso "Você entrou como x. Não é você?" (link de cadastro) → Sair / Fechar aviso | logout local → `#/entrar`; fecha | Sim | 01/12 |

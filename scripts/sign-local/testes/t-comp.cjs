@@ -109,13 +109,13 @@ const rgb = (s) => { const k = String(s).match(/color\(srgb ([\d.]+) ([\d.]+) ([
 
   await t('AC12 e AC13 statusTag e contraste', open, { width: 390 }, async (d) => {
     const p = d.page; await logged(d);
-    const ESP = [['rascunho', 'Rascunho', 'tag'], ['enviado', 'Enviado', 'tag brand'], ['aguardando', 'Aguardando', 'tag warning'], ['assinado', 'Assinado', 'tag success'], ['recusado', 'Recusado', 'tag danger'], ['expirado', 'Expirado', 'tag muted'], ['cancelado', 'Cancelado', 'tag muted']];
+    const ESP = [['enviado', 'Enviado', 'tag brand'], ['aguardando', 'Aguardando', 'tag warning'], ['assinado', 'Assinado', 'tag success'], ['recusado', 'Recusado', 'tag danger'], ['expirado', 'Expirado', 'tag muted'], ['cancelado', 'Cancelado', 'tag muted']];
     await UI(p, () => { const u = window.__u; const v = document.getElementById('view'); const w = document.createElement('div'); w.id = 'tags'; for (const k of ['rascunho','enviado','aguardando','assinado','recusado','expirado','cancelado','xyz', undefined, null, 5, '__proto__', 'constructor']) { const s = u.statusTag(k); s.dataset.k = String(k); w.append(s, ' '); } v.replaceChildren(w, (() => { const x = document.createElement('div'); x.className = 'banner warn'; x.textContent = 'aviso warn'; return x; })(), (() => { const x = document.createElement('div'); x.className = 'banner danger'; x.textContent = 'aviso danger'; return x; })(), (() => { const x = document.createElement('div'); x.className = 'banner info'; x.textContent = 'aviso info'; return x; })()); });
     for (const [k, rot, cls] of ESP) {
       const r = await p.evaluate((key) => { const e = document.querySelector(`#tags [data-k="${key}"]`); return { cls: e.className, txt: e.textContent, svg: !!e.querySelector('svg[aria-hidden=true]'), paths: e.querySelectorAll('path').length }; }, k);
       check(`AC12 ${k}: "${rot}", classe "${cls}", ícone svg[aria-hidden]`, r.txt === rot && r.cls === cls && r.svg && r.paths >= 1, r);
     }
-    for (const k of ['xyz', 'undefined', 'null', '5', '__proto__', 'constructor']) {
+    for (const k of ['rascunho', 'xyz', 'undefined', 'null', '5', '__proto__', 'constructor']) { /* 2.1 (P2-01): rascunho saiu do mapa e agora é desconhecido */
       const r = await p.evaluate((key) => { const e = document.querySelector(`#tags [data-k="${key}"]`); return { cls: e.className, txt: e.textContent, svg: !!e.querySelector('svg') }; }, k);
       check(`AC12 desconhecido (${k}): .tag.muted "Status desconhecido" sem quebrar`, r.cls === 'tag muted' && r.txt === 'Status desconhecido' && r.svg, r);
     }

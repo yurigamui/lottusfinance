@@ -58,3 +58,18 @@ export function maskPhone(v) {
 }
 
 export function passwordMissing(v) { return Math.max(0, LIMITS.passwordMin - String(v || '').length); }
+
+/* ---- 2.1: datas e contagens para a lista. Data inválida ou ausente vira "—" (nunca "Invalid Date" nem "NaN"). ---- */
+let fmtDia = null;
+export function fmtDataBR(v) {
+  if (typeof v !== 'string' || v === '') return '—';
+  const t = Date.parse(v);
+  if (!Number.isFinite(t)) return '—';
+  try {
+    if (!fmtDia) fmtDia = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+    return fmtDia.format(t);
+  } catch (e) { return '—'; }
+}
+
+/* milhar com ponto: 1000 -> 1.000 */
+export function fmtMilhar(n) { return String(Math.trunc(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }

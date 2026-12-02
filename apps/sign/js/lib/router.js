@@ -1,7 +1,7 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261201b';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261201b';
-import { classify } from './api.js?v=20261201b';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261201c';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261201c';
+import { classify } from './api.js?v=20261201c';
 
 export const WHITELIST = ['#/documentos', '#/envio/novo', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
@@ -9,6 +9,9 @@ export const DEFAULT_AFTER = '#/documentos';
 export const ONBOARDING = '#/onboarding/1';
 /* 1.3: #/onboarding e #/onboarding/x (passo inexistente) caem na view, que corrige o hash por replace */
 const ONB_RE = /^#\/onboarding(\/.*)?$/;
+/* 2.1: rota dinâmica do Detalhe provisório (#/documentos/<uuid>); a 2.2 troca a tela, a rota fica. Fora da lista branca do de= */
+const DOC_RE = /^#\/documentos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DOC_ROUTE = { view: 'documentoDetalhe' };
 
 /* view: nome da view; pub: rota pública; gate: false = não redireciona ao onboarding pendente */
 const ROUTES = {
@@ -37,6 +40,8 @@ export function isAuthHash(raw) {
 /* R-7: só rota da lista branca; qualquer outro valor leva a #/documentos */
 export function safeDe(v) { return WHITELIST.includes(v) ? v : DEFAULT_AFTER; }
 
+const routeOf = (h) => ROUTES[h] || (DOC_RE.test(h) ? DOC_ROUTE : undefined);
+
 export function createRouter({ root, api, views, cfg }) {
   const session = safeStore('sessionStorage');
   let seq = 0;
@@ -48,6 +53,7 @@ export function createRouter({ root, api, views, cfg }) {
   let confirming = false;
   let reverting = false; // V-02: o hashchange causado por desfazer a navegação é ignorado
   let entrada = false; // 1.3: o próximo ctx leva entrada=true quando o router manda ao onboarding (login, gate, link do e-mail)
+  let ending = false; // 2.1 (RN12): sessionEnded é idempotente; shell e view podem pedir ao mesmo tempo e só o primeiro pedido vale
   let sgN = 0; // número da visita, gravado em history.state para saber se o usuário foi para trás ou para frente
   const navIdx = () => (window.navigation && window.navigation.currentEntry ? window.navigation.currentEntry.index : -1); // Navigation API quando existe
   const stamp = () => { if (!current) return; current.sg = ++sgN; current.idx = navIdx(); try { history.replaceState({ sg: current.sg }, '', location.href); } catch (e) { /* sem history.state */ } };
@@ -90,11 +96,14 @@ export function createRouter({ root, api, views, cfg }) {
   }
 
   /* M-1: a sessão terminou durante o uso (outra aba, token vencido, 401). Guarda o destino e o rascunho (só em memória) e volta à entrada. */
-  async function sessionEnded() {
+  /* kind 'sessao' (telas sem rascunho, como a lista): "Sua sessão terminou. Entre de novo para continuar."; sem argumento vale 'sessaoDados' (telas com rascunho). Idempotente. */
+  async function sessionEnded(kind) {
+    if (ending) return;
+    ending = true;
     const h = currentHash();
     if (h && WHITELIST.includes(h)) session.set(DE_KEY, h);
     if (dirty() && guard.keep) { try { guard.keep(); } catch (e) { /* sem rascunho */ } }
-    flash = 'sessaoDados';
+    flash = kind === 'sessao' ? 'sessao' : 'sessaoDados';
     reset();
     await api.dropSession();
     go('#/entrar', true);
@@ -131,10 +140,11 @@ export function createRouter({ root, api, views, cfg }) {
       return;
     }
     const my = ++seq;
-    const r = ROUTES[hash] || (ONB_RE.test(hash) ? ROUTES[ONBOARDING] : undefined);
+    const r = routeOf(hash) || (ONB_RE.test(hash) ? ROUTES[ONBOARDING] : undefined);
     const stale = () => my !== seq;
     const sess = await api.getSession();
     if (stale()) return;
+    if (sess) ending = false; /* sessão viva de novo: um próximo fim de sessão volta a valer */
 
     if (r && r.pub && sess && (hash === '#/entrar' || hash === '#/criar') && flash !== 'mfa') {
       try { await afterLogin(); return; } catch (e) { if (stale()) return; if (classify(e) === 'mfa') flash = 'mfa'; /* 1.6: sessão aal1 com MFA ativo: a tela abre na etapa do código */ }
@@ -159,6 +169,7 @@ export function createRouter({ root, api, views, cfg }) {
       } catch (e) {
         if (stale()) return;
         if (e.code === 'email_not_confirmed') { await api.signOut(); flash = 'sessao'; go('#/entrar', true); return; }
+        if (classify(e) === 'sessao') { await sessionEnded('sessao'); return; } /* 2.1 (A10-B3): sessão morta encerra antes de montar o shell */
       }
     }
 
@@ -208,18 +219,18 @@ export function createRouter({ root, api, views, cfg }) {
   function start() {
     /* 1.6: qualquer RPC que volte aal2_required (MFA ligado em outro aparelho) leva à etapa do código */
     api.onMfaRequired(() => {
-      const r = ROUTES[currentHash()];
+      const r = routeOf(currentHash());
       if (r && !r.pub) { flash = 'mfa'; reset(); go('#/entrar', true); } /* em rota pública a própria tela já trata (sem deixar o aviso pendente para a próxima visita) */
     });
     window.addEventListener('hashchange', handle);
     /* AC15 e M-1: saída vinda de outra aba (o Supabase guarda a sessão em localStorage) */
     window.addEventListener('storage', (e) => {
       if (!(e.key && /^sb-.*-auth-token$/.test(e.key) && e.newValue === null)) return;
-      const r = ROUTES[currentHash()];
+      const r = routeOf(currentHash());
       if (r && !r.pub) sessionEnded(); else go('#/entrar', true);
     });
     api.onSignedOut((voluntary) => {
-      const r = ROUTES[currentHash()];
+      const r = routeOf(currentHash());
       if (r && r.pub) return;
       if (voluntary) go('#/entrar', true); else sessionEnded();
     });
@@ -228,7 +239,7 @@ export function createRouter({ root, api, views, cfg }) {
     /* A10-MB: página restaurada do cache de ida e volta (bfcache). Não mostra dado da área logada sem conferir a sessão. */
     window.addEventListener('pageshow', async (e) => {
       if (!e.persisted) return;
-      const r = ROUTES[currentHash()];
+      const r = routeOf(currentHash());
       if (!r || r.pub) return;
       root.hidden = true;
       try {

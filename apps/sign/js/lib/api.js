@@ -212,6 +212,13 @@ export async function phoneVerify(code) {
 }
 export const certChallenge = () => callRpc('sign_cert_challenge', {});
 
+/* 2.1: lista de envelopes do usuário (sign_env_list, sem argumentos: o dono vem do token). Devolve sempre um array; outra forma de resposta é erro. */
+export async function envList() {
+  const d = await callRpc('sign_env_list', {});
+  if (!Array.isArray(d)) { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return d;
+}
+
 /* 1.3: conclui o onboarding. O servidor decide (perfil completo e identidade verificada); sem isso lança Error com code 'onboarding_incomplete'.
    Devolve sign_me e o põe no cache. */
 export async function onboardingDone() {
@@ -241,6 +248,7 @@ export function classify(e) {
   if (code === 'onboarding_incomplete' || /onboarding_incomplete/.test(msg)) return 'incompleto';
   if (code === 'aal2_required' || code === 'insufficient_aal' || /aal2_required|insufficient_aal|AAL2/i.test(msg)) return 'mfa'; /* antes de 'sessao': 401/403 de aal não é sessão morta */
   if (code === 'mfa_verification_failed' || code === 'mfa_challenge_expired' || /invalid totp|mfa_verification_failed|mfa_challenge_expired/i.test(code + ' ' + msg)) return 'codigo';
+  if (/not_authenticated/.test(msg)) return 'sessao'; /* 2.1: RPC sem auth.uid() (400 P0001): sessão morta */
   if (/invalid_name/.test(msg)) return 'nome';
   if (/invalid_cpf/.test(msg)) return 'cpf';
   if (/cpf_locked/.test(msg)) return 'cpf_travado';
