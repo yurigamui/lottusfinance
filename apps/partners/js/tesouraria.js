@@ -18,7 +18,9 @@
     return data;
   }
 
-  function payModal(x, accounts, accId, me, again) {
+  async function payModal(x, accounts, accId, me, again) {
+    const hasEv = x.kind !== 'operacao';
+    const [events, rules] = hasEv ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_acct_rules').then((r) => r.rules || []).catch(() => [])]) : [[], []];
     const acc = accounts.find((a) => a.id === accId) || accounts[0];
     const bank = x.bank || {};
     const dest = [x.pix_key ? `Pix: <b>${esc(x.pix_key)}</b>` : '', bank.bank_code ? `${esc(bank.bank_name || bank.bank_code)} · ag. ${esc(bank.branch || '')} · conta ${esc(bank.account_number || '')}${bank.account_digit ? '-' + esc(bank.account_digit) : ''}` : ''].filter(Boolean);
@@ -27,12 +29,22 @@
       body: `<div class="sumcard"><span class="lbl">${esc(x.who)}</span><span class="big">${brl(x.amount)}</span></div>
         <div class="small muted" style="margin:10px 0">${x.document ? 'CPF/CNPJ ' + esc(fmtDoc(x.document)) + '<br>' : ''}${dest.length ? dest.join('<br>') : '<span class="u-danger">Sem chave Pix nem conta cadastrada para este favorecido. Complete o cadastro para pagar pela API.</span>'}</div>
         <form id="pf" novalidate><div class="field"><label>${inn ? 'Conta que vai receber' : 'Conta que vai pagar'}</label><select class="input" name="acc">${accounts.map((a) => `<option value="${esc(a.id)}" data-api="${a.provider === 'trio' ? 1 : 0}" ${a.id === acc.id ? 'selected' : ''}>${esc(a.label)} · ${esc(a.provider_name || a.provider)}${a.provider === 'trio' ? ' (API)' : ''}</option>`).join('')}</select></div>
+        ${hasEv ? '<div class="field"><label>Evento contábil</label><select class="input" name="ev"></select><div class="help" id="evh"></div></div>' : ''}
         <div class="field"><label>Data do pagamento <span class="small muted">(para o registro manual)</span></label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
         <div class="grid-2"><div class="field"><label>Tipo de pagamento</label><select class="input" name="ft">${B.FEE_TYPES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
           <div class="field"><label>Tarifa do banco</label>${B.affix('<input class="input" name="fee" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div></div>
         <div class="note-box small" id="pm-note"></div><div class="error-box" id="pe" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn secondary" data-act="manual">' + (inn ? 'Registrar recebimento' : 'Registrar pagamento') + '</button><button class="btn" data-act="api">Pagar pela API</button>' });
     B.mask.attach(box);
+    const evSel = box.querySelector('[name=ev]');
+    if (evSel) {
+      const evs = events.filter((e) => e.active && e.kind === (inn ? 'recebimento' : 'pagamento'));
+      const rule = rules.find((r) => r.scope === 'lottus' && r.tx_type === 'pg_' + x.kind);
+      const pre = x.event_id || (rule && rule.event_id) || '';
+      evSel.innerHTML = '<option value="">Selecione…</option>' + evs.map((e) => `<option value="${esc(e.id)}" ${e.id === pre ? 'selected' : ''}>${esc(e.name)}</option>`).join('');
+      const hint = () => { const e = events.find((y) => y.id === evSel.value); box.querySelector('#evh').textContent = e ? e.lines.map((l) => `${l.side === 'D' ? 'Débito' : 'Crédito'}: ${l.account}`).join(' · ') : 'Define quais contas serão debitadas e creditadas.'; };
+      evSel.addEventListener('change', hint); hint();
+    }
     const f = box.querySelector('#pf'), err = box.querySelector('#pe'), api = box.querySelector('[data-act=api]'), note = box.querySelector('#pm-note');
     const sync = () => {
       const isApi = !inn && f.acc.selectedOptions[0].dataset.api === '1';
@@ -46,13 +58,16 @@
     f.acc.addEventListener('change', () => { state.account = f.acc.value; sync(); fillFee(); }); f.ft.addEventListener('change', fillFee); sync();
     fillFee();
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
+    const needEv = () => { if (evSel && !evSel.value) { err.hidden = false; err.textContent = 'Escolha o evento contábil.'; return true; } return false; };
     box.querySelector('[data-act=manual]').onclick = async (ev) => {
-      try { await run(ev.currentTarget, () => rpc('partner_treasury_pay', { p: { kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value, date: B.mask.iso(f.on) } }), 'Pagamento registrado'); await saveFee(); closeModal(); again(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
+      if (needEv()) return;
+      try { await run(ev.currentTarget, () => rpc('partner_treasury_pay', { p: { kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value, date: B.mask.iso(f.on), event_id: evSel ? evSel.value : null } }), 'Pagamento registrado'); await saveFee(); closeModal(); again(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
     api.onclick = async (ev) => {
+      if (needEv()) return;
       const ok = await B.confirmAction({ title: 'Enviar o Pix agora?', text: `${brl(x.amount)} para ${esc(x.who)}, pela conta ${esc(f.acc.selectedOptions[0].textContent)}. O Pix não pode ser desfeito.`, confirmLabel: 'Enviar Pix' });
       if (ok == null) return payModal(x, accounts, f.acc.value, me, again);
-      try { await run(ev.currentTarget, () => callEdge({ action: 'treasury_pay', kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value }), 'Pix enviado'); await saveFee(); closeModal(); again(); }
+      try { await run(ev.currentTarget, () => callEdge({ action: 'treasury_pay', kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value, event_id: evSel ? evSel.value : null }), 'Pix enviado'); await saveFee(); closeModal(); again(); }
       catch (e) { payModal(x, accounts, f.acc.value, me, again); const e2 = document.querySelector('#pe'); if (e2) { e2.hidden = false; e2.textContent = e.detail || B.message(e); } }
     };
   }
@@ -75,12 +90,12 @@
     const canPay = me.can_sign !== false;
     const shown = list.filter((x) => state.filter === 'all' || (state.filter === 'in') === (x.direction === 'in'));
     const sign = (x) => (x.direction === 'in' ? 1 : -1) * Number(x.amount);
-    const pg = B.ui.pager('mov', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: state.filter, cols: [(x) => x.paid_at || x.date, (x) => x.who, (x) => sign(x)] });
+    const pg = B.ui.pager('mov', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: state.filter, cols: [(x) => x.paid_at || x.date, (x) => x.who, (x) => x.label, (x) => x.account || '', (x) => x.event || '', (x) => sign(x)] });
     el.innerHTML = `<div class="row" style="gap:6px;margin-bottom:12px">${pill('data-f', 'all', 'Tudo', state.filter)}${pill('data-f', 'out', 'Pagamentos', state.filter)}${pill('data-f', 'in', 'Recebimentos', state.filter)}</div>
-      ${shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => `<tr><td>${esc(date(x.paid_at || x.date))}</td><td><b>${esc(x.who)}</b><div class="small muted">${esc(x.label)}${x.account ? ` · ${esc(x.account)}` : ''}${x.method === 'api' ? ' · API' : ''}${x.note ? ` · ${esc(x.note)}` : ''}</div></td>
+      ${shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Data</th><th>Favorecido</th><th>Descrição</th><th>Conta</th><th>Evento contábil</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((x) => `<tr><td class="nowrap">${esc(date(x.paid_at || x.date))}</td><td><b>${esc(x.who)}</b></td><td>${esc(x.label)}${x.method === 'api' ? ' · API' : ''}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}</td><td>${esc(x.account || '—')}</td><td>${esc(x.event || '—')}</td>
           <td class="num" style="color:${sign(x) < 0 ? 'var(--danger)' : 'var(--success)'}"><b>${sign(x) < 0 ? '−' : '+'} ${brl(Math.abs(sign(x)))}</b></td>
-          <td class="num">${x.method === 'manual' && canPay ? `<button class="btn ghost sm" data-undo="${esc(x.kind)}|${esc(x.ref_id)}" data-av="${x.kind === 'avulso' ? 1 : 0}">${x.kind === 'avulso' ? 'Excluir' : 'Desfazer'}</button>` : ''}</td></tr>`).join('')}</tbody></table>${pg.bar}</div>`
+          <td class="num">${x.method === 'manual' && canPay ? `<button class="btn ghost sm" data-undo="${esc(x.kind)}|${esc(x.ref_id)}" data-av="${x.kind === 'avulso' ? 1 : 0}">${x.kind === 'avulso' ? 'Excluir' : 'Desfazer'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${pg.bar}</div>`
         : `<div class="card">${empty('Nenhuma movimentação ainda. Pagamentos e recebimentos feitos aparecem aqui.')}</div>`}`;
     B.ui.pagerBind(el, 'mov', reload);
     el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { state.filter = b.dataset.f; reload(); }));

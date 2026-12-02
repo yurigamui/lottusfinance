@@ -47,7 +47,7 @@
         <span class="grow"><b>Para pagar</b><span class="small muted">${brl(q.to_pay_net)} aos cedentes</span></span><span class="action-go" aria-hidden="true">›</span></a>`);
 
     const sp = fs && fs.subs_pending || {}, rp = fs && fs.redemptions_pending || {};
-    if (Number(sp.count)) actions.push(`<a class="action-card" href="#/debentures/solicitacoes"><span class="action-count">${esc(sp.count)}</span>
+    if (Number(sp.count)) actions.push(`<a class="action-card" href="#/debentures/posicoes"><span class="action-count">${esc(sp.count)}</span>
         <span class="grow"><b>Integralizações a confirmar</b><span class="small muted">${brl(sp.amount)}</span></span><span class="action-go" aria-hidden="true">›</span></a>`);
     if (Number(rp.count)) actions.push(`<a class="action-card" href="#/debentures/resgates"><span class="action-count">${esc(rp.count)}</span>
         <span class="grow"><b>Resgates a pagar</b><span class="small muted">${brl(rp.amount)} líquidos</span></span><span class="action-go" aria-hidden="true">›</span></a>`);

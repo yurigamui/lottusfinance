@@ -1557,3 +1557,15 @@ th[aria-sort="descending"]::after { content: " ▼"; font-size: 9px; color: var(
 .cmp-n.ok { color: var(--success); font-weight: 700; } .cmp-n.bad { color: var(--danger); font-weight: 700; }
 .c-ink { background: var(--line-strong); } .c-ok { background: var(--success); } .c-warn { background: var(--warning); } .c-rosa { background: var(--rosa); } .c-bad { background: var(--danger); }
 .note-box:has(.cmp) { background: var(--soft); color: var(--ink); font-weight: 500; border: 1px solid var(--line); }
+
+/* Debêntures: tabelas largas rolam só dentro do cartão, com células compactas */
+.card.flush > .table-wrap { overflow-x: auto; max-width: 100%; }
+table.deb { min-width: 760px; }
+table.deb th { padding: 12px 12px 10px; }
+table.deb td { padding: 12px; }
+table.deb th:first-child, table.deb td:first-child { padding-left: 20px; }
+table.deb th:last-child, table.deb td:last-child { padding-right: 20px; }
+table.deb td:nth-child(3) { min-width: 150px; overflow-wrap: anywhere; }
+table.deb td b { overflow-wrap: anywhere; }
+table.deb .num { font-variant-numeric: tabular-nums; }
+.card.flush > .pager, .card.flush > .pg { padding: 12px 20px; }
