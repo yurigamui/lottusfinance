@@ -1,61 +1,114 @@
-/* Lottus Partners — Tabelas: uma linha por célula, colunas redimensionáveis pelo arrasto da borda do título,
-   sempre dentro da largura da página (sem barra de rolagem horizontal). Vale para toda tabela com um só cabeçalho;
-   tabelas com cabeçalho em vários níveis (table.pol) e as pequenas (table.mini) ficam como estão. */
+/* Lottus Partners — Tabelas: uma linha por célula, colunas redimensionáveis pelo arrasto (ou pelas setas) da borda do título,
+   sempre dentro da largura do contêiner (sem barra de rolagem horizontal). Vale para toda tabela com um só cabeçalho;
+   table.pol (cabeçalho em vários níveis), table.mini e tabelas de gráfico ficam como estão.
+   Colunas de ação (botões, campos, título vazio) mantêm a largura do conteúdo e podem quebrar linha; as demais dividem o resto. */
 (function () {
   'use strict';
-  const MIN = 56, MIN_TIGHT = 28, TINY = 14, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
-  const mem = new Map();
+  const MIN = 56, TINY = 14, SHORT = 190, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
+  const CTRL = 'button, a.btn, a.linkbtn, input, select';
   let store = {};
-  try { store = JSON.parse(localStorage.getItem('lottus.rz') || '{}') || {}; } catch (_) { store = {}; }
-  const save = () => { try { localStorage.setItem('lottus.rz', JSON.stringify(store)); } catch (_) { /* sem armazenamento */ } };
+  try { store = JSON.parse(localStorage.getItem('lottus.rz2') || '{}') || {}; } catch (_) { store = {}; }
+  const save = () => { try { localStorage.setItem('lottus.rz2', JSON.stringify(store)); } catch (_) { /* sem armazenamento */ } };
+  const mem = new Map();
+  const tables = new Set();
 
-  function keyOf(t, heads) { return (location.hash.split('/')[1] || '') + '|' + heads.map((h) => h.textContent.trim()).join('¦'); }
-  const isFixedCol = (t, i, th) => !th.textContent.trim() || [...t.tBodies].some((b) => [...b.rows].some((r) => r.cells[i] && r.cells[i].querySelector('button, a.btn, input, select')));
+  const keyOf = (heads) => (location.hash.split('/')[1] || '') + '|' + heads.map((h) => h.textContent.trim()).join('¦');
+  // coluna de ação: título vazio, ou controles em células de texto curto
+  function isFixed(t, i, th) {
+    if (!th.textContent.trim()) return true;
+    let seen = 0;
+    for (const b of t.tBodies) for (const r of b.rows) {
+      if (++seen > 30) return false;
+      const c = r.cells[i]; if (!c || !c.querySelector(CTRL)) continue;
+      const txt = c.textContent.trim().length;
+      const ctl = [...c.querySelectorAll(CTRL)].reduce((a, e) => a + e.textContent.trim().length, 0);
+      if (txt - ctl <= 4) return true;
+    }
+    return false;
+  }
+  const inner = (el) => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
+
+  // calcula as larguras (px) de cada coluna para a largura disponível, respeitando os pesos escolhidos pelo usuário
+  function widths(s, avail) {
+    const n = s.nat.length, w = new Array(n).fill(0);
+    let fx = 0;
+    s.fixed.forEach((f, i) => { if (f) { w[i] = Math.min(s.nat[i], Math.max(avail * 0.45, 96)); fx += w[i]; } });
+    const flexIdx = s.fixed.map((f, i) => (f ? -1 : i)).filter((i) => i >= 0);
+    let room = avail - fx;
+    if (!flexIdx.length) { const k = avail / (fx || 1); return w.map((x) => x * k); }
+    if (room < TINY * flexIdx.length) { room = Math.max(TINY * flexIdx.length, avail * 0.3); const k = (avail - room) / (fx || 1); s.fixed.forEach((f, i) => { if (f) w[i] *= k; }); }
+    if (s.weights) {
+      const tot = flexIdx.reduce((a, i) => a + s.weights[i], 0) || 1;
+      flexIdx.forEach((i) => { w[i] = Math.max(TINY, room * s.weights[i] / tot); });
+    } else {
+      const nat = flexIdx.map((i) => s.nat[i]), sum = nat.reduce((a, b) => a + b, 0);
+      if (sum <= room) flexIdx.forEach((i) => { w[i] = s.nat[i] + (room - sum) * (s.nat[i] / sum); });
+      else {
+        // valores e datas (colunas curtas) mantêm a largura do conteúdo; o texto longo divide o que sobrar
+        const shortI = flexIdx.filter((i) => s.nat[i] <= SHORT || s.num[i]), longI = flexIdx.filter((i) => !(s.nat[i] <= SHORT || s.num[i]));
+        const sh = shortI.reduce((a, i) => a + s.nat[i], 0), lg = longI.reduce((a, i) => a + s.nat[i], 0);
+        if (longI.length && room - sh >= MIN * longI.length) { shortI.forEach((i) => { w[i] = s.nat[i]; }); longI.forEach((i) => { w[i] = Math.max(MIN, (room - sh) * s.nat[i] / lg); }); }
+        else if (longI.length) { longI.forEach((i) => { w[i] = MIN; }); const left = Math.max(TINY * shortI.length, room - MIN * longI.length); shortI.forEach((i) => { w[i] = Math.max(TINY, left * s.nat[i] / sh); }); }
+        else flexIdx.forEach((i) => { w[i] = Math.max(TINY, room * s.nat[i] / sum); });
+      }
+    }
+    const total = w.reduce((a, b) => a + b, 0), k = avail / total;
+    return w.map((x) => x * k);
+  }
+  function layout(t) {
+    const s = t._rz; if (!s || !t.isConnected) return;
+    const avail = inner(t.parentElement); if (!avail) return;
+    s.avail = avail;
+    s.px = widths(s, avail);
+    s.px.forEach((x, i) => { s.cols[i].style.width = (x / avail * 100) + '%'; });
+  }
 
   function enhance(t) {
     if (t.matches(SKIP) || !t.tHead || t.tHead.rows.length !== 1) { t.dataset.rz = 'off'; return true; }
     const heads = [...t.tHead.rows[0].cells];
     if (heads.length < 2 || heads.some((h) => h.colSpan > 1)) { t.dataset.rz = 'off'; return true; }
-    const host = t.parentElement, avail = host ? host.clientWidth : 0;
-    if (!avail) return false; // escondida: tenta de novo quando aparecer
-    const n = heads.length, key = keyOf(t, heads);
-    t.classList.add('rz-measure'); t.style.width = '';
+    const host = t.parentElement;
+    if (!host || !inner(host)) return false; // escondida: tenta de novo quando aparecer
+    const n = heads.length, key = keyOf(heads), fixed = heads.map((h, i) => isFixed(t, i, h));
+    t.classList.add('rz-measure');
     const nat = heads.map((h) => h.getBoundingClientRect().width || 0);
     t.classList.remove('rz-measure');
-    const fixed = heads.map((h, i) => isFixedCol(t, i, h));
-    let pct = mem.get(key) || store[key];
-    if (!(Array.isArray(pct) && pct.length === n)) {
-      let w = nat.slice(), sum = w.reduce((a, b) => a + b, 0);
-      if (sum <= avail) { const flex = fixed.reduce((a, f, i) => a + (f ? 0 : w[i]), 0) || 1; w = w.map((x, i) => (fixed[i] ? x : x + (avail - sum) * (x / flex))); }
-      else {
-        const fx = fixed.reduce((a, f, i) => a + (f ? w[i] : 0), 0), flex = sum - fx, room = avail - fx;
-        if (room >= MIN * fixed.filter((f) => !f).length) w = w.map((x, i) => (fixed[i] ? x : Math.max(MIN, x * room / flex)));
-        else if (room > 0) { const nf = fixed.filter((f) => !f).length, tot = flex || 1; w = w.map((x, i) => (fixed[i] ? x : Math.max(TINY, room * (x / tot)))); }  // celular: botões mantêm a largura, o resto encolhe
-        else w = w.map((x) => Math.max(TINY, x * avail / sum));
-        sum = w.reduce((a, b) => a + b, 0);
-        w = w.map((x) => x * avail / sum); // soma exatamente a largura disponível
-      }
-      sum = w.reduce((a, b) => a + b, 0); pct = w.map((x) => x / sum * 100);
-    }
-    mem.set(key, pct);
+    const sv = mem.get(key) || store[key];
+    const weights = sv && sv.w && sv.w.length === n && sv.f === fixed.map(Number).join('') ? sv.w.slice() : null;
     const cg = document.createElement('colgroup');
-    pct.forEach((p) => { const c = document.createElement('col'); c.style.width = p + '%'; cg.appendChild(c); });
+    heads.forEach(() => cg.appendChild(document.createElement('col')));
     t.insertBefore(cg, t.firstChild);
+    const s = t._rz = { nat, num: heads.map((h) => h.classList.contains('num')), fixed, weights, cols: [...cg.children], key, px: [], avail: 0 };
     t.classList.add('rz'); t.dataset.rz = '1';
-    const cols = [...cg.children];
+    // colunas de ação deixam os botões quebrarem linha em vez de ficarem cortados
+    [...t.rows].forEach((r) => fixed.forEach((f, i) => { if (f && r.cells[i] && r.cells.length === n) r.cells[i].classList.add('rz-fix'); }));
+    layout(t);
+    tables.add(t);
+    if (!host._rzObs && window.ResizeObserver) { host._rzObs = new ResizeObserver(() => { tables.forEach((x) => { if (x.parentElement === host) layout(x); }); }); host._rzObs.observe(host); }
+
+    const adjust = (i, dpx) => { // move a borda entre a coluna i e a seguinte
+      if (!s.weights) { const flex = s.px.reduce((a, x, k) => a + (s.fixed[k] ? 0 : x), 0) || 1; s.weights = s.px.map((x, k) => (s.fixed[k] ? 0 : x / flex * 100)); }
+      const flexPx = s.px.reduce((a, x, k) => a + (s.fixed[k] ? 0 : x), 0) || 1, per = 100 / flexPx;
+      const a0 = s.px[i], b0 = s.px[i + 1], d = Math.max(TINY - a0, Math.min(b0 - TINY, dpx));
+      s.weights[i] = (a0 + d) * per; s.weights[i + 1] = (b0 - d) * per;
+      layout(t);
+    };
+    const persist = () => { const v = { w: s.weights.slice(), f: s.fixed.map(Number).join('') }; mem.set(key, v); store[key] = v; save(); };
     heads.forEach((h, i) => {
       if (i === n - 1 || fixed[i] || fixed[i + 1]) return;
-      const g = document.createElement('span'); g.className = 'rz-h'; g.setAttribute('aria-hidden', 'true'); g.title = 'Arraste para ajustar a largura';
+      const g = document.createElement('span'); g.className = 'rz-h'; g.tabIndex = 0; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'vertical');
+      g.setAttribute('aria-label', 'Ajustar a largura da coluna ' + (h.textContent.trim() || (i + 1)) + ' (setas esquerda e direita)'); g.title = 'Arraste para ajustar a largura';
       g.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); });
+      g.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault(); e.stopPropagation(); adjust(i, (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 48 : 16)); persist();
+      });
       g.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();
-        const W = t.getBoundingClientRect().width, x0 = e.clientX, a0 = pct[i], b0 = pct[i + 1], min = MIN_TIGHT / W * 100;
+        const x0 = e.clientX, a0 = s.px[i], b0 = s.px[i + 1];
         g.classList.add('on'); try { g.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
-        const mv = (ev) => {
-          const d = Math.max(min - a0, Math.min(b0 - min, (ev.clientX - x0) / W * 100));
-          pct[i] = a0 + d; pct[i + 1] = b0 - d; cols[i].style.width = pct[i] + '%'; cols[i + 1].style.width = pct[i + 1] + '%';
-        };
-        const up = () => { g.classList.remove('on'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); mem.set(key, pct.slice()); store[key] = pct.slice(); save(); };
+        const mv = (ev) => { s.px[i] = a0; s.px[i + 1] = b0; adjust(i, ev.clientX - x0); };
+        const up = () => { g.classList.remove('on'); g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); persist(); };
         g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
       });
       h.appendChild(g);
@@ -66,11 +119,12 @@
   let queued = false;
   function scan() {
     queued = false;
+    tables.forEach((t) => { if (!t.isConnected) tables.delete(t); });
     document.querySelectorAll('table:not([data-rz])').forEach((t) => { try { enhance(t); } catch (_) { t.dataset.rz = 'off'; } });
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scan); } };
-  new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('hashchange', queue); document.addEventListener('click', () => setTimeout(queue, 0), true);
+  new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+  window.addEventListener('hashchange', queue); window.addEventListener('resize', queue);
   // célula cortada mostra o texto inteiro ao passar o mouse
   document.addEventListener('mouseover', (e) => {
     const c = e.target.closest && e.target.closest('table.rz td, table.rz th');

@@ -1592,3 +1592,10 @@ table.rz td input, table.rz td select { max-width: 100%; }
 .rz-h { position: absolute; top: 0; right: -5px; width: 11px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
 .rz-h::after { content: ''; position: absolute; left: 5px; top: 25%; height: 50%; width: 1px; background: var(--line); }
 .rz-h:hover::after, .rz-h.on::after { background: var(--ink); width: 2px; left: 4px; }
+/* colunas de ação: botões podem quebrar linha em vez de ficarem cortados */
+table.rz th.rz-fix, table.rz td.rz-fix { white-space: normal; overflow: visible; text-overflow: clip; padding-left: 8px; padding-right: 8px; }
+table.rz td.rz-fix .btn, table.rz td.rz-fix button { margin: 2px 2px 2px 0; }
+table.rz th:first-child.rz-fix, table.rz td:first-child.rz-fix { padding-left: 12px; }
+table.rz th:last-child.rz-fix, table.rz td:last-child.rz-fix { padding-right: 20px; }
+.rz-h:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (pointer: coarse) { .rz-h { width: 24px; right: -12px; } .rz-h::after { left: 12px; } }
