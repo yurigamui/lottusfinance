@@ -3,7 +3,9 @@
 -- Estado: PRONTA, NAO APLICADA. Testada so no Postgres local do Sign (scripts/sign-local). NADA foi aplicado em producao (e nao deve ser sem OK do Yuri).
 --
 -- O que faz (aditiva; nenhuma RPC muda aqui):
---   Tabela sign_env_idem (owner, idem) -> envelope_id: chave de idempotencia do sign_env_create (M5), por DONO. Guarda so ids e data (nada de PDF nem de pessoa).
+--   Tabela sign_env_idem (owner, idem) -> envelope_id: chave de idempotencia do sign_env_create (M5), por DONO. Guarda ids, data e payload_hash (ciclo 2, M-2 da auditoria):
+--   sha256 de uma impressao digital canonica de TODO o payload relevante (sha256 do PDF, nome do documento, mensagem, signatarios normalizados e ordenados,
+--   sequential, expires_days). O replay so vale se a impressao digital for igual; senao idem_mismatch. Nada de PDF nem de dado legivel de pessoa (so o hash).
 --   RLS ligada e SEM policy: so as RPCs DEFINER escrevem e leem. Sem grant a anon/authenticated (o Supabase concede por default privileges, entao o revoke e explicito).
 --   _sign_env_idem_purge(): apaga chaves com mais de 48 h (rede de seguranca). A regra de 24 h NAO depende dele: sign_env_create apaga, por dono, as de mais de 24 h.
 --   Agenda a purga diaria no pg_cron (lottus-sign-env-idem-purge, 03:17) SE a extensao existir; sem pg_cron nada acontece (mesmo padrao da purga do outbox).
@@ -27,6 +29,7 @@ create table if not exists public.sign_env_idem (
   owner uuid not null references auth.users(id),
   idem uuid not null,
   envelope_id uuid not null references public.sign_envelopes(id),
+  payload_hash text not null,
   created_at timestamptz not null default now(),
   primary key (owner, idem)
 );

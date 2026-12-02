@@ -164,7 +164,7 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       try { await c.query('begin'); await c.query(`select set_config('request.jwt.claims', $1, true)`, [claims(uid(2001))]); await c.query('set local role authenticated'); await c.query('select * from public.sign_env_idem'); } catch (e) { msg = e.message; } finally { await c.query('rollback').catch(() => {}); await c.end(); }
       check('authenticated não lê sign_env_idem direto (permission denied)', /permission denied/.test(msg), msg);
       const cols = (await D.q(`select column_name from information_schema.columns where table_schema = 'public' and table_name = 'sign_env_idem' order by 1`)).map((x) => x.column_name).join();
-      check('sign_env_idem guarda só ids e data (nada de PDF nem de pessoa)', cols === 'created_at,envelope_id,idem,owner', cols);
+      check('sign_env_idem guarda ids, data e o hash do payload (nada de PDF nem de dado legível de pessoa)', cols === 'created_at,envelope_id,idem,owner,payload_hash', cols);
     }
 
     // ------------------------------------------------------------------ 3. contrato (e os 6 estados por fluxo real)
@@ -324,7 +324,7 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       await D.q(`update public.sign_env_idem set created_at = now() - interval '25 hours' where owner = $1 and idem = $2`, [gui, key]);
       const dep = await D.rpc('sign_env_create', { p: corpo().p }, em(2007));
       check('depois de 24 h simuladas (25 h), a MESMA chave cria de novo (envelope novo, id diferente) e a chave velha foi substituída', dep.status === 200 && dep.body.replayed === false && dep.body.id !== [...ids][0] && (await D.q(`select count(*)::int n from public.sign_envelopes where owner = $1`, [gui]))[0].n === e0 + 1 && (await D.q(`select count(*)::int n from public.sign_env_idem where owner = $1 and idem = $2`, [gui, key]))[0].n === 1);
-      await D.q(`insert into public.sign_env_idem (owner, idem, envelope_id) select $1, gen_random_uuid(), id from public.sign_envelopes where owner = $1 limit 2`, [gui]);
+      await D.q(`insert into public.sign_env_idem (owner, idem, envelope_id, payload_hash) select $1, gen_random_uuid(), id, 'x' from public.sign_envelopes where owner = $1 limit 2`, [gui]);
       await D.q(`update public.sign_env_idem set created_at = now() - interval '49 hours' where owner = $1 and idem <> $2`, [gui, key]);
       check('_sign_env_idem_purge apaga as de mais de 48 h e mantém as recentes', (await D.q(`select public._sign_env_idem_purge() as n`))[0].n >= 2 && (await D.q(`select count(*)::int n from public.sign_env_idem where created_at < now() - interval '48 hours'`))[0].n === 0 && (await D.q(`select count(*)::int n from public.sign_env_idem where owner = $1 and idem = $2`, [gui, key]))[0].n === 1);
     }
@@ -423,6 +423,58 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       check('o gerador scripts/sign-local/gerar-m1.cjs --check confirma que a M1 gravada é a gerada da classe vigente (sem colar a mão)', gen.status === 0, gen.stderr);
       const nameFn = (await D.q(`select prosrc from pg_proc where proname = '_sign_name_ok'`))[0].prosrc, textFn = (await D.q(`select prosrc from pg_proc where proname = '_sign_text_safe'`))[0].prosrc;
       check('no banco, as duas funções carregam a mesma classe (comparação do prosrc)', nameFn.includes(c1) && textFn.includes(c1));
+    }
+
+
+    // ------------------------------------------------------------------ ciclo 2
+    sec('Ciclo 2: impressão digital do payload (M-2), tamanhos antes do custo (B-1/B-2), parâmetros inválidos (B-6), portões do get (B-5), VOLATILE (B-4), cursor opaco (A-04)');
+    {
+      const u = em(2010); const base = () => ({ name: 'Impressão digital', filename: 'f.pdf', pdf_b64: pdfDe('fp'), message: 'msg', sequential: false, expires_days: 30, signers: [signer(80), signer(81)] });
+      const cria = (extra, who = u) => D.rpc('sign_env_create', { p: { ...base(), ...extra } }, who);
+      const nEnv = async () => (await D.q(`select count(*)::int n from public.sign_envelopes where owner = $1 and name = 'Impressão digital'`, [uid(2010)]))[0].n;
+      const key = crypto.randomUUID(); const c0 = await cria({ idem: key });
+      check('M-2: 1ª chamada cria (replayed false) e grava o hash do payload', c0.status === 200 && c0.body.replayed === false && (await D.q(`select length(payload_hash)::int n from public.sign_env_idem where owner = $1 and idem = $2`, [uid(2010), key]))[0].n === 64, c0);
+      const variantes = [['signatários diferentes (mesmo PDF e nome)', { signers: [signer(82)] }], ['signatário a mais', { signers: [signer(80), signer(81), signer(83)] }], ['nome do documento', { name: 'Outro nome' }], ['mensagem', { message: 'outra mensagem' }], ['sequential', { sequential: true }], ['expires_days', { expires_days: 10 }], ['CPF de um signatário', { signers: [signer(80, { cpf: cpfValido(7777) }), signer(81)] }], ['papel de um signatário', { signers: [signer(80, { role: 'Diretor' }), signer(81)] }], ['nome de um signatário', { signers: [signer(80, { name: 'Outra Pessoa Exemplo' }), signer(81)] }], ['PDF', { pdf_b64: pdfDe('fp2') }]];
+      for (const [rot, v] of variantes) { const r = await cria({ idem: key, ...v }); check(`M-2: mesma chave e mesmo PDF, mas ${rot} diferente: idem_mismatch`, erro(r, /^idem_mismatch$/), r.msg); }
+      const rs = await cria({ idem: key, signers: [] });
+      check('M-2: signatários vazios: invalid_signers (a validação vem antes da chave; nunca devolve o envelope antigo)', erro(rs, /^invalid_signers$/), rs.msg);
+      const sp = (s) => s.replace(/ /g, '  ');
+      const ok1 = await cria({ idem: key }), ok2 = await cria({ idem: key, signers: [signer(81), signer(80)] }), ok3 = await cria({ idem: key.toUpperCase(), signers: [signer(80, { name: sp(signer(80).name) }), signer(81, { email: signer(81).email.toUpperCase() })], message: '  msg  ' });
+      check('M-2: mesmo payload = replay (mesmo id); signatários em outra ordem (não sequencial), nome com espaços repetidos, e-mail em maiúsculas e mensagem aparada também são o mesmo payload', [ok1, ok2, ok3].every((r) => r.status === 200 && r.body.replayed === true && r.body.id === c0.body.id) && (await nEnv()) === 1, [ok1.body, ok2.body, ok3.body]);
+      const k2 = crypto.randomUUID(); const s1 = await cria({ idem: k2, sequential: true, name: 'Impressão digital seq' });
+      const s2 = await cria({ idem: k2, sequential: true, name: 'Impressão digital seq', signers: [signer(81), signer(80)] });
+      check('M-2: em envio SEQUENCIAL a ordem dos signatários faz parte do payload (ordem trocada = idem_mismatch)', s1.status === 200 && erro(s2, /^idem_mismatch$/) && (await cria({ idem: k2, sequential: true, name: 'Impressão digital seq' })).body.replayed === true);
+      check('M-2: só 1 envelope por chave e nenhum e-mail extra no replay', (await nEnv()) === 1);
+
+      // B-1 / B-2: tamanhos antes do custo, medidos NO SERVIDOR (cliente do banco, sem HTTP), com 5 MB
+      const big = 'a'.repeat(5 * 1024 * 1024); const grande = 'A'.repeat(20 * 1024 * 1024);
+      const srv = async (body) => { const c = await pgCli(); const t0 = process.hrtime.bigint(); let msg = '', det = null; try { await c.query('begin'); await c.query(`select set_config('request.jwt.claims', $1, true)`, [claims(uid(2010))]); await c.query('set local role authenticated'); await c.query('select public.sign_env_create($1::jsonb)', [JSON.stringify(body)]); msg = 'ok'; } catch (e) { msg = e.message; det = e.detail; } finally { const ms = Number(process.hrtime.bigint() - t0) / 1e6; await c.query('rollback').catch(() => {}); await c.end(); return { msg, det, ms }; } };
+      for (const [rot, v, esp, det] of [['nome de signatário de 5 MB', { signers: [signer(80), signer(81, { name: big })] }, 'invalid_signer', '2'], ['papel de 5 MB', { signers: [signer(80, { role: big })] }, 'invalid_signer', '1'], ['e-mail de 5 MB', { signers: [signer(80), signer(81, { email: big + '@x.com' })] }, 'invalid_signer', '2'], ['nome do documento de 5 MB', { name: big }, 'invalid_name', null], ['mensagem de 5 MB', { message: big }, 'invalid_message', null], ['pdf_b64 de 20 MB', { pdf_b64: grande }, 'invalid_pdf', null], ['pdf_b64 de 20 MB COM chave já usada (replay)', { pdf_b64: grande, idem: key }, 'invalid_pdf', null]]) {
+        const r = await srv({ ...base(), ...v });
+        check(`B-1/B-2: ${rot}: ${esp}${det ? ' (detail ' + det + ')' : ''} no servidor em menos de 400 ms (medido ${r.ms.toFixed(0)} ms)`, r.msg === esp && (det === null || r.det === det) && r.ms < 400, r);
+      }
+      const ant = await (async () => { const c = await pgCli(DB_ANTES); const t0 = process.hrtime.bigint(); try { await c.query('begin'); await c.query(`select set_config('request.jwt.claims', $1, true)`, [claims(uid(2010))]); await c.query('set local role authenticated'); await c.query('select public.sign_env_create($1::jsonb)', [JSON.stringify({ ...base(), signers: [signer(80), signer(81, { name: big })] })]); } catch (e) { return e.message; } finally { await c.query('rollback').catch(() => {}); await c.end(); } return 'ok'; })();
+      info(`create antiga com nome de signatário de 5 MB: ${ant} (a antiga só media o tamanho depois de trim; a nova recusa antes de qualquer regex)`);
+
+      // B-6
+      const m = async (extra) => { const r = await cria({ name: 'Parâmetros ' + Math.random(), ...extra }); return r; };
+      const r1 = await m({ expires_days: 'abc' }), r2 = await m({ sequential: 'zzz' }), r3 = await m({ expires_days: { a: 1 } }), r4 = await m({ expires_days: 1.5 }), r5 = await m({ sequential: 7 }), r6 = await m({ expires_days: 'x'.repeat(5000) });
+      check('B-6: expires_days e sequential inválidos: invalid_expires / invalid_sequential, SEM repetir o valor digitado (nem os 5.000 caracteres)', erro(r1, /^invalid_expires$/) && erro(r2, /^invalid_sequential$/) && erro(r3, /^invalid_expires$/) && erro(r4, /^invalid_expires$/) && erro(r5, /^invalid_sequential$/) && erro(r6, /^invalid_expires$/) && ![r1, r2, r6].some((r) => /abc|zzz|xxxx/.test(JSON.stringify(r.body))), [r1.msg, r2.msg, r5.msg]);
+      const dias = async (r) => Math.round((await D.q(`select extract(epoch from (expires_at - created_at)) / 86400 as d from public.sign_envelopes where id = $1`, [r.body.id]))[0].d);
+      const v1 = await m({ expires_days: '5' }), v2 = await m({ expires_days: 500 }), v3 = await m({ expires_days: 0 }), v4 = await m({ sequential: 'TRUE' }), v5 = await m({ expires_days: null, sequential: null });
+      check('B-6: válidos continuam: "5" = 5 dias, 500 = 90 (ajustado), 0 = 1 (ajustado), "TRUE" = sequencial, null = padrão (30 dias, não sequencial)', [v1, v2, v3, v4, v5].every((r) => r.status === 200) && (await dias(v1)) === 5 && (await dias(v2)) === 90 && (await dias(v3)) === 1 && (await dias(v5)) === 30 && (await D.q(`select sequential from public.sign_envelopes where id = $1`, [v4.body.id]))[0].sequential === true && (await D.q(`select sequential from public.sign_envelopes where id = $1`, [v5.body.id]))[0].sequential === false, [v1.msg, v2.msg]);
+      check('ANTES (prova do B-6): a create antiga devolvia o valor digitado no erro nativo (22P02 com "abc")', await (async () => { const r = await A.rpc('sign_env_create', { p: { ...base(), expires_days: 'abc' } }, em(2013)); return r.status === 400 && /abc/.test(r.msg); })());
+
+      // B-5
+      const idA2 = (await D.rpc('sign_env_page', {}, ana)).body.items[0].id;
+      const gd = await D.rpc('sign_env_get', { p_id: idA2 }, davi), gb = await D.rpc('sign_env_get', { p_id: idA2 }, bruno), ga = await D.rpc('sign_env_get', { p_id: idA2 }, ana);
+      const cg = await pgCli(); let mg = ''; try { await cg.query('begin'); await cg.query(`select set_config('request.jwt.claims', '{"role":"authenticated"}', true)`); await cg.query('set local role authenticated'); await cg.query(`select public.sign_env_get('${U0}')`); } catch (e) { mg = e.message; } finally { await cg.query('rollback').catch(() => {}); await cg.end(); }
+      check('B-5: sign_env_get com os mesmos portões: e-mail não confirmado = email_not_confirmed; sem sub = not_authenticated; não dono = not_found; dono = 200', erro(gd, /^email_not_confirmed$/) && mg === 'not_authenticated' && erro(gb, /^not_found$/) && ga.status === 200, [gd.msg, mg, gb.msg, ga.status]);
+      // B-4
+      const vol = Object.fromEntries((await D.q(`select proname, provolatile from pg_proc where pronamespace = 'public'::regnamespace and proname in ('sign_env_signer_cpf','sign_env_page','sign_env_list','sign_env_get','sign_env_create')`)).map((r) => [r.proname, r.provolatile]));
+      check('B-4: sign_env_signer_cpf é VOLATILE (v), não STABLE (não vira GET nem é cacheável); page, list e get seguem STABLE (s); create VOLATILE', vol.sign_env_signer_cpf === 'v' && vol.sign_env_page === 's' && vol.sign_env_list === 's' && vol.sign_env_get === 's' && vol.sign_env_create === 'v', vol);
+      // A-04
+      check('A-04: o contrato "next.created_at é string opaca" está no cabeçalho da M2 e o teste do cursor (anda sem tocar no valor; a variante pelo Date do JS perde linhas) continua nesta suíte', /STRING OPACA/.test(fs.readFileSync(MIGS[1], 'utf8').slice(0, 4000)) && /Date/.test(fs.readFileSync(MIGS[1], 'utf8').slice(0, 4000)));
     }
 
     // ------------------------------------------------------------------ 10. forma dos arquivos

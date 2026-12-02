@@ -15,6 +15,13 @@
 --   4. PD-10: nome de signatario por _sign_signer_name_ok (3 a 140, ao menos uma letra, sem caractere invisivel/de controle/marca; NAO exige 2 palavras) e
 --      papel (role) por _sign_text_safe. Mesmo erro invalid_signer, agora com DETAIL = posicao (1..10) do signatario. duplicate_signer tambem leva a posicao.
 --      O nome gravado do signatario e normalizado (NFC, espacos colapsados). Extensao 4b do desenho: o nome do DOCUMENTO tambem passa por _sign_text_safe (invalid_name).
+--   5. (ciclo 2, M-2) IMPRESSAO DIGITAL do payload: sign_env_idem.payload_hash = sha256 de {sha256 do PDF, nome do documento, mensagem, signatarios normalizados (nome NFC,
+--      e-mail minusculo, CPF so digitos, papel), sequential, expires_days}; signatarios na ordem dada se sequential, senao ordenados por e-mail. Replay so se igual; senao idem_mismatch.
+--   6. (ciclo 2, B-1/B-2) TAMANHOS antes de regex/decode/hash: nome do documento (140), mensagem bruta (10.000, erro novo invalid_message), pdf_b64 bruto (15.000.000, invalid_pdf),
+--      por signatario nome (400), e-mail (320), papel (200), CPF (40) = invalid_signer com detail. Valem tambem no replay: a validacao do PDF e dos signatarios agora vem ANTES da
+--      chave e dos limites (daily_limit/plan_limit passam a vir depois de invalid_pdf/invalid_signer/invalid_signers; o resto da ordem e igual).
+--   7. (ciclo 2, B-6) expires_days e sequential invalidos: invalid_expires e invalid_sequential, sem repetir o valor digitado (antes: 22P02 com o valor no texto).
+--      expires_days aceita inteiro (numero ou texto de ate 9 digitos), fora de 1..90 continua sendo ajustado; sequential aceita booleano ou "true"/"false".
 --   Tudo o mais e identico: mensagens de erro, limites, validacao do PDF, inserts, eventos e notificacoes.
 --   O portao _sign_aal_ok continua sendo o primeiro comando.
 --
@@ -43,37 +50,44 @@ language plpgsql security definer
 set search_path = ''
 as $f$
 declare v_uid uuid := auth.uid(); v_email text := public._sign_me(); v_name text := trim(coalesce(p->>'name', ''));
-  v_b64 text := regexp_replace(coalesce(p->>'pdf_b64', ''), '\s', '', 'g'); v_raw bytea; v_id uuid; v_sig jsonb; x jsonb; i int := 0;
-  v_seq boolean := coalesce((p->>'sequential')::boolean, false); v_days int := least(greatest(coalesce((p->>'expires_days')::int, 30), 1), 90);
+  v_b64 text; v_raw bytea; v_id uuid; v_sig jsonb; x jsonb; i int := 0;
+  v_seq boolean := false; v_days int := 30; v_ed jsonb; v_sq jsonb;
   v_emails text[] := '{}'; v_em text; v_first uuid; v_sid uuid;
-  v_idem uuid; v_prev public.sign_env_idem; v_sha text; v_role text;
+  v_idem uuid; v_prev public.sign_env_idem; v_sha text; v_role text; v_msg text; v_arr jsonb := '[]'::jsonb; v_fp text;
 begin
   if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
   if v_uid is null or v_email is null then raise exception 'email_not_confirmed'; end if;
   perform pg_advisory_xact_lock(hashtextextended('sign_env_create:' || v_uid::text, 0));
+  -- TAMANHOS ANTES DE QUALQUER CUSTO (ciclo 2, B-1/B-2): nada de regex, decode ou hash sobre entrada sem teto
   if char_length(v_name) < 1 or char_length(v_name) > 140 or not public._sign_text_safe(v_name) then raise exception 'invalid_name'; end if;
+  if char_length(coalesce(p->>'message', '')) > 10000 then raise exception 'invalid_message'; end if;
+  if length(coalesce(p->>'pdf_b64', '')) > 15000000 then raise exception 'invalid_pdf'; end if;
   if not exists (select 1 from public.sign_identity i where i.user_id = v_uid and (i.phone_verified_at is not null or (i.cert_verified_at is not null and i.cert_chain_ok and i.cert_not_after > now()))) then raise exception 'identity_required'; end if;
   if not public._sign_profile_complete(v_uid) then raise exception 'profile_incomplete'; end if;
-  if nullif(p->>'idem', '') is not null then
-    if (p->>'idem') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'invalid_idem'; end if;
-    v_idem := (p->>'idem')::uuid;
-    delete from public.sign_env_idem where owner = v_uid and created_at < now() - interval '24 hours';
-    select * into v_prev from public.sign_env_idem where owner = v_uid and idem = v_idem;
-    if found then
-      begin v_sha := encode(sha256(decode(v_b64, 'base64')), 'hex'); exception when others then raise exception 'invalid_pdf'; end;
-      if v_sha is distinct from (select e0.sha256 from public.sign_envelopes e0 where e0.id = v_prev.envelope_id) then raise exception 'idem_mismatch'; end if;
-      return jsonb_build_object('id', v_prev.envelope_id, 'sha256', v_sha, 'replayed', true);
-    end if;
+  -- parametros opcionais (ciclo 2, B-6): erro tratado, sem repetir o valor digitado
+  v_sq := p->'sequential';
+  if v_sq is not null and jsonb_typeof(v_sq) <> 'null' then
+    if jsonb_typeof(v_sq) = 'boolean' then v_seq := (v_sq #>> '{}')::boolean;
+    elsif jsonb_typeof(v_sq) = 'string' and lower(v_sq #>> '{}') in ('true', 'false') then v_seq := (v_sq #>> '{}')::boolean;
+    else raise exception 'invalid_sequential'; end if;
   end if;
-  if (select count(*) from public.sign_envelopes where owner = v_uid and created_at > now() - interval '24 hours') >= 30 then raise exception 'daily_limit'; end if;
-  perform public._sign_quota_check(v_uid);
+  v_ed := p->'expires_days';
+  if v_ed is not null and jsonb_typeof(v_ed) <> 'null' then
+    if jsonb_typeof(v_ed) in ('number', 'string') and (v_ed #>> '{}') ~ '^-?[0-9]{1,9}$' then v_days := least(greatest((v_ed #>> '{}')::int, 1), 90);
+    else raise exception 'invalid_expires'; end if;
+  end if;
+  v_b64 := regexp_replace(coalesce(p->>'pdf_b64', ''), '\s', '', 'g');
   if length(v_b64) < 100 or length(v_b64) > 14500000 then raise exception 'invalid_pdf'; end if;
   begin v_raw := decode(v_b64, 'base64'); exception when others then raise exception 'invalid_pdf'; end;
   if length(v_raw) > 10485760 or convert_from(substring(v_raw from 1 for 5), 'LATIN1') <> '%PDF-' then raise exception 'invalid_pdf'; end if;
+  v_sha := encode(sha256(v_raw), 'hex');
   v_sig := coalesce(p->'signers', '[]'::jsonb);
   if jsonb_typeof(v_sig) <> 'array' or jsonb_array_length(v_sig) < 1 or jsonb_array_length(v_sig) > 10 then raise exception 'invalid_signers'; end if;
   for x in select * from jsonb_array_elements(v_sig) loop
     i := i + 1;
+    if jsonb_typeof(x) <> 'object' or char_length(coalesce(x->>'name', '')) > 400 or char_length(coalesce(x->>'email', '')) > 320
+       or char_length(coalesce(x->>'role', '')) > 200 or char_length(coalesce(x->>'cpf', '')) > 40
+      then raise exception 'invalid_signer' using detail = i::text; end if;
     v_em := lower(trim(coalesce(x->>'email', '')));
     v_role := nullif(left(trim(coalesce(x->>'role', '')), 60), '');
     if not public._sign_signer_name_ok(x->>'name') or v_em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or not public._cpf_ok(x->>'cpf')
@@ -81,13 +95,31 @@ begin
       then raise exception 'invalid_signer' using detail = i::text; end if;
     if v_em = any (v_emails) then raise exception 'duplicate_signer' using detail = i::text; end if;
     v_emails := v_emails || v_em;
+    v_arr := v_arr || jsonb_build_array(jsonb_build_object('name', public._sign_name_norm(normalize(x->>'name', nfc)), 'email', v_em,
+      'cpf', regexp_replace(x->>'cpf', '\D', '', 'g'), 'role', v_role));
   end loop;
-  i := 0;
+  v_msg := nullif(left(trim(coalesce(p->>'message', '')), 1000), '');
+  -- impressao digital canonica de TODO o payload relevante (ciclo 2, M-2): sequencial mantem a ordem; senao os signatarios entram ordenados por e-mail
+  if not v_seq then v_arr := (select jsonb_agg(s order by s->>'email') from jsonb_array_elements(v_arr) s); end if;
+  v_fp := encode(sha256(convert_to(jsonb_build_object('pdf', v_sha, 'name', v_name, 'message', v_msg, 'sequential', v_seq, 'expires_days', v_days, 'signers', v_arr)::text, 'UTF8')), 'hex');
+  if nullif(p->>'idem', '') is not null then
+    if char_length(p->>'idem') > 64 or (p->>'idem') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'invalid_idem'; end if;
+    v_idem := (p->>'idem')::uuid;
+    delete from public.sign_env_idem where owner = v_uid and created_at < now() - interval '24 hours';
+    select * into v_prev from public.sign_env_idem where owner = v_uid and idem = v_idem;
+    if found then
+      if v_prev.payload_hash is distinct from v_fp then raise exception 'idem_mismatch'; end if;
+      return jsonb_build_object('id', v_prev.envelope_id, 'sha256', v_sha, 'replayed', true);
+    end if;
+  end if;
+  if (select count(*) from public.sign_envelopes where owner = v_uid and created_at > now() - interval '24 hours') >= 30 then raise exception 'daily_limit'; end if;
+  perform public._sign_quota_check(v_uid);
   insert into public.sign_envelopes (owner, owner_name, owner_email, name, message, filename, pdf_b64, pdf_bytes, sha256, sequential, expires_at)
-  values (v_uid, public._senv_owner_name(v_uid), v_email, v_name, nullif(left(trim(coalesce(p->>'message', '')), 1000), ''),
-    left(coalesce(nullif(trim(p->>'filename'), ''), 'documento.pdf'), 200), v_b64, length(v_raw), encode(sha256(v_raw), 'hex'), v_seq, now() + make_interval(days => v_days))
+  values (v_uid, public._senv_owner_name(v_uid), v_email, v_name, v_msg,
+    left(coalesce(nullif(trim(p->>'filename'), ''), 'documento.pdf'), 200), v_b64, length(v_raw), v_sha, v_seq, now() + make_interval(days => v_days))
   returning id into v_id;
   perform public._senv_event(v_id, null, 'created', jsonb_build_object('by', v_email, 'sequential', v_seq));
+  i := 0;
   for x in select * from jsonb_array_elements(v_sig) loop
     i := i + 1;
     insert into public.sign_env_signers (envelope_id, name, email, cpf, role, sort)
@@ -97,8 +129,8 @@ begin
     if not v_seq then perform public._senv_notify(v_sid); end if;
   end loop;
   if v_seq then perform public._senv_notify(v_first); end if;
-  if v_idem is not null then insert into public.sign_env_idem (owner, idem, envelope_id) values (v_uid, v_idem, v_id); end if;
-  return jsonb_build_object('id', v_id, 'sha256', encode(sha256(v_raw), 'hex'), 'replayed', false);
+  if v_idem is not null then insert into public.sign_env_idem (owner, idem, envelope_id, payload_hash) values (v_uid, v_idem, v_id, v_fp); end if;
+  return jsonb_build_object('id', v_id, 'sha256', v_sha, 'replayed', false);
 end $f$;
 
 revoke all on function public.sign_env_create(jsonb) from public, anon;

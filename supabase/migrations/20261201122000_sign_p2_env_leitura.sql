@@ -10,10 +10,12 @@
 --   sign_env_get(p_id) redefinida: acrescenta no envelope state, updated_at, cancelled_at e declined_at; no signatario troca 'cpf' pelo CPF MASCARADO
 --                    (_senv_mask: ***.456.789-**) e acrescenta last_remind_at e declined_at. Mantem decline_reason, hash, ip, user_agent, notified_at, viewed_at,
 --                    signed_at e events. Le colunas explicitas (nunca a linha inteira): nao carrega pdf_b64.
+--                    Ciclo 2 (B-5): get passa a ter os mesmos portoes das outras RPCs novas: aal2_required, not_authenticated e email_not_confirmed (_sign_me()), nessa ordem;
+--                    quem nao e dono continua recebendo not_found (P2-21 resolvida).
 --                    MUDANCA DE COMPORTAMENTO: quem lia 'cpf' completo de sign_env_get passa a receber o mascarado. No repositorio nao ha chamador (verificado).
 --                    Chamador fora do repositorio em producao: NAO verificado.
 --   sign_env_signer_cpf(p_signer) NOVA: devolve o CPF completo so ao DONO do envelope, so quando ele pede. Quem nao e dono (inclusive o proprio signatario)
---                    recebe not_found, igual a "nao existe". Nao grava evento (sign_env_events e a cadeia de evidencia); trilha LGPD de acesso ao CPF = pendencia P2-14.
+--                    recebe not_found, igual a "nao existe". E VOLATILE (nao STABLE; ciclo 2, B-4): STABLE ficaria acessivel por GET no PostgREST e cacheavel. Nao grava evento (sign_env_events e a cadeia de evidencia); trilha LGPD de acesso ao CPF = pendencia P2-14.
 --
 -- ORDEM DE APLICACAO: depois da M1 e da M2 (o indice novo). Seguem M4 a M6.
 -- Aplicar com:  psql -v ON_ERROR_STOP=1 --single-transaction -f <arquivo>   (com backup antes; sem \set/begin/commit na migracao).
@@ -54,6 +56,8 @@ as $f$
 declare e record; v_dec boolean; v_sig boolean;
 begin
   if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if public._sign_me() is null then raise exception 'email_not_confirmed'; end if;
   select x.id, x.name, x.message, x.filename, x.sha256, x.sequential, x.owner_name, x.owner_email, x.status, x.created_at, x.completed_at, x.cancelled_at, x.expires_at
     into e from public.sign_envelopes x where x.id = p_id and x.owner = auth.uid();
   if not found then raise exception 'not_found'; end if;
@@ -76,7 +80,7 @@ end $f$;
 
 create or replace function public.sign_env_signer_cpf(p_signer uuid)
 returns text
-language plpgsql stable security definer
+language plpgsql volatile security definer
 set search_path = ''
 as $f$
 declare v text;

@@ -9,6 +9,8 @@
 --      no servidor, retorno {items, next, total, counts}. Sem pg_trgm (ver o desenho, secao 1: gatilho de criacao = p95 da busca com 10 mil envelopes > 150 ms).
 --      Erros: aal2_required (1o comando), not_authenticated, email_not_confirmed, invalid_cursor, invalid_status.
 --      O cursor e (created_at, id) do ultimo item; o front deve devolver next.created_at como STRING OPACA (passar por Date do JS trunca os microssegundos).
+--      CONTRATO (A-04 da verificacao): next.created_at e uma STRING OPACA. O front deve devolve-la EXATAMENTE como veio, sem passar por Date, parse ou toISOString:
+--      o JS trunca para milissegundos e o cursor passa a pular linhas da mesma ms (provado em t-p2-db.cjs). Quem nao a toca nao precisa de nenhum cuidado extra.
 --      total e counts so vem na 1a pagina (sem cursor); nas seguintes vem null. counts e do total do dono (sem busca); total respeita estado e busca.
 --
 -- ORDEM DE APLICACAO: depois da M1 (20261201120000). Seguem M3 a M6.
