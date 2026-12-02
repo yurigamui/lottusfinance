@@ -146,3 +146,40 @@ Limite alterado: o teto de custo do portão no `t-seg-db` subiu de 0,2 para 0,5 
 
 ## NÃO testado (ciclo 3)
 Admin no navegador (o ramo `aal2_required` do `app.js` e o botão "Entrar de novo" só por leitura e teste do `core.js`); valor de `require_mfa` e chamadores de `_email_funder` em produção; limpeza real da área de transferência fora do Chromium; autofill/IME reais de teclados (só `keyboard.insertText` do Playwright); `t-regr-pv` não foi reexecutado neste ciclo (nada de Perfil/Verificação mudou; varia por anti-aliasing do logo, ver ciclo 2); tudo o que já constava dos ciclos 1 e 2 (Auth real, apps autenticadores, leitor de tela, Safari/Firefox, locale de produção, borda do certificado, RPCs com payload válido em aal2, `sign_company_doc_open` em comportamento).
+
+---
+
+# Ciclo 4 (01/12/2026): último pacote da Parte 1 (fechamento)
+Construído, NÃO verificado. Nada aplicado em produção; nada commitado; só Postgres local isolado (SIGN_DB e SIGN_DB_ANTES exportados). Base: `verificacao-parte-1-fechamento.md` e `auditoria-parte-1-fechamento.md`.
+
+## Antes de tudo: o merge com a main
+O merge de `origin/claude/dreamy-sagan-3vv1eg` (com a main) misturou duas coisas em `apps/admin`: `index.html` ficou com as tags de script DUPLICADAS (core, ui, mensageria, app, emails, planos duas vezes) e o `catch` de `app.js` ficou com linhas das duas versões. Restaurei a versão da main nos dois e reaplico só o que é do Sign (bump `?v=20261201b` em `core.js`, `mensageria.js`, `app.js` e a mensagem de `aal2_required`); nada da main foi revertido (diff contra o lado da main: `index.html` 3 linhas de versão, `core.js` 1 linha, `app.js` 1 comentário, `mensageria.js` 1 linha). Li também `supabase/tests/_stub_admin_sign.sql` e `admin_seguranca_sign.sql` e a migração `20261126120000_admin_seguranca_sign_mensageria.sql` da main: ela embrulha `sign_messaging_save`, `sign_root_add` e `sign_root_toggle` com nível admin + MFA + log. **A 140000 antiga as redefinia (create or replace com o corpo antigo) e desfaria esse invólucro**; agora ela não toca nas 5 de backoffice. Esses testes da main (SQL com stubs) são independentes da 140000 e não foram rodados por mim.
+
+## O que foi feito
+- **F1/A1 (Admin sem saída):** `sign_messaging_get/save`, `sign_roots_list`, `sign_root_add/toggle` saíram do portão `_sign_aal_ok`. A 140000 passa a ter 23 RPCs (29 com as 6 da 130000); cabeçalho com a exceção 5 justificada; `t-seg-db` marca as 5 como exceção, prova que existem, são `authenticated` e estão sem portão, que a 140000 não as redefine nem dá grant, e que a migração da main existe. Reversão regenerada (23). PD-11 e PD-12 reescritas.
+- **Admin:** `aal2_required` virou rede de segurança sem promessa ("…esta sessão do Admin não a tem. Fale com a equipe técnica da Lottus.") pelo `errorCard` com "Tentar de novo"; o ramo com "Entrar de novo" saiu. **M1:** `sign_root_add` não engole mais `aal2_required`, `insufficient_level`, `mfa_required`, `forbidden`, sessão e rede como "Certificado inválido" (usa `B.message`). `require_mfa` intocado. `t-admin-aal` ampliado (13 de 13: texto sem promessa, sem ramo "Entrar de novo", regex do `catch` provada, `index.html` sem tags duplicadas).
+- **F2:** os 3 geradores de reversão emitem `\set ON_ERROR_STOP on`, `begin;` e `commit;`. Teste em psql SEM `ON_ERROR_STOP` (como gerado e com a linha `\set` removida): a recusa aparece e NADA é derrubado (definições e ACLs idênticas, `_sign_aal_ok` existe, RPCs respondem, portão vale). Reproduzi ao contrário: sem `begin/commit` o `drop function _sign_aal_ok()` executa. As migrações NÃO levam `\set` (não é SQL válido no executor do Supabase); ficou documentado aplicar com `psql -v ON_ERROR_STOP=1 --single-transaction`.
+- **M2:** a 140000 abre com pré-condição (`to_regprocedure('public._sign_aal_ok()')`) que ABORTA se a 130000 não foi aplicada. Teste (banco MEIO4 = até 20261130120000): falha com a mensagem, também com `--single-transaction`, nada muda, o Sign segue de pé; na ordem certa aplica.
+- **F3:** `mapa-de-vinculos.md` fechado: sem "(não verificado)" nem "hoje Em construção"; linhas novas para o certificado (Verificação, onboarding), saídas das telas em construção, rota inexistente, menu/avatar/Sair, aviso "Você entrou como", Admin `#/mensageria` (raízes ICP e canais; marcado como NÃO testado em navegador) e o erro `aal2_required` do Admin.
+- **F4:** `pendencias.md` com a coluna **Situação** em todas as linhas (aberta, resolvida, aguarda Yuri, bloqueia G5/G6/G7; parcial quando é o caso). A classificação se apoia em decisões, notas e testes já existentes; não reverifiquei cada item um a um (P-03/P-04 ficou "aberta: confirmar no G5"). Nada sumiu. Novas: PD-14 (CPF de terceiros e oráculos), PD-15 (duplicidade residual), PD-16 (retenção LGPD), PD-17 (reversão em cadeia não idêntica), PD-18 (F6: `[preencher]` em Criar conta).
+- **F7:** rótulo do teste corrigido. **F8:** "Esqueci minha senha" (como no Partners; atualizei os testes e a mensagem de limite). **F9:** na recuperação legítima a Nova senha mostra "Conta: x" e, em tom neutro, "Este link abriu a conta acima neste navegador. Não reconhece? Sair" (o alerta "Você entrou como… Não é você?" ficou só no banner do shell para links de cadastro). **F10:** o h1 focado por programa usa contorno de 2 px (rosa) em vez do anel largo; segue visível.
+- **F5/F6/B3/B4:** só registrados (PD-14 a PD-18, E-02, M-2). `?v=20261201b` no Sign.
+
+## Números (execução final)
+| Suíte | Resultado |
+| --- | --- |
+| t-seg-db (portão, backoffice, F2, M2, N2, reversões) | 116 de 116 |
+| t-admin-aal | 13 de 13 |
+| t-ciclo2-12-db | 102 de 102 |
+| t-seg | 280 de 280 |
+| t-texto | 837 de 837 |
+| t-senha | 278 de 278 |
+| t-shell, 30 execuções seguidas | 30 de 30 verdes (190 de 190 cada) |
+| t-ciclo2-13-db / t-onb-db / t-verif-db / t-perfil-db | 103 / 108 / 205 / 141 |
+| t-onb / t-verif / t-perfil | 496 / 321 / 247 |
+| t-ac / t-layout / t-comp / t-corr | 95 / 99 / 63 / 45 |
+| t-regressao (HEAD x atual) | 18 de 36 idênticas: as 18 que diferem são esperadas (link vencido com 2 botões; "Esqueci minha senha" na tela Entrar e no texto da confirmação, F8; os links quebram em 2 linhas em 390; abri a de 390) |
+| check.mjs / smoke.mjs sign | 0 erros (430 arquivos) / "nenhum problema" |
+
+## NÃO testado (ciclo 4)
+O Admin em navegador (inclusive Mensageria, raízes ICP e o `errorCard`); os testes SQL da main em `supabase/tests/` e a migração `20261126120000` junto da 140000 (o esquema local não tem `_staff`, `staff_users` nem `backoffice_settings`); o valor de `require_mfa` e os chamadores fora do repositório em produção; a ordem real de aplicação das migrações pelo Supabase (só `psql` local); o `\set` nas reversões em outro cliente que não o `psql`; a classificação da coluna Situação (apoiada em registros, não em reverificação item a item); `t-regr-pv` não foi reexecutado; tudo o que já constava dos ciclos anteriores (Auth real, apps autenticadores, leitor de tela, Safari e Firefox, locale de produção, borda do certificado, clipboard e IME reais, `sign_company_doc_open` e `signature_receipt` em comportamento).

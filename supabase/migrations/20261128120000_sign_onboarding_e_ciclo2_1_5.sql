@@ -2,7 +2,7 @@
 -- Plataforma: Lottus Sign · seção 1.3 (Onboarding) + pacote ciclo 2 da 1.5 (C2-15)
 -- Origem: docs/agente/sign/secao-1-3-onboarding.md (RN-OB7, seção 9) e docs/agente/sign/verificacao-1-5-ciclo-1.md
 -- Estado: PRONTA, NÃO APLICADA. Testada só no Postgres local do Sign (scripts/sign-local). NADA foi aplicado em produção.
--- Depende de: 20261126120000_sign_perfil_fonte_unica.sql e 20261127120000_sign_verificacao_identidade.sql já aplicadas.
+-- Depende de: 20261126130000_sign_perfil_fonte_unica.sql e 20261127120000_sign_verificacao_identidade.sql já aplicadas.
 --
 -- O que NÃO reverte (A15-N; vale também para a 20261127120000, cujos efeitos esta migração não desfaz):
 --   NÃO REVERTE: a restrição sign_outbox_channel_check foi recriada pela 1.5 com 'email'; voltar ao par sms/whatsapp só com NOT VALID (existem linhas email).

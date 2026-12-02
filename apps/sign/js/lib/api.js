@@ -116,17 +116,22 @@ export async function setSessionFrom(access_token, refresh_token) {
   try { return await sb.auth.setSession({ access_token, refresh_token }); } catch (e) { return { error: e }; }
 }
 
+/* C2-2: telas que guardam dado em memória (filtro da lista, assistente de envio) registram aqui como esquecê-lo. motivo: 'sessao' (terminou) ou 'saida' (o usuário saiu). */
+const forgets = [];
+export const onForget = (fn) => { forgets.push(fn); };
+function forgetAll(motivo) { for (const f of forgets) { try { f(motivo); } catch (e) { /* limpeza best effort */ } } }
+
 /* Saída pedida pelo usuário: apaga também o rascunho em memória. O evento SIGNED_OUT chega com voluntary=true. */
 let voluntary = false;
 export async function signOut() {
-  meCache = null; meFlight = null; draft = null; voluntary = true;
+  meCache = null; meFlight = null; draft = null; voluntary = true; forgetAll('saida');
   try { await sb.auth.signOut(); } catch (e) { /* o armazenamento local é limpo mesmo assim */ }
   setTimeout(() => { voluntary = false; }, 1000);
 }
 
 /* Sessão que já terminou (token recusado, saída em outra aba): limpa o armazenamento local sem avisar o servidor e SEM apagar o rascunho. */
 export async function dropSession() {
-  meCache = null; meFlight = null; voluntary = true;
+  meCache = null; meFlight = null; voluntary = true; forgetAll('sessao');
   try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* já estava limpa */ }
   setTimeout(() => { voluntary = false; }, 1000);
 }
@@ -150,6 +155,7 @@ function rpcError(e, status) {
   err.code = /email_not_confirmed/.test(err.message) ? 'email_not_confirmed' : /aal2_required/.test(err.message) ? 'aal2_required' : /onboarding_incomplete/.test(err.message) ? 'onboarding_incomplete' : (e.code || '');
   err.status = e.status ?? status;
   err.name = e.name || 'Error';
+  if (e.details) err.detail = String(e.details); /* 2.3: posição (1 a 10) do signatário em invalid_signer e duplicate_signer */
   if (err.code === 'aal2_required' && onMfa) setTimeout(onMfa, 0);
   return err;
 }
@@ -212,12 +218,51 @@ export async function phoneVerify(code) {
 }
 export const certChallenge = () => callRpc('sign_cert_challenge', {});
 
+/* 2.1: lista de envelopes do usuário (sign_env_list, sem argumentos: o dono vem do token). Devolve sempre um array; outra forma de resposta é erro. */
+export async function envList() {
+  const d = await callRpc('sign_env_list', {});
+  if (!Array.isArray(d)) { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return d;
+}
+
+/* 2.1 (migração da Parte 2): uma página da lista (sign_env_page). O cursor é (created_at, id) do último item e created_at é uma STRING OPACA: volta ao servidor exatamente como veio,
+   sem Date, parse nem toISOString (o JS trunca os microssegundos e a página seguinte pularia linhas). total e counts só vêm na 1ª página. Outra forma de resposta é erro. */
+export async function envPage({ limit, after, status, q } = {}) {
+  const args = {};
+  if (limit) args.p_limit = limit;
+  if (after) { args.p_after_created = after.created_at; args.p_after_id = after.id; }
+  if (status) args.p_status = status;
+  if (q) args.p_q = q;
+  const d = await callRpc('sign_env_page', args);
+  if (!Array.isArray(d.items)) { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return d;
+}
+
 /* 1.3: conclui o onboarding. O servidor decide (perfil completo e identidade verificada); sem isso lança Error com code 'onboarding_incomplete'.
    Devolve sign_me e o põe no cache. */
 export async function onboardingDone() {
   const d = await callRpc('sign_onboarding_done', {});
   meCache = { t: Date.now(), v: d };
   return d;
+}
+
+/* 2.3: criação do envelope. É fetch direto (como signOutOthers) porque o corpo pode ter ~14 MB e o limite de 15 s do timedFetch abortaria o envio com resultado
+   indeterminado: aqui o limite é cfg.envioTimeoutMs (120 s). Só interface.enviarPdf (lib/envio.js) chama esta função. Lança Error com code, status e detail (nunca com o corpo). */
+export async function envCreate(p) {
+  const sess = await getSession();
+  if (!sess || !sess.access_token) { const e = new Error('not_authenticated'); e.status = 401; throw e; }
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), Number(cfg.envioTimeoutMs) || 120000);
+  let r; let txt;
+  try {
+    r = await fetch(String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/rest/v1/rpc/sign_env_create', {
+      method: 'POST', headers: { apikey: cfg.supabaseKey, authorization: 'Bearer ' + sess.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ p }), signal: ctl.signal });
+    txt = await r.text();
+  } catch (x) { const e = new Error('network'); e.name = 'AuthRetryableFetchError'; e.status = 0; throw e; } finally { clearTimeout(t); }
+  let d = null; try { d = txt ? JSON.parse(txt) : null; } catch (x) { d = null; }
+  if (!r.ok) throw rpcError(d && typeof d === 'object' ? d : {}, r.status);
+  if (!d || typeof d !== 'object' || typeof d.id !== 'string' || typeof d.sha256 !== 'string') { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return { id: d.id, sha256: d.sha256, replayed: d.replayed === true };
 }
 
 /* O sign_me em cache fica velho depois de uma verificação ou de um vínculo: a próxima leitura vai ao servidor. */
@@ -241,6 +286,7 @@ export function classify(e) {
   if (code === 'onboarding_incomplete' || /onboarding_incomplete/.test(msg)) return 'incompleto';
   if (code === 'aal2_required' || code === 'insufficient_aal' || /aal2_required|insufficient_aal|AAL2/i.test(msg)) return 'mfa'; /* antes de 'sessao': 401/403 de aal não é sessão morta */
   if (code === 'mfa_verification_failed' || code === 'mfa_challenge_expired' || /invalid totp|mfa_verification_failed|mfa_challenge_expired/i.test(code + ' ' + msg)) return 'codigo';
+  if (/not_authenticated/.test(msg)) return 'sessao'; /* 2.1: RPC sem auth.uid() (400 P0001): sessão morta */
   if (/invalid_name/.test(msg)) return 'nome';
   if (/invalid_cpf/.test(msg)) return 'cpf';
   if (/cpf_locked/.test(msg)) return 'cpf_travado';
