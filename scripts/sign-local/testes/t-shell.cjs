@@ -18,7 +18,7 @@ const ir = async (p, r, ms) => {
   await p.evaluate((x) => { window.__h1 = document.querySelector('#view h1'); location.hash = x; }, r);
   await p.waitForFunction((a) => location.hash === a[0] && document.querySelector('#view h1') && (a[1] || document.querySelector('#view h1') !== window.__h1), [r, igual], { timeout: ms || 8000 });
 };
-const ROTAS = ['#/documentos', '#/envio/novo', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca', '#/onboarding/1', '#/inexistente'];
+const ROTAS = ['#/documentos', '#/envio/novo/1', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca', '#/onboarding/1', '#/inexistente'];
 // 1.3: o onboarding é real; quem já terminou (conta usada nestes testes) é levado a Documentos. Ele é testado à parte com a conta pendente (AC4b, AC21b, AC5).
 const ROTAS_FEITO = ROTAS.filter((x) => x !== '#/onboarding/1');
 const mainCount = (p) => p.evaluate(() => document.querySelectorAll('main').length);
@@ -69,9 +69,9 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     await p.evaluate(() => { location.hash = '#/conta/seguranca'; });
     await wait(p, () => document.querySelector('#view h1') && document.querySelector('#view h1').textContent === 'Conta');
     check('AC2 em Conta, o item Conta fica ativo', (await p.getAttribute('.nav-btn[aria-label=Conta]', 'aria-current')) === 'page' && (await p.getAttribute('.nav-btn[aria-label=Documentos]', 'aria-current')) === null);
-    for (const h of ['#/envio/novo', '#/plano']) {
+    for (const h of ['#/envio/novo/1', '#/plano']) {
       /* 1.6: o roteador confere o nível de MFA (assíncrono) antes de trocar a tela; o h1 da tela ANTERIOR já existe, então espera o h1 da nova (T-SHELL: 2ª causa de intermitência, espera fraca) */
-      await p.evaluate((x) => { location.hash = x; }, h); await wait(p, (x) => location.hash === x[0] && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === x[1], [h, h === '#/plano' ? 'Plano e uso' : 'Novo envio']);
+      await p.evaluate((x) => { location.hash = x; }, h); await wait(p, (x) => location.hash === x[0] && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === x[1], [h, h === '#/plano' ? 'Plano e uso' : 'Documento']);
       check(`AC2 ${h}: nenhum item ativo`, (await p.locator('.nav-btn[aria-current]').count()) === 0);
     }
   });
@@ -96,8 +96,8 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
 
   await t('AC4 rotas privadas dentro do shell e saídas', open, { width: 1280 }, async (d) => {
     const p = d.page; await logged(d);
-    const SAIDA = { '#/documentos': ['Novo envio', '#/envio/novo'], /* 2.1: a lista real tem o botão Novo envio no page-head (e links Abrir nas linhas) */ '#/envio/novo': ['Ir para Documentos', '#/documentos'], '#/plano': ['Ir para Documentos', '#/documentos'], '#/conta/perfil': ['Ir para Documentos', '#/documentos'], '#/conta/verificacao': ['Voltar ao perfil', '#/conta/perfil'], '#/conta/seguranca': ['(tela real da 1.6)', '#/conta/seguranca'], '#/inexistente': ['Ir para Documentos', '#/documentos'] };
-    const H1 = { '#/documentos': 'Documentos', '#/envio/novo': 'Novo envio', '#/plano': 'Plano e uso', '#/conta/perfil': 'Conta', '#/conta/verificacao': 'Conta', '#/conta/seguranca': 'Conta', '#/inexistente': 'Página não encontrada' };
+    const SAIDA = { '#/documentos': ['Novo envio', '#/envio/novo'], /* 2.1: a lista real tem o botão Novo envio no page-head (e links Abrir nas linhas) */ '#/envio/novo/1': ['Voltar para Documentos', '#/documentos'], '#/plano': ['Ir para Documentos', '#/documentos'], '#/conta/perfil': ['Ir para Documentos', '#/documentos'], '#/conta/verificacao': ['Voltar ao perfil', '#/conta/perfil'], '#/conta/seguranca': ['(tela real da 1.6)', '#/conta/seguranca'], '#/inexistente': ['Ir para Documentos', '#/documentos'] };
+    const H1 = { '#/documentos': 'Documentos', '#/envio/novo/1': 'Documento', '#/plano': 'Plano e uso', '#/conta/perfil': 'Conta', '#/conta/verificacao': 'Conta', '#/conta/seguranca': 'Conta', '#/inexistente': 'Página não encontrada' };
     for (const r of Object.keys(SAIDA)) {
       await ir(p, r);
       const ok = (await p.locator('.shell').count()) === 1 && (await p.locator('#view h1').count()) === 1 && (await text(p, '#view h1')) === H1[r] && (await p.locator('#view .page-head').count()) === 1;
@@ -107,10 +107,11 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
       const s = SAIDA[r];
       if (r === '#/conta/seguranca') { await p.waitForSelector('.sx-card'); /* o título aparece na hora e o conteúdo vem do módulo lazy (flake achado na 24ª execução de 30) */ check('AC4 #/conta/seguranca: é a tela real da 1.6 (4 cartões e a aba Segurança); a saída é pelas abas e pelo menu', (await p.locator('.sx-card').count()) === 4 && (await text(p, 'nav.tabs a.active')) === 'Segurança'); continue; }
       if (!s) { check(`AC4 ${r}: sem botão de menu (saída pelo avatar)`, (await p.locator('#view a.btn, #view button').count()) === 0 && (await p.locator('.sidenav-items .nav-sec').count()) === 0); continue; }
-      const btn = r === '#/documentos' ? p.locator('#view .page-head a.btn') : r === '#/conta/perfil' ? p.locator('#view a.btn', { hasText: 'Ir para Documentos' }) : r === '#/conta/verificacao' ? p.locator('#view a.btn', { hasText: 'Voltar ao perfil' }) : p.locator('#view a.btn'); // 1.5: a Verificação é uma tela real (vários botões) // 1.4: o Perfil tem também "Ir para Verificação"
+      const btn = r === '#/envio/novo/1' ? p.locator('#view a.back') : r === '#/documentos' ? p.locator('#view .page-head a.btn') : r === '#/conta/perfil' ? p.locator('#view a.btn', { hasText: 'Ir para Documentos' }) : r === '#/conta/verificacao' ? p.locator('#view a.btn', { hasText: 'Voltar ao perfil' }) : p.locator('#view a.btn'); // 1.5: a Verificação é uma tela real (vários botões) // 1.4: o Perfil tem também "Ir para Verificação"
       check(`AC4 ${r}: botão "${s[0]}"`, (await btn.count()) === 1 && (await btn.innerText()) === s[0] && (await btn.getAttribute('href')) === s[1], await btn.allInnerTexts());
-      await btn.click(); await wait(p, (x) => location.hash === x, s[1]); await wait(p, (x) => location.hash === x[0] && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === x[1], [s[1], { '#/documentos': 'Documentos', '#/envio/novo': 'Novo envio', '#/conta/perfil': 'Conta' }[s[1]] || '']).catch(() => {}); /* 2.1: espera a tela de destino montar (o próximo passo do laço reabre a mesma rota) */
-      check(`AC4 ${r}: o botão leva a ${s[1]}`, (await hash(p)) === s[1] && (await p.locator('.shell').count()) === 1);
+      const alvo = s[1] === '#/envio/novo' ? '#/envio/novo/1' : s[1]; /* o assistente abre o passo 1 por replace */
+      await btn.click(); await wait(p, (x) => location.hash === x, alvo); await wait(p, (x) => location.hash === x[0] && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === x[1], [alvo, { '#/documentos': 'Documentos', '#/envio/novo/1': 'Documento', '#/conta/perfil': 'Conta' }[alvo] || '']).catch(() => {}); /* 2.1: espera a tela de destino montar (o próximo passo do laço reabre a mesma rota) */
+      check(`AC4 ${r}: o botão leva a ${alvo}`, (await hash(p)) === alvo && (await p.locator('.shell').count()) === 1);
     }
     check('AC4 sem erros de JS/CSP', d.errors.length === 0, d.errors);
     await p.evaluate(() => { location.hash = '#/onboarding/1'; }); await wait(p, () => location.hash === '#/documentos' && document.querySelector('#view h1'));
@@ -329,8 +330,8 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     await via('item de menu Documentos', '.nav-btn[aria-label=Documentos]', '#/documentos');
     await via('marca da faixa (sidenav-mark)', '.nav-btn[aria-label=Conta]', '#/conta/perfil');
     await via('marca da faixa -> Documentos', '.sidenav-mark', '#/documentos');
-    await via('botão "Novo envio"', '#view .page-head a.btn', '#/envio/novo'); /* 2.1: o botão de Documentos agora é Novo envio */
-    await via('botão "Ir para Documentos"', '#view a.btn:has-text("Ir para Documentos")', '#/documentos');
+    await via('botão "Novo envio"', '#view .page-head a.btn', '#/envio/novo/1'); /* 2.1: o botão de Documentos agora é Novo envio */
+    await via('"Voltar para Documentos" do assistente', '#view a.back', '#/documentos');
     await p.evaluate(() => { location.hash = '#/conta/perfil'; }); await wait(p, () => location.hash === '#/conta/perfil');
     await p.click('.org-link', { force: true }); await wait(p, () => location.hash === '#/documentos');
     check('AC28 logo da topbar leva a #/documentos', (await hash(p)) === '#/documentos');

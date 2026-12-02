@@ -1,0 +1,58 @@
+# Nota de construção: Sign 2.3 + 2.4 + 2.5 (Novo envio em 3 passos), pacote C2 da 2.1 e migração da lista para `sign_env_page`
+[DESENVOLVEDOR] · 02/12/2026 · Status: **construído, NÃO verificado** (quem constrói não aprova; falta o `verificador` e o `auditor-dados`). Nada foi aplicado em produção, nada foi commitado por esta entrega, nenhuma migração nova (M1 a M6 são as de 20261201*, lidas como estão). Ambiente: Postgres 16 local isolado (`SIGN_DB=sign_dev3`, `SIGN_DB_ANTES=sign_dev3_antes`, esquema fora do repositório), Supabase falso, Chromium.
+
+## O que foi construído (fatos)
+- **Assistente** `#/envio/novo/1|2|3` (view lazy `views/envio.js` + `views/envio-sig.js` + `lib/envio.js`, carregados por `import()` a partir de `app.js`). Rotas e lista branca do `de=` no `router.js`; `#/envio/novo` retoma ou abre o passo 1; `#/envio/novo/4` cai em "Página não encontrada". Guarda de rota e de passo, guard sensível ao hash (trocar de passo não pergunta; sair para Documentos pergunta; `beforeunload` para F5), retomada com `role=status`, aviso "Falta concluir esta etapa antes." só quando o hash foi digitado (nunca depois de F5).
+- **Passo 1:** PDF (seletor + arrastar e soltar; `drop`/`dragover` fora da área têm `preventDefault`), validação na ordem da spec (10 MB antes de ler; tipo; vazio; leitura; `%PDF-`; `crypto.subtle`), SHA-256 no navegador, avisos (`%%EOF`, `/Encrypt`), nome do documento pré-preenchido, mensagem com contador por pontos de código, aviso J-04 `[preencher]`.
+- **Passo 2:** 1 a 10 signatários (nome PD-10 sem exigir 2 palavras, e-mail único sem diferenciar caixa, CPF com dígito verificador e máscara com cursor preservado, papel), ordem por botões Subir/Descer só em "Em sequência" com `role=status`, validade 1 a 90 com previsão, "Incluir a mim" por `sign_me` (nome, e-mail e CPF somente leitura), sem re-render por tecla.
+- **Passo 3:** revisão em blocos com CPF mascarado (o CPF completo não existe no DOM), SHA de 64 caracteres, "Editar" com foco no primeiro campo do bloco, "Avançada", "O que acontece depois", aceite J-01 `[preencher]`, identidade antecipada com `sign_me` fresco, proteção contra duplo clique/Enter/F5, estado "enviando" que sobrevive ao Voltar do navegador, conferência do indeterminado, sucesso (toast + `#/documentos` por replace + destaque `.doc-novo` com "(recém-enviado)").
+- **`enviarPdf`** é a interface única (só ela conhece `pdf_b64`); o corpo tem exatamente `name, filename, message?, sequential, expires_days, signers[name,email,cpf,role], pdf_b64, idem`. O envio usa `fetch` próprio com limite de 120 s (`cfg.envioTimeoutMs`), não os 15 s do `timedFetch`.
+- **Idempotência:** chave `idem` ligada a uma impressão digital (SHA-256 do conjunto) em `sessionStorage` (só hash + UUID, nunca PDF, SHA do PDF, CPF, e-mail ou nome); mesmo PDF e mesmos signatários depois de F5 reaproveitam a chave e o servidor devolve `replayed`. Apagada no sucesso.
+- **Tradução de erros:** `classifyEnvio` cobre os 16 códigos da M5 (`identity_required`, `plan_limit`, `daily_limit`, `account_suspended`, `invalid_pdf`, `invalid_name`, `invalid_message`, `invalid_signers`, `invalid_signer` com a posição em `detail`, `duplicate_signer`, `invalid_expires`, `invalid_sequential`, `invalid_idem`, `idem_mismatch`, `profile_incomplete`, `sha256_mismatch`) mais `classify` como reserva (sessão, MFA, e-mail não confirmado, limite, rede, geral).
+- **`documentos.js` migrou para `sign_env_page`:** cursor `next.created_at` devolvido como string opaca, `counts` e `total` do servidor (só na 1ª página), busca e filtro de estado no servidor, estado derivado pelo servidor (com `statusDe` como reserva), "Mostrar mais" por página, voltar do Detalhe reabre as páginas abertas, `marcarNovo(id)`.
+- **Pacote C2 da 2.1:** C2-1 aviso de sessão por `view.sessaoKind` (sem "dados continuam aqui" na lista; `sessaoEnvio` no assistente; perfil e onboarding intactos); C2-2 `onForget`/`forgetAll` em `api.js` (lista zera busca e filtro; assistente descarta só os bytes em `'sessao'` e tudo em `'saida'`); C2-3 placeholder "Documento ou signatário" (cabe em 320, 360, 375 e 1280 por `measureText`); C2-4 teto do `t-seg` (ver "Decisões e desvios": o "~7,5 kB" não cabe); C2-5 registro da remoção do ícone `lapis` em `decisoes.md` (`grep -R lapis apps/` vazio).
+- **CSS:** bloco novo só no fim de `styles.css` (`.env-*`, `.doc-novo`); nenhuma regra existente editada. **Versão `?v=`:** `20261201c` para `20261202a` em todos os arquivos de `apps/sign` (HTML e JS).
+- **Testes:** `fake-sign.cjs` (modos de `sign_env_create`, idempotência, `sign_me` configurável, `sign_env_list`/`page` com os criados, `rpcCommitThenDrop` no repasse), `t-envio.cjs` (AC1 a AC21 + C2 contra o fake), `t-envio-db.cjs` (envio real contra o Postgres local), `t-envio-no.cjs` (Node puro), `medir-2-3.cjs`; ajustes em `t-docs` (RPC e esperas assíncronas), `t-ac` (`#/envio/novo` vira `/1`), `t-texto` (rota do assistente), `t-seg`, `t-verif` e `medir-2-1` (tetos e arquivos lazy).
+
+## Números (medidos)
+| Medida | Valor |
+| --- | --- |
+| JS de entrada (gzip -9, `medir-2-1` contra f7fb33f) | 58,00 para 59,88 kB (**+1,87 kB**; meta da spec +0,6 kB só das rotas: acima, declarado em `decisoes.md`). Por arquivo: `app.js` +0,25, `api.js` +0,57, `fmt.js` +0,23, `router.js` +0,10, `documentos.js` +0,65, `entrar.js` +0,04, `construcao.js` +0,03 |
+| JS lazy do assistente | `views/envio.js` 9,55 + `views/envio-sig.js` 4,30 + `lib/envio.js` 4,27 = **18,1 kB** (meta 14 kB, hipótese: acima, justificado) |
+| CSS (gzip -9) | 18,92 para 19,69 kB (+0,77; meta +1,2) |
+| Leitura + SHA-256 (mediana de 5, Chromium) | 1 MB: 6 ms; **10 MB: 40 ms** [38..43] (meta 1.000 ms) |
+| Base64 (`FileReader`) | 1 MB: 8 ms; 10 MB: 56 ms (meta 1.500 ms) |
+| Maior tarefa longa (>50 ms, PerformanceObserver) | 0 ms em 1 MB e 10 MB (meta 200 ms) |
+| Envio de ponta a ponta no local (clique até a lista; fake em memória, sem rede) | 1 MB: 161 ms; **10 MB: 978 ms** [961..1127] |
+| Envio real contra o Postgres local | 1 MB: ~280 a 330 ms; 10.485.760 bytes: 1,3 a 1,6 s (corpo de 13,33 MB; servidor aceitou, SHA e tamanho conferem) |
+| Pico de heap do JS no envio (CDP, acima do início) | 1 MB: 4 MB; **10 MB: 180 MB** (bytes + base64 + corpo; memória nativa de Blob/corpo NÃO entra). Alto para celular: ver P2.3-10 e R2.3-3 |
+| Passo 2 com 10 signatários, CPU 4x | troca de passo (hashchange até as 10 linhas) mediana 58 ms [45..64] (meta 100 ms); digitar 60 caracteres no 10º campo: mesmo nó segue focado, texto inteiro recebido |
+| Lista (`sign_env_page`, fake local) | 200 envelopes: primeiras linhas 16 ms (1x) e 58 a 65 ms (CPU 4x); filtro/busca no servidor com CPU 4x: 37 a 61 ms (200) e 88 ms (1.000), sem o debounce de 200 ms; carga a frio com 200 envelopes 106 a 121 ms |
+
+## Testes (resultados desta entrega)
+t-envio-no 16/16 · **t-envio 968/968** (AC1 a AC21 e C2; ver "O que não foi testado" para o que ela não cobre; as esperas de duas verificações (Enter/Espaço no seletor e duplo clique) oscilavam por corrida do próprio teste e foram corrigidas, 6 execuções isoladas e 1 completa verdes depois) · **t-envio-db 37/37** (uma execução de três perdeu 1 verificação por espera, passou nas outras duas) · t-docs 523/523 (migrado para `sign_env_page`) · t-docs-db 22 · t-p2-db 247 · t-seg 280 (novo teto) · t-verif 321 (novo teto) · t-texto 837 · t-status 35 · t-ac 95 · t-admin-aal 13 · t-comp 62 · t-corr 45 · t-layout 99 · t-onb 496 · t-perfil 247 · t-senha 278 · t-regressao 1 · t-regr-pv 5 · t-onb-db 108 · t-perfil-db 141 · t-seg-db 118 · t-verif-db 205 · t-ciclo2-12-db 102 · t-ciclo2-13-db 103 · t-shell **30 execuções seguidas, 30 de 30 com 190/190** (ajustado: a rota do assistente é `#/envio/novo/1`) · `node scripts/check.mjs` 465 arquivos, 0 erro, 0 aviso · `node scripts/smoke.mjs sign` nenhum problema · `t-regressao` contra f7fb33f: 36 de 36 capturas (Entrar, assinar, verificar) idênticas pixel a pixel. `evidencias-1-3/1-4/1-5` regravadas pelos testes de banco foram revertidas com `git checkout`. Sanidade C2-4a: 1,3 kB gzip de código morto em `fmt.js` leva o `eager` a 15.153 B e REPROVA o teto de 14.117 B.
+Capturas: 144 (`env-*`: 12 estados x 6 larguras x 2 temas) + 4 do placeholder. Olhei em tamanho real o passo 3 e o passo 2 com 10 signatários e o passo 1 com nome de 200 caracteres em 320 (depois da correção dos `.kv`); olhei montagens (12 estados por folha) de 320 claro, 768 claro, 1280 escuro e 2560 claro. **Não abri cada um dos 144 PNG em tamanho real.** As medidas numéricas (rolagem horizontal, alvos de 44 px, ícones de 32 px, texto cru, `[preencher]`) vêm da `t-envio` para todas as 144.
+Achado visual real corrigido: em 320 o `.kv` do passo 3 quebrava o valor letra por letra ("C o n t r a t o"); agora empilha rótulo e valor abaixo de 641 px.
+
+## Decisões e desvios da spec (todas em `decisoes.md`)
+1. `classifyEnvio`/`enviarPdf`/`envCreate` em `lib/envio.js` (lazy), não em `api.js` (entrada menor).
+2. O pedido NÃO leva `sha256` (a M5 não o lê); o código é conferido na resposta (RN5.8).
+3. Idempotência com `sessionStorage` por impressão digital (exceção consciente à regra "nunca em storage"; só hash e UUID; pedida pelo Maestro; provada em `t-envio-db` com F5 no meio do envio).
+4. Conferência do indeterminado com janela de 1 min antes do clique (a spec dizia 10 min: um envio idêntico anterior seria confundido com o atual).
+5. **C2-4: o "~7,5 kB" do `t-seg` não cabe** (a 1.6 + 2.1 já medem 11,62 kB contra b95f901). Teto = medido da 2.1 + 0,3 kB + delta declarado de 2.3 a 2.5 = 14.117 B. **Pergunta ao Maestro** (P2.3-13). `t-verif`: 40 para 59,4 kB (delta declarado 20,0 kB, a 2.1 tinha ~0,6 kB de folga).
+6. Erros que a spec não tinha (`invalid_message`, `invalid_expires`, `invalid_sequential`, `invalid_idem`, `idem_mismatch`) traduzidos; 4 textos novos sem jurídico (listados em `decisoes.md`).
+7. Antecipação de ON-1 na tela por `me.profile_complete === false`; regra real do servidor.
+8. `badBody` no fake não cria o envelope (resposta ilegível sem commit); o caso com commit é o `commitThenAbort`.
+
+## O que NÃO foi testado
+- Envio de PDF de 10 MB em rede real e no celular, limite do corpo do gateway e do PostgREST (a tela envia ~14 MB), timeout real, memória de pico em aparelho (180 MB de heap com 10 MB no Chromium desktop é alto).
+- A tela contra o PostgREST real (mensagem e `details` reais de `invalid_signer`, `invalid_cursor`, o formato de `next.created_at` em HTTP): só fake e Postgres local; `sign_me.profile_complete` conferido só nas migrações.
+- Safari e Firefox (`crypto.subtle`, `FileReader`, arrastar e soltar), leitor de tela (NVDA, VoiceOver) e o anúncio dos `role="status"`, arrastar em dispositivo físico, gerenciadores de senha.
+- Entrega real do e-mail ao signatário (só `notified_at` no banco local).
+- Tarefas maiores que 50 ms ao digitar com 10 signatários em CPU 4x (medi só a troca de passo e a integridade do foco/cursor).
+- Os erros `invalid_signer`, `invalid_signers`, `duplicate_signer`, `invalid_pdf` e `invalid_name` reais do servidor via tela: a tela os impede antes; foram provados só com o fake (formato PostgREST) e, no banco, pelo `t-p2-db`.
+- Persistência do aceite J-01 (decisão do Yuri), texto J-01/J-04 (`[preencher]`), limite diário de 30 e números de cota (não aparecem).
+- Duas abas simultâneas e bfcache (`pageshow`) no assistente; `auditor-dados` (advisors do Supabase) não rodou.
+
+## Próximo passo exato
+`verificador` (só com a spec, os caminhos construídos e o checklist da Fase 4) e `auditor-dados`; Maestro decide P2.3-13 (teto do `t-seg`). Depois: 2.2 (Detalhe) troca o destino do sucesso para `#/documentos/<id>` em uma linha (P2.5-06).

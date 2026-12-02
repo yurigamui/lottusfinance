@@ -41,8 +41,8 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     const p = d.page; await d.go('#/entrar');
     await p.evaluate(() => sessionStorage.setItem('lottus.sign.de', '#/envio/novo'));
     await login(p, 'pronto@teste.example', PW);
-    await wait(p, () => location.hash === '#/envio/novo');
-    check('vai a #/envio/novo', (await hash(p)) === '#/envio/novo');
+    await wait(p, () => /^#\/envio\/novo/.test(location.hash));
+    check('vai a #/envio/novo (o assistente abre o passo 1 por replace)', (await hash(p)) === '#/envio/novo/1' || (await hash(p)) === '#/envio/novo');
   });
   await t('AC3 origem externa', open, {}, async (d) => {
     const p = d.page; await d.go('#/entrar');

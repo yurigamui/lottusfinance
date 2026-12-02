@@ -1,7 +1,7 @@
 /* Lottus Sign 2.3 a 2.5 (Novo envio): lógica sem DOM. Leitura e validação do PDF no navegador, SHA-256, validadores de campo, chave de idempotência,
    tradução dos erros do envio e a INTERFACE ÚNICA de envio (enviarPdf): só ela conhece pdf_b64 (a 2.9 troca por Storage sem mexer nas telas).
    Carregado sob demanda (import()) pelo assistente. Nada aqui guarda PDF, CPF, e-mail ou nome de signatário em storage, URL ou console. */
-import { envCreate, envPage, classify } from './api.js?v=20261202a';
+import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261202a';
 import { safeStore } from './ui.js?v=20261202a';
 import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261202a';
 
@@ -77,6 +77,25 @@ export function chaveIdem(fp) {
 }
 export const soltarIdem = () => store.del(IDEM_KEY);
 
+/* 2.3: criação do envelope. É fetch direto (como signOutOthers) porque o corpo pode ter ~14 MB e o limite de 15 s do timedFetch abortaria o envio com resultado
+   indeterminado: aqui o limite é cfg.envioTimeoutMs (120 s). Só enviarPdf chama esta função. Lança Error com code, status e detail (nunca com o corpo). */
+async function envCreate(p) {
+  const cfg = cfgDe(); const sess = await getSession();
+  if (!sess || !sess.access_token) { const e = new Error('not_authenticated'); e.status = 401; throw e; }
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), Number(cfg.envioTimeoutMs) || 120000);
+  let r; let txt;
+  try {
+    r = await fetch(String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/rest/v1/rpc/sign_env_create', {
+      method: 'POST', headers: { apikey: cfg.supabaseKey, authorization: 'Bearer ' + sess.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ p }), signal: ctl.signal });
+    txt = await r.text();
+  } catch (x) { const e = new Error('network'); e.name = 'AuthRetryableFetchError'; e.status = 0; throw e; } finally { clearTimeout(t); }
+  let d = null; try { d = txt ? JSON.parse(txt) : null; } catch (x) { d = null; }
+  if (!r.ok) throw rpcError(d && typeof d === 'object' ? d : {}, r.status);
+  if (!d || typeof d !== 'object' || typeof d.id !== 'string' || typeof d.sha256 !== 'string') { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return { id: d.id, sha256: d.sha256, replayed: d.replayed === true };
+}
+
 /* ---------- envio ---------- */
 /* base64 sem laço de String.fromCharCode: FileReader.readAsDataURL sobre um Blob (não trava a página com 10 MB) */
 const paraBase64 = (bytes) => new Promise((ok, no) => {
@@ -108,9 +127,9 @@ export function classifyEnvio(e) {
 }
 
 /* D2.5-e: resultado indeterminado. Procura na lista um envelope criado agora (mesmo código de 24 caracteres do SHA-256, mesmo número de signatários).
-   A janela é a do clique de Enviar (menos 2 min de tolerância de relógio), dentro dos 10 min da spec. Não achou NÃO prova que falhou: a nova tentativa usa a mesma chave. */
+   A janela é a do clique de Enviar (menos 1 min de tolerância de relógio), dentro dos 10 min da spec. Não achou NÃO prova que falhou: a nova tentativa usa a mesma chave. */
 export async function localizarEnvio({ sha256, n, desde }) {
   const d = await envPage({ limit: 10 });
-  const it = d.items.find((x) => x && x.code === sha256.slice(0, 24) && Array.isArray(x.signers) && x.signers.length === n && Date.parse(x.created_at) >= desde - 120000 && Date.now() - Date.parse(x.created_at) < 600000);
+  const it = d.items.find((x) => x && x.code === sha256.slice(0, 24) && Array.isArray(x.signers) && x.signers.length === n && Date.parse(x.created_at) >= desde - 60000 && Date.now() - Date.parse(x.created_at) < 600000);
   return it ? { id: String(it.id) } : null;
 }

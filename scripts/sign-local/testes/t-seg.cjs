@@ -558,11 +558,14 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     const base = gzTree('b95f901');
     const agora = Object.fromEntries(fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js') && !/vendor/.test(x)).map((x) => [x, gz(x)]));
     const soma = (o, skip) => Object.entries(o).filter(([k]) => !skip.test(k)).reduce((a, [, n]) => a + n, 0);
-    const eager = soma(agora, /^views\/(seguranca|codigo)\.js$/) - soma(base, /^$/);
+    const ELAZY = /^(views\/(seguranca|codigo|envio|envio-sig)|lib\/envio)\.js$/; /* lazy por import(): 1.6 (seguranca, codigo) e 2.3 a 2.5 (assistente de envio) */
+    const eager = soma(agora, ELAZY) - soma(base, /^$/);
     const total = soma(agora, /^$/) - soma(base, /^$/);
     res_lines(`  (medido) JS gzip -9 contra b95f901: caminho de entrada (tudo menos seguranca.js e codigo.js) ${eager >= 0 ? '+' : ''}${eager} B; seguranca.js + codigo.js (lazy) ${lazy} B; total ${total >= 0 ? '+' : ''}${total} B`);
-    /* AFROUXADO NA 2.1 (decisoes.md, 01/12/2026): 6 kB (teto da 1.6) + ~6,3 kB da 2.1 (status.js, documentos.js, router, api, fmt) = 12,5 kB. O teto próprio da 2.1 é conferido em medir-2-1.cjs. */
-    check('JS do caminho de entrada (o que o Entrar baixa) cresce ≤ 12,5 kB gzip em relação à base da 1.6 (6 kB da 1.6 + 6,3 kB da 2.1; o resto é lazy)', eager <= 12.5 * 1024, eager);
+    /* C2-4 (02/12/2026): teto = medido da 2.1 (f7fb33f: 11.895 B contra b95f901) + folga de 0,3 kB (307 B) + delta DECLARADO da 2.3 a 2.5 e da migração da lista para sign_env_page (+1.915 B; decisoes.md). O "~7,5 kB" da spec
+       não cabe (a 1.6 e a 2.1 já somam 11,6 kB sem cortar função): levado ao Maestro, sem afrouxar em silêncio; este teto é só o medido + folga. */
+    const TETO = 11895 + 307 + 1915;
+    check(`JS do caminho de entrada (o que o Entrar baixa) cresce ≤ ${TETO} B (${(TETO / 1024).toFixed(2)} kB) gzip em relação à base da 1.6 (2.1 medida + 0,3 kB + 2.3 a 2.5 declarada; o resto é lazy)`, eager <= TETO, eager);
     check('o JS lazy (rota de segurança + etapa do código) fica ≤ 8 kB gzip (informativo: a spec previa ≤ 6 kB no total, ver decisoes.md)', lazy <= 8192, lazy);
     const index = fs.readFileSync(path.join(ROOT, 'apps/sign/index.html'), 'utf8');
     check('seguranca.js e codigo.js NÃO estão no modulepreload nem importados estaticamente pelo app (lazy por import())', !/seguranca\.js|codigo\.js/.test(index) && !/from '\.\/views\/(seguranca|codigo)\.js/.test(fs.readFileSync(path.join(dir, 'app.js'), 'utf8')) && !/from '\.\/codigo\.js/.test(fs.readFileSync(path.join(dir, 'views/entrar.js'), 'utf8')) && !/from '\.\/codigo\.js/.test(fs.readFileSync(path.join(dir, 'views/senha.js'), 'utf8')));

@@ -1,0 +1,37 @@
+// Seções 2.3 a 2.5: teste em Node (sem navegador) das funções puras: fmtTamanho, lerPdf (File e crypto.subtle do Node), SHA-256, validadores, impressão digital e classifyEnvio. Nada fala com a rede.
+const { check, done } = require('./lib.cjs');
+const path = require('path'), crypto = require('crypto'), { pathToFileURL } = require('url');
+const V = require('./lib.cjs').VER;
+const base = path.resolve(__dirname, '../../../apps/sign/js');
+const imp = (f) => import(pathToFileURL(path.join(base, f)).href + '?v=' + V);
+const pdf = (n, fim = '\n%%EOF\n', ini = '%PDF-1.4\n') => { const b = Buffer.alloc(n, 0x61); Buffer.from(ini).copy(b, 0); if (fim) Buffer.from(fim).copy(b, n - fim.length); return b; };
+const file = (buf, name = 'a.pdf', type = 'application/pdf') => new File([buf], name, { type });
+(async () => {
+  const fmt = await imp('lib/fmt.js'); const env = await imp('lib/envio.js');
+  const T = fmt.fmtTamanho;
+  check('fmtTamanho: bytes, KB e MB (1 MB = 1.048.576)', T(0) === '0 bytes' && T(1023) === '1023 bytes' && T(1024) === '1,0 KB' && T(1536) === '1,5 KB' && T(1048576) === '1,0 MB' && T(10485760) === '10,0 MB', [T(0), T(1023), T(1024), T(1536), T(1048576), T(10485760)]);
+  check('fmtTamanho: para cima em mensagem de arquivo grande ("10,1 MB", nunca "10,0 MB. O limite é 10 MB.")', T(10485761, true) === '10,1 MB' && T(10485761) === '10,0 MB', [T(10485761, true), T(10485761)]);
+  check('fmtTamanho: entradas ruins viram "0 bytes" (nunca NaN)', T(undefined) === '0 bytes' && T(NaN) === '0 bytes' && T(-5) === '0 bytes');
+  const ok = pdf(5000); const r = await env.lerPdf(file(ok));
+  check('lerPdf: PDF válido, SHA-256 igual ao calculado de forma independente, sem avisos', r.ok && r.sha256 === crypto.createHash('sha256').update(ok).digest('hex') && r.tamanho === 5000 && r.avisos.length === 0 && r.sha256.length === 64, r.ok && r.avisos);
+  check('lerPdf: 10.485.760 passa; 10.485.761 não (e sem ler)', (await env.lerPdf(file(pdf(10485760)))).ok && (await env.lerPdf(file(pdf(10485761)))).erro === 'grande');
+  let lidos = 0; const f = file(pdf(10485761)); f.arrayBuffer = async () => { lidos++; return new ArrayBuffer(0); }; await env.lerPdf(f);
+  check('lerPdf: arquivo grande demais NÃO é lido', lidos === 0);
+  check('lerPdf: tipo text/plain, vazio, 99 bytes, conteúdo que não é PDF, tipo vazio com cabeçalho válido', (await env.lerPdf(file(pdf(500), 'a.txt', 'text/plain'))).erro === 'naopdf' && (await env.lerPdf(file(Buffer.alloc(0)))).erro === 'vazio' && (await env.lerPdf(file(pdf(99)))).erro === 'vazio' && (await env.lerPdf(file(Buffer.from('x'.repeat(300))))).erro === 'naopdf' && (await env.lerPdf(file(pdf(500), 'b', ''))).ok);
+  check('lerPdf: avisos de %%EOF ausente e /Encrypt', (await env.lerPdf(file(pdf(5000, '')))).avisos.join() === 'eof' && (await env.lerPdf(file(pdf(5000, '\n%%EOF\n', '%PDF-1.4\n/Encrypt 1 0 R\n')))).avisos.join() === 'senha');
+  const falha = file(pdf(500)); falha.arrayBuffer = async () => { throw new Error('x'); };
+  check('lerPdf: falha de leitura vira "leitura"', (await env.lerPdf(falha)).erro === 'leitura');
+  const V1 = env.V;
+  check('validadores: nome de signatário (PD-10: 1 palavra vale; 2 caracteres, só símbolos e invisível não)', V1.sigNome('Empresa') === '' && V1.sigNome('Jo') !== '' && V1.sigNome('###') !== '' && V1.sigNome('A​B C') !== '' && V1.sigNome('x'.repeat(141)) !== '' && V1.sigNome('x'.repeat(140)) === '');
+  check('validadores: e-mail, CPF (dígito verificador, repetido), papel, dias', V1.sigEmail('a@b.co') === '' && V1.sigEmail('ab') !== '' && V1.sigCpf('111.444.777-35') === '' && V1.sigCpf('11144477736') !== '' && V1.sigCpf('11111111111') !== '' && V1.papel('p'.repeat(60)) === '' && V1.papel('p'.repeat(61)) !== '' && ['1', '30', '90'].every((x) => V1.dias(x) === '') && ['', '0', '91', '1,5', '-3', 'abc'].every((x) => V1.dias(x) !== ''));
+  check('validadores: nome do documento (140) e mensagem (1.000 pontos de código; emoji conta 1)', V1.nomeDoc('x'.repeat(140)) === '' && V1.nomeDoc('x'.repeat(141)) !== '' && V1.nomeDoc('  ') !== '' && V1.msg('😀'.repeat(1000)) === '' && V1.msg('😀'.repeat(1001)) !== '');
+  check('dupEmails: sem diferenciar maiúsculas', env.dupEmails([{ email: 'A@x.com' }, { email: 'b@x.com' }, { email: 'a@X.com' }]).join() === '0,2' && env.dupEmails([{ email: '' }, { email: '' }]).length === 0);
+  const d = { sha256: 'a'.repeat(64), nome: 'N', nomeArquivo: 'f.pdf', mensagem: '', sequencial: false, dias: '30', signatarios: [{ name: 'A', email: 'a@b.co', cpf: '1', role: '' }] };
+  const f1 = await env.impressao(d), f2 = await env.impressao({ ...d }), f3 = await env.impressao({ ...d, dias: '31' }), f4 = await env.impressao({ ...d, signatarios: [{ ...d.signatarios[0], email: 'x@b.co' }] });
+  check('impressão digital: estável; muda com qualquer campo; é só um hash (64 hex, sem o SHA do PDF)', f1 === f2 && f1 !== f3 && f1 !== f4 && /^[0-9a-f]{64}$/.test(f1) && f1 !== d.sha256);
+  const C = env.classifyEnvio; const e = (m, o = {}) => Object.assign(new Error(m), o);
+  const casos = ['identity_required', 'plan_limit', 'daily_limit', 'account_suspended', 'invalid_pdf', 'invalid_name', 'invalid_signers', 'invalid_signer', 'duplicate_signer', 'profile_incomplete', 'sha256_mismatch', 'invalid_message', 'invalid_expires', 'invalid_sequential', 'invalid_idem', 'idem_mismatch'];
+  check('classifyEnvio: os 16 códigos do servidor (invalid_signer não confunde com invalid_signers)', casos.every((k) => C(e(k)) === k), casos.filter((k) => C(e(k)) !== k));
+  check('classifyEnvio: reserva por classify (sessão, MFA, e-mail, limite, rede, geral)', C(e('not_authenticated')) === 'sessao' && C(e('x', { status: 401 })) === 'sessao' && C(e('aal2_required')) === 'mfa' && C(e('email_not_confirmed')) === 'naoconfirmado' && C(e('x', { status: 429 })) === 'limite' && C(e('network', { status: 0, name: 'AuthRetryableFetchError' })) === 'rede' && C(e('boom', { status: 500 })) === 'geral' && C(e('resposta_invalida', { status: 200 })) === 'geral');
+  done();
+})().catch((x) => { console.error('ERRO NO TESTE:', x); process.exit(2); });

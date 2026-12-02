@@ -150,7 +150,8 @@ export const takeNotice = () => { const n = notice; notice = null; return n; };
 export const setNext = (k) => { next = k; };
 export const takeNext = () => { const k = next; next = null; return k; };
 
-function rpcError(e, status) {
+export const cfgDe = () => cfg; /* 2.3: o assistente (lazy) lê a configuração para o envio com limite de tempo próprio */
+export function rpcError(e, status) {
   const err = new Error(String(e.message || ''));
   err.code = /email_not_confirmed/.test(err.message) ? 'email_not_confirmed' : /aal2_required/.test(err.message) ? 'aal2_required' : /onboarding_incomplete/.test(err.message) ? 'onboarding_incomplete' : (e.code || '');
   err.status = e.status ?? status;
@@ -244,25 +245,6 @@ export async function onboardingDone() {
   const d = await callRpc('sign_onboarding_done', {});
   meCache = { t: Date.now(), v: d };
   return d;
-}
-
-/* 2.3: criação do envelope. É fetch direto (como signOutOthers) porque o corpo pode ter ~14 MB e o limite de 15 s do timedFetch abortaria o envio com resultado
-   indeterminado: aqui o limite é cfg.envioTimeoutMs (120 s). Só interface.enviarPdf (lib/envio.js) chama esta função. Lança Error com code, status e detail (nunca com o corpo). */
-export async function envCreate(p) {
-  const sess = await getSession();
-  if (!sess || !sess.access_token) { const e = new Error('not_authenticated'); e.status = 401; throw e; }
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), Number(cfg.envioTimeoutMs) || 120000);
-  let r; let txt;
-  try {
-    r = await fetch(String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/rest/v1/rpc/sign_env_create', {
-      method: 'POST', headers: { apikey: cfg.supabaseKey, authorization: 'Bearer ' + sess.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ p }), signal: ctl.signal });
-    txt = await r.text();
-  } catch (x) { const e = new Error('network'); e.name = 'AuthRetryableFetchError'; e.status = 0; throw e; } finally { clearTimeout(t); }
-  let d = null; try { d = txt ? JSON.parse(txt) : null; } catch (x) { d = null; }
-  if (!r.ok) throw rpcError(d && typeof d === 'object' ? d : {}, r.status);
-  if (!d || typeof d !== 'object' || typeof d.id !== 'string' || typeof d.sha256 !== 'string') { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
-  return { id: d.id, sha256: d.sha256, replayed: d.replayed === true };
 }
 
 /* O sign_me em cache fica velho depois de uma verificação ou de um vínculo: a próxima leitura vai ao servidor. */

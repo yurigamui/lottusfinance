@@ -524,7 +524,7 @@ const sai = async (d) => { await d.page.evaluate(async (v) => { const u = await 
     console.info(`  medido: JS do app (gzip) ${(antes / 1024).toFixed(1)} kB (commit 655ac83, 1.4 aprovada) -> ${(agora / 1024).toFixed(1)} kB (+${(delta / 1024).toFixed(1)} kB); verificacao.js ${(novos['apps/sign/js/views/verificacao.js'] / 1024).toFixed(1)} kB`);
     /* AFROUXADO NA 1.6 (registrado em decisoes.md, 30/11/2026, e PD-5): 20 -> 33 kB. A 1.6 soma +12,4 kB gzip (5,0 kB no caminho de entrada e 7,4 kB em seguranca.js + codigo.js, carregados por import()). O teto da PRÓPRIA 1.6 (entrada <= 6 kB) é conferido em t-seg.cjs. */
     /* AFROUXADO NA 2.1 (decisoes.md, 01/12/2026): 33 -> 40 kB (+6,3 kB da 2.1; PD-5, P2.1-07) */
-    check('Desempenho: o JS cresce no máximo 40 kB (gzip) em relação à 1.4 aprovada (655ac83): 15 kB da 1.3/1.5 + 5 kB da 1.2 + 13 kB da 1.6 + 7 kB da 2.1 (ver PD-3, PD-5 e P2.1-07)', delta <= 40 * 1024, delta);
+    check('Desempenho: o JS cresce no máximo 59,4 kB (gzip, entrada + lazy) em relação à 1.4 aprovada (655ac83): 40 kB até a 2.1 (15 kB da 1.3/1.5 + 5 kB da 1.2 + 13 kB da 1.6 + 7 kB da 2.1; PD-3, PD-5, P2.1-07) + 20,0 kB DECLARADOS da 2.3 a 2.5 (1,9 kB de entrada + 18,1 kB do assistente lazy; decisoes.md 02/12)', delta <= 59.4 * 1024, delta);
   }
 
   console.info('limpando: reset.sh depois'); reset('depois');

@@ -33,6 +33,13 @@
 //      state.mode.envDelay = ms (lento); state.mode.meFail = 401 (sign_me morto). Contador por rota: state.calls.n['POST /rest/v1/rpc/sign_env_list'].
 //      Parte 2 (2.0), mesmos modos e falhas: POST /rest/v1/rpc/sign_env_page (p_limit, p_after_created, p_after_id, p_status, p_q; devolve {items,next,total,counts}; invalid_cursor, invalid_status) e
 //      POST /rest/v1/rpc/sign_env_signer_cpf (p_signer; devolve o CPF do signatário da lista ou 52998224725 se o item não trouxer; not_found se o id não existe).
+// 2.3 a 2.5 (Novo envio), só no modo memória: POST /rest/v1/rpc/sign_env_create DE FATO decodifica pdf_b64, calcula o SHA-256 e guarda state.envCreated[] ({id, name, filename, message, sequential,
+//      expires_days, signers[{name,email,cpf,role,ordem}], idem, pdfSha, pdfBytes, created_at, keys, contentLength}); NUNCA escreve esses campos em console ou arquivo, e o corpo não vai para state.log.
+//      Idempotência: mesma idem (mesmo conteúdo) devolve o mesmo {id, sha256, replayed:true} sem criar outro; conteúdo diferente = idem_mismatch; chave nova cria outro.
+//      sign_env_list e sign_env_page passam a INCLUIR os envelopes criados. state.mode.createFail = identity_required | plan_limit | daily_limit | account_suspended | invalid_pdf | invalid_name |
+//      invalid_signers | invalid_signer | duplicate_signer | profile_incomplete | sha256_mismatch | email_not_confirmed | not_authenticated | aal2_required | 401 | 403 | 429 | 500 | abort (derruba o socket
+//      ANTES de processar) | commitThenAbort (processa e cria, depois derruba o socket) | shaWrong (devolve sha256 diferente) | badBody (200 com corpo que não é objeto); createFailN = quantas vezes vale (padrão sempre);
+//      createFailIndex = posição (1 a 10) em details de invalid_signer/duplicate_signer; createDelay = ms. state.mode.me = { verified (padrão true), profile_complete (true), name, cpf, email, onboarding_done } configura sign_me.
 // Dados fictícios: contas @teste.example.
 const http = require('http');
 
@@ -83,7 +90,8 @@ function envsEstranhos() {
     base(12, { name: 'Concluído com validade vencida', status: 'completed', completed_at: iso(-3), expires_at: iso(-2), signers: [{ id: 'sf', name: 'Pessoa Final', email: 'z@exemplo.com.br', status: 'signed', signed_at: iso(-3) }] }),
   ];
 }
-const listaEnvs = (m) => (m === undefined ? geraEnvs(3) : typeof m === 'number' ? geraEnvs(m) : m === 'estranho' ? envsEstranhos() : m);
+const listaBase = (m) => (m === undefined ? geraEnvs(3) : typeof m === 'number' ? geraEnvs(m) : m === 'estranho' ? envsEstranhos() : m);
+let listaEnvs = listaBase; /* redefinida em create() para incluir os envelopes criados pelo envio */
 /* ---- Parte 2 (2.0), só no modo memória: sign_env_page (cursor created_at desc, id desc; filtro de estado e busca; total/counts só na 1ª página) e sign_env_signer_cpf ----
    O estado segue a mesma precedência de lib/status.js e de _sign_env_state no banco (a paridade é testada em t-p2-db.cjs e t-status.cjs). */
 const ESTADOS = ['enviado', 'aguardando', 'assinado', 'recusado', 'expirado', 'cancelado'];
@@ -137,8 +145,12 @@ function create(opts = {}) {
     state.totp = '123456'; state.facN = 0; state.chN = 0; state.signedIn = 0;
     state.users.set('mfa@teste.example', { id: 'u-4', email: 'mfa@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true, factors: [{ id: 'f-seed', friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status: 'verified', created_at: new Date().toISOString(), updated_at: '2026-10-05T14:30:00.000Z', secret: 'JBSWY3DPEHPK3PXP' }] });
     state.recUsed = new Set(); state.recN = 0;
+    state.envCreated = []; state.idemMap = new Map(); state.createN = 0;
   };
   seed();
+  const itemCriado = (e) => ({ id: e.id, name: e.name, status: 'open', created_at: e.created_at, completed_at: null, expires_at: new Date(Date.parse(e.created_at) + e.expires_days * 864e5).toISOString(), sequential: e.sequential, code: e.pdfSha.slice(0, 24),
+    signers: e.signers.map((x, i) => ({ id: 's1000000-0000-4000-8000-' + String(e.n * 20 + i).padStart(12, '0'), name: x.name, email: x.email, status: 'pending', signed_at: null })) });
+  listaEnvs = (m) => { const b = listaBase(m); return Array.isArray(b) ? state.envCreated.map(itemCriado).concat(b) : b; };
 
   const userObj = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.confirmed ? new Date().toISOString() : null, phone: '', app_metadata: { provider: 'email' }, user_metadata: u.meta || {}, identities: [{}], created_at: new Date().toISOString(), last_sign_in_at: u.last_sign_in_at || null, factors: (u.factors || []).map((f) => ({ id: f.id, friendly_name: f.friendly_name, factor_type: f.factor_type, status: f.status, created_at: f.created_at, updated_at: f.updated_at })) });
   const session = (u, aal = 'aal1') => {
@@ -192,6 +204,7 @@ function create(opts = {}) {
       const r = await c.query(sql, vals);
       await c.query('commit');
       state.rpcMs.push({ fn: name, ms: Number(process.hrtime.bigint() - t0) / 1e6 });
+      if (m.rpcCommitThenDrop && m.rpcCommitThenDrop[name]) return req.socket.destroy(); /* processou e gravou; o cliente não vê a resposta */
       send(res, 200, r.rows[0].r);
     } catch (e) {
       await c.query('rollback').catch(() => {});
@@ -210,8 +223,9 @@ function create(opts = {}) {
       if (p === '/__log') return send(res, 200, state.log.splice(0));
       return send(res, 404, {});
     }
-    state.log.push({ method: req.method, path: p, query: url.search, body, auth: !!req.headers.authorization });
+    state.log.push({ method: req.method, path: p, query: url.search, body: p === '/rest/v1/rpc/sign_env_create' ? { redigido: true } : body, auth: !!req.headers.authorization });
     { const k = req.method + ' ' + p.replace(/\/factors\/[^/]+/, '/factors/:id') + (p === '/auth/v1/logout' ? '?scope=' + (url.searchParams.get('scope') || 'global') : ''); state.calls.n[k] = (state.calls.n[k] || 0) + 1; }
+    if (p === '/rest/v1/rpc/sign_env_create') state.calls.createLen = (state.calls.createLen || []).concat(Buffer.byteLength(raw)); /* tamanho do corpo do envio (nunca o conteúdo) */
     if (state.mode.down) return req.socket.destroy();
     if (state.mode.delay) await new Promise((r) => setTimeout(r, state.mode.delay));
     const tok = (req.headers.authorization || '').replace(/^Bearer /, '');
@@ -341,6 +355,41 @@ function create(opts = {}) {
         try { await pool.query('select public._sign_cert_save($1::uuid, $2::jsonb)', [u.id, JSON.stringify({ ...cert, nonce: body.nonce })]); return send(res, 200, { ok: true }); } catch (e) { return send(res, 200, { ok: false, error: String(e.message) }); }
       }
       if (pool && p.startsWith('/rest/v1/rpc/')) return await rpcPg(req, res, p.slice('/rest/v1/rpc/'.length), body, tok);
+      if (p === '/rest/v1/rpc/sign_env_create') {
+        const m = state.mode; const c = parse(tok); const u = c && byId(c.sub);
+        state.createN += 1;
+        const falha = (status, msg, details) => send(res, status, { code: status === 400 ? 'P0001' : status === 403 ? '42501' : 'PGRST301', message: msg, details: details || null, hint: null });
+        if (m.createDelay) await new Promise((r) => setTimeout(r, m.createDelay));
+        let modo = m.createFail;
+        if (modo !== undefined && m.createFailN !== undefined) { if (m.createFailN <= 0) modo = undefined; else m.createFailN -= 1; }
+        if (modo === 'abort') return req.socket.destroy();
+        if (modo === 401 || !u) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+        if (modo === 403) return falha(403, 'permission denied for function sign_env_create');
+        if (modo === 429) return send(res, 429, { message: 'Too Many Requests' });
+        if (modo === 500) return send(res, 500, { message: 'boom' });
+        const COD = ['identity_required', 'plan_limit', 'daily_limit', 'account_suspended', 'invalid_pdf', 'invalid_name', 'invalid_signers', 'invalid_signer', 'duplicate_signer', 'profile_incomplete', 'sha256_mismatch', 'email_not_confirmed', 'not_authenticated', 'aal2_required'];
+        if (COD.includes(modo)) return falha(400, modo, ['invalid_signer', 'duplicate_signer'].includes(modo) ? String(m.createFailIndex || 1) : null);
+        if (!u.confirmed) return falha(400, 'email_not_confirmed');
+        const p = (body && body.p) || {};
+        const b64 = String(p.pdf_b64 || '');
+        const raw64 = Buffer.from(b64, 'base64');
+        if (raw64.length > 10485760 || raw64.slice(0, 5).toString('latin1') !== '%PDF-') return falha(400, 'invalid_pdf');
+        if (!Array.isArray(p.signers) || p.signers.length < 1 || p.signers.length > 10) return falha(400, 'invalid_signers');
+        const pdfSha = require('crypto').createHash('sha256').update(raw64).digest('hex');
+        const fp = JSON.stringify([pdfSha, p.name, p.message || '', !!p.sequential, p.expires_days, p.signers.map((x) => [x.name, x.email, x.cpf, x.role || ''])]);
+        if (p.idem && state.idemMap.has(p.idem)) {
+          const prev = state.idemMap.get(p.idem);
+          if (prev.fp !== fp) return falha(400, 'idem_mismatch');
+          return send(res, 200, { id: prev.id, sha256: prev.sha, replayed: true });
+        }
+        if (modo === 'badBody') return send(res, 200, 'ok'); /* 200 ilegível e NADA criado (o caso de commit seguido de resposta ilegível é o commitThenAbort) */
+        const n = state.envCreated.length + 1;
+        const id = 'c0000000-0000-4000-8000-' + String(n).padStart(12, '0');
+        state.envCreated.push({ n, id, name: p.name, filename: p.filename, message: p.message, sequential: p.sequential, expires_days: p.expires_days, signers: p.signers.map((x, i) => ({ name: x.name, email: x.email, cpf: x.cpf, role: x.role, ordem: i + 1 })), idem: p.idem, pdfSha, pdfBytes: raw64.length, created_at: new Date().toISOString(), keys: Object.keys(p).sort(), signerKeys: p.signers.map((x) => Object.keys(x).sort().join()) });
+        if (p.idem) state.idemMap.set(p.idem, { id, sha: pdfSha, fp });
+        if (modo === 'commitThenAbort') return req.socket.destroy();
+        return send(res, 200, { id, sha256: modo === 'shaWrong' ? '0'.repeat(64) : pdfSha, replayed: false });
+      }
       if (p === '/rest/v1/rpc/sign_env_list' || p === '/rest/v1/rpc/sign_env_page' || p === '/rest/v1/rpc/sign_env_signer_cpf') {
         const fn = p.split('/').pop();
         const m = state.mode; const c = parse(tok); const u = c && byId(c.sub);
@@ -380,6 +429,8 @@ function create(opts = {}) {
         const future = new Date(Date.now() + 365 * 864e5).toISOString(), past = new Date(Date.now() - 864e5).toISOString();
         const cert = state.mode.meCert ? { subject: 'CN=Ana', issuer: 'AC Teste', not_after: future } : state.mode.meCertVencido ? { subject: 'CN=Ana', issuer: 'AC Teste', not_after: past } : null;
         const verified = !!(state.mode.meVerified || state.mode.meCert || state.mode.meCertVencido);
+        const o = state.mode.me; /* 2.3: sign_me configurável (verified e profile_complete padrão true, CPF válido) */
+        if (o) return send(res, 200, { email: o.email || u.email, name: o.name === undefined ? 'Ana Exemplo da Silva' : o.name, cpf: o.cpf === undefined ? '52998224725' : o.cpf, cert: null, verified: o.verified !== false, profile_complete: o.profile_complete !== false, onboarding_done: o.onboarding_done === undefined ? !!u.onboarding_done : o.onboarding_done, channels: { email: true } });
         return send(res, 200, { email: u.email, name, cert, verified, onboarding_done: !!u.onboarding_done, channels: { email: true } });
       }
       send(res, 404, { message: 'não simulado: ' + req.method + ' ' + p });

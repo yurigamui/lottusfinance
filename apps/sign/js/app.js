@@ -1,14 +1,14 @@
 /* Lottus Sign: entrada. Cria o cliente, trata o link do e-mail (hash) ANTES do roteador e inicia as rotas. */
-import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261201c';
-import * as api from './lib/api.js?v=20261201c';
-import { entrar } from './views/entrar.js?v=20261201c';
-import { naoencontrada, privadas } from './views/construcao.js?v=20261201c';
-import { documentos } from './views/documentos.js?v=20261201c';
-import { perfil } from './views/perfil.js?v=20261201c';
-import { verificacao } from './views/verificacao.js?v=20261201c';
-import { onboarding } from './views/onboarding.js?v=20261201c';
-import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261201c';
-import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261201c';
+import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261202a';
+import * as api from './lib/api.js?v=20261202a';
+import { entrar } from './views/entrar.js?v=20261202a';
+import { naoencontrada, privadas } from './views/construcao.js?v=20261202a';
+import { documentos } from './views/documentos.js?v=20261202a';
+import { perfil } from './views/perfil.js?v=20261202a';
+import { verificacao } from './views/verificacao.js?v=20261202a';
+import { onboarding } from './views/onboarding.js?v=20261202a';
+import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261202a';
+import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261202a';
 
 /* 1.6: a tela de Segurança (e o MFA) só é baixada ao abrir a rota (import() preguiçoso) */
 const seguranca = {
@@ -19,9 +19,29 @@ const seguranca = {
     /* o título e as abas aparecem já (h1 existe e recebe o foco do roteador); o conteúdo vem com o módulo */
     setKids(ctx.view, pageHead('Conta', 'Seus dados, verificação e segurança.'), abasConta(ctx.route), loading());
     const carregar = () => {
-      import('./views/seguranca.js?v=20261201c').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
+      import('./views/seguranca.js?v=20261202a').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
         if (morto) return;
         setKids(ctx.view, h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
+      });
+    };
+    carregar();
+    return () => { morto = true; if (limpar) limpar(); };
+  },
+};
+
+/* 2.3 a 2.5: o assistente de Novo envio (3 passos) só é baixado ao abrir a rota. sessaoKind: com dados no assistente o aviso de sessão é o do envio (C2-1). */
+let envMod = null;
+const envio = {
+  shell: true,
+  title: (ctx) => { const m = /(\d)$/.exec(ctx.route); return m ? `Novo envio: passo ${m[1]} de 3` : 'Novo envio'; },
+  get sessaoKind() { return envMod && envMod.temEstado() ? 'sessaoEnvio' : 'sessao'; },
+  render(ctx) {
+    let morto = false; let limpar = null;
+    setKids(ctx.view, loading());
+    const carregar = () => {
+      import('./views/envio.js?v=20261202a').then((m) => { envMod = m; if (!morto) limpar = m.render(ctx); }).catch(() => {
+        if (morto) return;
+        setKids(ctx.view, pageHead('Novo envio', null, null, { href: '#/documentos', label: 'Voltar para Documentos' }), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });
     };
     carregar();
@@ -82,7 +102,7 @@ async function main() {
   const cfg = window.LOTTUS_CONFIG || {};
   api.initApi(cfg);
   const root = document.getElementById('sign');
-  const router = createRouter({ root, api, cfg, views: { entrar, recuperar, novasenha, naoencontrada, ...privadas, documentos, onboarding, perfil, verificacao, seguranca } });
+  const router = createRouter({ root, api, cfg, views: { entrar, recuperar, novasenha, naoencontrada, ...privadas, envio, documentos, onboarding, perfil, verificacao, seguranca } });
   /* o listener do hash do Auth vem antes do roteador (B-1) */
   window.addEventListener('hashchange', () => { processAuthHash(router); });
   const pending = processAuthHash(router);

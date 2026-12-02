@@ -91,7 +91,7 @@ async function varre(p, rotulo) {
     // U1: perfil completo e travado (o caso do N-01)
     await logged(d, { email: U.U1.email, hash: '#/conta/perfil' }); await p.waitForSelector('#pf-nome'); await varre(p, `Perfil completo/travado (U1) ${w}`);
     await p.click('#avatar'); await varre(p, `menu do avatar ${w}`); await p.keyboard.press('Escape');
-    for (const h of ['#/documentos', '#/envio/novo', '#/plano', '#/conta/verificacao', '#/conta/seguranca', '#/inexistente']) { await ir(h); await varre(p, `${h} ${w}`); }
+    for (const h of ['#/documentos', '#/envio/novo/1', '#/plano', '#/conta/verificacao', '#/conta/seguranca', '#/inexistente']) { await ir(h); await varre(p, `${h} ${w}`); }
     await ir('#/conta/perfil'); await p.waitForSelector('#pf-nome');
     await p.fill('#pf-nome', 'Ana Texto Teste'); await p.click('nav.tabs >> text=Verificação'); await p.waitForSelector('.modal'); await varre(p, `modal Descartar alterações? ${w}`);
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);

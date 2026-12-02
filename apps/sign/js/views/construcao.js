@@ -1,6 +1,6 @@
 /* Telas provisórias: destinos que ainda não existem (Partes 2 a 5) e rota desconhecida. Sempre com saída.
    Pública (rota desconhecida sem sessão): .sg-single. Privadas: dentro do shell (1.0). A 1.2 tirou daqui #/recuperar e #/nova-senha (views/senha.js). */
-import { h, mount, setKids, brandLogo, pageHead, emptyState, abasConta } from '../lib/ui.js?v=20261201c';
+import { h, mount, setKids, brandLogo, pageHead, emptyState, abasConta } from '../lib/ui.js?v=20261202a';
 
 function pagina(ctx, title, text, actions) {
   mount(ctx.root, h('div', { class: 'sg-page sg-single' },

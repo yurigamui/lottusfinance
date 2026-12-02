@@ -1,4 +1,4 @@
-// Seção 2.1 (Lista de documentos), AC2 a AC13, no Chromium contra o Supabase FALSO em memória (fake-sign.cjs). Nada fala com a produção.
+// Seção 2.1 (Lista de documentos, agora sobre sign_env_page: cursor, counts e total do servidor, busca no servidor), AC2 a AC13 + C2 (placeholder, memória do filtro), no Chromium contra o Supabase FALSO em memória (fake-sign.cjs). Nada fala com a produção.
 // Capturas em SHOTS (padrão: pasta temporária própria; com SHOTS definido a pasta é usada e as capturas doc-*.png antigas são apagadas).
 const { open, overflow } = require('./drv.cjs');
 const { check, t: t0, done, hash, text, logged, login, PW } = require('./lib.cjs');
@@ -8,9 +8,10 @@ const SHOTS = process.env.SHOTS || fs.mkdtempSync(path.join(require('os').tmpdir
 fs.mkdirSync(SHOTS, { recursive: true });
 for (const f of fs.readdirSync(SHOTS)) if (/^doc-.*\.png$/.test(f)) fs.unlinkSync(path.join(SHOTS, f));
 const t = (name, ...a) => (!process.env.ONLY || new RegExp(process.env.ONLY).test(name) ? t0(name, ...a) : null);
-const RPC = 'POST /rest/v1/rpc/sign_env_list';
+const RPC = 'POST /rest/v1/rpc/sign_env_page';
 const n = (d) => d.fake.state.calls.n[RPC] || 0;
 const pronta = (p) => p.waitForFunction(() => document.querySelector('.doc') && !document.querySelector('.doc-corpo .spinner'), null, { timeout: 12000 });
+const fim = async (p) => { await p.waitForTimeout(120); await p.waitForFunction(() => !document.querySelector('.doc-lista[aria-busy]') && !document.querySelector('.doc-mais [aria-busy]') && !document.querySelector('.doc-corpo .spinner')); };
 const linhas = (p) => p.locator('.doc-tabela tbody tr').count();
 const cards = (p) => p.locator('.doc-lista-sm .doc-card').count();
 async function abre(d, mode, o = {}) { d.fake.state.mode = mode; await logged(d, { email: o.email }); await pronta(d.page); if (o.theme === 'dark') await d.setTheme('dark'); }
@@ -37,7 +38,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC2 h1 "Documentos"', (await text(p, '#view h1')) === 'Documentos');
     check('AC2 "3 documentos"', (await text(p, '.page-sub')) === '3 documentos', await text(p, '.page-sub'));
     check('AC2 3 linhas na tabela e 3 no celular (marcação dupla)', (await linhas(p)) === 3 && (await cards(p)) === 3);
-    check('AC2 uma única chamada a sign_env_list', n(d) === 1, n(d));
+    check('AC2 uma única chamada a sign_env_page (e nenhuma a sign_env_list)', n(d) === 1 && !(d.fake.state.calls.n['POST /rest/v1/rpc/sign_env_list']), n(d));
     check('AC2 menu: Documentos com aria-current=page', (await p.getAttribute('.nav-btn[aria-label=Documentos]', 'aria-current')) === 'page');
     check('AC2 contador "Mostrando 3 de 3" com role=status', (await text(p, '.doc-contador')) === 'Mostrando 3 de 3' && (await p.getAttribute('.doc-contador', 'role')) === 'status');
     check('AC2 colunas Documento, Signatários, Status, Criado em, Ação', (await p.$$eval('.doc-tabela th', (a) => a.map((x) => x.textContent))).join('|') === 'Documento|Signatários|Status|Criado em|Ação');
@@ -58,9 +59,9 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC3 vazio: título e frase', (await text(p, '.doc-corpo .empty strong')) === 'Você ainda não enviou documentos.' && /Envie um PDF, escolha quem assina e acompanhe tudo por aqui\./.test(await text(p, '.doc-corpo .empty')));
     check('AC3 botão do page-head oculto; só o CTA do vazio', (await p.locator('.page-head a.btn:visible').count()) === 0 && (await p.locator('.doc-corpo a.btn:visible').count()) === 1);
     check('AC3 filtros ocultos e subtítulo da frase de apoio', (await p.locator('.doc-filtros:visible').count()) === 0 && (await text(p, '.page-sub')) === 'Os documentos que você enviou para assinatura.');
-    await p.click('.doc-corpo a.btn'); await p.waitForFunction(() => location.hash === '#/envio/novo' && document.querySelector('#view h1').textContent === 'Novo envio');
-    check('AC3 o CTA leva a #/envio/novo (em construção)', /em construção/.test(await text(p, '#view')));
-    await p.click('#view a.btn'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
+    await p.click('.doc-corpo a.btn'); await p.waitForFunction(() => location.hash === '#/envio/novo/1' && document.querySelector('#view h1') && document.querySelector('#view h1').textContent === 'Documento');
+    check('AC3 o CTA leva ao assistente de Novo envio (passo 1)', /Escolha o PDF que será assinado\./.test(await text(p, '#view')));
+    await p.click('#view a.back'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
     check('AC3 de lá se volta a Documentos', (await text(p, '#view h1')) === 'Documentos');
   });
 
@@ -68,31 +69,31 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     const p = d.page; await abre(d, { env: 120 });
     check('AC4 50 linhas e "Mostrando 50 de 120"', (await linhas(p)) === 50 && (await text(p, '.doc-contador')) === 'Mostrando 50 de 120' && (await text(p, '.page-sub')) === '120 documentos');
     check('AC4 botão "Mostrar mais 50"', (await text(p, '.doc-mais .btn')) === 'Mostrar mais 50');
-    await p.click('.doc-mais .btn');
+    await p.click('.doc-mais .btn'); await fim(p);
     check('AC4 100 linhas', (await linhas(p)) === 100 && (await text(p, '.doc-contador')) === 'Mostrando 100 de 120');
     check('AC4 o foco vai para a linha 51 (primeira nova)', (await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'Abrir Contrato 51 (assinado)', await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
     check('AC4 último passo "Mostrar mais 20"', (await text(p, '.doc-mais .btn')) === 'Mostrar mais 20');
-    await p.click('.doc-mais .btn');
+    await p.click('.doc-mais .btn'); await fim(p);
     check('AC4 120 linhas e o botão some', (await linhas(p)) === 120 && (await p.locator('.doc-mais:visible').count()) === 0 && (await text(p, '.doc-contador')) === 'Mostrando 120 de 120');
-    await p.fill('#doc-busca', 'contrato'); await p.waitForTimeout(400);
+    await p.fill('#doc-busca', 'contrato'); await p.waitForTimeout(450); await fim(p);
     check('AC4 busca volta ao passo 1 (50 linhas)', (await linhas(p)) === 50 && (await text(p, '.doc-contador')) === 'Mostrando 50 de 120');
-    await p.click('.doc-mais .btn'); await p.selectOption('#doc-status', 'assinado');
+    await p.click('.doc-mais .btn'); await fim(p); await p.selectOption('#doc-status', 'assinado'); await fim(p);
     check('AC4 filtro por status volta ao passo 1 ("Mostrando 20 de 20")', (await linhas(p)) === 20 && (await text(p, '.doc-contador')) === 'Mostrando 20 de 20', await text(p, '.doc-contador'));
     check('AC4 sem erros', d.errors.length === 0, d.errors);
   });
 
   await t('AC5 busca e filtro', open, { width: 1280 }, async (d) => {
     const p = d.page; await abre(d, { env: 18 });
-    const busca = async (v) => { await p.fill('#doc-busca', v); await p.waitForTimeout(350); return linhas(p); };
+    const busca = async (v) => { await p.fill('#doc-busca', v); await p.waitForTimeout(450); await fim(p); return linhas(p); };
     check('AC5 contagem nas opções: "Enviado (3)", "Assinado (3)"', (await p.$$eval('#doc-status option', (a) => a.map((x) => x.textContent))).join('|') === 'Todos os status|Enviado (3)|Aguardando (3)|Assinado (3)|Recusado (3)|Expirado (3)|Cancelado (3)');
     check('AC5 busca por nome, caixa e acento ("CONTRATO 5 (ASSINADO)" não existe; "contrato 3")', (await busca('CONTRATO 3 ')) === 1);
     check('AC5 busca por nome de signatário com acento ("signatario a7")', (await busca('signatario a7')) === 1);
     check('AC5 busca por e-mail de signatário ("pessoa1.9@exemplo")', (await busca('pessoa1.9@exemplo')) === 1);
     check('AC5 busca em branco com espaços não filtra', (await busca('   ')) === 18);
-    await busca('contrato'); await p.selectOption('#doc-status', 'cancelado');
+    await busca('contrato'); await p.selectOption('#doc-status', 'cancelado'); await fim(p);
     check('AC5 busca E status combinam', (await linhas(p)) === 3 && (await text(p, '.doc-contador')) === 'Mostrando 3 de 3');
     check('AC5 busca que não casa: vazio por filtro com "Limpar filtros"', (await busca('zzzz')) === 0 && (await text(p, '.doc-corpo .empty strong')) === 'Nenhum documento encontrado' && (await text(p, '.doc-corpo .empty')).includes('Tente outra busca ou outro status.') && (await text(p, '.doc-contador')) === 'Nenhum documento encontrado');
-    await p.click('.doc-corpo .btn');
+    await p.click('.doc-corpo .btn'); await fim(p);
     check('AC5 "Limpar filtros" restaura, zera campos e leva o foco à busca', (await linhas(p)) === 18 && (await p.inputValue('#doc-busca')) === '' && (await p.inputValue('#doc-status')) === '' && (await p.evaluate(() => document.activeElement.id)) === 'doc-busca');
     let quebrou = false; p.on('pageerror', () => { quebrou = true; });
     const r = await busca('.*[(');

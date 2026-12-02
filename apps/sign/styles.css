@@ -1833,3 +1833,64 @@ a.doc-card:hover { background: var(--hover); }
   .doc-tabela td, .doc-tabela th { padding-inline: 10px; }
   .doc-c-acao { text-align: center; }
 }
+/* ---------- Seções 2.3 a 2.5: Novo envio (.env-*) e destaque do recém-enviado (.doc-novo). Só acrescenta; nenhuma regra existente foi editada. ---------- */
+.env-form { display: grid; gap: 16px; min-width: 0; }
+.env-form > *, .env-sig > *, .env-card > * { min-width: 0; }
+.env-form .input, .env-form select.input { min-height: 48px; font-size: 16px; overflow-wrap: anywhere; }
+.env-form .input[aria-invalid='true'] { border-color: var(--danger); }
+.env-form .input[readonly] { color: var(--muted); }
+.env-form textarea.input { min-height: 110px; }
+.env-arq { display: grid; gap: 10px; }
+.env-arq-corpo { display: grid; gap: 10px; }
+.env-arq-corpo .banner { margin: 0; }
+.env-arq > .sr-only:focus-visible ~ .env-arq-corpo .filebox { outline: 3px solid var(--rosa); outline-offset: 2px; }
+.env-drop { flex-direction: column; justify-content: center; text-align: center; gap: 6px; min-height: 140px; }
+.env-drop.over { border-style: solid; border-color: var(--rosa); background: var(--rosa-tint); }
+.env-over-txt { display: none; font-weight: 700; }
+.env-drop.over .env-over-txt { display: block; }
+.env-ico { width: 28px; height: 28px; flex: none; color: var(--muted); }
+.env-card { flex-wrap: wrap; cursor: default; }
+.env-card-txt { flex: 1 1 200px; min-width: 0; }
+.env-fname { font-weight: 600; overflow-wrap: anywhere; white-space: normal; }
+.env-card-btn { display: flex; flex-wrap: wrap; gap: 8px; }
+.env-cont-box { text-align: right; }
+.env-resumo:empty { display: none; }
+.env-resumo { color: var(--danger); font-weight: 600; }
+.env-resumo:focus { outline: none; }
+.env-lista { display: grid; gap: 16px; }
+.env-sig { border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px 14px; margin: 0; display: grid; gap: 12px; min-width: 0; }
+.env-sig legend { font-weight: 700; font-size: 14px; padding: 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; }
+.env-pos { display: none; color: var(--muted); }
+.env-lista.seq .env-pos { display: inline; }
+.env-mover { display: none; }
+.env-lista.seq .env-mover { display: inline-flex; }
+.env-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.env-sig-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.env-sig-acoes .btn { min-width: 44px; }
+.env-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.env-msgs { display: grid; gap: 8px; justify-items: start; }
+.env-msgs p { margin: 0; }
+.env-msgs .banner { margin: 0; }
+.env-ordem, .env-validade { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.env-ordem legend { font-weight: 700; font-size: 13px; padding: 0; margin-bottom: 8px; }
+.env-prev { margin: 0; }
+.env-bloco .card-head { flex-wrap: wrap; }
+.env-rev-sigs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.env-rev-sigs li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.env-rev-nome { font-weight: 600; }
+.env-voce { margin-left: 6px; }
+.env-sha { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; word-break: break-all; }
+.env-msg-txt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.env-depois { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.env-zona { display: grid; gap: 12px; }
+.env-zona .banner, .env-zona .empty { margin: 0; }
+.env-aceite { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 8px 0; cursor: pointer; overflow-wrap: anywhere; }
+.env-aceite input { width: 22px; height: 22px; flex: none; accent-color: var(--rosa); margin-top: 1px; }
+.env-status { margin: 0; font-weight: 600; }
+.ob-back[aria-disabled='true'], .env-edit[aria-disabled='true'], .back[aria-disabled='true'] { opacity: 0.4; pointer-events: none; }
+@media (min-width: 641px) { .env-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 240px) { .env-sig { padding: 10px 8px; } .env-card-btn .btn { width: 100%; } }
+.doc-row.doc-novo td { background: var(--rosa-tint); }
+.doc-row.doc-novo td:first-child { box-shadow: inset 4px 0 0 var(--rosa); }
+.doc-card.doc-novo { background: var(--rosa-tint); box-shadow: inset 4px 0 0 var(--rosa); }
+@media (max-width: 640px) { .env-bloco .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; } .env-bloco .kv dd { margin-bottom: 10px; } }

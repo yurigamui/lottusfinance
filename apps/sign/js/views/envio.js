@@ -165,6 +165,7 @@ function passo1(X) {
     pintaArq();
     const t = corpo.querySelector('.env-card .btn'); if (t) focusEl(t);
   }
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.click(); } }); /* Enter e Espaço abrem o seletor (o Enter nativo não é igual em todos os navegadores) */
   input.addEventListener('change', () => { const fl = [...input.files]; input.value = ''; if (fl.length) aceitar(fl); });
   fNome.input.addEventListener('input', () => { S.nome = fNome.input.value; S.nomeEditado = true; if (fNome.input.hasAttribute('aria-invalid')) fNome.set(V.nomeDoc(S.nome)); });
   fNome.input.addEventListener('blur', () => { if (S.nome || S.nomeEditado) fNome.set(V.nomeDoc(S.nome)); });
@@ -339,7 +340,6 @@ function passo3(X) {
     ctx.go('#/documentos', true);
   }
 
-  X.cleanup.push(() => clearTimeout(temporizador));
   const retomado = S.enviando || S.fase === 'conferindo'; /* Voltar do navegador no meio do envio: a tela mostra o estado "enviando", sem reiniciar nada */
   if (!retomado) { S.fase = 'conta'; S.divergente = false; S.semEmail = false; S.erro = null; setTimeout(() => conferirConta(false), 0); }
   UI = { pinta, root: X.root };

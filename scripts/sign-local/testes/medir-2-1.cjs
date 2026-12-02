@@ -5,7 +5,7 @@ const { logged } = require('./lib.cjs');
 const { geraEnvs } = require('./fake-sign.cjs');
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const gz = (b) => zlib.gzipSync(b, { level: 9 }).length;
-const LAZY = new Set(['views/seguranca.js', 'views/codigo.js']);
+const LAZY = new Set(['views/seguranca.js', 'views/codigo.js', 'views/envio.js', 'views/envio-sig.js', 'lib/envio.js']); /* carregados por import(): seguranca e codigo (1.6) e o assistente de envio (2.3 a 2.5) */
 function jsDe(app) {
   const base = path.join(app, 'js'); const out = {};
   const files = ['app.js', ...fs.readdirSync(path.join(base, 'lib')).map((f) => 'lib/' + f), ...fs.readdirSync(path.join(base, 'views')).map((f) => 'views/' + f)];
@@ -18,7 +18,7 @@ const kb = (n) => (n / 1024).toFixed(2) + ' kB';
   const novo = jsDe(APP);
   if (process.env.ANTES) {
     const ant = jsDe(path.join(process.env.ANTES, 'apps/sign'));
-    console.info(`JS gzip -9 (entrada, sem lazy): antes ${kb(soma(ant, false))} -> agora ${kb(soma(novo, false))} (+${kb(soma(novo, false) - soma(ant, false))}); lazy (seguranca+codigo) ${kb(soma(ant, true))} -> ${kb(soma(novo, true))}; total ${kb(soma(ant, false) + soma(ant, true))} -> ${kb(soma(novo, false) + soma(novo, true))}`);
+    console.info(`JS gzip -9 (entrada, sem lazy): antes ${kb(soma(ant, false))} -> agora ${kb(soma(novo, false))} (+${kb(soma(novo, false) - soma(ant, false))}); lazy (seguranca, codigo, envio) ${kb(soma(ant, true))} -> ${kb(soma(novo, true))}; total ${kb(soma(ant, false) + soma(ant, true))} -> ${kb(soma(novo, false) + soma(novo, true))}`);
     for (const f of Object.keys(novo)) { const d = novo[f] - (ant[f] || 0); if (d) console.info(`  ${f}: ${kb(ant[f] || 0)} -> ${kb(novo[f])} (${d > 0 ? '+' : ''}${kb(d)})`); }
     const css = (a) => gz(fs.readFileSync(path.join(a, 'styles.css')));
     console.info(`CSS gzip -9: ${kb(css(path.join(process.env.ANTES, 'apps/sign')))} -> ${kb(css(APP))}`);
@@ -39,11 +39,11 @@ const kb = (n) => (n / 1024).toFixed(2) + ' kB';
         rota.push(t);
         await p.waitForFunction(() => document.querySelector('.doc-tabela tbody tr'));
         // filtro: do input até o contador mudar (desconta os 150 ms do atraso)
-        const f = await p.evaluate(() => new Promise((ok) => { const inp = document.getElementById('doc-busca'); const cont = document.querySelector('.doc-contador'); const antes = cont.textContent; const t0 = performance.now(); inp.value = 'signatario a7'; inp.dispatchEvent(new Event('input', { bubbles: true })); const tick = () => { if (cont.textContent !== antes) ok(performance.now() - t0 - 150); else requestAnimationFrame(tick); }; tick(); }));
+        const f = await p.evaluate(() => new Promise((ok) => { const inp = document.getElementById('doc-busca'); const cont = document.querySelector('.doc-contador'); const antes = cont.textContent; const t0 = performance.now(); inp.value = 'signatario a7'; inp.dispatchEvent(new Event('input', { bubbles: true })); const tick = () => { if (cont.textContent !== antes) ok(performance.now() - t0 - 200); else requestAnimationFrame(tick); }; tick(); }));
         filtro.push(f);
         await c.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await d.close();
       }
-      console.info(`${n} envelopes, CPU ${cpu}x: tela (hashchange até as primeiras linhas, inclui a chamada ao fake local) mediana ${mediana(rota).toFixed(0)} ms [${Math.min(...rota).toFixed(0)}..${Math.max(...rota).toFixed(0)}]; filtro/busca (sem o atraso de 150 ms) mediana ${mediana(filtro).toFixed(0)} ms [${Math.min(...filtro).toFixed(0)}..${Math.max(...filtro).toFixed(0)}]`);
+      console.info(`${n} envelopes, CPU ${cpu}x: tela (hashchange até as primeiras linhas, inclui a chamada ao fake local) mediana ${mediana(rota).toFixed(0)} ms [${Math.min(...rota).toFixed(0)}..${Math.max(...rota).toFixed(0)}]; filtro/busca (sem o atraso de 200 ms) mediana ${mediana(filtro).toFixed(0)} ms [${Math.min(...filtro).toFixed(0)}..${Math.max(...filtro).toFixed(0)}]`);
     }
   }
   // carga a frio de #/documentos com 200 envelopes, gzip, sem limite de rede (localhost)

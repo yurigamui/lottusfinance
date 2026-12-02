@@ -1,9 +1,10 @@
-/* Seção 2.1: Lista de documentos (#/documentos). Lê só sign_env_list; busca, filtro e "Mostrar mais" são locais (cliente).
+/* Seção 2.1 (migrada na Parte 2 para sign_env_page): Lista de documentos (#/documentos). Busca, filtro, contagens e total vêm do SERVIDOR; "Mostrar mais" pede a próxima página por cursor.
    Todo texto vindo do envelope entra por DOM (h/setKids/textContent), nunca por HTML em texto. Campos fora da lista branca são descartados na leitura. */
-import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261201c';
-import { statusDe } from '../lib/status.js?v=20261201c';
-import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261201c';
-import { cleanName } from './shell.js?v=20261201c';
+import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261202a';
+import { statusDe } from '../lib/status.js?v=20261202a';
+import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261202a';
+import { onForget } from '../lib/api.js?v=20261202a';
+import { cleanName } from './shell.js?v=20261202a';
 
 const PASSO = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,9 +20,11 @@ const TXT = {
 
 /* Busca e filtro ficam só em memória do módulo, por usuário (RN9): nunca em storage nem na URL. */
 let memo = { uid: '', q: '', status: '', passo: 1 };
+let novoId = ''; /* 2.5: envelope recém-enviado, destacado uma vez na próxima montagem da lista */
+export function marcarNovo(id) { novoId = typeof id === 'string' ? id : ''; if (novoId) memo = { uid: memo.uid, q: '', status: '', passo: 1 }; }
+onForget(() => { memo = { uid: '', q: '', status: '', passo: 1 }; novoId = ''; }); /* C2-2: sessão terminada ou saída zera busca e filtro */
 
 const str = (v) => (typeof v === 'string' ? v : '');
-const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const dataOk = (v) => fmtDataBR(v) !== '—';
 
 /* RN2: lista branca. Qualquer outro campo do payload (inclusive um cpf que viesse por engano) nunca é lido nem guardado. */
@@ -30,9 +33,8 @@ function ler(raw) {
   const sg = Array.isArray(r.signers)
     ? r.signers.filter((s) => s && typeof s === 'object').map((s) => ({ name: cleanName(str(s.name)), email: cleanName(str(s.email)), status: str(s.status) }))
     : null;
-  const env = { id: str(r.id), name: cleanName(str(r.name)), status: str(r.status), created_at: str(r.created_at), completed_at: str(r.completed_at), expires_at: str(r.expires_at), signers: sg };
-  const hay = [norm(env.name)].concat((sg || []).map((s) => norm(s.name) + '\n' + norm(s.email))).join('\n');
-  return { env, id: UUID.test(env.id) ? env.id : '', nome: env.name || 'Documento sem nome', hay, st: null };
+  const env = { id: str(r.id), name: cleanName(str(r.name)), status: str(r.status), state: str(r.state), created_at: str(r.created_at), completed_at: str(r.completed_at), expires_at: str(r.expires_at), signers: sg };
+  return { env, id: UUID.test(env.id) ? env.id : '', nome: env.name || 'Documento sem nome', st: ORDEM.includes(env.state) ? env.state : statusDe(env, Date.now()) };
 }
 
 /* RN5: "k de n assinaram" e até 2 nomes */
@@ -63,17 +65,19 @@ function data2(it) {
 export const documentos = {
   shell: true,
   title: 'Documentos',
+  sessaoKind: 'sessao', /* C2-1: a lista não guarda dado digitado */
   render(ctx) {
     const uid = ctx.session && ctx.session.user ? ctx.session.user.id : '';
     if (memo.uid !== uid) memo = { uid, q: '', status: '', passo: 1 }; /* outro usuário recomeça do zero */
     let morto = false; let seq = 0; let emVoo = false; let timer = null;
-    const S = { fase: 'carregando', items: [], filtrados: [], mostrados: 0 };
+    const S = { fase: 'carregando', items: [], total: 0, counts: {}, soma: 0, next: null, mostrados: 0, busy: false };
+    const destaque = novoId; novoId = '';
 
     /* ---- peças fixas (criadas uma vez; o h1 nunca é recriado) ---- */
     const novo = h('a', { class: 'btn', href: '#/envio/novo' }, 'Novo envio');
     const head = pageHead('Documentos', SUB, [novo]);
     const sub = head.querySelector('.page-sub');
-    const busca = h('input', { class: 'input', id: 'doc-busca', type: 'text', maxlength: '100', autocomplete: 'off', spellcheck: 'false', placeholder: 'Nome do documento ou do signatário', value: memo.q });
+    const busca = h('input', { class: 'input', id: 'doc-busca', type: 'text', maxlength: '100', autocomplete: 'off', spellcheck: 'false', placeholder: 'Documento ou signatário', value: memo.q });
     const selStatus = h('select', { class: 'input', id: 'doc-status' });
     const opts = new Map();
     const opcao = (v, t) => { const o = h('option', { value: v }, t); opts.set(v, o); selStatus.append(o); };
@@ -86,9 +90,10 @@ export const documentos = {
     const corpo = h('div', { class: 'doc-corpo' });
     const lista = h('div', { class: 'doc-lista' });
     const mais = h('div', { class: 'doc-mais' });
+    const erroMais = h('div', { class: 'doc-erro-mais' });
     const maisBtn = h('button', { class: 'btn secondary', type: 'button', onclick: () => mostrarMais() });
     mais.append(maisBtn);
-    setKids(ctx.view, h('div', { class: 'doc' }, head, filtros, contador, corpo, lista, mais));
+    setKids(ctx.view, h('div', { class: 'doc' }, head, filtros, contador, corpo, lista, mais, erroMais));
 
     /* ---- tabela e lista do celular (marcação dupla, RN10) ---- */
     let tbody = null; let cards = null;
@@ -104,9 +109,9 @@ export const documentos = {
     function linhas(it) {
       const href = it.id ? safeHashHref('#/documentos/' + it.id) : '';
       const r = resumo(it);
-      const nome = (cls) => h('div', { class: cls, dir: 'auto', title: it.nome }, it.nome);
+      const nome = (cls) => h('div', { class: cls, dir: 'auto', title: it.nome }, it.nome, destaque && it.id === destaque ? h('span', { class: 'sr-only' }, ' (recém-enviado)') : null);
       const sig = h('div', { class: 'doc-sigs' }, h('div', { class: 'doc-sig1' }, r.l1), r.l2 ? h('div', { class: 'doc-sig2', dir: 'auto' }, r.l2) : null);
-      const tr = h('tr', { class: 'doc-row' + (href ? ' link' : '') },
+      const tr = h('tr', { class: 'doc-row' + (href ? ' link' : '') + (destaque && it.id === destaque ? ' doc-novo' : '') },
         h('td', { class: 'doc-c-nome' }, nome('doc-nome')),
         h('td', { class: 'doc-c-sig' }, sig),
         h('td', { class: 'doc-c-st' }, statusTag(it.st)),
@@ -126,48 +131,67 @@ export const documentos = {
         h('div', { class: 'doc-card-data' }, 'Criado em ', tempo(it.env.created_at)), data2(it)];
       const main = h('div', { class: 'doc-card-main' }, miolo);
       const side = h('div', { class: 'doc-card-st' }, statusTag(it.st));
-      const card = href ? h('a', { class: 'list-row dup doc-card', href }, main, side) : h('div', { class: 'list-row dup doc-card' }, main, side);
+      const nv = destaque && it.id === destaque ? ' doc-novo' : '';
+      const card = href ? h('a', { class: 'list-row dup doc-card' + nv, href }, main, side) : h('div', { class: 'list-row dup doc-card' + nv }, main, side);
       return { tr, card, link };
     }
 
     function desenhar(de, ate) {
       const novas = [];
       const fr = document.createDocumentFragment(); const fc = document.createDocumentFragment();
-      for (let i = de; i < ate; i++) { const l = linhas(S.filtrados[i]); novas.push(l); fr.append(l.tr); fc.append(l.card); }
+      for (let i = de; i < ate; i++) { const l = linhas(S.items[i]); novas.push(l); fr.append(l.tr); fc.append(l.card); }
       tbody.append(fr); cards.append(fc);
       S.mostrados = ate;
       return novas;
     }
 
-    function mostrarMais() {
-      if (S.fase !== 'ok' || S.mostrados >= S.filtrados.length) return;
-      const de = S.mostrados;
-      const novas = desenhar(de, Math.min(S.filtrados.length, de + PASSO));
-      memo.passo = Math.ceil(S.mostrados / PASSO);
-      rotular();
-      const l = novas[0];
-      const vis = (el) => el && el.getClientRects().length > 0;
-      const alvo = [l.link, l.card.tagName === 'A' ? l.card : null].find(vis) || [l.tr, l.card].find(vis);
-      if (alvo) focusEl(alvo); /* o foco vai para a primeira linha nova */
+    /* "Mostrar mais": próxima página por cursor; created_at volta ao servidor como string opaca */
+    async function mostrarMais() {
+      if (S.fase !== 'ok' || !S.next || S.busy) return;
+      S.busy = true; maisBtn.setAttribute('aria-busy', 'true'); maisBtn.disabled = true; setKids(erroMais);
+      const meu = seq;
+      try {
+        const d = await ctx.api.envPage({ limit: PASSO, after: S.next, status: memo.status, q: memo.q.trim() });
+        if (morto || meu !== seq) return;
+        const de = S.items.length;
+        S.items.push(...d.items.map(ler)); S.next = d.next && d.next.created_at ? d.next : null;
+        const novas = desenhar(de, S.items.length);
+        memo.passo = Math.ceil(S.items.length / PASSO);
+        S.busy = false; rotular();
+        const l = novas[0];
+        if (l) {
+          const vis = (el) => el && el.getClientRects().length > 0;
+          const alvo = [l.link, l.card.tagName === 'A' ? l.card : null].find(vis) || [l.tr, l.card].find(vis);
+          if (alvo) focusEl(alvo); /* o foco vai para a primeira linha nova */
+        }
+      } catch (e) {
+        if (morto || meu !== seq) return;
+        S.busy = false; rotular();
+        const k = ctx.api.classify(e);
+        if (k === 'sessao') { ctx.sessionEnded('sessao'); return; }
+        if (k === 'mfa') return;
+        const b = h('div', { class: 'banner danger', role: 'alert', tabindex: '-1' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, k === 'rede' ? TXT.rede : k === 'limite' ? TXT.limite : TXT.geral));
+        setKids(erroMais, b); focusEl(b);
+      }
     }
 
     function rotular() {
-      const f = S.filtrados.length;
-      contador.textContent = S.fase !== 'ok' ? '' : f === 0 ? 'Nenhum documento encontrado' : `Mostrando ${fmtMilhar(S.mostrados)} de ${fmtMilhar(f)}`;
-      const resta = f - S.mostrados;
-      mais.hidden = !(S.fase === 'ok' && resta > 0);
-      if (resta > 0) maisBtn.textContent = `Mostrar mais ${Math.min(PASSO, resta)}`;
+      const f = S.total;
+      contador.textContent = S.fase !== 'ok' ? '' : f === 0 ? 'Nenhum documento encontrado' : `Mostrando ${fmtMilhar(S.mostrados)} de ${fmtMilhar(Math.max(f, S.mostrados))}`;
+      const resta = Math.max(f, S.mostrados) - S.mostrados;
+      mais.hidden = !(S.fase === 'ok' && S.next);
+      maisBtn.disabled = S.busy; if (!S.busy) maisBtn.removeAttribute('aria-busy');
+      if (S.next) maisBtn.textContent = `Mostrar mais ${Math.min(PASSO, Math.max(resta, 1))}`;
     }
 
     /* ---- estados ---- */
     function pintarFase() {
       const f = S.fase;
-      const total = S.items.length;
-      sub.textContent = f === 'ok' ? `${fmtMilhar(total)} ${total === 1 ? 'documento' : 'documentos'}` : SUB;
+      sub.textContent = f === 'ok' ? `${fmtMilhar(S.soma)} ${S.soma === 1 ? 'documento' : 'documentos'}` : SUB;
       novo.hidden = f === 'vazio'; /* no vazio total o botão do estado vazio faz o papel */
       filtros.hidden = f === 'vazio' || f === 'semperm';
       busca.disabled = selStatus.disabled = f !== 'ok';
-      setKids(lista); mais.hidden = true; contador.textContent = '';
+      setKids(lista); mais.hidden = true; contador.textContent = ''; setKids(erroMais);
       if (f === 'carregando') setKids(corpo, loading('Carregando documentos'));
       else if (f === 'vazio') setKids(corpo, emptyState('Você ainda não enviou documentos.', 'Envie um PDF, escolha quem assina e acompanhe tudo por aqui.', h('a', { class: 'btn', href: '#/envio/novo' }, 'Novo envio')));
       else if (f === 'semperm') setKids(corpo, emptyState(S.semperm, null, h('a', { class: 'btn', href: '#/conta/perfil' }, 'Ir para Conta')));
@@ -175,43 +199,36 @@ export const documentos = {
         const retry = h('button', { class: 'btn secondary sm', type: 'button', onclick: () => carregar(true) }, 'Tentar de novo');
         S.alerta = h('div', { class: 'banner danger', role: 'alert', tabindex: '-1' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, S.erro), retry);
         setKids(corpo, S.alerta);
-      } else aplicar(false);
+      } else mostrarLista();
     }
 
-    /* busca + filtro (RN6): E entre os dois; a ordem é a do servidor (RN7) */
-    function aplicar(reinicia) {
-      if (reinicia) memo.passo = 1;
-      const agora = Date.now();
-      const cont = {};
-      for (const it of S.items) { it.st = statusDe(it.env, agora); if (it.st) cont[it.st] = (cont[it.st] || 0) + 1; }
-      for (const k of ORDEM) opts.get(k).textContent = `${STATUS[k].label} (${fmtMilhar(cont[k] || 0)})`;
+    /* contagens do servidor (do total do dono, sem busca) e lista da página já carregada */
+    function mostrarLista() {
+      for (const k of ORDEM) opts.get(k).textContent = `${STATUS[k].label} (${fmtMilhar(S.counts[k] || 0)})`;
       if (!ORDEM.includes(memo.status)) memo.status = '';
       selStatus.value = memo.status;
-      const q = norm(memo.q);
-      S.filtrados = S.items.filter((it) => (!memo.status || it.st === memo.status) && (!q || it.hay.includes(q)));
-      if (!S.filtrados.length) {
+      if (!S.items.length) {
         setKids(lista); S.mostrados = 0; rotular();
         setKids(corpo, emptyState('Nenhum documento encontrado', 'Tente outra busca ou outro status.', h('button', { class: 'btn', type: 'button', onclick: limpar }, 'Limpar filtros')));
         return;
       }
       setKids(corpo);
       montarLista();
-      desenhar(0, Math.min(S.filtrados.length, Math.max(1, memo.passo) * PASSO));
+      desenhar(0, S.items.length);
       rotular();
     }
 
     function limpar() {
       memo.q = ''; memo.status = ''; memo.passo = 1;
       busca.value = '';
-      aplicar(false);
-      focusEl(busca);
+      carregar(false, true).then(() => focusEl(busca));
     }
 
     busca.addEventListener('input', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { memo.q = busca.value; if (S.fase === 'ok') aplicar(true); }, 150);
+      timer = setTimeout(() => { memo.q = busca.value; memo.passo = 1; if (S.fase === 'ok') carregar(false, true); }, 200);
     });
-    selStatus.addEventListener('change', () => { memo.status = selStatus.value; if (S.fase === 'ok') aplicar(true); });
+    selStatus.addEventListener('change', () => { memo.status = selStatus.value; memo.passo = 1; if (S.fase === 'ok') carregar(false, true); });
 
     /* ---- leitura (RN1, RN14) ---- */
     function falhou(e, retry) {
@@ -226,23 +243,33 @@ export const documentos = {
       if (retry && S.alerta) focusEl(S.alerta); /* nova falha depois de "Tentar de novo": o foco vai à mensagem */
     }
 
-    function carregar(retry) {
-      if (emVoo) return;
+    /* filtrando=true: refaz a 1ª página mantendo a lista na tela (busca e status são do servidor) */
+    async function carregar(retry, filtrando) {
+      if (emVoo && !filtrando) return;
       emVoo = true;
       const meu = ++seq;
-      S.fase = 'carregando'; pintarFase();
-      ctx.api.envList().then((dados) => {
-        emVoo = false;
+      if (!filtrando) { S.fase = 'carregando'; pintarFase(); } else lista.setAttribute('aria-busy', 'true');
+      try {
+        let d = await ctx.api.envPage({ limit: PASSO, status: memo.status, q: memo.q.trim() });
         if (morto || meu !== seq) return;
-        S.items = dados.map(ler);
-        S.fase = S.items.length ? 'ok' : 'vazio';
+        let itens = d.items.map(ler); let next = d.next && d.next.created_at ? d.next : null;
+        while (!filtrando && next && memo.passo > 1 && itens.length < memo.passo * PASSO) { /* volta do Detalhe: reabre as páginas que estavam abertas */
+          const d2 = await ctx.api.envPage({ limit: PASSO, after: next, status: memo.status, q: memo.q.trim() });
+          if (morto || meu !== seq) return;
+          itens = itens.concat(d2.items.map(ler)); next = d2.next && d2.next.created_at ? d2.next : null;
+        }
+        emVoo = false; lista.removeAttribute('aria-busy');
+        const c = d.counts && typeof d.counts === 'object' ? d.counts : {};
+        S.counts = c; S.soma = ORDEM.reduce((a, k) => a + (Number(c[k]) || 0), 0);
+        S.total = Number.isFinite(d.total) ? d.total : itens.length; S.items = itens; S.next = next;
+        S.fase = S.soma || itens.length ? 'ok' : 'vazio';
         pintarFase();
         if (retry) focusH1(ctx.view);
-      }, (e) => {
-        emVoo = false;
+      } catch (e) {
         if (morto || meu !== seq) return;
+        emVoo = false; lista.removeAttribute('aria-busy');
         falhou(e, retry);
-      });
+      }
     }
 
     carregar(false);
