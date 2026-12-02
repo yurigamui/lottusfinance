@@ -1599,3 +1599,8 @@ table.rz th:first-child.rz-fix, table.rz td:first-child.rz-fix { padding-left: 1
 table.rz th:last-child.rz-fix, table.rz td:last-child.rz-fix { padding-right: 20px; }
 .rz-h:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 @media (pointer: coarse) { .rz-h { width: 24px; right: -12px; } .rz-h::after { left: 12px; } }
+/* a medição da largura natural usa o mesmo respiro das células finais e ignora os totais do rodapé */
+table.rz-measure th, table.rz-measure td { padding-left: 12px; padding-right: 12px; }
+table.rz-measure th:first-child, table.rz-measure td:first-child { padding-left: 20px; }
+table.rz-measure th:last-child, table.rz-measure td:last-child { padding-right: 20px; }
+table.rz-measure tfoot td[colspan] { font-size: 0; padding: 0; }

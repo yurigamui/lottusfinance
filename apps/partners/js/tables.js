@@ -4,7 +4,7 @@
    Colunas de ação (botões, campos, título vazio) mantêm a largura do conteúdo e podem quebrar linha; as demais dividem o resto. */
 (function () {
   'use strict';
-  const MIN = 56, TINY = 14, SHORT = 190, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
+  const MIN = 56, TINY = 14, LONGMIN = 150, SHORT = 190, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
   const CTRL = 'button, a.btn, a.linkbtn, input, select';
   let store = {};
   try { store = JSON.parse(localStorage.getItem('lottus.rz2') || '{}') || {}; } catch (_) { store = {}; }
@@ -32,7 +32,7 @@
   function widths(s, avail) {
     const n = s.nat.length, w = new Array(n).fill(0);
     let fx = 0;
-    s.fixed.forEach((f, i) => { if (f) { w[i] = Math.min(s.nat[i], Math.max(avail * 0.45, 96)); fx += w[i]; } });
+    s.fixed.forEach((f, i) => { if (f) { w[i] = Math.min(s.nat[i] + 12, Math.max(avail * 0.45, 96)); fx += w[i]; } });
     const flexIdx = s.fixed.map((f, i) => (f ? -1 : i)).filter((i) => i >= 0);
     let room = avail - fx;
     if (!flexIdx.length) { const k = avail / (fx || 1); return w.map((x) => x * k); }
@@ -47,12 +47,16 @@
         // valores e datas (colunas curtas) mantêm a largura do conteúdo; o texto longo divide o que sobrar
         const shortI = flexIdx.filter((i) => s.nat[i] <= SHORT || s.num[i]), longI = flexIdx.filter((i) => !(s.nat[i] <= SHORT || s.num[i]));
         const sh = shortI.reduce((a, i) => a + s.nat[i], 0), lg = longI.reduce((a, i) => a + s.nat[i], 0);
-        if (longI.length && room - sh >= MIN * longI.length) { shortI.forEach((i) => { w[i] = s.nat[i]; }); longI.forEach((i) => { w[i] = Math.max(MIN, (room - sh) * s.nat[i] / lg); }); }
-        else if (longI.length) { longI.forEach((i) => { w[i] = MIN; }); const left = Math.max(TINY * shortI.length, room - MIN * longI.length); shortI.forEach((i) => { w[i] = Math.max(TINY, left * s.nat[i] / sh); }); }
+        const floorL = longI.map((i) => Math.min(s.nat[i], LONGMIN)), fl = floorL.reduce((x, y) => x + y, 0);
+        if (longI.length && room - sh >= fl) { shortI.forEach((i) => { w[i] = s.nat[i]; }); const rest = room - sh; longI.forEach((i, k) => { w[i] = Math.max(floorL[k], rest * s.nat[i] / lg); }); }
+        else if (longI.length) { longI.forEach((i, k) => { w[i] = floorL[k]; }); const left = Math.max(TINY * shortI.length, room - fl); shortI.forEach((i) => { w[i] = Math.max(TINY, left * s.nat[i] / sh); }); }
         else flexIdx.forEach((i) => { w[i] = Math.max(TINY, room * s.nat[i] / sum); });
       }
     }
-    const total = w.reduce((a, b) => a + b, 0), k = avail / total;
+    // o ajuste final mexe só nas colunas flexíveis; as de ação mantêm a largura do conteúdo
+    const fxs = s.fixed.reduce((acc, f, i) => acc + (f ? w[i] : 0), 0), fl = flexIdx.reduce((acc, i) => acc + w[i], 0);
+    if (fl > 0 && avail > fxs) { const kf = (avail - fxs) / fl; flexIdx.forEach((i) => { w[i] *= kf; }); return w; }
+    const total = w.reduce((acc, b) => acc + b, 0), k = avail / total;
     return w.map((x) => x * k);
   }
   function layout(t) {
