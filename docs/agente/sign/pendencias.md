@@ -176,3 +176,13 @@
 | P2.3-12 | 2.3 a 2.5: Safari, Firefox (`crypto.subtle`, `FileReader`, arrastar e soltar), leitor de tela (NVDA, VoiceOver) e anúncio dos `role="status"` (reordenar, retomada, enviando), arrastar em aparelho físico: não testados | Média | Verificador | G4 | nota-construcao-2-3-a-2-5 | aberta |
 | P2.3-13 | C2-4: o teto "~7,5 kB" do `t-seg` não cabe sem cortar função (ver decisoes.md); decidir o teto definitivo | Média | Maestro | antes do fechamento da Parte 2 | decisoes.md | aguarda Maestro |
 | P2.3-14 | 2.3 a 2.5: a heurística de conferência do indeterminado (D2.5-e) pode falhar em falso negativo (relógio do aparelho com mais de 1 min de diferença do servidor); é inofensivo porque a nova tentativa usa a mesma chave e o servidor devolve `replayed` | Baixa | Arquiteto | Parte 2 | decisoes.md | aberta |
+
+## Fechamento 2.3-2.5 ciclo 1 (02/12/2026)
+| ID | Pendência | Situação |
+| --- | --- | --- |
+| P2.3-A1 | Link `assinar.html?t=env_...` do e-mail de envio não tem página pública (Parte 3). Não publicar o envio em produção antes da Parte 3 ou deixá-lo atrás de chave desligada. | Aberta, trava G7 |
+| P2.3-M02 | Chave `lottus.sign.idem` no sessionStorage: apagar em `forgetAll('saida')`/troca de usuário e atualizar D2.3-b/AC9/AC21 | Ciclo 2 |
+| P2.3-B01..B05 | Ícone de alerta em banners informativos; vazio nos blocos do passo 3; Voltar após sucesso; sucesso tardio após fim de sessão; texto próprio para 403 | Ciclo 2 |
+| P2.3-AUD-B1 | Replay de idempotência ignora `filename` (nova migração pequena) | Ciclo 2 |
+| P2.3-M03 | Heap de 180 MB com PDF de 10 MB: medir em celular real, decidir cópias ou limite | Aberta (Yuri se mexer no limite) |
+| P2.3-M01 | Orçamento de JS estourado e aceito (t-seg 14.117 B; t-verif 59,4 kB); avaliar minificação na publicação | Aceita |
