@@ -90,15 +90,15 @@ do $$ declare arr jsonb; n int; r jsonb; pid uuid;
 begin
   select p.id into pid from public.fund_payments p where p.event_id = t.id('ev_desp') and p.kind = 'resgate';
   perform t.as_user('u1'); set local role authenticated;
-  arr := public.partner_acct_entries(); reset role;
+  arr := public.partner_acct_entry_list(); reset role;
   select count(*) into n from public.acct_entries where funder_id = t.id('f1');
   perform t.ok(jsonb_array_length(arr) = n, 'H1 uma linha por lançamento (sem agrupar): ' || n);
   select x into r from jsonb_array_elements(arr) x where x->>'key' = 'e:' || (select id from public.acct_entries where source = 'pay:' || pid);
   perform t.ok(r->>'event' = 'Despesa administrativa' and r->>'kind' = 'Pagamento' and jsonb_array_length(r->'lines') = 2, 'H2 lançamento traz o evento escolhido, tipo e contas');
   perform t.ok((select count(*) from jsonb_array_elements(arr) x where x->>'event' is null) >= 1, 'H3 lançamentos sem evento aparecem com evento nulo');
   perform t.as_user('u2'); set local role authenticated;
-  perform t.ok(jsonb_array_length(public.partner_acct_entries()) = 0, 'H4 outro fundo não vê os lançamentos'); reset role;
-  perform t.ok(not has_function_privilege('anon', 'public.partner_acct_entries(int)', 'execute') and has_function_privilege('authenticated', 'public.partner_acct_entries(int)', 'execute'), 'H5 grants de partner_acct_entries');
+  perform t.ok(jsonb_array_length(public.partner_acct_entry_list()) = 0, 'H4 outro fundo não vê os lançamentos'); reset role;
+  perform t.ok(not has_function_privilege('anon', 'public.partner_acct_entry_list(int)', 'execute') and has_function_privilege('authenticated', 'public.partner_acct_entry_list(int)', 'execute'), 'H5 grants de partner_acct_entries');
 end $$;
 -- I) o evento do lançamento acompanha uma troca de evento mesmo com as mesmas contas
 do $$ declare pid uuid; e1 uuid;

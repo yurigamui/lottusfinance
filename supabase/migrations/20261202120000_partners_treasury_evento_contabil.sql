@@ -3,7 +3,7 @@
 -- 2) _acct_post usa o evento gravado no pagamento; sem ele, mantém a regra parametrizada de antes (acct_rules 'pg_<kind>').
 -- 3) partner_treasury_list devolve 'event_id' e 'event' (nome) de cada movimentação.
 -- 4) acct_entries.event_id: cada lançamento contábil guarda o evento aplicado (escolhido no pagamento ou da regra); lançamentos antigos ficam nulos.
--- 5) partner_acct_entries(): lista de lançamentos SEM agrupar (um por linha) para Tesouraria › Movimentações, com o evento contábil.
+-- 5) partner_acct_entry_list(): lista de lançamentos SEM agrupar (um por linha) para Tesouraria › Movimentações, com o evento contábil.
 -- NÃO APLICADA. Aplicar em branch, testar e só então produção, com OK do Yuri.
 
 alter table public.acct_entries add column if not exists event_id uuid references public.acct_events(id) on delete set null;
@@ -117,7 +117,7 @@ end $function$;
 revoke execute on function public.partner_treasury_list() from public, anon;
 grant execute on function public.partner_treasury_list() to authenticated;
 
-create or replace function public.partner_acct_entries(p_limit int default 1000)
+create or replace function public.partner_acct_entry_list(p_limit int default 1000)
  returns jsonb
  language plpgsql
  stable security definer
@@ -141,5 +141,5 @@ begin
      order by e.entry_date desc, e.id limit greatest(least(coalesce(p_limit, 1000), 5000), 1)) q), '[]'::jsonb);
 end $function$;
 
-revoke execute on function public.partner_acct_entries(int) from public, anon;
-grant execute on function public.partner_acct_entries(int) to authenticated;
+revoke execute on function public.partner_acct_entry_list(int) from public, anon;
+grant execute on function public.partner_acct_entry_list(int) to authenticated;

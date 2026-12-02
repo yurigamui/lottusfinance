@@ -1,17 +1,32 @@
 # Release: evento contábil na Tesouraria (Partners) — plano de reversão
 
-Estado: **migração NÃO aplicada**. Depende do veredito do verificador (ciclo 2) e do OK explícito do Yuri para produção (manual, G4 e Fase 7).
+Estado: ver final do arquivo. (Antes: migração não aplicada.) Depende do veredito do verificador (ciclo 2) e do OK explícito do Yuri para produção (manual, G4 e Fase 7).
 
 ## Ordem
 1. Backup do projeto Lottus Finance (Supabase) antes de qualquer mudança.
 2. Aplicar `supabase/migrations/20261202120000_partners_treasury_evento_contabil.sql`.
-3. Publicar o front de `apps/partners` (cache `contabilidade.js?v=20261202a`, `series.js?v=20261202b`, `tesouraria.js?v=20261202c`, `styles.css?v=20261202b`). Publicar o front antes da migração quebra Movimentações e Pagar (RPC `partner_acct_entries` e `event_id`).
+3. Publicar o front de `apps/partners` (cache `contabilidade.js?v=20261202a`, `series.js?v=20261202b`, `tesouraria.js?v=20261202c`, `styles.css?v=20261202b`). Publicar o front antes da migração quebra Movimentações e Pagar (RPC `partner_acct_entry_list` e `event_id`).
 4. Teste de fumaça: pagar um item com evento, ver o evento em Movimentações, abrir Debêntures nas 3 abas.
 
 ## Reversão (só funções; a coluna `acct_entries.event_id` é inofensiva e pode ficar)
 ```sql
-drop function if exists public.partner_acct_entries(int);
--- partner_treasury_list: restaurar a definição anterior (guardada em docs/agente/partners/ no backup de 02/12, sem 'event_id'/'event'); o front novo tolera a ausência (mostra "—").
+drop function if exists public.partner_acct_entry_list(int);
+create or replace function public.partner_treasury_list() returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+declare m public.funder_members := public._partner();
+begin
+  return coalesce((select jsonb_agg(q.j order by q.paid, q.d desc) from (
+    select jsonb_build_object('kind', t.kind, 'ref_id', t.ref_id, 'op_id', t.op_id, 'label', t.label, 'who', t.who, 'document', t.doc, 'pix_key', t.pix_key, 'bank', t.bank, 'amount', t.amount, 'date', t.ref_date,
+        'direction', 'out', 'status', coalesce(p.status, t.state), 'error', coalesce(p.error, t.error), 'method', p.method, 'paid_at', p.paid_at, 'account_id', p.account_id, 'account', a.label, 'external_id', p.external_id, 'fee', (select ff.fee from public.fund_payment_fees ff where ff.funder_id = m.funder_id and ff.kind = t.kind and ff.ref_id = t.ref_id), 'fee_method', (select ff.method from public.fund_payment_fees ff where ff.funder_id = m.funder_id and ff.kind = t.kind and ff.ref_id = t.ref_id)) j,
+      coalesce(p.status, t.state) = 'paid' paid, t.ref_date d
+    from public._treasury_items(m.funder_id) t
+    left join public.fund_payments p on p.kind = t.kind and p.ref_id = t.ref_id and t.kind <> 'operacao'
+    left join public.funder_bank_accounts a on a.id = p.account_id
+    union all
+    select jsonb_build_object('kind', 'avulso', 'ref_id', p.ref_id, 'op_id', null, 'label', p.label, 'who', p.who, 'document', p.doc, 'pix_key', p.pix_key, 'bank', p.cp_bank, 'amount', p.amount, 'date', coalesce(p.paid_at::date, p.due_date),
+        'direction', p.direction, 'status', p.status, 'error', p.error, 'method', p.method, 'paid_at', p.paid_at, 'account_id', p.account_id, 'account', a.label, 'external_id', null, 'note', p.note_text, 'ext', coalesce(p.note, '') like 'ext:%', 'recurring_id', p.recurring_id, 'fee', (select ff.fee from public.fund_payment_fees ff where ff.funder_id = m.funder_id and ff.kind = 'avulso' and ff.ref_id = p.ref_id), 'fee_method', (select ff.method from public.fund_payment_fees ff where ff.funder_id = m.funder_id and ff.kind = 'avulso' and ff.ref_id = p.ref_id)),
+      p.status = 'paid', coalesce(p.paid_at::date, p.due_date)
+    from public.fund_payments p left join public.funder_bank_accounts a on a.id = p.account_id where p.funder_id = m.funder_id and p.kind = 'avulso') q), '[]'::jsonb);
+end $function$;
 create or replace function public.partner_treasury_pay(p jsonb) returns jsonb language plpgsql security definer set search_path to '' as $function$
 declare m public.funder_members := public._partner(); t record; v_acc uuid := nullif(p->>'account_id','')::uuid; v_date date := coalesce(nullif(p->>'date','')::date, public._today_br());
 begin
@@ -63,9 +78,16 @@ begin
   select v_id, (x->>'a')::uuid, greatest(round((x->>'s')::numeric, 2), 0), greatest(-round((x->>'s')::numeric, 2), 0) from jsonb_array_elements(v_lines) x where round((x->>'s')::numeric, 2) <> 0;
 end $function$;
 ```
-O front antigo não chama as RPCs novas; o front novo precisa do `partner_acct_entries`, então reverter o banco exige reverter o front.
+O front antigo não chama as RPCs novas; o front novo precisa do `partner_acct_entry_list`, então reverter o banco exige reverter o front.
 
 ## Riscos conhecidos
 - Pix pela API (`charges`): não grava o evento até a função de borda ser atualizada (fora do repositório).
 - Repasse da operação ao cedente sem evento.
 - Testes só em Postgres local com tabelas reproduzidas; nunca contra o schema real.
+
+## Estado em 02/12/2026
+- Verificação ciclo 2: **Aprovada com ressalvas** (24 de 24 testes locais, telas simuladas por largura; nada testado com login ou Supabase real).
+- **Migração aplicada em PRODUÇÃO** (projeto Lottus Finance) com OK do Yuri, via `apply_migration` `partners_treasury_evento_contabil`. Backup: não feito por esta sessão (sem ferramenta); a reversão acima restaura as funções.
+- Ajuste pós-aplicação: já existia `partner_acct_entries(date, date, uuid)` em produção; a função nova foi renomeada em produção para `partner_acct_entry_list(int)` (`alter function ... rename`) e no repositório.
+- Conferido em leitura: coluna `acct_entries.event_id` criada; `anon` sem execução; `authenticated` executa pay/list/entry_list; `_acct_post` interna; 987 lançamentos existentes, 0 com evento (esperado).
+- **Front ainda não publicado.** Até publicar, o front antigo continua funcionando (as RPCs mantêm o contrato anterior e só acrescentam campos).

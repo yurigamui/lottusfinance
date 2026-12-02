@@ -230,7 +230,7 @@
   const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' } };
   async function movimentacoes(host, me) {
     await post();
-    const movs = await rpc('partner_acct_entries');
+    const movs = await rpc('partner_acct_entry_list');
     const fmtDoc = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
     const who = (m) => { const p = (m.parties || [])[0]; return p ? { name: p.name || '', doc: fmtDoc(p.doc) } : { name: '', doc: '' }; };
     const kinds = [...new Set(movs.map((m) => m.kind))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((k) => [k, k]);
@@ -244,7 +244,7 @@
       const f = mst.f, q = fold(f.q), v = parseNum(f.val), vd = String(f.val || '').replace(/\D/g, '');
       const shown = movs.filter((m) => {
         const w = who(m);
-        if (q && !fold(`${m.description} ${w.name} ${w.doc} ${m.event || ''}`).includes(q) && !String(w.doc).replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) return false;
+        if (q && !fold(`${m.description} ${w.name} ${w.doc} ${m.event || ''}`).includes(q) && !(q.replace(/\D/g, '').length >= 3 && String(w.doc).replace(/\D/g, '').includes(q.replace(/\D/g, '')))) return false;
         if (f.type && m.kind !== f.type) return false;
         if (f.acct && !(m.lines || []).some((l) => l.code === f.acct)) return false;
         if (f.val && !(Number.isFinite(v) ? (m.lines || []).some((l) => Math.abs(num(l.debit) + num(l.credit) - Math.abs(v)) < 0.005) || Math.abs(num(m.amount) - Math.abs(v)) < 0.005 : String(num(m.amount).toFixed(2)).replace(/\D/g, '').includes(vd))) return false;
