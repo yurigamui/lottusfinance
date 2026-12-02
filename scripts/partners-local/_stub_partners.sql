@@ -28,6 +28,7 @@ create table public.fund_payment_fees (funder_id uuid, kind text, ref_id uuid, f
 create table public.stub_items (funder_id uuid, kind text, ref_id uuid, label text, who text, amount numeric, ref_date date);
 create function public._treasury_items(p_funder uuid) returns table(kind text, ref_id uuid, op_id uuid, label text, who text, doc text, pix_key text, bank jsonb, amount numeric, ref_date date, state text, error text)
 language sql stable as $$ select s.kind, s.ref_id, null::uuid, s.label, s.who, null::text, null::text, null::jsonb, s.amount, s.ref_date, 'pending'::text, null::text from public.stub_items s where s.funder_id = p_funder $$;
+create function public._acct_src_party(p_funder uuid, p_src text) returns jsonb language sql stable as $$ select case when p_src like 'pay:%' then jsonb_build_object('name', 'Contraparte Exemplo', 'doc', '00000000000') end $$;
 create function public._today_br() returns date language sql stable as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
 create function public._acct_bank(p_funder uuid, p_bank uuid) returns uuid language sql stable as $$ select id from public.acct_accounts where funder_id = p_funder and system_key = 'banco' $$;
 

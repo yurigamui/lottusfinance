@@ -1569,3 +1569,8 @@ table.deb td:nth-child(3) { min-width: 150px; overflow-wrap: anywhere; }
 table.deb td b { overflow-wrap: anywhere; }
 table.deb .num { font-variant-numeric: tabular-nums; }
 .card.flush > .pager, .card.flush > .pg { padding: 12px 20px; }
+
+/* indicação de rolagem horizontal dentro do cartão (sombra nas bordas) */
+.card.flush > .table-wrap { background: linear-gradient(to right, var(--card) 30%, transparent), linear-gradient(to right, transparent, var(--card) 70%) 100% 0, radial-gradient(farthest-side at 0 50%, rgba(43, 35, 33, .16), transparent), radial-gradient(farthest-side at 100% 50%, rgba(43, 35, 33, .16), transparent) 100% 0; background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%; background-attachment: local, local, scroll, scroll; }
+table.deb td:nth-child(2) { min-width: 180px; }
+table.mov td:nth-child(3), table.mov td:nth-child(4), table.mov td:nth-child(5) { min-width: 140px; overflow-wrap: anywhere; }

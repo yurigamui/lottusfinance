@@ -84,28 +84,7 @@
   }
   B.payItem = payItem;
 
-  /* ---------------- aba: Movimentações (tudo o que já saiu e entrou) ---------------- */
-  async function moves(el, me, reload) {
-    const list = (await rpc('partner_treasury_list')).filter((x) => x.status === 'paid');
-    const canPay = me.can_sign !== false;
-    const shown = list.filter((x) => state.filter === 'all' || (state.filter === 'in') === (x.direction === 'in'));
-    const sign = (x) => (x.direction === 'in' ? 1 : -1) * Number(x.amount);
-    const pg = B.ui.pager('mov', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: state.filter, cols: [(x) => x.paid_at || x.date, (x) => x.who, (x) => x.label, (x) => x.account || '', (x) => x.event || '', (x) => sign(x)] });
-    el.innerHTML = `<div class="row" style="gap:6px;margin-bottom:12px">${pill('data-f', 'all', 'Tudo', state.filter)}${pill('data-f', 'out', 'Pagamentos', state.filter)}${pill('data-f', 'in', 'Recebimentos', state.filter)}</div>
-      ${shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Data</th><th>Favorecido</th><th>Descrição</th><th>Conta</th><th>Evento contábil</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => `<tr><td class="nowrap">${esc(date(x.paid_at || x.date))}</td><td><b>${esc(x.who)}</b></td><td>${esc(x.label)}${x.method === 'api' ? ' · API' : ''}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}</td><td>${esc(x.account || '—')}</td><td>${esc(x.event || '—')}</td>
-          <td class="num" style="color:${sign(x) < 0 ? 'var(--danger)' : 'var(--success)'}"><b>${sign(x) < 0 ? '−' : '+'} ${brl(Math.abs(sign(x)))}</b></td>
-          <td class="num">${x.method === 'manual' && canPay ? `<button class="btn ghost sm" data-undo="${esc(x.kind)}|${esc(x.ref_id)}" data-av="${x.kind === 'avulso' ? 1 : 0}">${x.kind === 'avulso' ? 'Excluir' : 'Desfazer'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${pg.bar}</div>`
-        : `<div class="card">${empty('Nenhuma movimentação ainda. Pagamentos e recebimentos feitos aparecem aqui.')}</div>`}`;
-    B.ui.pagerBind(el, 'mov', reload);
-    el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { state.filter = b.dataset.f; reload(); }));
-    el.querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
-      const [k, r] = b.dataset.undo.split('|'), av = b.dataset.av === '1';
-      const ok = await B.confirmAction({ title: av ? 'Excluir movimentação' : 'Desfazer o registro', text: av ? 'A movimentação sai da Tesouraria e da contabilidade.' : 'O pagamento volta para a Conciliação bancária. Use só se registrou por engano.', confirmLabel: av ? 'Excluir' : 'Desfazer' });
-      if (ok == null) return;
-      try { await run(b, () => rpc('partner_treasury_undo', { p_kind: k, p_ref: r }), av ? 'Movimentação excluída' : 'Registro desfeito'); reload(); } catch (_) { /* já avisado */ }
-    }));
-  }
+  /* A aba Movimentações é desenhada por B.acct.movimentacoes (contabilidade.js): um lançamento por linha, com o evento contábil. */
 
   /* ---------------- Movimentação avulsa: pagamento ou recebimento fora do sistema ---------------- */
   const KIND_LABEL = { cedente: 'Cedente', sacado: 'Sacado', investidor: 'Investidor', escriturador: 'Escriturador', originador: 'Originador', outro: 'Outros' };

@@ -226,26 +226,16 @@
 
   /* Conciliadas: lista com "Desfazer" */
 
-  /* ---------------- Movimentações: todas as movimentações contábeis, com contraparte e contas movimentadas ---------------- */
+  /* ---------------- Movimentações: um lançamento contábil por linha (sem agrupar), com o evento contábil aplicado ---------------- */
   const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' } };
   async function movimentacoes(host, me) {
     await post();
-    const movs = await rpc('partner_acct_movements');
-    const nameOf = await counterparties(movs.filter((m) => m.bank_desc).map((m) => ({ description: m.bank_desc })));
+    const movs = await rpc('partner_acct_entries');
     const fmtDoc = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
-    // contraparte de cada movimentação: cadastro (nome e documento) ou, no extrato, CNPJ/CPF da descrição
-    const who = (m) => {
-      const ps = m.parties || [];
-      if (ps.length === 1) return { name: ps[0].name || '', doc: fmtDoc(ps[0].doc) };
-      if (ps.length > 1) return { name: `${ps.length} contrapartes: ${ps.slice(0, 2).map((p) => p.name).join(', ')}${ps.length > 2 ? '…' : ''}`, doc: '' };
-      const bd = m.bank_desc || '', c = cnpjOf(bd), cpf = (/CPF\s+([\d*.\-]+)/i.exec(bd) || [])[1] || '';
-      const l = { description: bd };
-      return { name: nameOf(l) || '', doc: c ? fmtDoc(c) : cpf };
-    };
-    const tipoOf = (m) => (m.bank_desc ? kindOf(m.bank_desc) : '') || m.kind || '';
-    const kinds = [...new Set(movs.map(tipoOf))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((k) => [k, k]);
+    const who = (m) => { const p = (m.parties || [])[0]; return p ? { name: p.name || '', doc: fmtDoc(p.doc) } : { name: '', doc: '' }; };
+    const kinds = [...new Set(movs.map((m) => m.kind))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((k) => [k, k]);
     const accts = new Map(); movs.forEach((m) => (m.lines || []).forEach((l) => accts.set(l.code, `${l.code} · ${l.name}`)));
-    const FIELDS = [{ k: 'q', label: 'Nome, documento ou descrição', type: 'text' }, { k: 'type', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: kinds },
+    const FIELDS = [{ k: 'q', label: 'Nome, documento, descrição ou evento', type: 'text' }, { k: 'type', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: kinds },
       { k: 'acct', label: 'Conta', type: 'select', all: 'Todas as contas', options: [...accts].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })) },
       { k: 'val', label: 'Valor', type: 'number', placeholder: 'Ex.: 1.000.000,00' }, { k: 'rg', label: 'Data', type: 'range', from: 'from', to: 'to' }];
     host.innerHTML = B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="ml"></div>';
@@ -254,22 +244,19 @@
       const f = mst.f, q = fold(f.q), v = parseNum(f.val), vd = String(f.val || '').replace(/\D/g, '');
       const shown = movs.filter((m) => {
         const w = who(m);
-        if (q && !fold(`${m.description} ${w.name} ${w.doc} ${(m.parties || []).map((p) => `${p.name} ${p.doc}`).join(' ')} ${m.bank_desc || ''}`).includes(q) && !String(w.doc).replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) return false;
-        if (f.type && tipoOf(m) !== f.type) return false;
+        if (q && !fold(`${m.description} ${w.name} ${w.doc} ${m.event || ''}`).includes(q) && !String(w.doc).replace(/\D/g, '').includes(q.replace(/\D/g, '') || '§')) return false;
+        if (f.type && m.kind !== f.type) return false;
         if (f.acct && !(m.lines || []).some((l) => l.code === f.acct)) return false;
         if (f.val && !(Number.isFinite(v) ? (m.lines || []).some((l) => Math.abs(num(l.debit) + num(l.credit) - Math.abs(v)) < 0.005) || Math.abs(num(m.amount) - Math.abs(v)) < 0.005 : String(num(m.amount).toFixed(2)).replace(/\D/g, '').includes(vd))) return false;
         return (!f.from || String(m.date) >= f.from) && (!f.to || String(m.date) <= f.to);
       });
-      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: JSON.stringify(f), cols: [(m) => m.date, (m) => m.description, (m) => num(m.amount)] });
-      const body = (m) => `<table class="mov-t"><thead><tr><th>Código da Conta</th><th>Conta</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>${(m.lines || []).map((l) => `<tr><td class="mono small nowrap">${esc(l.code)}</td><td>${esc(l.name)}</td><td>${num(l.debit) > 0 ? 'Débito' : 'Crédito'}</td><td class="num">${brl(num(l.debit) > 0 ? l.debit : l.credit)}</td></tr>`).join('')}</tbody></table>
-        ${m.bank_desc ? `<div class="small muted" style="margin-top:8px">Extrato: ${esc(m.bank_desc)}${m.bank_lines > 1 ? ` (+${m.bank_lines - 1} ${m.bank_lines === 2 ? 'linha' : 'linhas'})` : ''}</div>` : ''}`;
-      list.innerHTML = shown.length ? `<div class="card" style="padding:0">${pg.rows.map((m) => { const w = who(m), on = open.has(m.key); return `<div class="mov" style="border-bottom:1px solid var(--line)">
-          <button type="button" data-mv="${esc(m.key)}" aria-expanded="${on}" style="display:grid;grid-template-columns:96px 128px 1fr auto 20px;gap:12px;align-items:center;width:100%;padding:12px 16px;background:none;border:0;text-align:left;cursor:pointer;font:inherit;color:inherit">
-            <span class="nowrap small">${esc(date(m.date))}</span>
-            <span class="small"><span class="tag">${esc(tipoOf(m))}</span></span>
-            <span><b>${esc(m.description)}</b><div class="small muted">${[w.name, w.doc].filter(Boolean).map(esc).join(' · ')}</div></span>
-            <b class="nowrap">${brl(m.amount)}</b><span aria-hidden="true">${on ? '▾' : '▸'}</span></button>
-          <div ${on ? '' : 'hidden'} style="padding:0 16px 14px 252px">${body(m)}</div></div>`; }).join('')}${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
+      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: JSON.stringify(f), cols: [(m) => m.date, (m) => m.kind, (m) => m.description, (m) => who(m).name, (m) => m.event || '', (m) => num(m.amount)] });
+      const body = (m) => `<table class="mov-t"><thead><tr><th>Código da Conta</th><th>Conta</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>${(m.lines || []).map((l) => `<tr><td class="mono small nowrap">${esc(l.code)}</td><td>${esc(l.name)}</td><td>${num(l.debit) > 0 ? 'Débito' : 'Crédito'}</td><td class="num">${brl(num(l.debit) > 0 ? l.debit : l.credit)}</td></tr>`).join('')}</tbody></table>`;
+      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Contraparte</th><th>Evento contábil</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((m) => { const w = who(m), on = open.has(m.key); return `<tr><td class="nowrap">${esc(date(m.date))}</td><td><span class="tag">${esc(m.kind)}</span></td><td><b>${esc(m.description)}</b></td>
+          <td>${w.name || w.doc ? [w.name, w.doc].filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('') : '—'}</td><td>${esc(m.event || '—')}</td><td class="num"><b>${brl(m.amount)}</b></td>
+          <td class="num"><button type="button" class="btn ghost sm" data-mv="${esc(m.key)}" aria-expanded="${on}">Contas ${on ? '▾' : '▸'}</button></td></tr>
+          ${on ? `<tr class="mov-d"><td colspan="7" style="background:var(--soft)">${body(m)}</td></tr>` : ''}`; }).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
       B.ui.pagerBind(list, 'mov-ac', paint);
       list.querySelectorAll('[data-mv]').forEach((b) => (b.onclick = () => { open.has(b.dataset.mv) ? open.delete(b.dataset.mv) : open.add(b.dataset.mv); paint(); }));
     };

@@ -75,3 +75,36 @@ begin
   perform public._acct_post(t.id('f1'), current_date, 'base', 'pay:' || pid, jsonb_build_array(jsonb_build_object('a', t.id('bank'), 's', -100), jsonb_build_object('a', t.id('desp'), 's', 100)));
   perform t.ok((select debit from public.acct_lines l join public.acct_entries e on e.id = l.entry_id where e.source = 'pay:' || pid and l.account_id = t.id('resg')) = 100, 'F1 regressão: sem evento no pagamento, a regra continua valendo');
 end $$;
+
+-- G) tipo do evento validado no servidor (recebimento num pagamento é recusado)
+do $$ declare it record; ok boolean := false; rcv uuid;
+begin
+  insert into public.acct_events (funder_id, name, kind) values (t.id('f1'), 'Aporte exemplo', 'recebimento') returning id into rcv;
+  select * into it from public.stub_items where kind = 'escrituracao';
+  perform t.as_user('u1'); set local role authenticated;
+  begin perform public.partner_treasury_pay(jsonb_build_object('kind','escrituracao','ref_id',it.ref_id,'account_id',t.id('acc'),'event_id',rcv)); exception when others then ok := sqlerrm = 'not_found'; end;
+  reset role; perform t.ok(ok, 'G1 evento de recebimento recusado num pagamento');
+end $$;
+-- H) lista sem agrupar: um lançamento por linha, com evento e contraparte
+do $$ declare arr jsonb; n int; r jsonb; pid uuid;
+begin
+  select p.id into pid from public.fund_payments p where p.event_id = t.id('ev_desp') and p.kind = 'resgate';
+  perform t.as_user('u1'); set local role authenticated;
+  arr := public.partner_acct_entries(); reset role;
+  select count(*) into n from public.acct_entries where funder_id = t.id('f1');
+  perform t.ok(jsonb_array_length(arr) = n, 'H1 uma linha por lançamento (sem agrupar): ' || n);
+  select x into r from jsonb_array_elements(arr) x where x->>'key' = 'e:' || (select id from public.acct_entries where source = 'pay:' || pid);
+  perform t.ok(r->>'event' = 'Despesa administrativa' and r->>'kind' = 'Pagamento' and jsonb_array_length(r->'lines') = 2, 'H2 lançamento traz o evento escolhido, tipo e contas');
+  perform t.ok((select count(*) from jsonb_array_elements(arr) x where x->>'event' is null) >= 1, 'H3 lançamentos sem evento aparecem com evento nulo');
+  perform t.as_user('u2'); set local role authenticated;
+  perform t.ok(jsonb_array_length(public.partner_acct_entries()) = 0, 'H4 outro fundo não vê os lançamentos'); reset role;
+  perform t.ok(not has_function_privilege('anon', 'public.partner_acct_entries(int)', 'execute') and has_function_privilege('authenticated', 'public.partner_acct_entries(int)', 'execute'), 'H5 grants de partner_acct_entries');
+end $$;
+-- I) o evento do lançamento acompanha uma troca de evento mesmo com as mesmas contas
+do $$ declare pid uuid; e1 uuid;
+begin
+  select p.id into pid from public.fund_payments p where p.event_id = t.id('ev_desp') and p.kind = 'resgate';
+  update public.fund_payments set event_id = t.id('ev_resg') where id = pid;
+  perform public._acct_post(t.id('f1'), current_date, 'A', 'pay:' || pid, jsonb_build_array(jsonb_build_object('a', t.id('bank'), 's', -200), jsonb_build_object('a', t.id('resg'), 's', 200)));
+  perform t.ok((select ev.name from public.acct_entries e join public.acct_events ev on ev.id = e.event_id where e.source = 'pay:' || pid) = 'Pagamento de resgate', 'I1 troca de evento atualiza o lançamento');
+end $$;

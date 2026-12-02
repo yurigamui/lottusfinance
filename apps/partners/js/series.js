@@ -628,6 +628,7 @@
     let rawTab = rawTab0;
     rawTab = ALIAS[rawTab] || rawTab;
     const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'posicoes';
+    if (rawTab0 !== tab) { location.replace(`#/debentures/${tab}`); return; }
     const adm = me.is_admin !== false;
     const NEW = { posicoes: 'Adicionar posição', resgates: 'Novo resgate' };
     const action = `<div class="u-g8 row"><button class="btn secondary" id="exp">Exportar CSV</button>${tab === 'posicoes' && adm ? '<button class="btn secondary" id="imp">Importar CSV</button>' : ''}${tab === 'series' ? (adm ? '<button class="btn" id="new">Nova série</button>' : '') : NEW[tab] ? `<button class="btn" id="new">${NEW[tab]}</button>` : ''}</div>`;
