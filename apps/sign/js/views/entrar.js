@@ -15,6 +15,7 @@ const T = {
   aceite: 'Aceite os Termos e a Política para criar a conta.',
   sessao: 'Sua sessão terminou. Entre de novo para continuar.',
   sessaoDados: 'Sua sessão terminou. Entre de novo; seus dados continuam aqui.',
+  sessaoEnvio: 'Sua sessão terminou. Entre de novo; os dados do envio continuam aqui, mas será preciso escolher o PDF de novo.',
   invalido: 'Não foi possível usar este link. Entre com seu e-mail e senha ou, se o link venceu, peça um novo.',
   reenviado: 'Enviamos de novo. Verifique também a caixa de spam.',
   limiteReenvio: 'Você atingiu o limite de reenvios. Tente em 1 hora.',
@@ -204,7 +205,7 @@ function drawForm(card, focusFirst) {
   const forgot = criar ? null : h('a', { class: 'sg-link', href: '#/recuperar', onclick: () => { const v = normEmail(email.input.value); if (isEmail(v)) sess.set(KEY_REC, v); } }, 'Esqueci minha senha');
 
   /* aviso vindo de fora (sessão terminou, link vencido ou inválido) */
-  if (st.flash === 'sessao' || st.flash === 'sessaoDados') m.flash.append(alertBox('warn', st.flash === 'sessao' ? T.sessao : T.sessaoDados));
+  if (st.flash === 'sessao' || st.flash === 'sessaoDados' || st.flash === 'sessaoEnvio') m.flash.append(alertBox('warn', T[st.flash]));
   if (st.flash === 'invalido') {
     const rb = h('button', { class: 'btn secondary', type: 'button' }, 'Reenviar e-mail');
     const rclick = async () => {

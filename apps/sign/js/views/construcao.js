@@ -27,6 +27,7 @@ function privada(def) {
   return {
     shell: true,
     minimal: !!def.minimal,
+    sessaoKind: 'sessao', /* C2-1: telas sem rascunho não prometem "seus dados continuam aqui" */
     title: def.title || def.h1,
     render(ctx) {
       const acao = def.saida ? h('a', { class: 'btn', href: def.saida[1] }, def.saida[0]) : null;
@@ -43,7 +44,6 @@ const PARA_DOC = ['Ir para Documentos', '#/documentos'];
 
 export const privadas = {
   documentoDetalhe: privada({ h1: 'Detalhe do documento', vazio: 'Esta área está em construção.', saida: ['Voltar para Documentos', '#/documentos'] }), /* 2.1 (D2.1-b): provisório; a 2.2 troca por sign_env_get */
-  envio: privada({ h1: 'Novo envio', sub: 'Envie um documento para assinatura.', saida: PARA_DOC }),
   plano: privada({ h1: 'Plano e uso', sub: 'Acompanhe o uso do seu plano.', saida: PARA_DOC }),
   naoencontradaApp: privada({ h1: 'Página não encontrada', sub: 'Não encontramos esta página.', vazio: 'Esta página não existe.', saida: PARA_DOC }),
 };

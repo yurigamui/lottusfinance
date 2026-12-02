@@ -73,3 +73,12 @@ export function fmtDataBR(v) {
 
 /* milhar com ponto: 1000 -> 1.000 */
 export function fmtMilhar(n) { return String(Math.trunc(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+/* 2.3: tamanho de arquivo em pt-BR (1 MB = 1.048.576 bytes, como o servidor). cima=true arredonda para cima (mensagem de arquivo grande demais: nunca "10,0 MB. O limite é 10 MB.") */
+export function fmtTamanho(bytes, cima) {
+  const n = Math.max(0, Math.trunc(Number(bytes) || 0));
+  if (n < 1024) return `${n} bytes`;
+  const v = (x) => ((cima ? Math.ceil(x * 10) : Math.round(x * 10)) / 10).toFixed(1).replace('.', ',');
+  const kb = n / 1024;
+  return kb < 1023.95 ? `${v(kb)} KB` : `${v(n / 1048576)} MB`;
+}

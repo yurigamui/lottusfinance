@@ -3,7 +3,7 @@ import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from '
 import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261201c';
 import { classify } from './api.js?v=20261201c';
 
-export const WHITELIST = ['#/documentos', '#/envio/novo', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
+export const WHITELIST = ['#/documentos', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
 export const DEFAULT_AFTER = '#/documentos';
 export const ONBOARDING = '#/onboarding/1';
@@ -24,6 +24,9 @@ const ROUTES = {
   '#/onboarding/3': { view: 'onboarding', gate: false },
   '#/documentos': { view: 'documentos' },
   '#/envio/novo': { view: 'envio' },
+  '#/envio/novo/1': { view: 'envio' },
+  '#/envio/novo/2': { view: 'envio' },
+  '#/envio/novo/3': { view: 'envio' },
   '#/plano': { view: 'plano' },
   '#/conta/perfil': { view: 'perfil', gate: false },
   '#/conta/verificacao': { view: 'verificacao', gate: false },
@@ -96,14 +99,16 @@ export function createRouter({ root, api, views, cfg }) {
   }
 
   /* M-1: a sessão terminou durante o uso (outra aba, token vencido, 401). Guarda o destino e o rascunho (só em memória) e volta à entrada. */
-  /* kind 'sessao' (telas sem rascunho, como a lista): "Sua sessão terminou. Entre de novo para continuar."; sem argumento vale 'sessaoDados' (telas com rascunho). Idempotente. */
+  /* kind 'sessao' (telas sem rascunho, como a lista): "Sua sessão terminou. Entre de novo para continuar."; 'sessaoEnvio' (assistente de envio com dados);
+     sem argumento vale view.sessaoKind da tela atual e, sem ela, 'sessaoDados' (telas com rascunho: perfil e onboarding). Idempotente. */
   async function sessionEnded(kind) {
     if (ending) return;
     ending = true;
     const h = currentHash();
     if (h && WHITELIST.includes(h)) session.set(DE_KEY, h);
     if (dirty() && guard.keep) { try { guard.keep(); } catch (e) { /* sem rascunho */ } }
-    flash = kind === 'sessao' ? 'sessao' : 'sessaoDados';
+    const k = kind || (current && current.view && current.view.sessaoKind) || 'sessaoDados';
+    flash = k === 'sessao' || k === 'sessaoEnvio' ? k : 'sessaoDados';
     reset();
     await api.dropSession();
     go('#/entrar', true);
