@@ -16,11 +16,11 @@ const snap = async (db) => (await db.q(`select p.oid::regprocedure::text as sig,
 const priv = async (db, sig, role) => (await db.q(`select has_function_privilege($1, ('public.' || $2)::regprocedure, 'execute') as ok`, [role, sig]))[0].ok;
 const pubGrant = async (db, sig) => (await db.q(`select exists (select 1 from pg_proc p, aclexplode(p.proacl) a where p.oid = ('public.' || $1)::regprocedure and a.grantee = 0 and a.privilege_type = 'EXECUTE') as ok`, [sig]))[0].ok;
 const RPCS = [['sign_me', {}], ['sign_profile_save', { p: { name: 'Ana Souza', cpf: '' } }], ['sign_phone_send', { p_phone: '', p_channel: 'email' }], ['sign_phone_verify', { p_code: '000000' }], ['sign_cert_challenge', {}], ['sign_onboarding_done', {}]];
-/* 23 RPCs authenticated do Sign que receberam o portão na 20261130140000 (A1 do ciclo 1) e os argumentos mínimos para chamá-las (o portão vem antes de qualquer validação) */
+/* 23 RPCs authenticated do Sign que receberam o portão na 20261130140000 (A1 do ciclo 1) + sign_env_page e sign_env_signer_cpf (Parte 2, M2/M3: 25 no total) e os argumentos mínimos para chamá-las (o portão vem antes de qualquer validação) */
 const U0 = '00000000-0000-4000-8000-000000000000';
 const MAIS = { sign_account_save: { p: {} }, sign_company_decide: { p_id: U0, p_approve: true }, sign_company_doc_open: { p_link: U0, p_src: 'x', p_id: 'x' }, sign_company_docs: { p_link: U0 }, sign_company_link: { p_cnpj: '' },
   sign_company_requests: {}, sign_company_unlink: { p_id: U0 }, sign_contact_delete: { p_id: U0 }, sign_contact_save: { p: {} }, sign_contacts_list: {}, sign_env_cancel: { p_id: U0 }, sign_env_create: { p: {} }, sign_env_get: { p_id: U0 },
-  sign_env_inbox: {}, sign_env_list: {}, sign_env_my_link: { p_signer: U0 }, sign_env_pdf: { p_id: U0 }, sign_env_remind: { p_signer: U0 }, sign_my_documents: {}, sign_my_link: { p_signer: U0 },
+  sign_env_inbox: {}, sign_env_list: {}, sign_env_page: {}, sign_env_signer_cpf: { p_signer: U0 }, sign_env_my_link: { p_signer: U0 }, sign_env_pdf: { p_id: U0 }, sign_env_remind: { p_signer: U0 }, sign_my_documents: {}, sign_my_link: { p_signer: U0 },
   sign_otp_delivery: {}, sign_plan_request: { p_plan: 'free' }, sign_plan_state: {} };
 /* EXCEÇÕES justificadas no cabeçalho da migração 20261130140000: RPC authenticated SEM o portão só pode ser uma destas */
 /* is_staff e signature_receipt (ver cabeçalho da 140000) e as 5 RPCs de BACKOFFICE do Sign, que só o Admin chama (ciclo 4, F1/A1): a política delas é a do Admin (is_staff/_staff + require_mfa) */
@@ -107,7 +107,7 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     const publicasSemToken = todas.filter((f) => f.anon && !PUBLICA.test(f.proname) && !PURAS.has(f.proname));
     check('toda função com grant a anon é uma RPC por token público ou uma função pura da lista fechada', publicasSemToken.length === 0, publicasSemToken.map((f) => f.sig));
     const comPortao = todas.filter((f) => f.gate).map((f) => f.proname).sort();
-    check(`as ${SIGS.length + Object.keys(MAIS).length} RPCs esperadas têm o portão e só elas (29 no total)`, JSON.stringify(comPortao) === JSON.stringify([...RPCS.map((x) => x[0]), ...Object.keys(MAIS)].sort()), comPortao.length);
+    check(`as ${SIGS.length + Object.keys(MAIS).length} RPCs esperadas têm o portão e só elas (31 no total: 6 + 23 da 140000 + 2 da Parte 2)`, JSON.stringify(comPortao) === JSON.stringify([...RPCS.map((x) => x[0]), ...Object.keys(MAIS)].sort()), comPortao.length);
     check('as exceções existem e continuam sem o portão (cada uma está justificada no cabeçalho da migração)', [...EXCECOES].every((n) => todas.some((f) => f.proname === n && !f.gate)));
     const sem = todas.filter((f) => BACKOFFICE.includes(f.proname));
     check('ciclo 4 (F1): as 5 RPCs de backoffice (sign_messaging_*, sign_root*) existem, são authenticated e estão SEM o portão (o Admin só pede o código com require_mfa)', sem.length === 5 && sem.every((f) => !f.gate), sem.map((f) => [f.sig, f.gate]));
@@ -199,10 +199,10 @@ const addF = (X, uid, status = 'verified') => X.q(`insert into auth.mfa_factors 
     check('rev: reaplicar volta ao mesmo estado', JSON.stringify(await snap(M2)) === JSON.stringify(s1));
   }
 
-  sec('N2 (ciclo 3): ordem de reversão (banco MEIO3 = tudo aplicado: 130000 e 140000)');
+  sec('N2 (ciclo 3): ordem de reversão (banco MEIO3 = tudo da Parte 1 aplicado: 130000 e 140000; a Parte 2 tem a ordem própria provada em t-p2-db.cjs)');
   {
     const DB_MEIO3 = DB + '_meio3';
-    cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: { ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', SIGN_DB: DB_MEIO3 }, encoding: 'utf8' });
+    cp.execFileSync(path.join(ROOT, 'scripts/sign-local/reset.sh'), ['depois'], { env: { ...process.env, SIGN_SCHEMA: process.env.SIGN_SCHEMA || '/root/sign-schema.sql', SIGN_DB: DB_MEIO3, SIGN_SO_ATE: '1.6c' }, encoding: 'utf8' });
     const M3 = await banco(DB_MEIO3);
     await mk(M3.q, 601, { verif: 'email' }); await mk(M3.q, 602, { verif: 'email' });
     await addF(M3, 'e1000000-0000-4000-8000-000000000601'); await M3.fake.loadUsers();

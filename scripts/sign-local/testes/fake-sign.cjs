@@ -31,6 +31,8 @@
 //      'estranho' (nome com <script>, aspas, emoji e RTL, nome de 140 caracteres sem espaço, e-mail de 160 caracteres, 10 signatários, campo cpf indevido, id inválido, dados ausentes) ou um array literal;
 //      state.mode.envRaw = qualquer JSON devolvido como está (ex.: {} para "resposta que não é lista"); state.mode.envFail = 401 | 403 | 429 | 500 | 'abort' | 'not_authenticated' | 'email_not_confirmed' | 'aal2_required';
 //      state.mode.envDelay = ms (lento); state.mode.meFail = 401 (sign_me morto). Contador por rota: state.calls.n['POST /rest/v1/rpc/sign_env_list'].
+//      Parte 2 (2.0), mesmos modos e falhas: POST /rest/v1/rpc/sign_env_page (p_limit, p_after_created, p_after_id, p_status, p_q; devolve {items,next,total,counts}; invalid_cursor, invalid_status) e
+//      POST /rest/v1/rpc/sign_env_signer_cpf (p_signer; devolve o CPF do signatário da lista ou 52998224725 se o item não trouxer; not_found se o id não existe).
 // Dados fictícios: contas @teste.example.
 const http = require('http');
 
@@ -82,6 +84,34 @@ function envsEstranhos() {
   ];
 }
 const listaEnvs = (m) => (m === undefined ? geraEnvs(3) : typeof m === 'number' ? geraEnvs(m) : m === 'estranho' ? envsEstranhos() : m);
+/* ---- Parte 2 (2.0), só no modo memória: sign_env_page (cursor created_at desc, id desc; filtro de estado e busca; total/counts só na 1ª página) e sign_env_signer_cpf ----
+   O estado segue a mesma precedência de lib/status.js e de _sign_env_state no banco (a paridade é testada em t-p2-db.cjs e t-status.cjs). */
+const ESTADOS = ['enviado', 'aguardando', 'assinado', 'recusado', 'expirado', 'cancelado'];
+function estadoDe(e) {
+  const sg = Array.isArray(e && e.signers) ? e.signers.filter((s) => s && typeof s === 'object') : [];
+  if (sg.some((s) => s.status === 'declined')) return 'recusado';
+  if (e.status === 'completed') return 'assinado';
+  if (e.status === 'cancelled') return 'cancelado';
+  if (e.status === 'expired') return 'expirado';
+  if (e.status !== 'open') return null;
+  const v = Date.parse(e.expires_at);
+  if (Number.isFinite(v) && v < Date.now()) return 'expirado';
+  return sg.some((s) => s.status === 'signed') ? 'aguardando' : 'enviado';
+}
+const normQ = (x) => String(x || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function paginaEnvs(lista, a) {
+  const lim = Math.min(Math.max(Number.isFinite(a.p_limit) ? a.p_limit : 50, 1), 100);
+  const todos = (Array.isArray(lista) ? lista : []).map((e) => ({ ...e, state: estadoDe(e) })).sort((x, y) => (y.created_at > x.created_at ? 1 : y.created_at < x.created_at ? -1 : y.id > x.id ? 1 : -1));
+  const q = normQ(a.p_q).slice(0, 100);
+  const casa = (e) => !q || normQ(e.name).includes(q) || (e.signers || []).some((s) => normQ((s && s.name) + ' ' + (s && s.email)).includes(q));
+  let r = todos.filter((e) => (!a.p_status || e.state === a.p_status) && casa(e));
+  if (a.p_after_created) r = r.filter((e) => e.created_at < a.p_after_created || (e.created_at === a.p_after_created && e.id < a.p_after_id));
+  const items = r.slice(0, lim);
+  const mais = r.length > lim;
+  const primeira = !a.p_after_created;
+  const counts = {}; for (const s of ESTADOS) counts[s] = todos.filter((e) => e.state === s).length;
+  return { items, next: mais ? { created_at: items[items.length - 1].created_at, id: items[items.length - 1].id } : null, total: primeira ? r.length : null, counts: primeira ? counts : null };
+}
 
 function create(opts = {}) {
   const pgdb = opts.pg || null;
@@ -311,18 +341,30 @@ function create(opts = {}) {
         try { await pool.query('select public._sign_cert_save($1::uuid, $2::jsonb)', [u.id, JSON.stringify({ ...cert, nonce: body.nonce })]); return send(res, 200, { ok: true }); } catch (e) { return send(res, 200, { ok: false, error: String(e.message) }); }
       }
       if (pool && p.startsWith('/rest/v1/rpc/')) return await rpcPg(req, res, p.slice('/rest/v1/rpc/'.length), body, tok);
-      if (p === '/rest/v1/rpc/sign_env_list') {
+      if (p === '/rest/v1/rpc/sign_env_list' || p === '/rest/v1/rpc/sign_env_page' || p === '/rest/v1/rpc/sign_env_signer_cpf') {
+        const fn = p.split('/').pop();
         const m = state.mode; const c = parse(tok); const u = c && byId(c.sub);
         if (m.envDelay) await new Promise((r) => setTimeout(r, m.envDelay));
         if (m.envFail === 'abort') return req.socket.destroy();
         if (m.envFail === 401 || !u) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
-        if (m.envFail === 403) return send(res, 403, { code: '42501', message: 'permission denied for function sign_env_list', details: null, hint: null });
+        if (m.envFail === 403) return send(res, 403, { code: '42501', message: 'permission denied for function ' + fn, details: null, hint: null });
         if (m.envFail === 'not_authenticated') return send(res, 400, { code: 'P0001', message: 'not_authenticated', details: null, hint: null });
         if (m.envFail === 429) return send(res, 429, { message: 'Too Many Requests' });
         if (m.envFail === 500) return send(res, 500, { message: 'boom' });
         if (m.envFail === 'email_not_confirmed' || !u.confirmed) return send(res, 400, { code: 'P0001', message: 'email_not_confirmed', details: null, hint: null });
         if (m.envFail === 'aal2_required' || (hasVerified(u) && c.aal !== 'aal2')) return send(res, 400, { code: 'P0001', message: 'aal2_required', details: null, hint: null });
         if (m.envRaw !== undefined) return send(res, 200, m.envRaw);
+        if (fn === 'sign_env_page') {
+          const a = body || {};
+          if ((a.p_after_created == null) !== (a.p_after_id == null)) return send(res, 400, { code: 'P0001', message: 'invalid_cursor', details: null, hint: null });
+          if (a.p_status && !ESTADOS.includes(String(a.p_status).trim())) return send(res, 400, { code: 'P0001', message: 'invalid_status', details: null, hint: null });
+          return send(res, 200, paginaEnvs(listaEnvs(m.env), a));
+        }
+        if (fn === 'sign_env_signer_cpf') {
+          const achou = listaEnvs(m.env).flatMap((e) => (Array.isArray(e.signers) ? e.signers : [])).find((s) => s && s.id === (body || {}).p_signer);
+          if (!achou) return send(res, 400, { code: 'P0001', message: 'not_found', details: null, hint: null });
+          return send(res, 200, achou.cpf || '52998224725');
+        }
         return send(res, 200, listaEnvs(m.env));
       }
       if (p === '/rest/v1/rpc/sign_me') {

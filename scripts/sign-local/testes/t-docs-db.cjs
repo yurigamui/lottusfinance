@@ -48,8 +48,8 @@ async function volume(q, owner, n, tag) {
     check('ordem decrescente por created_at', JSON.stringify(ra.body.map((e) => e.id)) === JSON.stringify([a3, a2, a1]), ra.body.map((e) => e.name));
     check('status "expired" derivado de open com validade vencida; completed e open ficam como estão', ra.body.find((e) => e.id === a2).status === 'expired' && ra.body.find((e) => e.id === a3).status === 'completed' && ra.body.find((e) => e.id === a1).status === 'open', ra.body.map((e) => e.status));
     const K = (o) => Object.keys(o).sort().join(',');
-    check('forma do JSON do envelope (lista branca da spec, sem pdf, owner, mensagem)', ra.body.every((e) => K(e) === 'code,completed_at,created_at,expires_at,id,name,sequential,signers,status'), K(ra.body[0]));
-    check('forma do JSON do signatário: id, name, email, status, signed_at (sem CPF)', ra.body.every((e) => e.signers.every((s) => K(s) === 'email,id,name,signed_at,status')) && !JSON.stringify(ra.body).includes('11144477735'));
+    check('forma do JSON do envelope (lista branca da spec 2.1 + campos da Parte 2: state, updated_at, cancelled_at, declined_at; sem pdf, owner, mensagem)', ra.body.every((e) => K(e) === 'cancelled_at,code,completed_at,created_at,declined_at,expires_at,id,name,sequential,signers,state,status,updated_at'), K(ra.body[0]));
+    check('forma do JSON do signatário: id, name, email, status, signed_at + last_remind_at e declined_at da Parte 2 (sem CPF)', ra.body.every((e) => e.signers.every((s) => K(s) === 'declined_at,email,id,last_remind_at,name,signed_at,status')) && !JSON.stringify(ra.body).includes('11144477735'));
     check('signatários na ordem de sort', ra.body.find((e) => e.id === a1).signers.map((s) => s.name).join() === 'Signatária 1,Signatária 2');
     const an = await X.rpc('sign_env_list', {}, null);
     check('anon não executa (401, permission denied)', an.status === 401 && /permission denied/i.test(an.msg), an);
@@ -64,7 +64,7 @@ async function volume(q, owner, n, tag) {
     check('com MFA ativo e token aal1: 400 aal2_required', m1.status === 400 && /aal2_required/.test(m1.msg), m1);
     check('com MFA ativo e token aal2: 200 e os mesmos 3 envelopes', m2.status === 200 && m2.body.length === 3);
     await q(`delete from auth.mfa_factors where user_id = $1`, [A.id]);
-    check('ACHADO: com e-mail NÃO confirmado sign_env_list responde 200 com os envelopes do próprio dono (a RPC só exige auth.uid(); o ramo email_not_confirmed da tela é defensivo)', await (async () => { await q(`update auth.users set email_confirmed_at = null where id = $1`, [B.id]); const r = await X.rpc('sign_env_list', {}, B.email); await q(`update auth.users set email_confirmed_at = now() where id = $1`, [B.id]); info('e-mail não confirmado: HTTP ' + r.status + ' ' + r.msg + ' (' + (r.body && r.body.length) + ' itens)'); return r.status === 200 && r.body.length === 1 && r.body[0].id === b1; })());
+    check('Parte 2 (P2.1-08 / B-03): com e-mail NÃO confirmado sign_env_list responde 400 email_not_confirmed (o "ACHADO" da 2.1 virou regra; o ramo da tela deixa de ser só defensivo)', await (async () => { await q(`update auth.users set email_confirmed_at = null where id = $1`, [B.id]); const r = await X.rpc('sign_env_list', {}, B.email); await q(`update auth.users set email_confirmed_at = now() where id = $1`, [B.id]); info('e-mail não confirmado: HTTP ' + r.status + ' ' + r.msg); return r.status === 400 && /email_not_confirmed/.test(r.msg); })());
 
     // ---------- volume sintético ----------
     sec('AC15 banco: volume sintético (3 signatários por envelope) em ' + DB + ' (apagado no fim)');
@@ -107,7 +107,7 @@ async function volume(q, owner, n, tag) {
       const plano = ex.join('\n');
       res.lines.push('  EXPLAIN ' + n + ' envelopes:\n    ' + ex.slice(0, 14).join('\n    '));
       const seqEnv = /Seq Scan on sign_envelopes/.test(plano);
-      check(`${n}: sign_env_signers sempre por índice (envelope_id); sign_envelopes por índice (owner) ${n === 10000 ? 'ou Seq Scan justificado (o dono tem 2/3 da tabela)' : 'sem Seq Scan'}`, /sign_env_signers_env_idx/.test(plano) && !/Seq Scan on sign_env_signers/.test(plano) && (n === 10000 || /sign_envelopes_owner_idx/.test(plano) && !seqEnv), plano.split('\n').filter((l) => /Scan/.test(l)));
+      check(`${n}: sign_env_signers sempre por índice (envelope_id); sign_envelopes por índice (owner) ${n === 10000 ? 'ou Seq Scan justificado (o dono tem 2/3 da tabela)' : 'sem Seq Scan'}`, /sign_env_signers_env_idx/.test(plano) && !/Seq Scan on sign_env_signers/.test(plano) && (n === 10000 || /sign_envelopes_owner_created_id_idx/.test(plano) && !seqEnv), plano.split('\n').filter((l) => /Scan/.test(l)));
       if (seqEnv) info(n + ': o planejador escolheu Seq Scan em sign_envelopes (o dono tem 10.000 de 15.000 linhas; mais barato que o índice)');
       const tempo = Number((plano.match(/Execution Time: ([\d.]+)/) || [])[1]);
       info(`${n}: tempo de execução do SELECT equivalente (EXPLAIN ANALYZE) ${tempo} ms`);
