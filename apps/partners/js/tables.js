@@ -4,7 +4,7 @@
    Colunas de ação (botões, campos, título vazio) mantêm a largura do conteúdo e podem quebrar linha; as demais dividem o resto. */
 (function () {
   'use strict';
-  const MIN = 56, TINY = 14, LONGMIN = 100, SHORT = 120, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
+  const MIN = 56, TINY = 14, LONGMIN = 60, SHORT = 120, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
   const CTRL = 'button, a.btn, a.linkbtn, input, select';
   let store = {};
   try { store = JSON.parse(localStorage.getItem('lottus.rz2') || '{}') || {}; } catch (_) { store = {}; }
@@ -26,6 +26,17 @@
     }
     return false;
   }
+  // coluna de datas, valores, quantidades ou percentuais (texto das primeiras linhas só com dígitos e separadores)
+  function isNumeric(t, i) {
+    let n = 0;
+    for (const b of t.tBodies) for (const r of b.rows) {
+      if (r.cells.length !== t.tHead.rows[0].cells.length) continue;
+      const c = r.cells[i]; if (!c) continue;
+      if (!/^[\s−+-]*(R\$\s*)?[\d.,/:%\s]+$/.test(c.textContent.trim())) return false;
+      if (++n >= 5) return true;
+    }
+    return n > 0;
+  }
   const inner = (el) => { const cs = getComputedStyle(el); return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
 
   // calcula as larguras (px) de cada coluna para a largura disponível, respeitando os pesos escolhidos pelo usuário
@@ -44,13 +55,13 @@
       const nat = flexIdx.map((i) => s.nat[i]), sum = nat.reduce((a, b) => a + b, 0);
       if (sum <= room) flexIdx.forEach((i) => { w[i] = s.nat[i] + (room - sum) * (s.nat[i] / sum); });
       else {
-        // valores e datas (colunas curtas) mantêm a largura do conteúdo; o texto longo divide o que sobrar
-        const shortI = flexIdx.filter((i) => s.nat[i] <= SHORT || s.num[i]), longI = flexIdx.filter((i) => !(s.nat[i] <= SHORT || s.num[i]));
-        const sh = shortI.reduce((a, i) => a + s.nat[i], 0), lg = longI.reduce((a, i) => a + s.nat[i], 0);
-        const floorL = longI.map((i) => Math.min(s.nat[i], LONGMIN)), fl = floorL.reduce((x, y) => x + y, 0);
-        if (longI.length && room - sh >= fl) { shortI.forEach((i) => { w[i] = s.nat[i]; }); const rest = room - sh; longI.forEach((i, k) => { w[i] = Math.max(floorL[k], rest * s.nat[i] / lg); }); }
-        else if (longI.length) { longI.forEach((i, k) => { w[i] = floorL[k]; }); const left = Math.max(TINY * shortI.length, room - fl); shortI.forEach((i) => { w[i] = Math.max(TINY, left * s.nat[i] / sh); }); }
-        else flexIdx.forEach((i) => { w[i] = Math.max(TINY, room * s.nat[i] / sum); });
+        // falta espaço: primeiro o texto longo cede (até o piso), depois, se ainda faltar, as colunas curtas (valores e datas) encolhem juntas
+        const isShort = (i) => s.num[i] || s.nat[i] <= 80, longI = flexIdx.filter((i) => !isShort(i)), shortI = flexIdx.filter(isShort);
+        flexIdx.forEach((i) => { w[i] = s.nat[i]; });
+        let deficit = sum - room;
+        const cap = longI.map((i) => Math.max(0, s.nat[i] - Math.min(s.nat[i], LONGMIN))), capSum = cap.reduce((x, y) => x + y, 0);
+        if (capSum > 0) { const cut = Math.min(deficit, capSum); longI.forEach((i, k) => { w[i] -= cut * cap[k] / capSum; }); deficit -= cut; }
+        if (deficit > 0.5) { const sh = shortI.reduce((x, i) => x + w[i], 0) || 1; shortI.forEach((i) => { w[i] = Math.max(TINY, w[i] - deficit * w[i] / sh); }); }
       }
     }
     // o ajuste final mexe só nas colunas flexíveis; as de ação mantêm a largura do conteúdo
@@ -82,7 +93,7 @@
     const cg = document.createElement('colgroup');
     heads.forEach(() => cg.appendChild(document.createElement('col')));
     t.insertBefore(cg, t.firstChild);
-    const s = t._rz = { nat, num: heads.map((h) => h.classList.contains('num')), fixed, weights, cols: [...cg.children], key, px: [], avail: 0 };
+    const s = t._rz = { nat, num: heads.map((h, i) => h.classList.contains('num') || isNumeric(t, i)), fixed, weights, cols: [...cg.children], key, px: [], avail: 0 };
     t.classList.add('rz'); t.dataset.rz = '1';
     // colunas de ação deixam os botões quebrarem linha em vez de ficarem cortados
     [...t.rows].forEach((r) => fixed.forEach((f, i) => { if (f && r.cells[i] && r.cells.length === n) r.cells[i].classList.add('rz-fix'); }));
