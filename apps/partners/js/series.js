@@ -409,7 +409,7 @@
   }
 
   /* ---------------- Posições (uma linha por integralização) ---------------- */
-  let posView = 'all', posF = { q: '', series: '', from: '', to: '' };
+  let posView = 'open', posF = { q: '', series: '', from: '', to: '' };
   async function positionsTab(el, me, host) {
     const [subsAll, series, reds, cols] = await Promise.all([rpc('partner_subs_list'), rpc('partner_series_list'), rpc('partner_redemptions_list'), rpc('partner_collections_list').catch(() => [])]);
     const puOf = {}; series.forEach((z) => { puOf[z.id] = Number(z.current_pu); });
@@ -444,7 +444,7 @@
     const draw = () => {
       const base = filtered(), open = base.filter((x) => !x.closed), closed = base.filter((x) => x.closed);
       shown = posView === 'closed' ? closed : posView === 'open' ? open : base;
-      host.querySelector('#pp-pills').innerHTML = pill('all', 'Tudo', base.length) + pill('open', 'Abertas', open.length) + pill('closed', 'Fechadas', closed.length);
+      host.querySelector('#pp-pills').innerHTML = pill('open', 'Abertas', open.length) + pill('closed', 'Fechadas', closed.length) + pill('all', 'Tudo', base.length);
       const bd = host.querySelector('#pp-badge'); bd.hidden = !nAct(); bd.textContent = nAct();
       const pg = B.ui.pager('pos', shown, { unit: shown.length === 1 ? 'integralização' : 'integralizações', sig: posView + JSON.stringify(posF), cols: [dayOf, (x) => x.investor, (x) => x.series, (x) => Number(x.status === 'paid' ? x.remaining : x.quantity), (x) => Number(x.amount), (x) => Number(x.status === 'cancelled' ? 0 : x.value), gainOf, (x) => tagOf(x)[0]] });
       host.querySelector('#pp-list').innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb"><thead><tr><th>Integralização</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">Valor inicial</th><th class="num">Valor atual</th><th class="num">Rendimento</th><th>Situação</th><th></th></tr></thead><tbody>
@@ -628,6 +628,7 @@
     let rawTab = rawTab0;
     rawTab = ALIAS[rawTab] || rawTab;
     const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'posicoes';
+    if (rawTab0 !== tab) { location.replace(`#/debentures/${tab}`); return; }
     const adm = me.is_admin !== false;
     const NEW = { posicoes: 'Adicionar posição', resgates: 'Novo resgate' };
     const action = `<div class="u-g8 row"><button class="btn secondary" id="exp">Exportar CSV</button>${tab === 'posicoes' && adm ? '<button class="btn secondary" id="imp">Importar CSV</button>' : ''}${tab === 'series' ? (adm ? '<button class="btn" id="new">Nova série</button>' : '') : NEW[tab] ? `<button class="btn" id="new">${NEW[tab]}</button>` : ''}</div>`;

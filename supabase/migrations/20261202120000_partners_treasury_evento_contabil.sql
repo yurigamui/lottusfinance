@@ -2,7 +2,12 @@
 -- 1) partner_treasury_pay grava o evento escolhido em fund_payments.event_id (itens do sistema; a operação paga pelo repasse não tem linha em fund_payments, fica sem evento).
 -- 2) _acct_post usa o evento gravado no pagamento; sem ele, mantém a regra parametrizada de antes (acct_rules 'pg_<kind>').
 -- 3) partner_treasury_list devolve 'event_id' e 'event' (nome) de cada movimentação.
+-- 4) acct_entries.event_id: cada lançamento contábil guarda o evento aplicado (escolhido no pagamento ou da regra); lançamentos antigos ficam nulos.
+-- 5) partner_acct_entry_list(): lista de lançamentos SEM agrupar (um por linha) para Tesouraria › Movimentações, com o evento contábil.
 -- NÃO APLICADA. Aplicar em branch, testar e só então produção, com OK do Yuri.
+
+alter table public.acct_entries add column if not exists event_id uuid references public.acct_events(id) on delete set null;
+create index if not exists acct_entries_event_idx on public.acct_entries (event_id);
 
 create or replace function public.partner_treasury_pay(p jsonb)
  returns jsonb
@@ -15,7 +20,9 @@ begin
   if not coalesce(m.can_sign, false) then raise exception 'cannot_sign'; end if;
   if p->>'kind' = 'operacao' then return public.partner_register_payment((p->>'ref_id')::uuid, jsonb_build_object('reference', 'MANUAL-' || to_char(v_date, 'YYYYMMDD'), 'kind', 'other', 'other_account', true, 'date', to_char(v_date, 'YYYY-MM-DD'))); end if;
   if v_acc is null or not exists (select 1 from public.funder_bank_accounts where id = v_acc and funder_id = m.funder_id) then raise exception 'not_found'; end if;
-  if v_ev is not null and not exists (select 1 from public.acct_events where id = v_ev and funder_id = m.funder_id and active) then raise exception 'not_found'; end if;
+  -- o evento precisa ser ativo, do fundo e do tipo certo (pagamento ao pagar; no avulso, o sentido do lançamento)
+  if v_ev is not null and not exists (select 1 from public.acct_events ev where ev.id = v_ev and ev.funder_id = m.funder_id and ev.active
+      and ev.kind = case when p->>'kind' = 'avulso' then (select case when fp.direction = 'in' then 'recebimento' else 'pagamento' end from public.fund_payments fp where fp.funder_id = m.funder_id and fp.kind = 'avulso' and fp.ref_id = (p->>'ref_id')::uuid) else 'pagamento' end) then raise exception 'not_found'; end if;
   if p->>'kind' = 'avulso' then
     update public.fund_payments set status = 'paid', method = 'manual', account_id = v_acc, event_id = coalesce(v_ev, event_id), paid_at = v_date::timestamptz, paid_by = auth.uid() where funder_id = m.funder_id and kind = 'avulso' and ref_id = (p->>'ref_id')::uuid and status = 'pending';
     if not found then raise exception 'invalid_status'; end if;
@@ -63,12 +70,15 @@ begin
   if v_sig is null then return; end if;
   select * into e from public.acct_entries where funder_id = p_funder and source = p_source;
   if found then
-    if e.entry_date = p_date and e.sig = v_sig and e.history = p_hist then return; end if;
+    if e.entry_date = p_date and e.sig = v_sig and e.history = p_hist then
+      update public.acct_entries set event_id = coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end) where id = e.id and event_id is distinct from coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end);
+      return;
+    end if;
     delete from public.acct_entries where id = e.id;
   end if;
   for l in select * from jsonb_array_elements(v_lines) loop v_sum := v_sum + round((l->>'s')::numeric, 2); end loop;
   if abs(v_sum) > 0.005 then raise exception 'unbalanced %', p_source; end if;
-  insert into public.acct_entries (funder_id, entry_date, history, source, sig) values (p_funder, p_date, p_hist, p_source, v_sig) returning id into v_id;
+  insert into public.acct_entries (funder_id, entry_date, history, source, sig, event_id) values (p_funder, p_date, p_hist, p_source, v_sig, coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end)) returning id into v_id;
   insert into public.acct_lines (entry_id, account_id, debit, credit)
   select v_id, (x->>'a')::uuid, greatest(round((x->>'s')::numeric, 2), 0), greatest(-round((x->>'s')::numeric, 2), 0) from jsonb_array_elements(v_lines) x where round((x->>'s')::numeric, 2) <> 0;
 end $function$;
@@ -106,3 +116,30 @@ end $function$;
 
 revoke execute on function public.partner_treasury_list() from public, anon;
 grant execute on function public.partner_treasury_list() to authenticated;
+
+create or replace function public.partner_acct_entry_list(p_limit int default 1000)
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner();
+begin
+  return coalesce((select jsonb_agg(q.j order by q.d desc, q.k) from (
+    select e.entry_date d, e.id::text k, jsonb_build_object(
+        'key', 'e:' || e.id, 'date', e.entry_date,
+        'kind', case split_part(coalesce(e.source, 'manual:'), ':', 1) when 'pay' then 'Pagamento' when 'op' then 'Operação' when 'sub' then 'Integralização' when 'red' then 'Resgate' when 'val' then 'Valorização'
+                  when 'comop' then 'Comissão' when 'comsub' then 'Comissão' when 'escr' then 'Escrituração' else 'Lançamento' end,
+        'description', e.history, 'amount', coalesce(l.deb, 0), 'event_id', e.event_id, 'event', ev.name,
+        'parties', case when pt.pj is null then '[]'::jsonb else jsonb_build_array(pt.pj) end, 'lines', coalesce(l.lines, '[]'::jsonb)) j
+      from public.acct_entries e
+      left join public.acct_events ev on ev.id = e.event_id
+      left join lateral (select public._acct_src_party(m.funder_id, coalesce(e.source, '')) pj) pt on true
+      left join lateral (select sum(x.debit) deb, jsonb_agg(jsonb_build_object('account_id', a.id, 'code', a.code, 'name', a.name, 'debit', x.debit, 'credit', x.credit) order by x.id) lines
+                           from public.acct_lines x join public.acct_accounts a on a.id = x.account_id where x.entry_id = e.id) l on true
+     where e.funder_id = m.funder_id
+     order by e.entry_date desc, e.id limit greatest(least(coalesce(p_limit, 1000), 5000), 1)) q), '[]'::jsonb);
+end $function$;
+
+revoke execute on function public.partner_acct_entry_list(int) from public, anon;
+grant execute on function public.partner_acct_entry_list(int) to authenticated;

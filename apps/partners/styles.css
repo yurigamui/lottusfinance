@@ -1569,3 +1569,54 @@ table.deb td:nth-child(3) { min-width: 150px; overflow-wrap: anywhere; }
 table.deb td b { overflow-wrap: anywhere; }
 table.deb .num { font-variant-numeric: tabular-nums; }
 .card.flush > .pager, .card.flush > .pg { padding: 12px 20px; }
+
+/* indicação de rolagem horizontal dentro do cartão (sombra nas bordas) */
+.card.flush > .table-wrap { background: linear-gradient(to right, var(--card) 30%, transparent), linear-gradient(to right, transparent, var(--card) 70%) 100% 0, radial-gradient(farthest-side at 0 50%, rgba(43, 35, 33, .16), transparent), radial-gradient(farthest-side at 100% 50%, rgba(43, 35, 33, .16), transparent) 100% 0; background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%; background-attachment: local, local, scroll, scroll; }
+table.deb td:nth-child(2) { min-width: 180px; }
+table.mov td:nth-child(3), table.mov td:nth-child(4), table.mov td:nth-child(5) { min-width: 140px; overflow-wrap: anywhere; }
+
+/* ---------- Tabelas: uma linha por célula, colunas ajustáveis, sem rolagem horizontal (js/tables.js) ---------- */
+.table-wrap, .card.flush > .table-wrap { overflow-x: hidden; background: none; }
+table.rz-measure { table-layout: auto; width: max-content; }
+table.rz, table.rz-measure { min-width: 0 !important; }
+table.rz-measure th, table.rz-measure td { white-space: nowrap; }
+table.rz { table-layout: fixed; width: 100%; }
+table.rz th, table.rz td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; padding-right: 12px; }
+table.rz th:first-child, table.rz td:first-child { padding-left: 20px; }
+table.rz th:last-child, table.rz td:last-child { padding-right: 20px; }
+table.rz-measure td > div, table.rz td > div { display: inline; margin-left: 8px; }
+table.rz-measure td > div:first-child, table.rz td > div:first-child { margin-left: 0; }
+table.rz-measure td br, table.rz td br { display: none; }
+table.rz th { position: relative; }
+table.rz td input, table.rz td select { max-width: 100%; }
+.rz-h { position: absolute; top: 0; right: -5px; width: 11px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.rz-h::after { content: ''; position: absolute; left: 5px; top: 25%; height: 50%; width: 1px; background: var(--line); }
+.rz-h:hover::after, .rz-h.on::after { background: var(--ink); width: 2px; left: 4px; }
+/* colunas de ação: botões podem quebrar linha em vez de ficarem cortados */
+table.rz th.rz-fix, table.rz td.rz-fix { white-space: normal; overflow: visible; text-overflow: clip; padding-left: 8px; padding-right: 8px; }
+table.rz td.rz-fix .btn, table.rz td.rz-fix button { margin: 2px 2px 2px 0; }
+table.rz th:first-child.rz-fix, table.rz td:first-child.rz-fix { padding-left: 12px; }
+table.rz th:last-child.rz-fix, table.rz td:last-child.rz-fix { padding-right: 20px; }
+.rz-h:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (pointer: coarse) { .rz-h { width: 24px; right: -12px; } .rz-h::after { left: 12px; } }
+/* a medição da largura natural usa o mesmo respiro das células finais e ignora os totais do rodapé */
+table.rz-measure th, table.rz-measure td { padding-left: 12px; padding-right: 12px; }
+table.rz-measure th:first-child, table.rz-measure td:first-child { padding-left: 20px; }
+table.rz-measure th:last-child, table.rz-measure td:last-child { padding-right: 20px; }
+table.rz-measure tfoot td[colspan] { font-size: 0; padding: 0; }
+/* o min-width legado vale por posição da célula e inflava colunas da linha de total (colspan): fora da medição e das tabelas ajustáveis */
+table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 0 !important; }
+
+/* Campos lado a lado (fgrid/grid-2) dentro de seções: sem margem extra no segundo campo, colunas sempre do mesmo tamanho */
+.modal .fsec .fgrid > .field, .modal .fsec .fgrid > .field + .field, .modal .fsec .grid-2 > .field, .modal .fsec .grid-2 > .field + .field { margin-top: 0; }
+.fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.fgrid .field { min-width: 0; }
+@media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Indicador global de carregamento */
+#gload { position: fixed; inset: 0 0 auto 0; z-index: 2000; pointer-events: none; height: 3px; }
+#gload[hidden] { display: none; }
+#gload .gload-bar { position: absolute; left: 0; top: 0; height: 3px; width: 40%; background: var(--rosa); animation: gload-slide 1.1s ease-in-out infinite; }
+#gload .spinner { position: fixed; top: 12px; right: 16px; width: 22px; height: 22px; background: var(--card, #fff); box-shadow: 0 1px 6px rgba(43, 35, 33, 0.2); }
+@keyframes gload-slide { 0% { left: -40%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { #gload .gload-bar { animation: none; width: 100%; opacity: .5; } }

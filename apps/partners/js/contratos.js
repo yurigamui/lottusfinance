@@ -4,7 +4,7 @@
   const B = window.BO;
   const { rpc, esc, run, closeModal, date, confirmAction } = B;
   const { head, tabs, onTabs, empty } = B.ui;
-  const TABS = [['tudo', 'Tudo'], ['rascunho', 'Rascunho'], ['enviados', 'Enviados'], ['assinados', 'Assinados'], ['cancelados', 'Cancelados']];
+  const TABS = [['rascunho', 'Rascunho'], ['enviados', 'Enviados'], ['assinados', 'Assinados'], ['cancelados', 'Cancelados'], ['tudo', 'Tudo']];
   const GROUP = { pending: 'rascunho', sent: 'enviados', signed: 'assinados', cancelled: 'cancelados' };
   const EMPTY = { tudo: 'Nenhum documento ainda. Os contratos criados, enviados ou assinados aparecem aqui.', rascunho: 'Nenhum rascunho. Documentos criados e ainda não enviados ficam aqui.', enviados: 'Nenhum documento aguardando assinatura.', assinados: 'Nenhum documento assinado ainda. Aqui aparecem os contratos assinados no app e os enviados pelo fundo.', cancelados: 'Nenhum documento cancelado.' };
   const KIND = { contrato_mae: 'Contrato-mãe', termo_cessao: 'Termo de cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', boletim_subscricao: 'Boletim de subscrição', boletim_resgate: 'Boletim de resgate' };
@@ -156,7 +156,7 @@
 
   B.views.contratos = async (el, [rawTab], me) => {
     if (rawTab === 'modelos') { location.hash = '#/config/modelos/contratos'; return; }
-    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'tudo';
+    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'rascunho';
     const reload = () => B.views.contratos(el, [tab], me);
     {
       const [docs, cols, imps] = await Promise.all([rpc('partner_docs_list', {}), rpc('partner_collections_list').catch(() => []), rpc('partner_contracts_imported').catch(() => [])]);

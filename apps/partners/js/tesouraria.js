@@ -84,28 +84,7 @@
   }
   B.payItem = payItem;
 
-  /* ---------------- aba: Movimentações (tudo o que já saiu e entrou) ---------------- */
-  async function moves(el, me, reload) {
-    const list = (await rpc('partner_treasury_list')).filter((x) => x.status === 'paid');
-    const canPay = me.can_sign !== false;
-    const shown = list.filter((x) => state.filter === 'all' || (state.filter === 'in') === (x.direction === 'in'));
-    const sign = (x) => (x.direction === 'in' ? 1 : -1) * Number(x.amount);
-    const pg = B.ui.pager('mov', shown, { unit: shown.length === 1 ? 'movimentação' : 'movimentações', sig: state.filter, cols: [(x) => x.paid_at || x.date, (x) => x.who, (x) => x.label, (x) => x.account || '', (x) => x.event || '', (x) => sign(x)] });
-    el.innerHTML = `<div class="row" style="gap:6px;margin-bottom:12px">${pill('data-f', 'all', 'Tudo', state.filter)}${pill('data-f', 'out', 'Pagamentos', state.filter)}${pill('data-f', 'in', 'Recebimentos', state.filter)}</div>
-      ${shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Data</th><th>Favorecido</th><th>Descrição</th><th>Conta</th><th>Evento contábil</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => `<tr><td class="nowrap">${esc(date(x.paid_at || x.date))}</td><td><b>${esc(x.who)}</b></td><td>${esc(x.label)}${x.method === 'api' ? ' · API' : ''}${x.note ? `<div class="small muted">${esc(x.note)}</div>` : ''}</td><td>${esc(x.account || '—')}</td><td>${esc(x.event || '—')}</td>
-          <td class="num" style="color:${sign(x) < 0 ? 'var(--danger)' : 'var(--success)'}"><b>${sign(x) < 0 ? '−' : '+'} ${brl(Math.abs(sign(x)))}</b></td>
-          <td class="num">${x.method === 'manual' && canPay ? `<button class="btn ghost sm" data-undo="${esc(x.kind)}|${esc(x.ref_id)}" data-av="${x.kind === 'avulso' ? 1 : 0}">${x.kind === 'avulso' ? 'Excluir' : 'Desfazer'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>${pg.bar}</div>`
-        : `<div class="card">${empty('Nenhuma movimentação ainda. Pagamentos e recebimentos feitos aparecem aqui.')}</div>`}`;
-    B.ui.pagerBind(el, 'mov', reload);
-    el.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { state.filter = b.dataset.f; reload(); }));
-    el.querySelectorAll('[data-undo]').forEach((b) => (b.onclick = async () => {
-      const [k, r] = b.dataset.undo.split('|'), av = b.dataset.av === '1';
-      const ok = await B.confirmAction({ title: av ? 'Excluir movimentação' : 'Desfazer o registro', text: av ? 'A movimentação sai da Tesouraria e da contabilidade.' : 'O pagamento volta para a Conciliação bancária. Use só se registrou por engano.', confirmLabel: av ? 'Excluir' : 'Desfazer' });
-      if (ok == null) return;
-      try { await run(b, () => rpc('partner_treasury_undo', { p_kind: k, p_ref: r }), av ? 'Movimentação excluída' : 'Registro desfeito'); reload(); } catch (_) { /* já avisado */ }
-    }));
-  }
+  /* A aba Movimentações é desenhada por B.acct.movimentacoes (contabilidade.js): um lançamento por linha, com o evento contábil. */
 
   /* ---------------- Movimentação avulsa: pagamento ou recebimento fora do sistema ---------------- */
   const KIND_LABEL = { cedente: 'Cedente', sacado: 'Sacado', investidor: 'Investidor', escriturador: 'Escriturador', originador: 'Originador', outro: 'Outros' };
@@ -281,7 +260,7 @@
   async function pagamentos(el, me, reload) {
     const [list, accounts, recs] = await Promise.all([rpc('partner_treasury_list'), rpc('partner_bank_accounts').catch(() => []), rpc('partner_recurring_list').catch(() => [])]);
     const canPay = me.can_sign !== false, t0 = today();
-    if (!state.pf) state.pf = { from: t0, to: t0, dir: 'all', st: 'all', show: 'agenda' };
+    if (!state.pf) state.pf = { from: t0, to: t0, dir: 'all', st: 'pending', show: 'agenda' };
     const pf = state.pf;
     if (!state.account || !accounts.some((a) => a.id === state.account)) state.account = (accounts[0] || {}).id || '';
     const isPaid = (x) => x.status === 'paid';
@@ -293,7 +272,7 @@
     const pg = B.ui.pager('pag', shown, { unit: 'itens', sig: JSON.stringify(pf), cols: [(x) => dayOf(x), (x) => x.who, (x) => Number(x.amount)] });
         const agenda = `<div class="card u-mb12"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;padding:12px">
         <input class="input" id="pf-range" style="max-width:240px" aria-label="Período">
-        <div class="row" style="gap:6px">${pill('data-st', 'all', 'Tudo', pf.st)}${pill('data-st', 'pending', 'A pagar', pf.st)}${pill('data-st', 'paid', 'Pagos', pf.st)}</div>
+        <div class="row" style="gap:6px">${pill('data-st', 'pending', 'A pagar', pf.st)}${pill('data-st', 'paid', 'Pagos', pf.st)}${pill('data-st', 'all', 'Tudo', pf.st)}</div>
         </div>
         <div class="small muted" style="padding:0 12px 12px">A pagar: <b class="u-danger">${brl(sumOut)}</b> · A receber: <b style="color:var(--success)">${brl(sumIn)}</b> · ${shown.length} ${shown.length === 1 ? 'item' : 'itens'}</div></div>
       ${shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="num">Tarifa</th><th class="num">Valor</th><th></th></tr></thead><tbody>
