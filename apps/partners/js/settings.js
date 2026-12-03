@@ -48,59 +48,6 @@
     else await B.notif.templates(box, adm, sub === 'emails' ? 'email' : 'relatorio');
   }
 
-  /* -------------------------------------------------- lembretes por e-mail ao sacado */
-  const REM_KIND = { lembrete: 'Lembrete', vencimento: 'Vence hoje', cobranca: 'Cobrança', urgente: 'Aviso final' };
-  const REM_HELP = { lembrete: 'Tom amigável: avisa que a parcela vai vencer.', vencimento: 'Avisa que a parcela vence hoje.', cobranca: 'Informa que o pagamento ainda não foi identificado.', urgente: 'Último aviso, pede contato para regularizar.' };
-  const kindFor = (d) => (d < 0 ? 'lembrete' : d === 0 ? 'vencimento' : d >= 10 ? 'urgente' : 'cobranca');
-  const remWhen = (d) => (d === 0 ? 'No dia do vencimento' : d < 0 ? `${-d} ${d === -1 ? 'dia' : 'dias'} antes do vencimento` : `${d} ${d === 1 ? 'dia' : 'dias'} depois do vencimento`);
-  async function reminders(pane, can, plain) {
-    const cfg = await rpc('partner_reminder_rules').catch(() => null);
-    if (!cfg) return;
-    let rules = cfg.rules.map((r) => ({ days: r.days, kind: r.kind })).sort((a, b) => a.days - b.days);
-    pane.insertAdjacentHTML('beforeend', plain ? '<div class="stack" id="rem" style="margin-top:20px;padding-top:20px;border-top:1px solid var(--line)"></div>' : '<div class="u-mt16 card stack" id="rem"></div>');
-    const host = pane.querySelector('#rem');
-    const save = (next, msg) => run(null, () => rpc('partner_reminder_rules_save', { p: { enabled: true, rules: next.slice().sort((a, b) => a.days - b.days) } }), msg)
-      .then((r) => { cfg.custom = true; rules = (r.rules || next).map((x) => ({ days: x.days, kind: x.kind })); closeModal(); draw(); }).catch(() => null);
-    const form = (i) => {
-      const cur = i == null ? { days: -3, kind: 'lembrete' } : rules[i];
-      const when = cur.days < 0 ? 'before' : cur.days === 0 ? 'on' : 'after';
-      const m = modal({ title: i == null ? 'Novo lembrete' : 'Lembrete', subtitle: 'E-mail enviado ao sacado em parcelas em aberto.',
-        body: `<form class="stack" id="lf" novalidate>
-          <div class="grid-2"><div class="field"><label>Quando</label><select class="input" name="when"><option value="before" ${when === 'before' ? 'selected' : ''}>Dias antes do vencimento</option><option value="on" ${when === 'on' ? 'selected' : ''}>No dia do vencimento</option><option value="after" ${when === 'after' ? 'selected' : ''}>Dias depois do vencimento</option></select></div>
-            <div class="field" id="dw"><label>Quantos dias</label><input class="input" name="n" inputmode="numeric" maxlength="2" value="${Math.abs(cur.days) || 1}"></div></div>
-          <div class="field"><label>Tipo de e-mail</label><select class="input" name="kind">${Object.entries(REM_KIND).map(([k, l]) => `<option value="${k}" ${cur.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help" id="kh"></div></div>
-          <div class="error-box" id="le" hidden></div></form>`,
-        foot: `${i != null && can ? '<button class="btn danger ghost" data-act="del">Excluir</button>' : ''}<button class="btn secondary" data-act="cancel">${can ? 'Cancelar' : 'Fechar'}</button>${can ? '<button class="btn" data-act="ok">Salvar</button>' : ''}` });
-      const f = m.querySelector('#lf');
-      const sync = () => { m.querySelector('#dw').hidden = f.when.value === 'on'; m.querySelector('#kh').textContent = REM_HELP[f.kind.value]; };
-      f.when.onchange = () => { sync(); if (f.when.value === 'on') f.kind.value = 'vencimento'; else f.kind.value = kindFor(f.when.value === 'before' ? -1 : Number(f.n.value) || 1); sync(); };
-      f.kind.onchange = sync; sync();
-      if (!can) f.querySelectorAll('input,select').forEach((x) => (x.disabled = true));
-      m.querySelector('[data-act=cancel]').onclick = () => closeModal();
-      const del = m.querySelector('[data-act=del]'); if (del) del.onclick = () => save(rules.filter((_, k) => k !== i), 'Lembrete excluído');
-      const ok = m.querySelector('[data-act=ok]');
-      if (ok) ok.onclick = () => {
-        const n = Math.min(90, Math.max(1, Number(String(f.n.value).replace(/\D/g, '')) || 1));
-        const days = f.when.value === 'on' ? 0 : f.when.value === 'before' ? -n : n;
-        if (rules.some((r, k) => r.days === days && k !== i)) { const e = m.querySelector('#le'); e.hidden = false; e.textContent = 'Já existe um lembrete neste dia.'; return; }
-        const next = rules.slice(); const item = { days, kind: f.kind.value };
-        if (i == null) next.push(item); else next[i] = item;
-        save(next, 'Lembrete salvo');
-      };
-    };
-    const draw = () => {
-      host.innerHTML = `<div class="u-top-wrap row between"><div><h3 class="u-m0">Lembretes de parcela ao sacado</h3><p class="u-lead small muted">Enviados automaticamente nas parcelas em aberto que não têm Pix da duplicata. ${cfg.custom ? '' : 'Hoje vale o padrão da Lottus; ao salvar, a sua lista passa a valer.'}</p></div>
-        ${can ? '<button class="btn sm" data-add>Novo lembrete</button>' : ''}</div>
-        ${rules.length ? `<div class="stack-sm">${rules.map((r, i) => `<div class="list-row" style="align-items:center;gap:12px"><div class="grow"><b>${esc(remWhen(r.days))}</b><div class="small muted">E-mail de ${esc(REM_KIND[r.kind].toLowerCase())} · ${esc(REM_HELP[r.kind])}</div></div>
-          <button class="btn ghost sm" data-ed="${i}">${can ? 'Editar' : 'Ver'}</button></div>`).join('')}</div>` : '<p class="u-m0 small muted">Nenhum lembrete. Adicione o primeiro.</p>'}`;
-      const add = host.querySelector('[data-add]'); if (add) add.onclick = () => form(null);
-      host.querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => form(Number(b.dataset.ed))));
-    };
-    draw();
-  }
-
-  B.reminders = reminders;
-
   /* -------------------------------------------------- política de crédito */
   function policy(pane, s, can) {
     const p = s.policy, def = p.defaults || {};

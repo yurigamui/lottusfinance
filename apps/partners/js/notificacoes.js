@@ -88,16 +88,29 @@
   }
 
   /* ---------------- Rotinas ---------------- */
+  const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const REM_KIND = { lembrete: 'Lembrete', vencimento: 'Vence hoje', cobranca: 'Cobrança', urgente: 'Aviso final' };
+  const REM_HELP = { lembrete: 'Tom amigável: avisa que a parcela vai vencer.', vencimento: 'Avisa que a parcela vence hoje.', cobranca: 'Informa que o pagamento ainda não foi identificado.', urgente: 'Último aviso, pede contato para regularizar.' };
+  const kindFor = (d) => (d < 0 ? 'lembrete' : d === 0 ? 'vencimento' : d >= 10 ? 'urgente' : 'cobranca');
+  const dueWhen = (d) => (d === 0 ? 'no dia do vencimento' : d < 0 ? `${-d} ${d === -1 ? 'dia' : 'dias'} antes` : `${d} ${d === 1 ? 'dia' : 'dias'} depois`);
+  const hoursTxt = (hs) => hs.map(hh).join(' e ');
+  const listTxt = (a) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}` : a[0] || '');
+  const sumary = (r) => {
+    if (r.trigger_kind === 'due') return `Vencimento do título · ${esc(listTxt((r.due_rules || []).map((x) => dueWhen(x.days))))} · às ${esc(hoursTxt([r.send_hour]))} · Sacados`;
+    const hs = hoursTxt(r.send_hours || [r.send_hour]);
+    const w = r.frequency === 'daily' ? 'Todos os dias' : r.frequency === 'weekly' ? `Toda ${listTxt((r.weekdays || [r.weekday]).map((d) => WD[d]))}` : `Todo dia ${listTxt((r.month_days || [r.month_day]).map(String))}`;
+    const rep = r.repeat_every > 1 ? ` · a cada ${r.repeat_every} ${r.frequency === 'weekly' ? 'semanas' : r.frequency === 'monthly' ? 'meses' : 'dias'}` : '';
+    return `Data · ${esc(w)} às ${esc(hs)}${rep} · ${esc(AUD[r.audience])} · ${esc(CONTENT[r.content])}`;
+  };
   async function routines(box, adm) {
     const [list, tpls] = await Promise.all([rpc('partner_notif_routines'), rpc('partner_notif_templates')]);
     box.innerHTML = `<div class="card stack">
-      <div class="u-g12w row between"><div><h2 class="u-m0">Rotinas de envio</h2><p class="u-lead small muted">Avisos e relatórios enviados por e-mail em dia e horário fixos (horário de Brasília). Só vai e-mail para quem tem algo a ser avisado.</p></div>
+      <div class="u-g12w row between"><div><h2 class="u-m0">Rotinas de envio</h2><p class="u-lead small muted">Avisos e lembretes enviados por e-mail na data e hora que você escolher, ou conforme o vencimento das parcelas (horário de Brasília). Só vai e-mail para quem tem algo a ser avisado.</p></div>
         ${adm ? '<button class="btn sm" id="newr">Nova rotina</button>' : ''}</div>
       ${list.length ? `<div class="stack-sm">${list.map((r) => `<div class="list-row" style="align-items:center;gap:12px;flex-wrap:wrap"><div class="grow"><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">Pausada</span>'}
-          <div class="small muted">${esc(AUD[r.audience])} · ${esc(CONTENT[r.content])} · ${esc(when(r))}${r.last_run_on ? ` · último envio ${esc(B.date(r.last_run_on))} (${esc(r.last_sent || 0)} e-mails)` : ''}</div></div>
-          ${adm ? `<button class="btn ghost sm" data-send="${esc(r.id)}">Enviar agora</button>` : ''}<button class="btn ghost sm" data-ed="${esc(r.id)}">${adm ? 'Editar' : 'Ver'}</button></div>`).join('')}</div>`
-        : empty('Nenhuma rotina criada. Exemplo: toda segunda às 8h, enviar aos sacados os vencimentos da semana.')}
-      <div id="remhost"></div></div>`;
+          <div class="small muted">${sumary(r)}${r.trigger_kind === 'date' && r.last_run_on ? ` · último envio ${esc(B.date(r.last_run_on))} (${esc(r.last_sent || 0)} e-mails)` : ''}</div></div>
+          ${adm && r.trigger_kind === 'date' ? `<button class="btn ghost sm" data-send="${esc(r.id)}">Enviar agora</button>` : ''}<button class="btn ghost sm" data-ed="${esc(r.id)}">${adm ? 'Editar' : 'Ver'}</button></div>`).join('')}</div>`
+        : empty('Nenhuma rotina criada. Exemplo: toda segunda às 8h, enviar aos sacados os vencimentos da semana; ou 3 dias antes do vencimento, lembrar o sacado.')}</div>`;
     const again = () => routines(box, adm).catch(fail);
     const nb = box.querySelector('#newr'); if (nb) nb.onclick = () => routineForm(null, tpls, adm, again);
     box.querySelectorAll('[data-ed]').forEach((b) => (b.onclick = () => routineForm(list.find((r) => r.id === b.dataset.ed), tpls, adm, again)));
@@ -106,35 +119,83 @@
       if ((await confirmAction({ title: 'Enviar agora', text: `Vamos enviar agora a rotina <b>${esc(r.name)}</b> para ${esc(AUD[r.audience].toLowerCase())}. Cada pessoa recebe só se tiver algo a ser avisado.`, confirmLabel: 'Enviar' })) == null) return;
       run(b, () => rpc('partner_notif_routine_run', { p_id: r.id }), 'Rotina executada').then((x) => { toast(x.sent ? `${x.sent} e-mails enviados` : 'Ninguém tinha o que ser avisado agora.'); again(); }).catch(() => null);
     }));
-    // Lembretes de parcela ao sacado (régua por dias antes/depois do vencimento)
-    if (B.reminders) B.reminders(box.querySelector('#remhost'), adm, true);
   }
   function routineForm(r, tpls, adm, done) {
-    const d = r || { name: '', audience: 'sacado', content: 'vencimentos_semana', frequency: 'weekly', weekday: 1, month_day: 1, send_hour: 8, template_id: '', active: true };
-    const m = modal({ title: r ? 'Rotina' : 'Nova rotina', subtitle: 'Escolha quem recebe, o que vai no e-mail e quando.',
+    const d = r || { name: '', trigger_kind: 'date', audience: 'sacado', content: 'vencimentos_semana', frequency: 'weekly', weekday: 1, weekdays: [1], month_day: 1, month_days: [1], send_hour: 8, send_hours: [8], template_id: '', active: true, repeat_every: 1,
+      starts_on: null, ends_on: null, due_rules: [{ days: -3, kind: 'lembrete' }, { days: 0, kind: 'vencimento' }] };
+    let kind = d.trigger_kind || 'date';
+    let hours = (d.send_hours && d.send_hours.length ? d.send_hours : [d.send_hour]).slice(), rules = (d.due_rules && d.due_rules.length ? d.due_rules : [{ days: -3, kind: 'lembrete' }]).map((x) => ({ ...x }));
+    const hourSel = (i, v) => `<select class="input" data-h="${i}" aria-label="Horário ${i + 1}" style="max-width:110px">${Array.from({ length: 24 }, (_, k) => `<option value="${k}" ${v === k ? 'selected' : ''}>${hh(k)}</option>`).join('')}</select>`;
+    const m = modal({ title: r ? 'Rotina' : 'Nova rotina', subtitle: 'Escolha o gatilho, quem recebe e o que vai no e-mail.', wide: true,
       body: `<form class="stack" id="rf" novalidate ${adm ? '' : 'disabled'}>
         <div class="field"><label>Nome</label><input class="input" name="name" maxlength="80" placeholder="Ex.: Vencimentos da semana aos sacados" value="${esc(d.name)}"></div>
-        <div class="grid-2"><div class="field"><label>Para quem</label><select class="input" name="audience">${opts(AUD, d.audience)}</select><div class="help" id="ah"></div></div>
-          <div class="field"><label>O que enviar</label><select class="input" name="content"></select></div></div>
-        <div class="grid-2"><div class="field"><label>Quando</label><select class="input" name="frequency">${opts(FREQ, d.frequency)}</select></div>
-          <div class="field" id="wd"><label>Dia da semana</label><select class="input" name="weekday">${DAYS.map((x, i) => `<option value="${i}" ${d.weekday === i ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-          <div class="field" id="md"><label>Dia do mês</label><select class="input" name="month_day">${Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}" ${d.month_day === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></div>
-          <div class="field"><label>Horário</label><select class="input" name="send_hour">${Array.from({ length: 24 }, (_, i) => `<option value="${i}" ${d.send_hour === i ? 'selected' : ''}>${hh(i)}</option>`).join('')}</select></div></div>
-        <div class="field"><label>Modelo do e-mail</label><select class="input" name="template_id"><option value="">Padrão do sistema</option>${tpls.map((t) => `<option value="${esc(t.id)}" ${d.template_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
-          <div class="help">Edite os textos na aba Modelos.</div></div>
+        <div class="field"><label>Gatilho</label>${B.seg('trigger', [['date', 'Data'], ['due', 'Vencimento do título']], kind)}<div class="help" id="th"></div></div>
+
+        <div id="pdate" class="stack">
+          <div class="grid-2"><div class="field"><label>Para quem</label><select class="input" name="audience">${opts(AUD, d.audience)}</select><div class="help" id="ah"></div></div>
+            <div class="field"><label>O que enviar</label><select class="input" name="content"></select></div></div>
+          <div class="grid-2"><div class="field"><label>Repetição</label><select class="input" name="frequency">${opts(FREQ, d.frequency)}</select></div>
+            <div class="field"><label>Repetir a cada</label><div class="row" style="gap:8px;align-items:center"><input class="input" name="every" inputmode="numeric" maxlength="2" value="${d.repeat_every || 1}" style="max-width:80px" aria-label="Repetir a cada"><span class="small muted" id="eu">semana(s)</span></div></div></div>
+          <div class="field" id="wd"><label>Dias da semana</label><div class="row" style="gap:12px;flex-wrap:wrap">${WD.map((x, i) => `<label class="row" style="gap:6px;align-items:center"><input type="checkbox" name="wd" value="${i}" ${(d.weekdays || [d.weekday]).includes(i) ? 'checked' : ''}>${x}</label>`).join('')}</div></div>
+          <div class="field" id="md"><label>Dia(s) do mês</label><input class="input" name="mds" placeholder="Ex.: 1, 15" value="${esc((d.month_days || [d.month_day]).join(', '))}"><div class="help">Separe por vírgula (até 6). Dia 29 a 31 vale o último dia dos meses mais curtos.</div></div>
+          <div class="field"><label>Modelo do e-mail</label><select class="input" name="template_id"><option value="">Selecione o modelo</option>${tpls.map((t) => `<option value="${esc(t.id)}" ${d.template_id === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
+            <div class="help">Edite os textos em Modelos › E-mails. Sem escolha, usa o texto padrão da plataforma.</div></div>
+        </div>
+
+        <div id="pdue" class="stack">
+          <div class="field"><label>Para quem</label><div class="tag">Sacados</div><div class="help">Cada sacado recebe só as parcelas dele que estão em aberto (e que não têm Pix da duplicata).</div></div>
+          <div class="field"><label>Quando enviar</label><div id="rl"></div><button class="u-mt6 btn ghost sm" type="button" id="addrl">+ Adicionar momento</button><div class="help" id="rh"></div></div>
+        </div>
+
+        <div class="field"><label>Horário de envio</label><div id="hl"></div><button class="u-mt6 btn ghost sm" type="button" id="addh">+ Adicionar horário</button><div class="help">Horário de Brasília. No gatilho Vencimento vale um horário só.</div></div>
+        <div class="grid-2"><div class="field"><label>Vale a partir de <span class="small muted">(opcional)</span></label><input class="input" name="from" data-mask="date" value="${esc(B.mask.toBr(d.starts_on || ''))}"></div>
+          <div class="field"><label>Vale até <span class="small muted">(opcional)</span></label><input class="input" name="to" data-mask="date" value="${esc(B.mask.toBr(d.ends_on || ''))}"></div></div>
         <label class="switch-row"><input type="checkbox" name="active" ${d.active ? 'checked' : ''}><span class="switch" aria-hidden="true"></span><span><b>Rotina ativa</b></span></label>
         <div class="error-box" id="re" hidden></div></form>`,
       foot: `${r && adm ? '<button class="btn danger ghost" data-act="del">Excluir</button>' : ''}<button class="btn secondary" data-act="cancel">${adm ? 'Cancelar' : 'Fechar'}</button>${adm ? '<button class="btn" data-act="ok">Salvar</button>' : ''}` });
-    const f = m.querySelector('#rf');
+    const f = m.querySelector('#rf'), err = (t) => { const e = m.querySelector('#re'); e.hidden = !t; e.textContent = t || ''; };
+    const drawHours = () => {
+      const one = kind === 'due';
+      if (one) hours = [hours[0]];
+      m.querySelector('#hl').innerHTML = hours.map((h, i) => `<div class="row" style="gap:6px;margin-bottom:6px;align-items:center">${hourSel(i, h)}${!one && hours.length > 1 ? `<button class="btn ghost sm" type="button" data-rmh="${i}" aria-label="Remover horário">×</button>` : ''}</div>`).join('');
+      m.querySelector('#addh').hidden = one || hours.length >= 6;
+      m.querySelectorAll('[data-h]').forEach((x) => (x.onchange = () => { hours[+x.dataset.h] = Number(x.value); }));
+      m.querySelectorAll('[data-rmh]').forEach((x) => (x.onclick = () => { hours.splice(+x.dataset.rmh, 1); drawHours(); }));
+      if (!adm) m.querySelectorAll('#hl select, #hl button').forEach((x) => (x.disabled = true));
+    };
+    const drawRules = () => {
+      m.querySelector('#rl').innerHTML = rules.map((x, i) => {
+        const w = x.days < 0 ? 'before' : x.days === 0 ? 'on' : 'after';
+        return `<div class="row" style="gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap">
+          <select class="input" data-rw="${i}" aria-label="Quando" style="max-width:190px"><option value="before" ${w === 'before' ? 'selected' : ''}>Dias antes</option><option value="on" ${w === 'on' ? 'selected' : ''}>No vencimento</option><option value="after" ${w === 'after' ? 'selected' : ''}>Dias depois</option></select>
+          ${w === 'on' ? '' : `<input class="input" data-rn="${i}" inputmode="numeric" maxlength="2" value="${Math.abs(x.days) || 1}" style="max-width:70px" aria-label="Quantos dias">`}
+          <select class="input" data-rk="${i}" aria-label="Tipo de e-mail" style="max-width:150px">${Object.entries(REM_KIND).map(([k, l]) => `<option value="${k}" ${x.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          ${rules.length > 1 ? `<button class="btn ghost sm" type="button" data-rmr="${i}" aria-label="Remover">×</button>` : ''}</div>`;
+      }).join('');
+      m.querySelector('#addrl').hidden = rules.length >= 12;
+      const sign = (i, w, n) => (w === 'on' ? 0 : w === 'before' ? -n : n);
+      m.querySelectorAll('[data-rw]').forEach((x) => (x.onchange = () => { const i = +x.dataset.rw, n = Math.abs(rules[i].days) || 1; rules[i].days = sign(i, x.value, n); rules[i].kind = kindFor(rules[i].days); drawRules(); }));
+      m.querySelectorAll('[data-rn]').forEach((x) => (x.onchange = () => { const i = +x.dataset.rn, n = Math.min(90, Math.max(1, Number(String(x.value).replace(/\D/g, '')) || 1)), w = rules[i].days < 0 ? 'before' : 'after'; rules[i].days = sign(i, w, n); rules[i].kind = kindFor(rules[i].days); drawRules(); }));
+      m.querySelectorAll('[data-rk]').forEach((x) => (x.onchange = () => { rules[+x.dataset.rk].kind = x.value; m.querySelector('#rh').textContent = REM_HELP[x.value]; }));
+      m.querySelectorAll('[data-rmr]').forEach((x) => (x.onclick = () => { rules.splice(+x.dataset.rmr, 1); drawRules(); }));
+      if (!adm) m.querySelectorAll('#rl select, #rl input, #rl button').forEach((x) => (x.disabled = true));
+    };
     const sync = () => {
-      const cs = contentsFor(f.audience.value), cur = cs.includes(f.content.value) ? f.content.value : cs[0] || 'resumo_carteira';
+      kind = f.trigger.value || kind;
+      m.querySelector('#pdate').hidden = kind !== 'date'; m.querySelector('#pdue').hidden = kind !== 'due';
+      m.querySelector('#th').textContent = kind === 'date' ? 'Envia nos dias e horários escolhidos.' : 'Envia conforme a data de vencimento de cada parcela em aberto.';
+      const cs = contentsFor(f.audience.value), cur = cs.includes(f.content.value) ? f.content.value : (cs.includes(d.content) ? d.content : cs[0] || 'resumo_carteira');
       f.content.innerHTML = cs.map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(CONTENT[k])}</option>`).join('');
       m.querySelector('#ah').textContent = AUD_HELP[f.audience.value];
-      m.querySelector('#wd').hidden = f.frequency.value !== 'weekly'; m.querySelector('#md').hidden = f.frequency.value !== 'monthly';
+      const fr = f.frequency.value; m.querySelector('#wd').hidden = fr !== 'weekly'; m.querySelector('#md').hidden = fr !== 'monthly';
+      m.querySelector('#eu').textContent = fr === 'weekly' ? 'semana(s)' : fr === 'monthly' ? 'mês(es)' : 'dia(s)';
+      drawHours();
     };
-    f.audience.onchange = sync; f.frequency.onchange = sync;
-    f.content.innerHTML = contentsFor(d.audience).map((k) => `<option value="${k}" ${k === d.content ? 'selected' : ''}>${esc(CONTENT[k])}</option>`).join('');
-    sync();
+    f.audience.onchange = sync; f.frequency.onchange = sync; f.trigger.addEventListener('change', sync);
+    m.querySelector('#addh').onclick = () => { hours.push(Math.min(23, (hours[hours.length - 1] || 8) + 1)); drawHours(); };
+    m.querySelector('#addrl').onclick = () => { const used = new Set(rules.map((x) => x.days)); let n = -1; while (used.has(n) && n > -90) n--; rules.push({ days: n, kind: kindFor(n) }); drawRules(); };
+    B.formInit && B.formInit(m); B.mask.attach(m);
+    drawRules(); sync();
     if (!adm) f.querySelectorAll('input,select').forEach((x) => (x.disabled = true));
     m.querySelector('[data-act=cancel]').onclick = () => closeModal();
     const del = m.querySelector('[data-act=del]');
@@ -144,10 +205,25 @@
     };
     const ok = m.querySelector('[data-act=ok]');
     if (ok) ok.onclick = () => {
-      if (!f.name.value.trim()) { const e = m.querySelector('#re'); e.hidden = false; e.textContent = 'Dê um nome à rotina.'; return; }
-      const p = { id: r && r.id, name: f.name.value, audience: f.audience.value, content: f.content.value, frequency: f.frequency.value, weekday: Number(f.weekday.value), month_day: Number(f.month_day.value),
-        send_hour: Number(f.send_hour.value), template_id: f.template_id.value || null, active: f.active.checked };
-      run(ok, () => rpc('partner_notif_routine_save', { p }), 'Rotina salva').then(() => { closeModal(); done(); }).catch(() => null);
+      err('');
+      if (!f.name.value.trim()) return err('Dê um nome à rotina.');
+      const from = f.from.value.trim() ? B.mask.iso(f.from) : null, to = f.to.value.trim() ? B.mask.iso(f.to) : null;
+      if ((f.from.value.trim() && !from) || (f.to.value.trim() && !to)) return err('Confira as datas de validade.');
+      if (from && to && to < from) return err('A data final não pode ser antes da inicial.');
+      const p = { id: r && r.id, name: f.name.value, trigger_kind: kind, active: f.active.checked, starts_on: from, ends_on: to, send_hour: hours[0], send_hours: [...new Set(hours)].sort((a, b) => a - b) };
+      if (kind === 'due') {
+        if (new Set(rules.map((x) => x.days)).size !== rules.length) return err('Há dois momentos no mesmo dia. Deixe só um por dia.');
+        p.due_rules = rules.map((x) => ({ days: x.days, kind: x.kind }));
+      } else {
+        const wds = [...f.querySelectorAll('[name=wd]:checked')].map((x) => Number(x.value));
+        const mds = String(f.mds.value).split(/[,\s;]+/).filter(Boolean).map(Number);
+        if (f.frequency.value === 'weekly' && !wds.length) return err('Marque ao menos um dia da semana.');
+        if (f.frequency.value === 'monthly' && (!mds.length || mds.some((x) => !Number.isInteger(x) || x < 1 || x > 31) || mds.length > 6)) return err('Informe de 1 a 6 dias do mês, entre 1 e 31.');
+        const every = Number(String(f.every.value).replace(/\D/g, '')) || 1;
+        if (every < 1 || every > 12) return err('A repetição vai de 1 a 12.');
+        Object.assign(p, { audience: f.audience.value, content: f.content.value, frequency: f.frequency.value, weekdays: wds.length ? wds : [1], month_days: mds.length ? [...new Set(mds)] : [1], repeat_every: every, template_id: f.template_id.value || null });
+      }
+      run(ok, () => rpc('partner_notif_routine_save', { p }), 'Rotina salva').then(() => { closeModal(); done(); }).catch((e) => err(B.message(e)));
     };
   }
 
