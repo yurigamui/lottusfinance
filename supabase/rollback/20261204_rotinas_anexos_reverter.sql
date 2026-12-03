@@ -115,3 +115,7 @@ end $$;
 -- 4) a restrição de conteúdo antiga aceitava só ('vencimentos_semana','vencidos','resumo_carteira'): só reverter depois de apagar rotinas 'lembrete_parcela'
 -- alter table public.fund_notification_routines drop constraint fund_notification_routines_content_check;
 -- alter table public.fund_notification_routines add constraint fund_notification_routines_content_check check (content in ('vencimentos_semana','vencidos','resumo_carteira'));
+
+-- 5) restrição do anexo do modelo: só depois de limpar anexos novos (update public.fund_notification_templates set attachment = null where attachment not in ('vencimentos_semana','vencidos','carteira');)
+-- alter table public.fund_notification_templates drop constraint fund_notification_templates_attachment_check;
+-- alter table public.fund_notification_templates add constraint fund_notification_templates_attachment_check check (attachment is null or attachment = any (array['vencimentos_semana','vencidos','carteira']));

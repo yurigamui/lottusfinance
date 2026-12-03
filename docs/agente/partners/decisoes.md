@@ -12,3 +12,9 @@
 - Desenho do arquiteto (resumo): (7) rotinas ganham `trigger_kind` date|due, arrays de dias/horas/offsets, tabela de controle de reenvio, migração das regras de lembrete e desligamento do cron antigo no mesmo release; (9) marcação leve (**negrito**, *itálico*, ::centro::) com coluna `fmt` (0 = texto puro antigo, 1 = marcação), parser único `docmark.js` nos dois apps, hash continua do texto-fonte; (10) catálogo único de relatórios, geração de CSV no servidor, relatórios de gestão só para destinatário interno.
 - Antes de construir: ler do banco (somente leitura) run_notification_routines, run_charge_reminders, partner_notif_routine_save, partner_reminder_rules(_save), partner_template_*, partner_doc_*, cron.job.
 - Pendente do Yuri: horário padrão dos lembretes migrados (recomendado 09:00 Brasília); gestão só interno (recomendado).
+
+## Lote 2 — 2026-12-04
+- D-LOT2-01 — Lembretes de parcela do sacado viraram rotinas do tipo "Vencimento do título" (mesmo motor, mesmas regras, 9h de Brasília); a tela própria de lembretes saiu de Configurações. Cron `lottus-fund-reminders` passa a rodar de hora em hora (:30).
+- D-LOT2-02 — Catálogo único de relatórios (`B.REPORT_CATALOG`): alimenta a janela Relatórios, a aba Modelos › Relatórios e o anexo do modelo de e-mail. Relatórios de gestão em anexo só vão para o público "usuário do fundo" (trava no salvar e no envio). O CHECK de `fund_notification_templates.attachment` foi ampliado para aceitar `relatorio[:período]`.
+- D-LOT2-03 — Formatação de contrato por marcador `%%fmt1%%` na primeira linha (sem mudar o esquema, sem alterar o hash de documentos antigos). O marcador só entra quando o usuário usa a barra de formatação.
+- Reversão: `supabase/rollback/20261204_rotinas_anexos_reverter.sql` (definições de produção salvas antes da aplicação).

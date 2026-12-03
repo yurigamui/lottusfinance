@@ -48,3 +48,9 @@ select public.t('CSV: fórmula (=) neutralizada com apóstrofo', public._csv_q('
 select public.t('CSV: texto normal e hífen no meio intactos', public._csv_q('Ana-Maria') = '"Ana-Maria"' and public._csv_q('-5 desconto') = '"''-5 desconto"');
 select public.t('sentinela: fundo migrado sem regras próprias não ressuscita rotina excluída', (select count(*) from public.fund_reminder_rules where funder_id = 'aaaaaaaa-0000-0000-0000-000000000002' and active = false and days = 0) = 1);
 select public.t('salvar rotina marca o horário já vencido (sem reenvio no mesmo horário)', (select last_slot is not distinct from public._notif_slot(send_hours) from public.fund_notification_routines where name = 'Y'));
+select public.t('modelo aceita anexo novo com período e os antigos', (select count(*) from public.fund_notification_templates where attachment = 'operacoes:last_30') = 1);
+do $$ begin
+  insert into public.fund_notification_templates (funder_id, attachment) values ('aaaaaaaa-0000-0000-0000-000000000001', 'carteira'), ('aaaaaaaa-0000-0000-0000-000000000001', 'agenda:previous_month');
+  begin insert into public.fund_notification_templates (funder_id, attachment) values ('aaaaaaaa-0000-0000-0000-000000000001', 'drop table:last_7'); raise exception 'NAO_BLOQUEOU'; exception when check_violation then null; end;
+  raise notice 'ok  anexo fora da lista continua recusado';
+end $$;

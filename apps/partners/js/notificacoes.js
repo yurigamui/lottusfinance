@@ -132,7 +132,7 @@
     box.innerHTML = `<div class="card stack">
       <div class="u-g12w row between"><div><h2 class="u-m0">Rotinas de envio</h2><p class="u-lead small muted">Avisos e lembretes enviados por e-mail na data e hora que você escolher, ou conforme o vencimento das parcelas (horário de Brasília). Só vai e-mail para quem tem algo a ser avisado.</p></div>
         ${adm ? '<button class="btn sm" id="newr">Nova rotina</button>' : ''}</div>
-      ${list.length ? `<div class="stack-sm">${list.map((r) => `<div class="list-row" style="align-items:center;gap:12px;flex-wrap:wrap"><div class="grow"><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">Pausada</span>'}
+      ${list.length ? `<div class="stack-sm">${list.map((r) => `<div class="list-row" style="align-items:center;gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 220px;min-width:0"><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">Pausada</span>'}
           <div class="small muted">${sumary(r)}${r.trigger_kind === 'date' && r.last_run_on ? ` · último envio ${esc(B.date(r.last_run_on))} (${esc(r.last_sent || 0)} e-mails)` : ''}</div></div>
           ${adm && r.trigger_kind === 'date' ? `<button class="btn ghost sm" data-send="${esc(r.id)}">Enviar agora</button>` : ''}<button class="btn ghost sm" data-ed="${esc(r.id)}">${adm ? 'Editar' : 'Ver'}</button></div>`).join('')}</div>`
         : empty('Nenhuma rotina criada. Exemplo: toda segunda às 8h, enviar aos sacados os vencimentos da semana; ou 3 dias antes do vencimento, lembrar o sacado.')}</div>`;

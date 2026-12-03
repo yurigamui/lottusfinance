@@ -22,3 +22,12 @@
 - P-LOT1-02: números com 3 decimais em quantidades/taxas (ex.: 0,001 vira 0,00) seguem a regra "2 decimais"; Yuri confirmar para colunas de quantidade.
 - P-LOT1-03: tabelas só são cortadas na criação; se uma tela passar a atualizar o tbody no lugar, chamar `BO.tables.refresh` (hoje nenhuma faz).
 - P-LOT1-04: telas logadas (Cobrança, Contratos, Posições, Pagamentos), filtro por conta e paginação de Movimentações, `showPicker` nativo e 320 px de Regras/Movimentações não testados.
+
+## Lote 2 (rotinas com gatilho, anexos, contratos) — 2026-12-04
+- P-LOT2-01 — Anexos em PDF (relatório gerencial, balancete) por e-mail: precisam de uma edge function nova (hoje o PDF é gerado no navegador). Na tela aparecem desabilitados. Só CSV sai por e-mail.
+- P-LOT2-02 — `funders.reminders_on` ficou sem efeito (os lembretes agora seguem as rotinas de vencimento), mas `partner_save_policy` ainda grava o campo (settings.js). Limpar o campo e a chamada numa seção própria.
+- P-LOT2-03 — CNPJ completo nos anexos CSV de gestão (só equipe do fundo). Decisão do Yuri: manter ou mascarar.
+- P-LOT2-04 — Lembrete de parcela não faz recuperação de dia perdido: se o cron parar um dia inteiro, aquele passo não é enviado depois (passo exato = hoje − vencimento).
+- P-LOT2-05 — `_notif_attachment_base` (anexos antigos: vencimentos, vencidos, carteira, rep:) também não neutraliza células que começam com `=`, `+`, `-`, `@`; corrigir junto da próxima mexida em anexos.
+- P-LOT2-06 — Alertas de segurança e desempenho do Supabase (advisors) não consultados nesta rodada; consultar após aplicar.
+- P-LOT2-07 — Não testado: envio real de e-mail com anexo, tela de rotinas dentro do app logado (testado com RPC simulado), CSV aberto no Excel, 29/02 e virada de ano com relógio simulado.

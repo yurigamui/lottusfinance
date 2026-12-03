@@ -5,6 +5,7 @@ end $$;
 create table public.funders (id uuid primary key default gen_random_uuid(), reminders_on boolean not null default false, legal_name text);
 create table public.funder_members (id uuid primary key default gen_random_uuid(), funder_id uuid not null references public.funders, is_admin boolean default true);
 create table public.fund_notification_templates (id uuid primary key default gen_random_uuid(), funder_id uuid not null, attachment text);
+alter table public.fund_notification_templates add constraint fund_notification_templates_attachment_check check (attachment is null or attachment = any (array['vencimentos_semana','vencidos','carteira']));
 create table public.fund_notification_routines (
   id uuid primary key default gen_random_uuid(), funder_id uuid not null references public.funders on delete cascade, name text not null check (length(name) between 1 and 80),
   audience text not null check (audience in ('cedente','sacado','investidor','originador','usuario')), content text not null check (content in ('vencimentos_semana','vencidos','resumo_carteira')),

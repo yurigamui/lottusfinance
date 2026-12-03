@@ -114,3 +114,8 @@ begin
 end $$;
 revoke all on function public._notif_attachment(uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public._notif_attachment_base(uuid, text, text, text) from public, anon, authenticated;
+
+-- O modelo de e-mail passa a aceitar os relatórios do catálogo (com período opcional); antes só aceitava os 3 anexos por parcela
+alter table public.fund_notification_templates drop constraint if exists fund_notification_templates_attachment_check;
+alter table public.fund_notification_templates add constraint fund_notification_templates_attachment_check
+  check (attachment is null or attachment ~ '^(vencimentos_semana|vencidos|carteira|operacoes|extrato_duplicatas|lancamentos|tesouraria|agenda)(:(last_7|last_30|month_to_date|previous_month))?$');
