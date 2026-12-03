@@ -241,3 +241,9 @@
 - P2.6-C3-7 (médio, LGPD): `verify_envelope_pdf`/`verify_collection_pdf` STABLE com CPF em parâmetro; tornar VOLATILE e conferir POST. Destino: Parte 4 (ou antes, se a verificação pública for tocada).
 - P2.6-C3-8 (baixo): `sign_env_public_decline` aceita recusa em envelope vencido; conferir `expires_at`. Destino: 3.1.
 - P2.6-V3-01/02/03: peso do módulo de ações (7,4 kB), toast residual na captura 320 claro, textarea vs. input readonly: registrar/ajustar no próximo toque da seção.
+
+## 2.8 Inbox — novas pendências
+- P2.8-12 (Yuri/DPO): teto de eventos `link_issued` por signatário/hora (cada clique grava 1 evento na cadeia imutável).
+- P2.8-13: `sign_my_documents`/`sign_my_link` (Fundos) não verificáveis sem as tabelas do Partners (T-06).
+- P2.8-14: sem arquivar/dispensar item; inundação da Inbox por terceiros.
+- Com o Yuri: P2.8-01 (fundos do Partners no Sign; recomendo sim), P2.8-08 (mostrar remetente; recomendo manter), P2.8-09 (produção só após 3.1).
