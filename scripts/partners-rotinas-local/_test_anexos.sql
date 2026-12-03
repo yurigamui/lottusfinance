@@ -43,3 +43,8 @@ do $$ begin
   perform public.partner_notif_routine_save('{"name":"Y","audience":"usuario","content":"vencimentos_semana","template_id":"77777777-0000-0000-0000-000000000001"}'::jsonb);
   raise notice 'ok  rotina para usuário do fundo com o mesmo modelo é aceita';
 end $$;
+reset role;
+select public.t('CSV: fórmula (=) neutralizada com apóstrofo', public._csv_q('=HYPERLINK("x")') = '"''=HYPERLINK(""x"")"');
+select public.t('CSV: texto normal e hífen no meio intactos', public._csv_q('Ana-Maria') = '"Ana-Maria"' and public._csv_q('-5 desconto') = '"''-5 desconto"');
+select public.t('sentinela: fundo migrado sem regras próprias não ressuscita rotina excluída', (select count(*) from public.fund_reminder_rules where funder_id = 'aaaaaaaa-0000-0000-0000-000000000002' and active = false and days = 0) = 1);
+select public.t('salvar rotina marca o horário já vencido (sem reenvio no mesmo horário)', (select last_slot is not distinct from public._notif_slot(send_hours) from public.fund_notification_routines where name = 'Y'));

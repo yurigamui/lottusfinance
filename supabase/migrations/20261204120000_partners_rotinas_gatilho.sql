@@ -41,6 +41,13 @@ returns table(days integer, kind text) language sql stable security definer set 
 $$;
 revoke all on function public._fund_due_rules(uuid) from public, anon, authenticated;
 
+-- Horário (slot) já vencido hoje para uma lista de horas; salvar ou "enviar agora" marca esse slot, para o cron não reenviar no mesmo horário
+create or replace function public._notif_slot(p_hours int[])
+returns text language sql stable set search_path = '' as $$
+  select to_char(public._today_br(), 'YYYY-MM-DD') || '-' || lpad(max(h)::text, 2, '0') from unnest(p_hours) h where h <= extract(hour from now() at time zone 'America/Sao_Paulo')::int
+$$;
+revoke all on function public._notif_slot(int[]) from public, anon, authenticated;
+
 -- Fundo novo (ou nunca personalizado) com lembretes ligados ganha a rotina padrão uma única vez (a regra inativa "dia 0" evita recriar)
 create or replace function public._notif_seed_due(p_funder uuid)
 returns void language plpgsql security definer set search_path = '' as $$
@@ -64,6 +71,11 @@ select f.id, 'Lembretes de parcela ao sacado', 'sacado', 'lembrete_parcela', 'da
  where f.reminders_on
    and not exists (select 1 from public.fund_notification_routines r where r.funder_id = f.id and r.trigger_kind = 'due')
    and exists (select 1 from public._fund_reminder_rules(f.id));
+-- sentinela (dia 0 inativo): quem excluir a rotina padrão não a vê ressuscitar (só vale para fundos que ainda não têm regras próprias)
+insert into public.fund_reminder_rules (funder_id, days, kind, active)
+select r.funder_id, 0, 'vencimento', false from public.fund_notification_routines r
+ where r.trigger_kind = 'due' and not exists (select 1 from public.fund_reminder_rules x where x.funder_id = r.funder_id)
+on conflict do nothing;
 
 -- Lista de rotinas (com os campos novos)
 create or replace function public.partner_notif_routines()
@@ -77,6 +89,7 @@ begin
       'repeat_every', r.repeat_every, 'starts_on', r.starts_on, 'ends_on', r.ends_on, 'due_rules', coalesce(r.due_rules, '[]'::jsonb)) order by r.created_at)
     from public.fund_notification_routines r where r.funder_id = m.funder_id), '[]'::jsonb);
 end $$;
+revoke all on function public.partner_notif_routines() from public, anon;
 grant execute on function public.partner_notif_routines() to authenticated;
 
 create or replace function public.partner_notif_routine_save(p jsonb)
@@ -84,7 +97,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare m public.funder_members := public._partner_admin(); v_id uuid := nullif(p->>'id','')::uuid; v_tpl uuid := nullif(p->>'template_id','')::uuid;
   v_kind text := coalesce(nullif(p->>'trigger_kind',''), 'date'); v_aud text; v_content text; v_freq text := coalesce(nullif(p->>'frequency',''), 'weekly');
   v_wd int[]; v_hours int[]; v_md int[]; v_rep int := coalesce((p->>'repeat_every')::int, 1); v_start date := nullif(p->>'starts_on','')::date; v_end date := nullif(p->>'ends_on','')::date;
-  v_rules jsonb; v_due_hour int := coalesce((p->>'send_hour')::int, 9); x jsonb; v_days int[] := '{}'; v_active boolean := coalesce((p->>'active')::boolean, true);
+  v_slot text; v_rules jsonb; v_due_hour int := coalesce((p->>'send_hour')::int, 9); x jsonb; v_days int[] := '{}'; v_active boolean := coalesce((p->>'active')::boolean, true);
 begin
   if coalesce(trim(p->>'name'),'') = '' then raise exception 'name_required'; end if;
   if v_kind not in ('date','due') then raise exception 'invalid_input'; end if;
@@ -93,16 +106,17 @@ begin
   if v_kind = 'due' then
     v_aud := 'sacado'; v_content := 'lembrete_parcela'; v_freq := 'daily'; v_tpl := null;
     if v_due_hour < 0 or v_due_hour > 23 then raise exception 'invalid_input'; end if;
-    if jsonb_typeof(p->'due_rules') <> 'array' or jsonb_array_length(p->'due_rules') not between 1 and 12 then raise exception 'invalid_input'; end if;
+    if coalesce(jsonb_typeof(p->'due_rules'), '') <> 'array' then raise exception 'invalid_input'; end if;
+    if jsonb_array_length(p->'due_rules') not between 1 and 12 then raise exception 'invalid_input'; end if;
     for x in select * from jsonb_array_elements(p->'due_rules') loop
-      if (x->>'days')::int not between -90 and 90 or coalesce(nullif(x->>'kind',''),'lembrete') not in ('lembrete','vencimento','cobranca','urgente') or (x->>'days')::int = any(v_days) then raise exception 'invalid_input'; end if;
+      if coalesce((x->>'days')::int, 999) not between -90 and 90 or coalesce(nullif(x->>'kind',''),'lembrete') not in ('lembrete','vencimento','cobranca','urgente') or (x->>'days')::int = any(v_days) then raise exception 'invalid_input'; end if;
       v_days := v_days || (x->>'days')::int;
     end loop;
     select jsonb_agg(jsonb_build_object('days', (e->>'days')::int, 'kind', coalesce(nullif(e->>'kind',''),'lembrete')) order by (e->>'days')::int) into v_rules from jsonb_array_elements(p->'due_rules') e;
     v_wd := null; v_hours := null; v_md := null;
   else
     v_aud := p->>'audience'; v_content := p->>'content';
-    if v_aud not in ('cedente','sacado','investidor','originador','usuario') or v_content not in ('vencimentos_semana','vencidos','resumo_carteira') then raise exception 'invalid_input'; end if;
+    if coalesce(v_aud, '') not in ('cedente','sacado','investidor','originador','usuario') or coalesce(v_content, '') not in ('vencimentos_semana','vencidos','resumo_carteira') then raise exception 'invalid_input'; end if;
     if v_freq not in ('daily','weekly','monthly') then raise exception 'invalid_input'; end if;
     -- investidores e parceiros só recebem o resumo geral da carteira (não veem parcelas de terceiros)
     if v_aud in ('investidor','originador') and v_content <> 'resumo_carteira' then raise exception 'content_not_allowed'; end if;
@@ -114,24 +128,26 @@ begin
     if coalesce(array_length(v_md,1),0) not between 1 and 6 or v_md[1] < 1 or v_md[array_length(v_md,1)] > 31 then raise exception 'invalid_input'; end if;
     v_due_hour := v_hours[1]; v_rules := null;
   end if;
+  v_slot := public._notif_slot(v_hours);   -- o que já passou hoje não dispara ao salvar
   -- relatório de gestão como anexo mostra a carteira inteira: só para a equipe do fundo
   if v_tpl is not null and v_aud <> 'usuario' and exists (select 1 from public.fund_notification_templates t where t.id = v_tpl
        and split_part(coalesce(t.attachment, ''), ':', 1) in ('operacoes', 'extrato_duplicatas', 'lancamentos', 'tesouraria', 'agenda')) then
     raise exception 'attachment_internal_only';
   end if;
   if v_id is null then
-    insert into public.fund_notification_routines (funder_id, name, audience, content, frequency, weekday, month_day, send_hour, template_id, active, trigger_kind, weekdays, send_hours, month_days, repeat_every, starts_on, ends_on, due_rules)
-    values (m.funder_id, trim(p->>'name'), v_aud, v_content, v_freq, coalesce(v_wd[1], 1), least(coalesce(v_md[1], 1), 28), v_due_hour, v_tpl, v_active, v_kind, v_wd, v_hours, v_md, v_rep, v_start, v_end, v_rules);
+    insert into public.fund_notification_routines (funder_id, name, audience, content, frequency, weekday, month_day, send_hour, template_id, active, trigger_kind, weekdays, send_hours, month_days, repeat_every, starts_on, ends_on, due_rules, last_slot)
+    values (m.funder_id, trim(p->>'name'), v_aud, v_content, v_freq, coalesce(v_wd[1], 1), least(coalesce(v_md[1], 1), 28), v_due_hour, v_tpl, v_active, v_kind, v_wd, v_hours, v_md, v_rep, v_start, v_end, v_rules, v_slot);
   else
     update public.fund_notification_routines set name = trim(p->>'name'), audience = v_aud, content = v_content, frequency = v_freq, weekday = coalesce(v_wd[1], weekday), month_day = least(coalesce(v_md[1], month_day), 28),
       send_hour = v_due_hour, template_id = v_tpl, active = v_active, trigger_kind = v_kind, weekdays = v_wd, send_hours = v_hours, month_days = v_md, repeat_every = v_rep, starts_on = v_start, ends_on = v_end, due_rules = v_rules,
-      last_slot = null
+      last_slot = v_slot
      where id = v_id and funder_id = m.funder_id;
     if not found then raise exception 'not_found'; end if;
   end if;
   return public.partner_notif_routines();
 exception when invalid_text_representation or numeric_value_out_of_range or invalid_datetime_format or datetime_field_overflow then raise exception 'invalid_input';
 end $$;
+revoke all on function public.partner_notif_routine_save(jsonb) from public, anon;
 grant execute on function public.partner_notif_routine_save(jsonb) to authenticated;
 
 -- "Enviar agora" só vale para rotinas de data; as de vencimento seguem o calendário das parcelas
@@ -143,8 +159,10 @@ begin
   if not found then raise exception 'not_found'; end if;
   if v_kind = 'due' then raise exception 'use_schedule'; end if;
   n := public._notif_run(p_id);
+  update public.fund_notification_routines set last_slot = public._notif_slot(coalesce(send_hours, array[send_hour])) where id = p_id;
   return jsonb_build_object('sent', n);
 end $$;
+revoke all on function public.partner_notif_routine_run(uuid) from public, anon;
 grant execute on function public.partner_notif_routine_run(uuid) to authenticated;
 
 -- Motor das rotinas de data (cron de hora em hora, :07). p_now existe para teste; no cron vale o relógio.
@@ -175,8 +193,11 @@ begin
       else continue when ((extract(year from v_today)::int * 12 + extract(month from v_today)::int) - (extract(year from v_base)::int * 12 + extract(month from v_base)::int)) % r.repeat_every <> 0;
       end if;
     end if;
-    v_n := v_n + public._notif_run(r.id);
-    update public.fund_notification_routines set last_slot = v_slot where id = r.id;
+    begin   -- uma rotina com erro não pode impedir as outras
+      v_n := v_n + public._notif_run(r.id);
+      update public.fund_notification_routines set last_slot = v_slot where id = r.id;
+    exception when others then raise warning 'rotina % falhou: %', r.id, sqlerrm;
+    end;
   end loop;
   return v_n;
 end $$;
@@ -193,11 +214,15 @@ begin
            join public.funders f on f.id = o.funder_id
            join public.invoice_installments ii on ii.id = oi.installment_id
            left join public.receivable_charges rc on rc.installment_id = ii.id
-           where coalesce(rc.status,'open') = 'open' and (rc.id is null or rc.provider not in ('pix','trio') or rc.public_token is null)
+           where coalesce(rc.due_date, ii.due_date) between v_today - 90 and v_today + 90   -- janela máxima das regras
+             and coalesce(rc.status,'open') = 'open' and (rc.id is null or rc.provider not in ('pix','trio') or rc.public_token is null)
              and exists (select 1 from public._fund_due_rules(f.id) x where x.days = (v_today - coalesce(rc.due_date, ii.due_date))) loop
     continue when exists (select 1 from public.charge_reminders where installment_id = r.installment_id and step = r.step);
     continue when exists (select 1 from public.buybacks where installment_id = r.installment_id and status = 'paid');
-    if public._fund_remind(r.installment_id, r.step, null, (select x.kind from public._fund_due_rules(r.funder_id) x where x.days = r.step limit 1)) then n := n + 1; end if;
+    begin
+      if public._fund_remind(r.installment_id, r.step, null, (select x.kind from public._fund_due_rules(r.funder_id) x where x.days = r.step limit 1)) then n := n + 1; end if;
+    exception when others then raise warning 'lembrete da parcela % falhou: %', r.installment_id, sqlerrm;
+    end;
   end loop;
   return n;
 end $$;
@@ -210,6 +235,7 @@ begin
   perform public._partner_admin();
   raise exception 'moved_to_routines';
 end $$;
+revoke all on function public.partner_reminder_rules_save(jsonb) from public, anon;
 grant execute on function public.partner_reminder_rules_save(jsonb) to authenticated;
 
 -- Lembretes rodam de hora em hora (:30); cada rotina escolhe o seu horário (padrão 9h de Brasília) e o reenvio é barrado por charge_reminders
