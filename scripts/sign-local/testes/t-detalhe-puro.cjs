@@ -69,7 +69,7 @@ const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
   const env = D.lerEnvelope(raw);
   const json = JSON.stringify(env);
   check('AC1 lista branca: pdf_b64, cpf indevido, owner_*, state, ip/hash de evento não passam', !/JVBERi|44477788899|dona@exemplo|Dona Exemplo|"state"|203\.0\.113\.9|"hhhh/.test(json) && !('pdf_b64' in env) && env.events.every((e) => !('ip' in e) && !('hash' in e)), Object.keys(env));
-  check('AC1 lista branca: signatário só leva os campos previstos', Object.keys(env.signers[0]).sort().join() === 'cpf,decline_reason,declined_at,email,hash,id,ip,is_me,last_remind_at,name,notified_at,role,signed_at,status,user_agent,viewed_at', Object.keys(env.signers[0]));
+  check('AC1 lista branca: signatário só leva os campos previstos', Object.keys(env.signers[0]).sort().join() === 'cpf,decline_reason,declined_at,email,hash,id,invite_block,invite_retry_at,ip,is_me,last_remind_at,name,notified_at,role,signed_at,status,user_agent,viewed_at', Object.keys(env.signers[0]));
   const servAntigo = D.lerEnvelope(detFx('servidorAntigo', ID));
   check('AC1 servidor antigo (11 dígitos): o CPF vira vazio já na leitura', servAntigo.signers.every((s) => s.cpf === '') && !JSON.stringify(servAntigo).includes('44477788899') && !JSON.stringify(servAntigo).includes('444.777.888'));
   for (const x of [null, undefined, 'x', 7, [], {}, { signers: 'x', events: 5 }, { signers: [null, 1, 'a'], events: [null, 3] }]) { let r; try { r = D.lerEnvelope(x); } catch (e) { r = null; } check(`AC1 lerEnvelope(${JSON.stringify(x)}) não lança e devolve listas`, !!r && Array.isArray(r.signers) && Array.isArray(r.events)); }
@@ -119,5 +119,39 @@ const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
   check('AC1 fmtDataHoraBR: dd/mm/aaaa HH:mm em America/Sao_Paulo', fmtDataHoraBR('2026-12-01T15:30:00Z') === '01/12/2026 12:30' && fmtDataHoraBR('2026-12-01T02:05:00Z') === '30/11/2026 23:05', [fmtDataHoraBR('2026-12-01T15:30:00Z'), fmtDataHoraBR('2026-12-01T02:05:00Z')]);
   check('AC1 fmtDataHoraBR: ausente e inválida viram "—"', ['', null, undefined, 'lixo', 5, {}].every((v) => fmtDataHoraBR(v) === '—'));
   check('AC1 fmtHoraBR: HH:mm', fmtHoraBR(Date.parse('2026-12-01T15:30:00Z')) === '12:30' && fmtHoraBR(NaN) === '—');
+  // ---- ciclo 3 (N-01): o convite que não saiu
+  {
+    const NOW = Date.parse('2026-12-03T15:00:00Z');
+    const mk = (sg, extra) => ({ sequential: true, signers: sg, ...extra });
+    const ass = (n) => ({ id: 'a' + n, name: 'Pessoa ' + n, email: `p${n}@exemplo.com.br`, status: 'signed', notified_at: '2026-12-03T10:00:00Z' });
+    const pend = (n, o) => ({ id: 'a' + n, name: 'Pessoa ' + n, email: `p${n}@exemplo.com.br`, status: 'pending', notified_at: '', last_remind_at: '', invite_block: '', invite_retry_at: '', is_me: false, ...o });
+    const e1 = mk([ass(1), pend(2, { invite_block: 'dest', invite_retry_at: '2026-12-04T10:00:00Z' })]);
+    check('N-01 situacaoDe: sequencial, anterior assinou e sem convite = "Convite ainda não enviado" (NUNCA "Aguardando a vez")', D.situacaoDe(e1.signers[1], e1, 'enviado').k === 'naoenviado', D.situacaoDe(e1.signers[1], e1, 'enviado').k);
+    const e2 = mk([pend(1, { notified_at: '2026-12-03T10:00:00Z' }), pend(2)]);
+    check('N-01 situacaoDe: sequencial, anterior ainda pendente e sem convite = "Aguardando a vez" (a vez é de outro)', D.situacaoDe(e2.signers[1], e2, 'enviado').k === 'vez');
+    check('N-01 situacaoDe: sem a referência na lista (cópia) cai no comportamento antigo (vez) em sequencial', D.situacaoDe({ ...e2.signers[1] }, e2, 'enviado').k === 'vez');
+    check('N-01 aVez: sem ordem sempre; sequencial só depois de todos os anteriores assinarem', D.aVez({ sequential: false, signers: [pend(1), pend(2)] }, 1) === true && D.aVez(e1, 1) === true && D.aVez(e2, 1) === false);
+    const l1 = D.lembreteDe(e1, 'enviado', 1, NOW);
+    check('N-01 lembreteDe: convite pendente na vez, teto ainda vale: mostra, é convite, indisponível até invite_retry_at', l1.mostra && l1.convite === true && l1.disponivel === false && l1.proximo === Date.parse('2026-12-04T10:00:00Z'), l1);
+    const l2 = D.lembreteDe(e1, 'enviado', 1, Date.parse('2026-12-06T15:00:00Z'));
+    check('N-01 lembreteDe: 72 h depois (invite_retry_at passou): convite disponível', l2.mostra && l2.convite === true && l2.disponivel === true && l2.proximo === 0, l2);
+    const l3 = D.lembreteDe(mk([ass(1), pend(2)]), 'enviado', 1, NOW);
+    check('N-01 lembreteDe: convite pendente sem bloqueio conhecido: disponível', l3.convite === true && l3.disponivel === true);
+    check('N-01 lembreteDe: fora da vez, sem convite: sem botão; é você (is_me): sem botão (usa Copiar meu link); envio fechado: sem botão', D.lembreteDe(e2, 'enviado', 1, NOW).mostra === false && D.lembreteDe(mk([ass(1), pend(2, { is_me: true })]), 'enviado', 1, NOW).mostra === false && D.lembreteDe(e1, 'cancelado', 1, NOW).mostra === false);
+    check('N-01 lembreteDe: com convite enviado nada muda (lembrete normal, não é convite)', (() => { const r = D.lembreteDe(mk([pend(1, { notified_at: '2026-12-03T10:00:00Z' })]), 'enviado', 0, NOW); return r.mostra && r.convite === undefined && r.disponivel; })());
+    const ac = D.acoesDoEnvelope(e1, 'enviado', NOW).find((a) => a.id === 'lembrar');
+    check('N-01 acoes: o convite pendente NÃO entra no lote "Lembrar signatários" (tem botão próprio)', ac.disponivel === false && ac.alvos.length === 0);
+    const t1 = D.textoConvite(e1.signers[1], e1, NOW);
+    check('N-01 textoConvite: nome, "ainda não foi enviado", a vez, motivo do teto traduzido (sem número) e quando tentar de novo', t1.startsWith('O convite para Pessoa 2 ainda não foi enviado.') && /Já é a vez/.test(t1) && /Esta pessoa já recebeu muitos e-mails seus hoje\./.test(t1) && /Você poderá tentar de novo amanhã às /.test(t1) && !/\d{2,}/.test(t1.replace(/\d{2}:\d{2}/, '')), t1);
+    const t2 = D.textoConvite(pend(3, { invite_block: 'owner', invite_retry_at: '2026-12-03T20:30:00Z' }), mk([ass(1), ass(2), pend(3)]), NOW);
+    check('N-01 textoConvite: limite do dono, "hoje às"', /Você atingiu o limite de e-mails enviados por hoje\./.test(t2) && /hoje às 17:30/.test(t2), t2);
+    check('N-01 textoConvite: depois de liberar não repete o motivo como impeditivo', /Já é possível tentar de novo\./.test(D.textoConvite(e1.signers[1], e1, Date.parse('2026-12-06T15:00:00Z'))) && !/ainda não foi enviado\.[^]*poderá tentar/.test(D.textoConvite(e1.signers[1], e1, Date.parse('2026-12-06T15:00:00Z'))));
+    check('N-01 textoConvite: sem bloqueio nem ordem, só o fato; sem nome usa o e-mail; nunca lança', D.textoConvite(pend(4, { name: '' }), { sequential: false, signers: [] }, NOW) === 'O convite para p4@exemplo.com.br ainda não foi enviado.' && D.textoConvite(null, null, NOW).startsWith('O convite para esta pessoa'));
+    const le = D.lerEnvelope({ id: 'x', signers: [{ id: 's', invite_block: 'dest', invite_retry_at: '2026-12-04T10:00:00Z' }, { id: 't', invite_block: 'outro' }, { id: 'u' }] });
+    check('N-01 lerEnvelope: invite_block só aceita dest e owner; o resto vira vazio', le.signers[0].invite_block === 'dest' && le.signers[0].invite_retry_at === '2026-12-04T10:00:00Z' && le.signers[1].invite_block === '' && le.signers[2].invite_block === '' && le.signers[2].invite_retry_at === '');
+    const ed = D.eventoDe({ kind: 'invite_deferred', signer: 'Pessoa 2', at: '2026-12-03T10:00:00Z' }, false);
+    check('N-01 eventoDe invite_deferred: texto próprio e ícone de alerta; sem nome, texto genérico; nunca o código cru', ed.texto === 'O convite para Pessoa 2 não pôde ser enviado agora' && ed.icon === 'alerta' && D.eventoDe({ kind: 'invite_deferred', signer: '' }, false).texto === 'Um convite não pôde ser enviado agora');
+  }
+
   done();
 })();

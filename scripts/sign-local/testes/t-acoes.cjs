@@ -625,6 +625,87 @@ const TOKEN = /env_[0-9a-f]{64}/;
     check('C2 M-2 lote: a falha da 2ª pessoa vira motivo curto na região de resultado, sem código cru', /limite diário de e-mails desta pessoa/.test(await tx(p, '#det-res-acao')) && !/email_limit/.test(await tx(p, '#det-res-acao')), await tx(p, '#det-res-acao'));
   });
 
+  // ================================================================================================ C3 N-01 convite que não saiu (envio sequencial)
+  const HORA = 60 * MIN;
+  /* sequencial: Pessoa A assinou; Pessoa B (na vez) sem convite; Pessoa C fora da vez. extra = invite_block / invite_retry_at da Pessoa B */
+  const conv = (extra, me) => fx(3, { seq: true, sig: { 0: { status: 'signed', viewed_at: new Date(Date.now() - 200 * MIN).toISOString(), signed_at: new Date(Date.now() - 100 * MIN).toISOString(), hash: 'f'.repeat(64) }, 1: { notified_at: null, invite_block: null, invite_retry_at: null, ...extra }, 2: { notified_at: null } } });
+  await t('C3 N-01 convite bloqueado pelo teto: estado explícito, sem "Aguardando a vez" enganoso', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page; const retry = Date.now() + 20 * HORA;
+    await abreDet(d, conv({ invite_block: 'dest', invite_retry_at: new Date(retry).toISOString() }));
+    const txt = await tx(p, '.det-sig:nth-child(2) .det-convite');
+    check('C3 N-01: o cartão da Pessoa B diz que o convite ainda não foi enviado, que é a vez dela, o motivo traduzido e QUANDO poderá tentar de novo', txt.startsWith('O convite para Pessoa B Exemplo ainda não foi enviado. Já é a vez dessa pessoa assinar. Esta pessoa já recebeu muitos e-mails seus hoje. Você poderá tentar de novo ' + quando(retry, Date.now()) + '.') && /Reenviar convite$/.test(txt), txt);
+    check('C3 N-01: o selo da Pessoa B é "Convite ainda não enviado" (não "Aguardando a vez"); o da Pessoa C (fora da vez) continua "Aguardando a vez"', /Convite ainda não enviado/.test(await tx(p, '.det-sig:nth-child(2) .tag')) && !/Aguardando a vez/.test(await tx(p, '.det-sig:nth-child(2)')) && /Aguardando a vez/.test(await tx(p, '.det-sig:nth-child(3) .tag')) && (await p.locator('.det-sig:nth-child(3) .det-convite').count()) === 0);
+    check('C3 N-01: com o teto ainda valendo o botão "Reenviar convite" fica aria-disabled e clicar não abre diálogo nem chama o servidor; aria-label com o nome', (await dis(p, btnSig(1))) === 'true' && (await p.getAttribute(btnSig(1), 'aria-label')) === 'Reenviar convite para Pessoa B Exemplo' && await (async () => { await p.click(btnSig(1), { force: true }); await p.waitForTimeout(250); return !(await dlgAberto(p)) && nRpc(d, 'sign_env_remind') === 0; })());
+    check('C3 N-01: o lote "Lembrar signatários" não inclui o convite pendente (desativado, ninguém recebeu convite ainda)', (await dis(p, '[data-k=a-lembrar]')) === 'true');
+    const ev = await sel(p, '.det-ev');
+    check('C3 N-01: nenhum texto cru (invite_block, dest, email_limit) na tela', !/invite_|email_limit|\bdest\b/.test(await tx(p, '.det')));
+    await varre(p, 'convite pendente');
+  });
+  await t('C3 N-01 limite do dono e 72 h depois (já liberado)', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page;
+    await abreDet(d, conv({ invite_block: 'owner', invite_retry_at: new Date(Date.now() + 2 * HORA).toISOString() }));
+    check('C3 N-01: limite do dono: "Você atingiu o limite de e-mails enviados por hoje." e a hora', /Você atingiu o limite de e-mails enviados por hoje\. Você poderá tentar de novo hoje às |amanhã às /.test(await tx(p, '.det-sig:nth-child(2) .det-convite')), await tx(p, '.det-sig:nth-child(2) .det-convite'));
+    await vai(d, conv({ invite_block: 'dest', invite_retry_at: new Date(Date.now() - 48 * HORA).toISOString() }));
+    const t2 = await tx(p, '.det-sig:nth-child(2) .det-convite');
+    check('C3 N-01: 72 h depois o motivo vem com "Já é possível tentar de novo." e o botão está habilitado', /Já é possível tentar de novo\.$|Já é possível tentar de novo\. Reenviar convite$/.test(t2) && (await dis(p, btnSig(1))) === null, [t2, await dis(p, btnSig(1))]);
+  });
+  await t('C3 N-01 o botão se habilita sozinho quando o limite libera (sem recarregar)', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page;
+    await abreDet(d, conv({ invite_block: 'dest', invite_retry_at: new Date(Date.now() + 2500).toISOString() }));
+    check('C3 N-01 (timer): no começo está desativado', (await dis(p, btnSig(1))) === 'true');
+    await wait(p, () => { const b = document.querySelector('[data-k="s1-lembrar"]'); return b && b.getAttribute('aria-disabled') === null; });
+    check('C3 N-01 (timer): passado o horário, habilita sem nova leitura (nenhum sign_env_get extra) e o texto deixa de prometer a espera', (await dis(p, btnSig(1))) === null && nRpc(d, 'sign_env_get') === 1, nRpc(d, 'sign_env_get'));
+  });
+  await t('C3 N-01 reenviar o convite: diálogo, chamada, releitura e estado novo', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page;
+    await abreDet(d, conv({}));
+    const t0c = await tx(p, '.det-sig:nth-child(2) .det-convite');
+    check('C3 N-01: sem bloqueio conhecido o texto é só o fato (sem motivo) e o botão está habilitado', t0c === 'O convite para Pessoa B Exemplo ainda não foi enviado. Já é a vez dessa pessoa assinar. Reenviar convite' && (await dis(p, btnSig(1))) === null, t0c);
+    const g0 = nRpc(d, 'sign_env_get');
+    await p.click(btnSig(1)); await p.waitForSelector('.modal');
+    const dl = await dlg(p);
+    check('C3 N-01: diálogo próprio: "Enviar o convite a Pessoa B Exemplo?", e-mail, link novo e a regra das 6 h para lembretes depois; botões Voltar e Enviar convite; foco em Voltar', (await tx(p, '.modal h2')) === 'Enviar o convite a Pessoa B Exemplo?' && dl.includes('Enviaremos um e-mail de convite para pessoa1@exemplo.com.br.') && dl.includes('O convite leva um link de assinatura novo.') && dl.includes('depois de 6 horas') && (await sel(p, '.modal-foot .btn')).join() === 'Voltar,Enviar convite' && (await foco(p)) === 'button:Voltar', [dl, await foco(p)]);
+    await p.keyboard.press('Escape');
+    check('C3 N-01: Esc fecha sem chamada e devolve o foco ao botão', !(await dlgAberto(p)) && nRpc(d, 'sign_env_remind') === 0 && (await foco(p)) === 's1-lembrar', await foco(p));
+    await p.click(btnSig(1)); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => !document.querySelector('.modal') && !document.querySelector('.det-sig:nth-child(2) .det-convite'));
+    const rem = d.fake.state.act.calls.filter((c) => c.fn === 'sign_env_remind');
+    check('C3 N-01: 1 sign_env_remind com o signatário certo (corpo só {p_signer}) e 1 releitura; toast "Convite enviado"', rem.length === 1 && rem[0].arg === SL + '000000000001' && nRpc(d, 'sign_env_get') === g0 + 1 && JSON.stringify(d.fake.state.log.filter((l) => l.path.endsWith('sign_env_remind')).map((l) => Object.keys(l.body))) === '[["p_signer"]]' && /Convite enviado/.test(await toastTxt(p)) && /Enviamos um e-mail para Pessoa B Exemplo\./.test(await toastTxt(p)), [rem.length, await toastTxt(p)]);
+    check('C3 N-01: depois do envio o selo vira "Convite enviado", o estado "ainda não enviado" some, aparece "Convite enviado em" e o evento "Convite enviado a Pessoa B Exemplo" entra na linha do tempo; e o Lembrar volta a seguir a regra das 6 h', /Convite enviado/.test(await tx(p, '.det-sig:nth-child(2) .tag')) && (await p.locator('.det-convite').count()) === 0 && /Convite enviado em/.test(await tx(p, '.det-sig:nth-child(2) .det-datas')) && (await sel(p, '.det-ev')).some((x) => /Convite enviado a Pessoa B Exemplo/.test(x)) && (await dis(p, btnSig(1))) === 'true', [await tx(p, '.det-sig:nth-child(2)')]);
+    check('C3 N-01: o selo da Pessoa C (fora da vez) não mudou: "Aguardando a vez"', /Aguardando a vez/.test(await tx(p, '.det-sig:nth-child(3) .tag')));
+    await varre(p, 'convite reenviado');
+  });
+  await t('C3 N-01 erros ao reenviar o convite: limite, suspensa, identidade, fora da vez', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page;
+    await abreDet(d, conv({}));
+    d.fake.state.mode.actFail = 'email_limit_dest';
+    await p.click(btnSig(1)); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => document.querySelector('.modal .det-dlg-erro .banner'));
+    check('C3 N-01: limite do destinatário: o diálogo continua aberto com "Esta pessoa já recebeu muitos e-mails hoje. Tente de novo amanhã." e o botão "Enviar convite" volta', (await tx(p, '.modal .det-dlg-erro')) === 'Esta pessoa já recebeu muitos e-mails hoje. Tente de novo amanhã.' && (await sel(p, '.modal-foot .btn')).join() === 'Voltar,Enviar convite' && !/email_limit/.test(await dlg(p)));
+    await p.click(voltarBtn);
+    d.fake.state.mode.actFail = 'account_suspended';
+    await p.click(btnSig(1)); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => document.querySelector('.modal .det-dlg-erro .banner'));
+    check('C3 N-3: conta suspensa: "Sua conta está suspensa para envios. Nenhum e-mail foi enviado." dentro do diálogo, sem código cru', (await tx(p, '.modal .det-dlg-erro')) === 'Sua conta está suspensa para envios. Nenhum e-mail foi enviado.');
+    await p.click(voltarBtn);
+    d.fake.state.mode.actFail = 'identity_required';
+    await p.click(btnSig(1)); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => !document.querySelector('.modal') && document.querySelector('#det-res-acao .banner'));
+    check('C3 N-3: sem identidade: mensagem e o atalho "Verificar agora" levam a #/conta/verificacao?motivo=identity_required', /verifique seu contato/.test(await reg(p)) && (await p.getAttribute('#det-res-acao a.btn', 'href')) === '#/conta/verificacao?motivo=identity_required' && /Verificar agora/.test(await tx(p, '#det-res-acao a.btn')), [await reg(p)]);
+    await p.click('#det-res-acao [data-k=dispensar]');
+    d.fake.state.mode.actFail = 'not_your_turn';
+    await p.click(btnSig(1)); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => !document.querySelector('.modal') && document.querySelector('#det-res-acao .banner'));
+    check('C3 N-01: not_your_turn: aviso informativo e releitura (sem código cru)', /Ainda não é a vez desta pessoa assinar/.test(await reg(p)) && !/not_your_turn/.test(await reg(p)));
+  });
+  await t('C3 N-01 sequencial normal e envio simultâneo não mostram o estado de convite pendente', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page;
+    await abreDet(d, fx(3, { seq: true, sig: { 1: { notified_at: null }, 2: { notified_at: null } } }));
+    check('C3 N-01: sequencial com o 1º ainda pendente (convidado): os próximos são "Aguardando a vez", sem estado de convite pendente', (await p.locator('.det-convite').count()) === 0 && /Aguardando a vez/.test(await tx(p, '.det-sig:nth-child(2) .tag')) && /Aguardando a vez/.test(await tx(p, '.det-sig:nth-child(3) .tag')));
+    await vai(d, fx(2, {}));
+    check('C3 N-01: envio simultâneo com todos convidados: sem estado de convite pendente', (await p.locator('.det-convite').count()) === 0);
+  });
+
   // ================================================================================================ AC29 capturas (320 a 2560, claro e escuro, todos os estados, inclusive abaixo da dobra em >= 1024)
   if (!process.env.SEM_CAPTURAS) {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -640,7 +721,7 @@ const TOKEN = /env_[0-9a-f]{64}/;
           const pequenos = [...document.querySelectorAll('.det button, .det summary, .det a.btn, .modal button, #toast-root button')].filter(vis).map((e) => { const b = e.getBoundingClientRect(); return { t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 20), w: Math.round(b.width), h: Math.round(b.height) }; }).filter((x) => x.h < 43.5 || x.w < 43.5);
           const icones = [...document.querySelectorAll('#view svg, .modal svg')].filter(vis).map((e) => e.getBoundingClientRect()).filter((b) => b.width > 32.5 || b.height > 32.5).length;
           const bgDe = (e) => { for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; const k = c.match(/[\d.]+/g).map(Number); if (k.length < 4 || k[3] > 0.5) return k.slice(0, 3); } return [255, 255, 255]; };
-          const par = [...document.querySelectorAll('.det-ac-item .help, .det-ac-sig .help, .det-res-acao .grow, .modal p, .modal label, .modal li, .det-ac .btn.danger:not([aria-disabled=true])')].filter(vis).map((e) => ({ fg: getComputedStyle(e).color.match(/[\d.]+/g).map(Number).slice(0, 3), bg: bgDe(e), t: (e.textContent || '').trim().slice(0, 18) }));
+          const par = [...document.querySelectorAll('.det-ac-item .help, .det-ac-sig .help, .det-convite .grow, .det-res-acao .grow, .modal p, .modal label, .modal li, .det-ac .btn.danger:not([aria-disabled=true])')].filter(vis).map((e) => ({ fg: getComputedStyle(e).color.match(/[\d.]+/g).map(Number).slice(0, 3), bg: bgDe(e), t: (e.textContent || '').trim().slice(0, 18) }));
           return { pequenos, icones, par };
         });
         check(`AC29 ${rot} ${R}: sem rolagem horizontal e nada fora da borda`, !o.hscroll && o.over.length === 0, o);
@@ -673,6 +754,11 @@ const TOKEN = /env_[0-9a-f]{64}/;
       await vai(d, fx(2, { extra: { name: 'Contrato de prestação (exemplo)' } }), { isMe: undefined, actFail: undefined, actFailAt: undefined, actFailOnly: undefined }); if (tema === 'dark') await d.setTheme('dark');
       await p.click('[data-k=a-cancelar]'); await p.waitForSelector('.modal'); await p.click(okBtn); await wait(p, () => !document.querySelector('.modal') && /Cancelado/.test(document.querySelector('.page-sub')?.innerText || '')).catch(async (e) => { console.error('DBG', '',  JSON.stringify(d.fake.state.act.calls.slice(-3)), JSON.stringify(d.fake.state.mode).slice(0, 300)); throw e; }); await p.waitForTimeout(250);
       await medidas('sucesso-cancelar'); await foto('sucesso-cancelar', true);
+      // N-01: o convite que não saiu (bloqueado, e liberado com o diálogo)
+      await estado('convite-bloqueado', conv({ invite_block: 'dest', invite_retry_at: new Date(Date.now() + 20 * HORA).toISOString() }), {});
+      await rola('.det-convite'); await foto('convite-bloqueado', true);
+      await estado('convite-livre', conv({}), {});
+      await comDialogo('dlg-convite', btnSig(1), conv({}), {});
       // cópia manual por último (sobrescreve o clipboard da página)
       await p.evaluate(() => { const rej = () => Promise.reject(new Error('x')); navigator.clipboard.write = rej; navigator.clipboard.writeText = rej; });
       await comDialogo('dlg-copia-manual', '[data-k=a-copiar-link]', fx(2), { isMe: 0 });

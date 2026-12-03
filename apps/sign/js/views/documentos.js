@@ -1,10 +1,10 @@
 /* Seção 2.1 (migrada na Parte 2 para sign_env_page): Lista de documentos (#/documentos). Busca, filtro, contagens e total vêm do SERVIDOR; "Mostrar mais" pede a próxima página por cursor.
    Todo texto vindo do envelope entra por DOM (h/setKids/textContent), nunca por HTML em texto. Campos fora da lista branca são descartados na leitura. */
-import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261203b';
-import { statusDe } from '../lib/status.js?v=20261203b';
-import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261203b';
-import { onForget } from '../lib/api.js?v=20261203b';
-import { cleanName } from './shell.js?v=20261203b';
+import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261203c';
+import { statusDe } from '../lib/status.js?v=20261203c';
+import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261203c';
+import { onForget } from '../lib/api.js?v=20261203c';
+import { cleanName } from './shell.js?v=20261203c';
 
 const PASSO = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

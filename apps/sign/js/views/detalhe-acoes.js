@@ -1,9 +1,9 @@
 /* Seção 2.6: lembrar, cancelar e copiar o link (lazy; carregado pelo Detalhe no 1º clique ou ocioso). Só escreve por RPC existente e SEMPRE relê o envelope no fim.
    Uma ação por vez (trava de módulo). Nunca reexecuta sozinha. O token do link só existe em variável local e no campo da cópia manual; nada vai a storage, URL, data-*, aria-* nem console.
    Todo texto entra por DOM (h/textContent), nunca por HTML em texto. */
-import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203b';
-import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203b';
-import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203b';
+import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203c';
+import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203c';
+import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203c';
 
 let emVoo = false; let geracao = 0; let dlg = null; let campo = null;
 /* A-04: um diálogo de ação não abre por cima de avisos pendentes (cobririam o rodapé a 320 px); o aviso da própria ação é mostrado DEPOIS de fechar */
@@ -46,9 +46,10 @@ function dialogo(host, { titulo, corpo, ok, ocupado, perigo, voltar, chave, exec
 /* tratamento comum dos erros de uma chamada (RN-G4 a G8). a = lembrar | cancelar | copiar; alvo = { id, nome } */
 async function tratar(host, ctl, k, a, alvo) {
   if (k === 'sessao' || k === 'mfa') { ctl.fecha(); if (k === 'sessao') host.sessionEnded(); return 'x'; }
-  if (k === 'limite' || k === 'geral' || k === 'resposta' || k === 'emailDest' || k === 'emailDono') { ctl.dentro(k === 'resposta' ? MSG_ACAO.resposta : k === 'geral' ? MSG_ACAO.geral[a] : MSG_ACAO[k]); return 'manter'; }
+  if (k === 'limite' || k === 'geral' || k === 'resposta' || k === 'emailDest' || k === 'emailDono' || k === 'suspensa') { ctl.dentro(k === 'resposta' ? MSG_ACAO.resposta : k === 'geral' ? MSG_ACAO.geral[a] : MSG_ACAO[k]); return 'manter'; }
   ctl.fecha();
   const info = (texto, extra) => host.res({ kind: 'info', texto, ...extra });
+  if (k === 'identidade') return host.res({ kind: 'danger', texto: MSG_ACAO.identidade, acao: { rotulo: TXT.verificar, href: '#/conta/verificacao?motivo=identity_required' } });
   if (k === 'negado') return host.res({ kind: 'danger', texto: MSG_ACAO.negado, acao: { rotulo: TXT.irDocs, href: '#/documentos' } });
   if (k === 'naoconfirmado') return host.res({ kind: 'danger', texto: MSG_ACAO.naoconfirmado, acao: { rotulo: TXT.irConta, href: '#/conta/perfil' } });
   if (k === 'rede' || k === 'indeterminado') { host.res({ kind: 'danger', texto: MSG_ACAO.indeterminado[a] }); await host.reler(); return; }
@@ -64,15 +65,15 @@ async function tratar(host, ctl, k, a, alvo) {
 }
 
 /* ---------------- lembrar ---------------- */
-function lembrar(host, idx, chave) {
+function lembrar(host, idx, chave, convite) {
   const env = host.env();
   const alvos = idx.map((i) => ({ id: env.signers[i].id, nome: nomeDe(env.signers[i]), email: env.signers[i].email }));
   const um = alvos.length === 1;
   dialogo(host, {
-    titulo: um ? TXT.tLembrete1(alvos[0].nome) : TXT.tLembreteN(alvos.length),
-    corpo: um ? [par(TXT.corpo1(alvos[0].email)), par(TXT.link1), par(TXT.prazo1)]
+    titulo: convite ? TXT.tConvite1(alvos[0].nome) : um ? TXT.tLembrete1(alvos[0].nome) : TXT.tLembreteN(alvos.length),
+    corpo: convite ? [par(TXT.corpoConvite(alvos[0].email)), par(TXT.linkConvite), par(TXT.prazoConvite)] : um ? [par(TXT.corpo1(alvos[0].email)), par(TXT.link1), par(TXT.prazo1)]
       : [par(TXT.corpoN), par(TXT.prazoN), par(TXT.linkN), h('ul', { class: 'det-dlg-lista' }, alvos.map((a) => h('li', { dir: 'auto' }, `${a.nome} · ${a.email}`)))], /* A-01: as consequências (prazo e link) ficam ANTES da lista, que é a parte que rola */
-    ok: TXT.enviar, ocupado: TXT.enviando, voltar: TXT.voltar, chave,
+    ok: convite ? TXT.enviarConvite : TXT.enviar, ocupado: TXT.enviando, voltar: TXT.voltar, chave,
     executar: async (ctl) => {
       const falhas = []; let ok = 0; let corte = '';
       for (const a of alvos) { /* RN-L1: uma de cada vez; para na sessão ou no MFA */
@@ -81,7 +82,7 @@ function lembrar(host, idx, chave) {
       if (corte) return tratar(host, ctl, corte, 'lembrar', null);
       if (um && falhas.length) return tratar(host, ctl, falhas[0].k, 'lembrar', alvos[0]);
       ctl.fecha();
-      if (ok) toast(um ? TXT.okLembrar1 : TXT.okLembrarN, um ? TXT.okLembrar1m(alvos[0].nome) : TXT.okLembrarNm(ok, alvos.length));
+      if (ok) toast(convite ? TXT.okConvite : um ? TXT.okLembrar1 : TXT.okLembrarN, um ? TXT.okLembrar1m(alvos[0].nome) : TXT.okLembrarNm(ok, alvos.length));
       if (falhas.length) host.res({ kind: 'danger', texto: TXT.falhaLote(falhas.map((f) => `${f.a.nome} (${CURTO[f.k] || CURTO.geral})`).join(', ')), origem: chave });
       await host.reler();
     },
@@ -149,7 +150,7 @@ async function copiar(host) {
 export function abrir(host, acao, i) {
   if (emVoo) return;
   const env = host.env(); const agora = Date.now(); const st = statusDe(env, agora);
-  if (acao === 'lembrar-signatario') { if (lembreteDe(env, st, i, agora).disponivel) lembrar(host, [i], 's' + i + '-lembrar'); return; }
+  if (acao === 'lembrar-signatario') { const l = lembreteDe(env, st, i, agora); if (l.disponivel) lembrar(host, [i], 's' + i + '-lembrar', l.convite === true); return; }
   const a = acoesDoEnvelope(env, st, agora).find((x) => x.id === acao);
   if (!a || !a.disponivel) return;
   if (acao === 'lembrar') lembrar(host, a.alvos, 'a-lembrar'); else if (acao === 'cancelar') cancelar(host); else if (acao === 'copiar-link') copiar(host);

@@ -12,7 +12,12 @@ const crypto = require('crypto');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const pdf = (n, sal = 0) => { const b = Buffer.alloc(n, 0x61 + (sal % 20)); Buffer.from('%PDF-1.4\n').copy(b, 0); Buffer.from('\n%%EOF\n').copy(b, n - 7); return b; };
 const info = (s) => res.lines.push('  info ' + s);
-const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 15000 });
+/* N-05 (ciclo 3): toda espera que estoura mostra ONDE (qual espera, hash, se há .shell e o que a tela diz), para isolar a intermitência; o lugar vem da pilha */
+const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 15000 }).catch(async (x) => {
+  const onde = (new Error().stack.split('\n').find((l) => /t-envio-db\.cjs/.test(l) && !/\bwait\b/.test(l)) || '').trim();
+  const est = await p.evaluate(() => ({ hash: location.hash, shell: !!document.querySelector('.shell'), entrar: !!document.querySelector('#login-email, form'), txt: document.body.innerText.slice(0, 160).replace(/\s+/g, ' ') })).catch(() => null);
+  console.error('ESPERA ESTOUROU em ' + onde + ' | ' + JSON.stringify(est) + ' | ' + String(fn).slice(0, 110)); throw x;
+});
 const CPF1 = '11144477735', CPF2 = '52998224725';
 
 (async () => {
@@ -38,10 +43,17 @@ const CPF1 = '11144477735', CPF2 = '52998224725';
     if (seq) await p.check('input[name=env-ordem] >> nth=1');
     await p.click('.env-form button[type=submit]'); await wait(p, () => location.hash === '#/envio/novo/3');
     await p.waitForSelector('#env-enviar:not([disabled]), #env-bloq, .env-zona .empty');
+    /* N-05 (causa isolada): o passo 3 confere a conta (sign_me) ao abrir; o teste mudava o banco logo depois do seletor acima, e sob carga a conferência da tela lia o banco JÁ mudado ("verifique seu contato", Enviar desativado). Espera a conferência terminar antes de qualquer mudança */
+    await p.waitForFunction(() => !document.querySelector('[aria-label="Conferindo sua conta"]') && (document.querySelector('#env-aceite') || document.querySelector('#env-bloq')), null, { timeout: 15000 });
   }
-  const enviar = async (p) => { await p.check('#env-aceite'); await p.click('#env-enviar'); };
+  const enviar = async (p) => {
+  try { await p.check('#env-aceite', { timeout: 15000 }); await p.click('#env-enviar', { timeout: 15000 }); return; } catch (x) { /* N-05: mostra o estado do passo 3 quando a caixa do aceite não fica marcável */
+    console.error('ENVIAR: aceite indisponível | ' + JSON.stringify(await p.evaluate(() => { const a = document.querySelector('#env-aceite'); const b = document.querySelector('#env-enviar'); return { hash: location.hash, aceite: a ? { disabled: a.disabled, checked: a.checked, visivel: a.getClientRects().length > 0 } : null, enviar: b ? { disabled: b.disabled, busy: b.getAttribute('aria-busy') } : null, bloq: (document.querySelector('#env-bloq') || {}).innerText || null, erro: (document.querySelector('#env-erro') || {}).innerText || null, txt: document.querySelector('.env-zona, #view').innerText.slice(0, 200).replace(/\\s+/g, ' ') }; }).catch(() => null)));
+    throw x;
+  }
+};
   const DOIS = [['Maria Souza', 'maria@exemplo.com.br', CPF1, 'Contratante'], ['Empresa Exemplo Ltda', 'contato@exemplo.com.br', CPF2]];
-  const sessao = async (d, u) => { const p = d.page; await d.go('#/entrar'); await login(p, u.email, PW); await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell')); };
+  const sessao = async (d, u) => { const p = d.page; await d.go('#/entrar'); await login(p, u.email, PW); await wait(p, () => /^#\/(documentos|onboarding|envio\/novo)/.test(location.hash) && document.querySelector('.shell')); }; /* N-05: depois do login o roteador pode levar a #/envio/novo/N (a rota em que o usuário anterior saiu, rota privada válida para o novo usuário; o rascunho do outro usuário não passa); sob carga isso acontecia antes do esperado #/documentos e a espera de 15 s estourava */
 
   await t('criação real, ordem, SHA, convites e lista', open, { width: 1280, pg: DB }, async (d) => {
     const A = await conta('A'); await d.fake.loadUsers(); const p = d.page; await sessao(d, A);

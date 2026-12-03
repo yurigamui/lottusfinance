@@ -1,7 +1,7 @@
 /* Lottus Sign 2.2 (Detalhe do documento): lógica sem DOM. Lista branca de campos, situação por signatário, texto dos eventos, CPF só mascarado,
    encaixes das ações e classificação de erro. Funções puras: nunca lançam, sem relógio escondido, sem storage. Carregado sob demanda pelo app. */
-import { statusDe } from './status.js?v=20261203b';
-import { classify } from './api.js?v=20261203b';
+import { statusDe } from './status.js?v=20261203c';
+import { classify } from './api.js?v=20261203c';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 /* nome, e-mail e papel: sem caracteres invisíveis (mesma regra do shell e da lista); mensagem, motivo, IP e navegador ficam literais */
@@ -20,6 +20,7 @@ export function lerEnvelope(raw) {
     id: str(s.id), name: limpo(s.name), email: limpo(s.email), cpf: cpfVisivel(s.cpf), role: limpo(s.role), status: str(s.status),
     notified_at: str(s.notified_at), viewed_at: str(s.viewed_at), signed_at: str(s.signed_at), last_remind_at: str(s.last_remind_at), declined_at: str(s.declined_at),
     hash: str(s.hash), decline_reason: str(s.decline_reason), ip: str(s.ip), user_agent: str(s.user_agent), is_me: s.is_me === true, /* 2.6 D2.6-d: vem do servidor (M3); ausente = falso */
+    invite_block: s.invite_block === 'dest' || s.invite_block === 'owner' ? s.invite_block : '', invite_retry_at: str(s.invite_retry_at), /* 2.6 ciclo 3 (N-01): por que o convite pendente não saiu e quando libera */
   }));
   const ev = (Array.isArray(r.events) ? r.events : []).filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: str(e.at), signer: limpo(e.signer) }));
   return {
@@ -41,6 +42,8 @@ export const SIT = {
   desconhecida: { label: 'Situação desconhecida', cls: 'tag muted', icon: 'interrogacao' },
 };
 const FRASE = { cancelado: 'Envio cancelado.', expirado: 'Prazo vencido.', recusado: 'Envio encerrado por uma recusa.' };
+/* é a vez do signatário i? (todos antes já assinaram; sem ordem, sempre) */
+export const aVez = (env, i) => !env.sequential || env.signers.slice(0, i).every((x) => x && x.status === 'signed');
 export function situacaoDe(s, env, estado) {
   try {
     const x = s && typeof s === 'object' ? s : {};
@@ -51,13 +54,15 @@ export function situacaoDe(s, env, estado) {
     if (estado !== 'enviado' && estado !== 'aguardando') return { ...SIT.desconhecida, k: 'desconhecida', frase: '' };
     if (x.viewed_at) return { ...SIT.abriu, k: 'abriu', frase: '' };
     if (x.notified_at) return { ...SIT.convite, k: 'convite', frase: '' };
-    return env && env.sequential ? { ...SIT.vez, k: 'vez', frase: '' } : { ...SIT.naoenviado, k: 'naoenviado', frase: '' };
+    /* N-01: sem convite, "Aguardando a vez" só vale quando a vez é MESMO de outro (ordem real); na vez dele o convite é que falta */
+    const i = env && Array.isArray(env.signers) ? env.signers.indexOf(s) : -1;
+    return env && env.sequential && (i < 0 || !aVez(env, i)) ? { ...SIT.vez, k: 'vez', frase: '' } : { ...SIT.naoenviado, k: 'naoenviado', frase: '' };
   } catch (e) {
     return { ...SIT.desconhecida, k: 'desconhecida', frase: '' };
   }
 }
 
-/* RN10: texto e ícone de cada tipo de evento (tipos conferidos em /sign_env_events: created, sent, reminder_sent, link_issued, viewed, cpf_mismatch, signed, declined, cancelled, completed).
+/* RN10: texto e ícone de cada tipo de evento (tipos conferidos em /sign_env_events: created, sent, reminder_sent, link_issued, invite_deferred, viewed, cpf_mismatch, signed, declined, cancelled, completed).
    O código cru nunca vai à tela. recusa = o envelope tem signatário que recusou. */
 const E = (c, sem, icon) => ({ c, sem, icon });
 export const EVENTO = {
@@ -66,6 +71,7 @@ export const EVENTO = {
   viewed: E((n) => `${n} abriu o documento`, 'Um signatário abriu o documento', 'olho'),
   reminder_sent: E((n) => `Lembrete enviado a ${n}`, 'Lembrete enviado', 'relogio'),
   link_issued: E((n) => `${n} gerou um novo link de assinatura`, 'Um signatário gerou um novo link de assinatura', 'olho'),
+  invite_deferred: E((n) => `O convite para ${n} não pôde ser enviado agora`, 'Um convite não pôde ser enviado agora', 'alerta'),
   cpf_mismatch: E((n) => `A tentativa de confirmação de ${n} falhou`, 'Uma tentativa de confirmação falhou', 'alerta'),
   signed: E((n) => `${n} assinou`, 'Um signatário assinou', 'check'),
   declined: E((n) => `${n} recusou assinar`, 'Um signatário recusou assinar', 'x'),
@@ -136,10 +142,27 @@ const doEstado = (e) => (['cancelado', 'assinado', 'recusado', 'expirado'].inclu
 export function lembreteDe(env, estado, i, agora) {
   try {
     const s = env && Array.isArray(env.signers) ? env.signers[i] : null;
-    if (!s || !aberto(estado) || s.status !== 'pending' || !s.notified_at || s.is_me) return { mostra: false, disponivel: false, proximo: 0 };
+    if (!s || !aberto(estado) || s.status !== 'pending' || s.is_me) return { mostra: false, disponivel: false, proximo: 0 };
+    if (!s.notified_at) { /* N-01: na vez dele e sem convite = "Reenviar convite" (o servidor decide; o teto só libera depois de invite_retry_at) */
+      if (!aVez(env, i)) return { mostra: false, disponivel: false, proximo: 0 };
+      const r = Date.parse(s.invite_retry_at); const p = s.invite_block && Number.isFinite(r) && r > agora ? r : 0;
+      return { mostra: true, convite: true, disponivel: !p, proximo: p };
+    }
     const u = Date.parse(s.last_remind_at); const prox = Number.isFinite(u) ? u + H_MS : 0;
     return prox > agora ? { mostra: true, disponivel: false, proximo: prox } : { mostra: true, disponivel: true, proximo: 0 };
   } catch (e) { return { mostra: false, disponivel: false, proximo: 0 }; }
+}
+
+/* N-01: texto do estado "convite ainda não enviado" (nome, ordem, motivo do teto traduzido e quando tentar de novo). Sem número de limite. */
+export function textoConvite(s, env, agora) {
+  const n = s && (s.name || s.email) ? (s.name || s.email) : 'esta pessoa';
+  let t = `O convite para ${n} ainda não foi enviado.${env && env.sequential ? ' Já é a vez dessa pessoa assinar.' : ''}`;
+  if (s && s.invite_block) {
+    const r = Date.parse(s.invite_retry_at); const q = Number.isFinite(r) && r > agora ? quandoBR(r, agora) : '';
+    t += s.invite_block === 'owner' ? ' Você atingiu o limite de e-mails enviados por hoje.' : ' Esta pessoa já recebeu muitos e-mails seus hoje.';
+    t += q ? ` Você poderá tentar de novo ${q}.` : Number.isFinite(r) ? ' Já é possível tentar de novo.' : ' Tente de novo mais tarde.';
+  }
+  return t;
 }
 
 /* RN-A8: as 5 ações do cartão. [{id, rotulo, visivel, disponivel, motivo, alvos?, proximo?}]; alvos = índices dos signatários elegíveis. */
@@ -147,7 +170,7 @@ export function acoesDoEnvelope(env, estado, agora) {
   const sg = env && Array.isArray(env.signers) ? env.signers : [];
   const ab = aberto(estado);
   const me = sg.findIndex((s) => s && s.is_me === true);
-  const lem = sg.map((s, i) => ({ i, ...lembreteDe(env, estado, i, agora) })).filter((x) => x.mostra);
+  const lem = sg.map((s, i) => ({ i, ...lembreteDe(env, estado, i, agora) })).filter((x) => x.mostra && !x.convite); /* o convite pendente tem botão próprio por signatário; fora do lote */
   const alvos = lem.filter((x) => x.disponivel).map((x) => x.i);
   const prox = lem.filter((x) => !x.disponivel).map((x) => x.proximo).sort((a, b) => a - b)[0] || 0;
   const q = prox ? quandoBR(prox, agora) : '';

@@ -88,6 +88,12 @@ const L = path.resolve(__dirname, '../../../apps/sign/js/lib/');
   check('AC4 todo texto tem pontuação final (frase completa)', folhas(A.MSG_ACAO).every((t) => /[.:]$/.test(t)));
   check('AC4 conflitoMsg: cancelar em cada estado, lembrar e copiar', A.conflitoMsg('cancelar', 'cancelado') === 'Este envio já estava cancelado.' && A.conflitoMsg('cancelar', 'assinado') === 'Este envio já foi concluído: todos assinaram. Não dá para cancelar.' && A.conflitoMsg('cancelar', 'recusado') === 'Este envio já foi encerrado por uma recusa.' && A.conflitoMsg('cancelar', 'expirado') === 'O prazo deste envio já terminou.' && A.conflitoMsg('lembrar', 'cancelado', 'Ana') === 'Este envio já não está aberto, então esta ação não está mais disponível.' && A.conflitoMsg('lembrar', 'enviado', 'Ana') === 'Ana já respondeu a este envio.' && A.conflitoMsg('copiar', 'aguardando', 'signed') === 'Você já assinou.');
 
+  // ---- ciclo 3: erros novos do lembrete (N-3) e textos do convite
+  check('C3 tipoErroAcao: account_suspended = suspensa; identity_required = identidade', A.tipoErroAcao(new Error('account_suspended')) === 'suspensa' && A.tipoErroAcao(new Error('identity_required')) === 'identidade');
+  check('C3 MSG_ACAO suspensa e identidade: texto próprio, sem código cru, sem número', /suspensa/.test(A.MSG_ACAO.suspensa) && /verifique/.test(A.MSG_ACAO.identidade) && ![A.MSG_ACAO.suspensa, A.MSG_ACAO.identidade].some((t) => /_|\d/.test(t)));
+  check('C3 CURTO (lote) cobre suspensa e identidade', !!A.CURTO.suspensa && !!A.CURTO.identidade);
+  check('C3 TXT do convite: título com o nome, e-mail no corpo, prazo montado de INTERVALO_LEMBRETE_H (6)', A.TXT.tConvite1('Ana') === 'Enviar o convite a Ana?' && A.TXT.corpoConvite('a@b.c').includes('a@b.c') && /6 horas/.test(A.TXT.prazoConvite) && A.TXT.reenviar === 'Reenviar convite');
+
   // ---- AC5 token e link
   const hex = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
   check('AC5 aceita env_ + 64 hex minúsculo', A.tokenOk('env_' + hex) === true);

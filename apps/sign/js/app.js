@@ -1,14 +1,14 @@
 /* Lottus Sign: entrada. Cria o cliente, trata o link do e-mail (hash) ANTES do roteador e inicia as rotas. */
-import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261203b';
-import * as api from './lib/api.js?v=20261203b';
-import { entrar } from './views/entrar.js?v=20261203b';
-import { naoencontrada, privadas } from './views/construcao.js?v=20261203b';
-import { documentos } from './views/documentos.js?v=20261203b';
-import { perfil } from './views/perfil.js?v=20261203b';
-import { verificacao } from './views/verificacao.js?v=20261203b';
-import { onboarding } from './views/onboarding.js?v=20261203b';
-import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261203b';
-import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261203b';
+import { createRouter, ONBOARDING, DEFAULT_AFTER, isAuthHash } from './lib/router.js?v=20261203c';
+import * as api from './lib/api.js?v=20261203c';
+import { entrar } from './views/entrar.js?v=20261203c';
+import { naoencontrada, privadas } from './views/construcao.js?v=20261203c';
+import { documentos } from './views/documentos.js?v=20261203c';
+import { perfil } from './views/perfil.js?v=20261203c';
+import { verificacao } from './views/verificacao.js?v=20261203c';
+import { onboarding } from './views/onboarding.js?v=20261203c';
+import { recuperar, novasenha, marcarRec, verificando } from './views/senha.js?v=20261203c';
+import { h, setKids, icon, ICON, pageHead, abasConta, loading } from './lib/ui.js?v=20261203c';
 
 /* 1.6: a tela de Segurança (e o MFA) só é baixada ao abrir a rota (import() preguiçoso) */
 const seguranca = {
@@ -19,7 +19,7 @@ const seguranca = {
     /* o título e as abas aparecem já (h1 existe e recebe o foco do roteador); o conteúdo vem com o módulo */
     setKids(ctx.view, pageHead('Conta', 'Seus dados, verificação e segurança.'), abasConta(ctx.route), loading());
     const carregar = () => {
-      import('./views/seguranca.js?v=20261203b').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
+      import('./views/seguranca.js?v=20261203c').then((m) => { if (!morto) { ctx.focoH1 = ctx.view.contains(document.activeElement); limpar = m.render(ctx); } }).catch(() => {
         if (morto) return;
         setKids(ctx.view, h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });
@@ -39,7 +39,7 @@ const envio = {
     let morto = false; let limpar = null;
     setKids(ctx.view, loading());
     const carregar = () => {
-      import('./views/envio.js?v=20261203b').then((m) => { envMod = m; if (!morto) limpar = m.render(ctx); }).catch(() => {
+      import('./views/envio.js?v=20261203c').then((m) => { envMod = m; if (!morto) limpar = m.render(ctx); }).catch(() => {
         if (morto) return;
         setKids(ctx.view, pageHead('Novo envio', null, null, { href: '#/documentos', label: 'Voltar para Documentos' }), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível carregar esta tela. Verifique sua conexão.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });
@@ -58,7 +58,7 @@ const documentoDetalhe = {
     let morto = false; let limpar = null;
     setKids(ctx.view, loading());
     const carregar = () => {
-      import('./views/detalhe.js?v=20261203b').then((m) => { if (!morto) limpar = m.render(ctx); }).catch(() => {
+      import('./views/detalhe.js?v=20261203c').then((m) => { if (!morto) limpar = m.render(ctx); }).catch(() => {
         if (morto) return;
         setKids(ctx.view, pageHead('Detalhe do documento', null, null, { href: '#/documentos', label: 'Voltar para Documentos' }), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, 'Não foi possível abrir esta tela agora. Tente de novo.'), h('button', { class: 'btn secondary sm', type: 'button', onclick: carregar }, 'Tentar de novo')));
       });

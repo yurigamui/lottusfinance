@@ -29,6 +29,9 @@
 --      mesma idem e mesmo corpo com filename diferente da idem_mismatch (antes devolvia o envelope antigo com replayed:true). Editada NO LUGAR porque a M5 nao foi aplicada
 --      fora do Postgres local. RISCO: linhas de sign_env_idem criadas por uma versao ANTERIOR desta M5 (so em banco local que a tenha aplicado) tem payload_hash sem o
 --      filename e dariam idem_mismatch no replay por ate 24 h (o front troca a chave e pode criar 1 envelope a mais nessa janela). Em banco novo nao ha efeito.
+--  10. (ciclo 3 da 2.6, N-03) o filename PRESERVA U+200C (ZWNJ) e U+200D (ZWJ) quando estao ENTRE dois caracteres visiveis (persa, emoji de familia, conjuntos indianos); os que
+--      ficam no inicio, no fim, ao lado de espaco ou de outro ZW sao removidos, como os demais invisiveis perigosos (U+200B, bidi, BOM...). Tambem saem os preenchimentos Hangul
+--      invisiveis U+115F, U+3164 e U+FFA0 (spoofing visual do nome). Nao removidos de proposito: U+1160 e U+2800 (uso legitimo em Hangul antigo e em braille).
 --   Tudo o mais e identico: mensagens de erro, limites, validacao do PDF, inserts, eventos e notificacoes.
 --   O portao _sign_aal_ok continua sendo o primeiro comando.
 --
@@ -112,9 +115,10 @@ begin
   -- U+2000 a U+200A, U+202F, U+205F, U+3000, U+1680) viram o espaco comum; REMOVE (nao recusa) controle (Cc: TAB, LF, CR), formatacao invisivel (Cf: U+202E e demais bidi, largura zero, BOM,
   -- tags), separadores de linha e paragrafo, uso privado e nao-caracteres. MARCAS COMBINANTES SAO PRESERVADAS (hindi, tailandes, hebraico, arabe e acentos nao compostos). Ja NAO usa
   -- _sign_text_safe (essa classe, identica a _sign_name_ok, e para NOMES de pessoas e tambem remove marcas). btrim de espacos; vazio vira 'documento.pdf'; corte em 200. Entrada limitada a 1000 antes.
-  v_fn := left(coalesce(nullif(btrim(regexp_replace(regexp_replace(normalize(left(coalesce(p->>'filename', ''), 1000), nfc),
+  v_fn := left(coalesce(nullif(btrim(regexp_replace(regexp_replace(regexp_replace(normalize(left(coalesce(p->>'filename', ''), 1000), nfc),
     '[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]', ' ', 'g'),
-    '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u08E2\u180E\u200B-\u200F\u2028-\u202E\u2060-\u206F\uE000-\uF8FF\uFDD0-\uFDEF\uFEFF\uFFF9-\uFFFB\uFFFE\uFFFF\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E007F\U000F0000-\U0010FFFF]', '', 'g'), ' '), ''), 'documento.pdf'), 200); -- C2b-4: o nome do arquivo COMO SERA GRAVADO entra na impressao digital
+    '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u08E2\u115F\u180E\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\u3164\uE000-\uF8FF\uFDD0-\uFDEF\uFEFF\uFFA0\uFFF9-\uFFFB\uFFFE\uFFFF\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E007F\U000F0000-\U0010FFFF]', '', 'g'),
+    '(?<![^\s\u200C\u200D])[\u200C\u200D]|[\u200C\u200D](?![^\s\u200C\u200D])', '', 'g'), ' '), ''), 'documento.pdf'), 200); -- C2b-4: o nome do arquivo COMO SERA GRAVADO entra na impressao digital
   v_fp := encode(sha256(convert_to(jsonb_build_object('pdf', v_sha, 'name', v_name, 'filename', v_fn, 'message', v_msg, 'sequential', v_seq, 'expires_days', v_days, 'signers', v_arr)::text, 'UTF8')), 'hex');
   if nullif(p->>'idem', '') is not null then
     if char_length(p->>'idem') > 64 or (p->>'idem') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'invalid_idem'; end if;

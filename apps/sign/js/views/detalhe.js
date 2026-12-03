@@ -1,8 +1,8 @@
 /* Seção 2.2: Detalhe do documento e linha do tempo (#/documentos/<uuid>). SÓ LÊ (sign_env_get). Carregada sob demanda pelo app (import()).
    Todo texto do envelope e dos signatários entra por DOM (h/setKids/textContent), nunca por HTML em texto. Nada do envelope vai a storage, URL, title, data-* ou console. */
-import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, statusTag, focusEl, focusH1 } from '../lib/ui.js?v=20261203b';
-import { fmtDataBR } from '../lib/fmt.js?v=20261203b';
-import { lerEnvelope, statusDe, situacaoDe, eventoDe, acoesDoEnvelope, lembreteDe, quandoBR, MOTIVO, AVISO, fmtDataHoraBR, fmtHoraBR, progresso, tipoErro, bannerDe, MSG } from '../lib/detalhe.js?v=20261203b';
+import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, statusTag, focusEl, focusH1 } from '../lib/ui.js?v=20261203c';
+import { fmtDataBR } from '../lib/fmt.js?v=20261203c';
+import { lerEnvelope, statusDe, situacaoDe, eventoDe, acoesDoEnvelope, lembreteDe, quandoBR, textoConvite, MOTIVO, AVISO, fmtDataHoraBR, fmtHoraBR, progresso, tipoErro, bannerDe, MSG } from '../lib/detalhe.js?v=20261203c';
 
 const PASSO = 50;
 const FRESCO_MS = 30000; /* releitura automática ao voltar à aba: no mínimo 30 s entre leituras (hipótese da spec) */
@@ -56,6 +56,13 @@ export function render(ctx) {
     const l = lembreteDe(env, st, i, Date.now());
     if (s.is_me) return s.status === 'pending' && (st === 'enviado' || st === 'aguardando') ? h('div', { class: 'help det-ac-sig' }, MOTIVO.eVoce) : null;
     if (!l.mostra) return null;
+    if (l.convite) { /* N-01: estado explícito, nunca "Aguardando a vez" enganoso: o convite que não saiu e o botão para reenviar (desativado até liberar o limite) */
+      const offc = !l.disponivel || ocupado;
+      return h('div', { class: 'banner warn det-convite' }, icon(bannerIcon('warn'), 'ico'),
+        h('div', { class: 'grow', dir: 'auto' }, textoConvite(s, env, Date.now()),
+          h('div', { class: 'det-convite-ac' }, h('button', { class: 'btn secondary sm', type: 'button', 'data-acao': 'lembrar-signatario', 'data-k': 's' + i + '-lembrar', 'aria-label': 'Reenviar convite para ' + (s.name || s.email || 'signatário'), 'aria-disabled': offc ? 'true' : null, 'aria-busy': ocupado ? 'true' : null,
+            onclick: (e) => { e.preventDefault(); if (!offc) abrirAcao('lembrar-signatario', i); } }, 'Reenviar convite'))));
+    }
     const off = !l.disponivel || ocupado; const jid = 'det-lem-' + i;
     const aj = !l.disponivel ? `Poderá lembrar de novo ${quandoBR(l.proximo, Date.now()) || 'mais tarde'}.` : ocupado ? MOTIVO.ocupado : '';
     return h('div', { class: 'det-ac-sig' },
@@ -131,7 +138,7 @@ export function render(ctx) {
   }
 
   /* 2.6: módulo de ações (lazy): no 1º clique ou ocioso depois do 1º ok. Com o módulo já carregado, o diálogo abre no mesmo gesto (o ClipboardItem do Safari precisa disso). */
-  const carregaMod = () => import('./detalhe-acoes.js?v=20261203b' + (falhasMod ? '&r=' + falhasMod : '')).then((m) => { mod = m; return m; }, (e) => { falhasMod += 1; throw e; });
+  const carregaMod = () => import('./detalhe-acoes.js?v=20261203c' + (falhasMod ? '&r=' + falhasMod : '')).then((m) => { mod = m; return m; }, (e) => { falhasMod += 1; throw e; });
   async function abrirAcao(acao, i) {
     if (morto || ocupado) return;
     if (!mod) {

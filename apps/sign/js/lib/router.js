@@ -1,7 +1,7 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261203b';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261203b';
-import { classify } from './api.js?v=20261203b';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261203c';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261203c';
+import { classify } from './api.js?v=20261203c';
 
 export const WHITELIST = ['#/documentos', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';

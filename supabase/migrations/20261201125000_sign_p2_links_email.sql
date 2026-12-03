@@ -16,6 +16,8 @@
 -- CICLO 2 DA 2.6 (auditoria M-1, editada NO LUGAR porque a M6 nao foi aplicada fora do Postgres local): as duas funcoes passam a travar ENVELOPE e depois SIGNATARIO,
 --   a mesma ordem de sign_env_remind, sign_env_cancel e sign_env_my_link (antes: signatario e depois envelope = deadlock 40P01 contra elas, reproduzido com a RPC real).
 --   Mesmos erros, mesmos grants, mesma regra. Se algum ambiente aplicou a versao anterior da M6, a ordem antiga fica la (risco P2.6-C2-6).
+-- CICLO 3 DA 2.6 (N-01, editada NO LUGAR): sign_env_public_submit, quando o convite ao proximo do envio sequencial e barrado pelo teto de e-mails (email_limit), grava o evento
+--   'invite_deferred' no proximo signatario (a assinatura continua valendo). Reversao: a mesma de antes (reversao-p2-m6.sql devolve as definicoes anteriores).
 -- ORDEM DE APLICACAO: depois da M1 (usa _senv_detail_url). E a ultima da Parte 2 (M1 a M6).
 -- Aplicar com:  psql -v ON_ERROR_STOP=1 --single-transaction -f <arquivo>   (com backup antes; sem \set/begin/commit na migracao).
 -- Como reverter: arquivo gerado ANTES de aplicar por scripts/sign-local/gerar-reversao-p2.sh (reversao-p2-m6.sql): devolve as duas definicoes anteriores.
@@ -58,7 +60,7 @@ end $function$;
 CREATE OR REPLACE FUNCTION public.sign_env_public_submit(p_token text, p_cpf text, p_accept boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
 declare s public.sign_env_signers; e public.sign_envelopes; v_h jsonb := coalesce(nullif(current_setting('request.headers', true), '')::jsonb, '{}'::jsonb);
-  v_ip text; v_ctx jsonb; v_at timestamptz := clock_timestamp(); v_ctx_h text; v_next uuid; v_done boolean; v_env uuid;
+  v_ip text; v_ctx jsonb; v_at timestamptz := clock_timestamp(); v_ctx_h text; v_next uuid; v_done boolean; v_env uuid; v_def boolean := false;
 begin
   -- ORDEM DE TRAVAS (auditoria M-1): envelope primeiro, depois o signatario; ver sign_env_public_decline.
   select envelope_id into v_env from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, ''));
@@ -100,7 +102,12 @@ begin
       select id into v_next from public.sign_env_signers where envelope_id = e.id and status = 'pending' order by sort limit 1;
       -- o convite ao proximo e consequencia da assinatura de OUTRA pessoa: se o teto tecnico de e-mails (M7, _senv_notify) disser email_limit, a assinatura NAO pode falhar
       -- por isso; o proximo fica sem convite (notified_at nulo) e o caso e a pendencia P2.6-C2-5. Qualquer outro erro continua subindo.
-      if v_next is not null then begin perform public._senv_notify(v_next); exception when raise_exception then if sqlerrm <> 'email_limit' then raise; end if; end; end if;
+      -- CICLO 3 (N-01): o convite engolido NAO some em silencio: grava o evento invite_deferred (sem e-mail e sem dado do destinatario), a tela mostra "convite ainda nao enviado" com o
+      -- motivo e o dono pode reenviar (sign_env_remind trata o signatario da vez com notified_at nulo como convite). A assinatura ja registrada nunca e descartada.
+      if v_next is not null then
+        begin perform public._senv_notify(v_next); exception when raise_exception then if sqlerrm <> 'email_limit' then raise; end if; v_def := true; end;
+        if v_def then perform public._senv_event(e.id, v_next, 'invite_deferred', '{}'::jsonb); end if;
+      end if;
     end if;
     perform public._send_email(e.owner_email, s.name || ' assinou “' || e.name || '”',
       public._email_html('Nova assinatura recebida', array['<b>' || public._senv_esc(s.name) || '</b> assinou <b>' || public._senv_esc(e.name) || '</b>.'], 'Acompanhar', public._senv_detail_url(e.id)),

@@ -1972,3 +1972,8 @@ a.doc-card:hover { background: var(--hover); }
 .det-link { width: 100%; resize: none; overflow-wrap: anywhere; word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
 @media (min-width: 641px) { .det-ac-item { grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 6px 14px; } .det-ac-sig .btn { min-width: 110px; } }
 @media (max-width: 480px) { .det-ac-sig .btn { width: 100%; } }
+/* 2.6 ciclo 3 (N-01): convite que ainda não saiu, dentro do cartão do signatário */
+.det-convite { margin: 8px 0 0; align-items: flex-start; }
+.det-convite .det-convite-ac { margin-top: 8px; }
+.det-convite .btn { max-width: 100%; }
+@media (max-width: 480px) { .det-convite .det-convite-ac .btn { width: 100%; } }

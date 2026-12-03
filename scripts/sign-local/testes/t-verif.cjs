@@ -526,7 +526,8 @@ const sai = async (d) => { await d.page.evaluate(async (v) => { const u = await 
     /* AFROUXADO NA 2.1 (decisoes.md, 01/12/2026): 33 -> 40 kB (+6,3 kB da 2.1; PD-5, P2.1-07) */
     /* 2.2 + C2b (03/12/2026, decisoes.md): +10,2 kB DECLARADOS (1,25 kB de entrada, 8,0 kB do Detalhe lazy, 0,8 kB do assistente lazy); 59,4 -> 69,6 kB */
     /* 2.6 (03/12/2026, decisoes.md): +9.784 B DECLARADOS (≈ +0,1 kB de entrada; 6,4 kB das ações lazy; 3,3 kB do crescimento do Detalhe lazy); 69,6 -> 79,2 kB (medido 78,1 kB; folga de 1,1 kB como antes) */
-    check('Desempenho: o JS cresce no máximo 79,2 kB (gzip, entrada + lazy) em relação à 1.4 aprovada (655ac83): 40 kB até a 2.1 (15 kB da 1.3/1.5 + 5 kB da 1.2 + 13 kB da 1.6 + 7 kB da 2.1; PD-3, PD-5, P2.1-07) + 20,0 kB DECLARADOS da 2.3 a 2.5 (1,9 kB de entrada + 18,1 kB do assistente lazy; decisoes.md 02/12) + 10,2 kB DECLARADOS da 2.2 e do C2b (decisoes.md 03/12) + 9,6 kB DECLARADOS da 2.6 (decisoes.md 03/12)', delta <= 79.2 * 1024, delta);
+    /* 2.6 ciclo 3 (03/12/2026, decisoes.md): +1.240 B gzip -9 DECLARADOS, tudo lazy (lib/detalhe.js +678, lib/detalhe-acoes.js +270, views/detalhe.js +182, views/detalhe-acoes.js +110; entrada ±0): 79,2 -> 81,0 kB (medido 79,96 kB; folga ~1 kB como antes) */
+    check('Desempenho: o JS cresce no máximo 81,0 kB (gzip, entrada + lazy) em relação à 1.4 aprovada (655ac83): 40 kB até a 2.1 (15 kB da 1.3/1.5 + 5 kB da 1.2 + 13 kB da 1.6 + 7 kB da 2.1; PD-3, PD-5, P2.1-07) + 20,0 kB DECLARADOS da 2.3 a 2.5 (1,9 kB de entrada + 18,1 kB do assistente lazy; decisoes.md 02/12) + 10,2 kB DECLARADOS da 2.2 e do C2b (decisoes.md 03/12) + 9,6 kB DECLARADOS da 2.6 (decisoes.md 03/12) + 1,3 kB DECLARADOS do ciclo 3 da 2.6 (decisoes.md 03/12)', delta <= 81.0 * 1024, delta);
   }
 
   console.info('limpando: reset.sh depois'); reset('depois');

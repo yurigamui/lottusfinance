@@ -477,6 +477,21 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       await fnOk('  a.pdf  ', 'a.pdf', 'espaços nas pontas: aparados');
       await fnOk('a'.repeat(250), 'a'.repeat(200), 'de 250 caracteres: corta em 200');
       await fnOk('x' + Cp(0xfeff, 0xad, 0x2060, 0xe0041, 0x2028) + 'y.pdf', 'xy.pdf', 'com BOM, hífen suave, word joiner, tag Unicode e separador de linha: saem');
+      // ciclo 3 (N-03): ZWNJ e ZWJ entre dois caracteres visíveis ficam; nas pontas, ao lado de espaço ou de outro ZW saem; fillers Hangul saem
+      const persa = Cp(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645), familia = Cp(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467), indico = Cp(0x915, 0x94d, 0x200d, 0x937);
+      await fnOk(persa + '.pdf', persa + '.pdf', 'N-03 persa com ZWNJ (meio da palavra): preservado');
+      await fnOk(familia + '.pdf', familia + '.pdf', 'N-03 emoji de família com ZWJ: preservado inteiro (1 sequência, não 3 emojis soltos)');
+      await fnOk(indico + '.pdf', indico + '.pdf', 'N-03 conjunto indiano com ZWJ depois do virama: preservado');
+      await fnOk(Cp(0x200d) + 'a.pdf', 'a.pdf', 'N-03 ZWJ no início do nome: sai');
+      await fnOk('doc' + Cp(0x200c), 'doc', 'N-03 ZWNJ no fim do nome: sai');
+      await fnOk('a' + Cp(0x200d) + ' b.pdf', 'a b.pdf', 'N-03 ZWJ ao lado de espaço: sai');
+      await fnOk('a' + Cp(0x200d, 0x200c) + 'b.pdf', 'ab.pdf', 'N-03 dois ZW seguidos: saem os dois');
+      await fnOk('a' + Cp(0x200b, 0x200d) + 'b.pdf', 'a' + Cp(0x200d) + 'b.pdf', 'N-03 ZWSP antes de um ZWJ: o ZWSP sai (invisível perigoso), o ZWJ entre letras fica');
+      await fnOk('a' + Cp(0x200e, 0x200f) + 'b.pdf', 'ab.pdf', 'N-03 marcas de direção U+200E e U+200F continuam removidas');
+      await fnOk('a' + Cp(0x3164) + 'b.pdf', 'ab.pdf', 'N-03 filler Hangul U+3164: sai');
+      await fnOk('a' + Cp(0x115f) + 'b.pdf', 'ab.pdf', 'N-03 filler Hangul U+115F: sai');
+      await fnOk('a' + Cp(0xffa0) + 'b.pdf', 'ab.pdf', 'N-03 filler Hangul meia-largura U+FFA0: sai');
+      await fnOk('a' + Cp(0x2800) + 'b.pdf', 'a' + Cp(0x2800) + 'b.pdf', 'N-03 braille em branco U+2800: preservado de propósito (decisão registrada)');
       { const kk = crypto.randomUUID(); const r1 = await cria({ idem: kk, name: 'Impressão digital fnr', filename: ' a' + Cp(0xa0) + 'b.pdf ' }, em(2014)); const r2 = await cria({ idem: kk, name: 'Impressão digital fnr', filename: 'a b.pdf' }, em(2014));
         check('B-6 replay: o filename com NBSP e o mesmo já normalizado são o mesmo payload (replay, mesmo id)', r1.status === 200 && r2.status === 200 && r2.body.replayed === true && r2.body.id === r1.body.id, [r1.status, r2.status, r2.body]); }
 
@@ -524,7 +539,7 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       check('M1: toda a migração é ASCII (a lista de letras acentuadas e a classe vão como escapes)', ![...fs.readFileSync(MIGS[0], 'utf8')].some((ch) => ch.charCodeAt(0) > 127));
       check('M1: a classe tem 1.3 mil faixas em escapes e a M1 NÃO tem a classe digitada (vem do gerador)', /Gerado por|GERADO por/i.test(topo(MIGS[0])) && (fs.readFileSync(MIGS[0], 'utf8').match(/\\[uU][0-9A-F]+/g) || []).length > 1300);
       check('M6: copiada do export com UMA troca: o literal do link; sem revoke e sem grant', !/\b(revoke|grant)\b/i.test(fs.readFileSync(MIGS[5], 'utf8').replace(/--.*$/gm, '')) && (fs.readFileSync(MIGS[5], 'utf8').replace(/--.*$/gm, '').match(/_senv_detail_url\(e\.id\)/g) || []).length === 2 && !/app\.html#\/doc/.test(fs.readFileSync(MIGS[5], 'utf8').replace(/--.*$/gm, '')));
-      check('M2..M5: grants explícitos (revoke ... from public, anon + grant ... to authenticated; internas só a service_role)', /revoke all on function public\.sign_env_page[^;]*from public, anon;/.test(fs.readFileSync(MIGS[1], 'utf8')) && /grant execute on function public\.sign_env_page[^;]*to authenticated;/.test(fs.readFileSync(MIGS[1], 'utf8')) && /sign_env_signer_cpf/.test(fs.readFileSync(MIGS[2], 'utf8').match(/grant execute on function[^;]*;/)[0]) && /sign_env_idem_purge\(\) to service_role/.test(fs.readFileSync(MIGS[3], 'utf8')) && /revoke all on function public\.sign_env_create\(jsonb\) from public, anon;/.test(fs.readFileSync(MIGS[4], 'utf8')));
+      check('M2..M5: grants explícitos (revoke ... from public, anon + grant ... to authenticated; internas só a service_role)', /revoke all on function public\.sign_env_page[^;]*from public, anon;/.test(fs.readFileSync(MIGS[1], 'utf8')) && /grant execute on function public\.sign_env_page[^;]*to authenticated;/.test(fs.readFileSync(MIGS[1], 'utf8')) && fs.readFileSync(MIGS[2], 'utf8').match(/grant execute on function[^;]*;/g).some((g) => /sign_env_signer_cpf/.test(g) && /to authenticated/.test(g)) && /grant execute on function public\._senv_email_norm\(text\), public\._senv_cap\(uuid, text\) to service_role;/.test(fs.readFileSync(MIGS[2], 'utf8')) && /sign_env_idem_purge\(\) to service_role/.test(fs.readFileSync(MIGS[3], 'utf8')) && /revoke all on function public\.sign_env_create\(jsonb\) from public, anon;/.test(fs.readFileSync(MIGS[4], 'utf8')));
     }
 
     // ------------------------------------------------------------------ 11. EXPLAIN, p95 e payload
@@ -682,9 +697,9 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       const s2 = await snap(R);
       check('idempotência: a 2ª aplicação das 6 migrações roda sem erro e o estado (definições, ACLs, índices, tabelas) é idêntico', sameSnap(s1, s2), diffSnap(s1, s2));
       const dif = diffSnap(s0, s1);
-      check('M1..M6 mudam/criam só o esperado: 10 funções novas (7 helpers + page + signer_cpf + idem_purge), 5 redefinidas, 5 linhas de índice (novo, antigo removido e os 3 da tabela de chaves) e 1 tabela', dif.funcs.length === 15 && dif.idx.length === 5 && dif.tab.length === 1, [dif.funcs.length, dif.idx.length, dif.tab.length]);
+      check('M1..M6 mudam/criam só o esperado: 12 funções novas (7 helpers + page + signer_cpf + idem_purge + _senv_email_norm + _senv_cap do ciclo 3), 5 redefinidas, 5 linhas de índice (novo, antigo removido e os 3 da tabela de chaves) e 1 tabela', dif.funcs.length === 17 && dif.idx.length === 5 && dif.tab.length === 1, [dif.funcs.length, dif.idx.length, dif.tab.length]);
       const novas = dif.funcs.filter((f) => !(f in s0.f)), redefinidas = dif.funcs.filter((f) => f in s0.f);
-      check('as 5 redefinidas são exatamente list, get, create, public_decline, public_submit; as 10 novas são as esperadas', redefinidas.map((f) => f.split('(')[0].replace('public.', '')).sort().join() === 'sign_env_create,sign_env_get,sign_env_list,sign_env_public_decline,sign_env_public_submit' && novas.length === 10, [redefinidas, novas.length]);
+      check('as 5 redefinidas são exatamente list, get, create, public_decline, public_submit; as 12 novas são as esperadas', redefinidas.map((f) => f.split('(')[0].replace('public.', '')).sort().join() === 'sign_env_create,sign_env_get,sign_env_list,sign_env_public_decline,sign_env_public_submit' && novas.length === 12, [redefinidas, novas.length]);
       check('ACLs das 5 redefinidas não mudaram (as ACLs de antes e depois são iguais)', redefinidas.every((f) => s0.f[f].split('|')[1] === s1.f[f].split('|')[1]), redefinidas.map((f) => [s0.f[f].split('|')[1], s1.f[f].split('|')[1]]));
       // dados na Parte 2 antes da reversão
       await mk(R.q, 2090, { verif: 'email', done: true }); await R.fake.loadUsers(); await exempt(R, uid(2090));

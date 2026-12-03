@@ -199,7 +199,7 @@ function create(opts = {}) {
     state.users.set('mfa@teste.example', { id: 'u-4', email: 'mfa@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true, factors: [{ id: 'f-seed', friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status: 'verified', created_at: new Date().toISOString(), updated_at: '2026-10-05T14:30:00.000Z', secret: 'JBSWY3DPEHPK3PXP' }] });
     state.recUsed = new Set(); state.recN = 0;
     state.envCreated = []; state.idemMap = new Map(); state.createN = 0;
-    state.act = { remind: {}, cancelled: {}, tokens: [], calls: [], signerEnv: {}, signerLast: {}, signerName: {}, ev: {} };
+    state.act = { remind: {}, cancelled: {}, tokens: [], calls: [], signerEnv: {}, signerLast: {}, signerName: {}, ev: {}, semConvite: {}, convidado: {} };
   };
   seed();
   const itemCriado = (e) => ({ id: e.id, name: e.name, status: 'open', created_at: e.created_at, completed_at: null, expires_at: new Date(Date.parse(e.created_at) + e.expires_days * 864e5).toISOString(), sequential: e.sequential, code: e.pdfSha.slice(0, 24),
@@ -454,7 +454,7 @@ function create(opts = {}) {
           if (st === 200 && b && typeof b === 'object' && Array.isArray(b.signers)) {
             b = JSON.parse(JSON.stringify(b)); const eid = pid; /* o estado das ações é por id da ROTA (o do servidor real é o mesmo do envelope) */
             const im = m.isMe === 'ultimo' ? b.signers.length - 1 : m.isMe;
-            b.signers.forEach((sg, k) => { if (sg && typeof sg === 'object') { A.signerEnv[sg.id] = eid; A.signerName[sg.id] = sg.name; if (!A.signerLast[sg.id]) A.signerLast[sg.id] = sg.last_remind_at || null; if (im !== undefined) sg.is_me = k === im; const r = A.remind[eid + '|' + sg.id]; if (r) sg.last_remind_at = r; } });
+            b.signers.forEach((sg, k) => { if (sg && typeof sg === 'object') { A.signerEnv[sg.id] = eid; A.signerName[sg.id] = sg.name; if (!A.signerLast[sg.id]) A.signerLast[sg.id] = sg.last_remind_at || null; if (im !== undefined) sg.is_me = k === im; const r = A.remind[eid + '|' + sg.id]; if (r) sg.last_remind_at = r; if (sg.notified_at === null && sg.status === 'pending' && !A.convidado[eid + '|' + sg.id]) A.semConvite[sg.id] = true; const cv = A.convidado[eid + '|' + sg.id]; if (cv) { sg.notified_at = cv; sg.invite_block = null; sg.invite_retry_at = null; } } });
             if (A.cancelled[eid]) { b.status = 'cancelled'; b.state = b.state === 'assinado' ? b.state : 'cancelado'; b.cancelled_at = A.cancelled[eid]; b.updated_at = A.cancelled[eid]; }
             const extra = (A.ev[eid] || []).map((x) => ({ ...x }));
             if (extra.length && Array.isArray(b.events)) b.events = b.events.concat(extra);
@@ -507,7 +507,7 @@ function create(opts = {}) {
         if (modo === 'email_limit_dest' || modo === 'email_limit_owner') return err('email_limit', modo === 'email_limit_owner' ? 'owner' : 'dest');
         if (modo === 429) return fim(429, { message: 'Too Many Requests' });
         if (modo === 500) return fim(500, { message: 'boom' });
-        if (['too_soon', 'not_open', 'not_your_turn', 'not_found', 'aal2_required', 'email_not_confirmed'].includes(modo)) return err(modo);
+        if (['too_soon', 'not_open', 'not_your_turn', 'not_found', 'aal2_required', 'email_not_confirmed', 'account_suspended', 'identity_required'].includes(modo)) return err(modo);
         if (!u.confirmed) return err('email_not_confirmed');
         if (hasVerified(u) && c.aal !== 'aal2') return err('aal2_required');
         const agora = Date.now();
@@ -519,6 +519,11 @@ function create(opts = {}) {
         const eid = A.signerEnv[arg];
         if (!eid) return err('not_found');
         if (A.cancelled[eid]) return err('not_open');
+        if (fn === 'sign_env_remind' && A.semConvite[arg] && !A.convidado[eid + '|' + arg]) { /* N-01: signatário da vez sem convite = reenvio do convite (evento sent, notified_at e last_remind_at gravados) */
+          const t = new Date(agora).toISOString(); A.convidado[eid + '|' + arg] = t; A.remind[eid + '|' + arg] = t;
+          (A.ev[eid] = A.ev[eid] || []).push({ kind: 'sent', at: t, ip: null, signer: A.signerName[arg] || null, hash: 'h'.repeat(64) });
+          return fim(200, null);
+        }
         if (fn === 'sign_env_remind') {
           const last = Date.parse(A.remind[eid + '|' + arg] || A.signerLast[arg] || '');
           if (Number.isFinite(last) && last > agora - 6 * 3600e3) return err('too_soon');

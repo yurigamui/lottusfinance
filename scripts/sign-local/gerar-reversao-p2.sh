@@ -4,12 +4,12 @@
 # Os arquivos contêm código das funções do banco: grave FORA do repositório (público). O script recusa um diretório de saída dentro do repositório.
 #   Uso: scripts/sign-local/gerar-reversao-p2.sh <banco ANTES de aplicar> <diretório de saída, fora do repositório>
 # Saída (um arquivo por migração, mais um "tudo"):
-#   reversao-p2-m7.sql  (secao 2.6, 20261203120000) devolve sign_env_remind, sign_env_cancel, sign_env_my_link e _senv_notify, e a volatilidade de sign_env_pdf, sign_env_inbox,
-#                       sign_my_documents, sign_contacts_list e sign_me (alter function ... stable, lida do banco de origem)
+#   reversao-p2-m7.sql  (secao 2.6, 20261203120000) devolve sign_env_remind, sign_env_cancel, sign_env_my_link e _senv_notify, remove _senv_owner_ok, e a volatilidade de sign_env_pdf,
+#                       sign_env_inbox, sign_my_documents, sign_contacts_list, sign_me e (ciclo 3) das 6 autenticadas restantes (alter function ... stable, lida do banco de origem)
 #   reversao-p2-m6.sql  devolve sign_env_public_decline e sign_env_public_submit
 #   reversao-p2-m5.sql  devolve sign_env_create
 #   reversao-p2-m4.sql  remove a tabela sign_env_idem, a purga e o agendamento (RECUSA se alguma função ainda citar sign_env_idem: M5 aplicada)
-#   reversao-p2-m3.sql  devolve sign_env_list e sign_env_get; remove sign_env_signer_cpf
+#   reversao-p2-m3.sql  devolve sign_env_list e sign_env_get; remove sign_env_signer_cpf e _senv_cap/_senv_email_norm (RECUSA se a M7 ainda os usar)
 #   reversao-p2-m2.sql  remove sign_env_page; recria sign_envelopes_owner_idx; remove sign_envelopes_owner_created_id_idx
 #   reversao-p2-m1.sql  remove os 7 helpers (RECUSA se qualquer OUTRA função ainda citar um deles: M2/M3/M5/M6 aplicadas)
 #   reversao-p2-tudo.sql  M6, M5, M4, M3, M2, M1 numa só transação (os guardas veem as reversões anteriores da mesma transação)
@@ -41,10 +41,11 @@ m7() {
   echo "-- M7 (secao 2.6, ciclo 2): devolve sign_env_remind, sign_env_cancel, sign_env_my_link e _senv_notify à definição anterior e a volatilidade das 5 autenticadas (gerada de $DB)"
   def 'public.sign_env_remind(uuid)'; def 'public.sign_env_cancel(uuid)'; def 'public.sign_env_my_link(uuid)'; def 'public._senv_notify(uuid,boolean)'
   local f v
-  for f in 'public.sign_env_pdf(uuid)' 'public.sign_env_inbox()' 'public.sign_my_documents()' 'public.sign_contacts_list()' 'public.sign_me()'; do
+  for f in 'public.sign_env_pdf(uuid)' 'public.sign_env_inbox()' 'public.sign_my_documents()' 'public.sign_contacts_list()' 'public.sign_me()' 'public.sign_company_docs(uuid)' 'public.sign_company_requests()' 'public.sign_company_doc_open(uuid,text,text)' 'public.sign_otp_delivery()' 'public.sign_messaging_get()' 'public.sign_roots_list()'; do
     v="$("${PSQL[@]}" -c "select case provolatile when 's' then 'STABLE' when 'i' then 'IMMUTABLE' else 'VOLATILE' end from pg_proc where oid = '$f'::regprocedure")"
     echo "ALTER FUNCTION $f $v;"
   done
+  echo "drop function if exists public._senv_owner_ok(uuid);  -- helper novo do ciclo 3 (N-3); a remind anterior acima nao o usa"
 }
 m6() { echo "-- M6: devolve as duas funções públicas à definição anterior (gerada de $DB)"; def 'public.sign_env_public_decline(text,text)'; def 'public.sign_env_public_submit(text,text,boolean)'; echo "-- (sem revoke/grant: os grants públicos nunca foram alterados)"; }
 m5() { echo "-- M5: devolve sign_env_create à definição anterior (gerada de $DB)"; def 'public.sign_env_create(jsonb)'; }
@@ -65,7 +66,19 @@ drop function if exists public._sign_env_idem_purge();
 drop table if exists public.sign_env_idem;
 SQL
 }
-m3() { echo "-- M3: devolve sign_env_list e sign_env_get; remove sign_env_signer_cpf (gerada de $DB)"; def 'public.sign_env_list()'; def 'public.sign_env_get(uuid)'; echo "drop function if exists public.sign_env_signer_cpf(uuid);"; }
+m3() {
+  echo "-- M3: devolve sign_env_list e sign_env_get; remove sign_env_signer_cpf e os helpers do teto (_senv_cap, _senv_email_norm; ciclo 3) (gerada de $DB)"
+  def 'public.sign_env_list()'; def 'public.sign_env_get(uuid)'; echo "drop function if exists public.sign_env_signer_cpf(uuid);"
+  cat <<'SQL'
+do $g$ begin
+  if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not in ('_senv_cap', '_senv_email_norm') and p.prosrc ~ '_senv_cap|_senv_email_norm') then
+    raise exception 'recusado: ainda ha funcoes que usam _senv_cap/_senv_email_norm (M7 aplicada). Reverta a M7 (reversao-p2-m7.sql) antes da M3; nada foi alterado.';
+  end if;
+end $g$;
+drop function if exists public._senv_cap(uuid, text);
+drop function if exists public._senv_email_norm(text);
+SQL
+}
 m2() { echo "-- M2: remove sign_env_page e o índice novo; recria o índice antigo"; echo "drop function if exists public.sign_env_page(integer, timestamptz, uuid, text, text);"; echo "$IDX"; echo "drop index if exists public.sign_envelopes_owner_created_id_idx;"; }
 m1() {
   echo "-- M1: remove os 7 helpers (por último: as demais usam estes helpers)"

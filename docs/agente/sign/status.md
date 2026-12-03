@@ -43,3 +43,5 @@ Autônomo: sem perguntas ao Yuri; produção só leitura; jurídico `[preencher]
 
 ## Bloqueios que dependem do Yuri
 Ver `pendencias.md` (J-01 a J-04, jurídico) e `docs/agente/depende-de-mim.md` (D-01 branch Supabase).
+
+**2.6 ciclo 3 (N-01..N-05 da verificação; N-1..N-8 da auditoria): CONSTRUÍDO em 03/12, NÃO verificado** (`nota-construcao-2-6-ciclo-3.md`). Migrações M3, M5, M6 e M7 editadas no lugar (não aplicadas); front lazy do Detalhe com o estado "convite ainda não enviado" e "Reenviar convite"; `?v=20261203c`. Próximo passo exato: Maestro chama o `verificador` (spec 2.6 + `nota` só como caminho do construído + checklist da Fase 4) e o `auditor-dados`; o Yuri/DPO ainda decide os valores do teto, o opt-out e o texto ao destinatário (P2.6-C2-3).

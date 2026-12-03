@@ -1,9 +1,9 @@
 /* Seções 1.5 e 1.3: cartão "Contato de assinatura" (código de 6 dígitos) de Conta > Verificação e do passo 2 do onboarding, mais os textos e
    mensagens de erro da verificação (uma só origem). Só DOM e textContent; nada de código ou e-mail em storage. */
-import { h, icon, ICON, setKids, toast, focusEl } from '../lib/ui.js?v=20261203b';
-import { maskPhone, onlyDigits } from '../lib/fmt.js?v=20261203b';
-import { classify } from '../lib/api.js?v=20261203b';
-import { updateMe } from './shell.js?v=20261203b';
+import { h, icon, ICON, setKids, toast, focusEl } from '../lib/ui.js?v=20261203c';
+import { maskPhone, onlyDigits } from '../lib/fmt.js?v=20261203c';
+import { classify } from '../lib/api.js?v=20261203c';
+import { updateMe } from './shell.js?v=20261203c';
 
 export const T = {
   titulo: 'Verificação de identidade',
