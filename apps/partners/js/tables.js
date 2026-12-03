@@ -132,7 +132,7 @@
   }
 
   // números com mais de 2 casas decimais (ex.: 84863.22494300001 ou 1.163,8418153) passam a mostrar só 2; o valor completo fica no tooltip
-  const NUMRE = /^([−+-]?\s*(?:R\$\s*)?)(\d+(?:[.,]\d+)*)(\s*%)?$/;
+  const NUMRE = /^([−+-]?\s*(?:R\$\s*)?[−+-]?\s*)(\d+(?:[.,]\d+)*)(\s*%)?$/;
   const f2 = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function trim2(txt) {
     const m = NUMRE.exec(txt); if (!m) return null;

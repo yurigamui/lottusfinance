@@ -422,7 +422,7 @@
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
     const seen = [...new Set(['Entrada', 'Saída', ...data.seen, ...Object.keys(cur.extrato)])];
     const ro = adm ? '' : 'disabled';
-    const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${evs.map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>`;
+    const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>

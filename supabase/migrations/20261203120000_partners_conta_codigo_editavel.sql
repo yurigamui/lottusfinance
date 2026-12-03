@@ -17,4 +17,5 @@ begin
   return jsonb_build_object('id', v_id);
 exception when unique_violation then raise exception 'duplicate_code';
 end $$;
+revoke all on function public.partner_acct_account_save(jsonb) from public, anon;
 grant execute on function public.partner_acct_account_save(jsonb) to authenticated;
