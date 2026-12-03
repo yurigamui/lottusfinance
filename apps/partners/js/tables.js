@@ -131,10 +131,29 @@
     return true;
   }
 
+  // números com mais de 2 casas decimais (ex.: 84863.22494300001 ou 1.163,8418153) passam a mostrar só 2; o valor completo fica no tooltip
+  const NUMRE = /^([−+-]?\s*(?:R\$\s*)?)(\d+(?:[.,]\d+)*)(\s*%)?$/;
+  const f2 = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function trim2(txt) {
+    const m = NUMRE.exec(txt); if (!m) return null;
+    const n = m[2]; let v = null;
+    if (n.includes(',')) { const i = n.lastIndexOf(','), dec = n.slice(i + 1); if (dec.length > 2 && /^\d+(\.\d{3})*$|^\d+$/.test(n.slice(0, i))) v = parseFloat(n.slice(0, i).replace(/\./g, '') + '.' + dec); }
+    else if (!/^\d{1,3}(\.\d{3})+$/.test(n) && /^\d+\.\d{3,}$/.test(n)) v = parseFloat(n);
+    return v == null || !isFinite(v) ? null : m[1] + f2(v) + (m[3] || '');
+  }
+  function limitDecimals(t) {
+    t.dataset.fx = '1';
+    t.querySelectorAll('td').forEach((c) => {
+      const w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT); let nd;
+      while ((nd = w.nextNode())) { const raw = nd.nodeValue.trim(); if (raw.length < 5) continue; const r = trim2(raw); if (r) { if (!c.title) c.title = raw; nd.nodeValue = nd.nodeValue.replace(raw, r); } }
+    });
+  }
+
   let queued = false;
   function scan() {
     queued = false;
     tables.forEach((t) => { if (!t.isConnected) tables.delete(t); });
+    document.querySelectorAll('table:not([data-fx])').forEach((t) => { try { limitDecimals(t); } catch (_) { t.dataset.fx = '1'; } });
     document.querySelectorAll('table:not([data-rz])').forEach((t) => { try { enhance(t); } catch (_) { t.dataset.rz = 'off'; } });
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scan); } };

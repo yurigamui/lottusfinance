@@ -108,10 +108,26 @@
     return raw || 'Algo deu errado.';
   }
 
+  /* Indicador global de carregamento: aparece sempre que há consulta ao servidor em andamento (some sozinho ao terminar) */
+  let pending = 0, gTimer = null, gEl = null;
+  function loadingTick(d) {
+    pending = Math.max(0, pending + d);
+    if (pending > 0 && !gTimer && !(gEl && gEl.isConnected && !gEl.hidden)) {
+      gTimer = setTimeout(() => { // espera 150 ms para não piscar em respostas rápidas
+        gTimer = null; if (!pending) return;
+        if (!gEl || !gEl.isConnected) { gEl = document.createElement('div'); gEl.id = 'gload'; gEl.setAttribute('role', 'status'); gEl.setAttribute('aria-label', 'Carregando'); gEl.innerHTML = '<span class="gload-bar"></span><span class="spinner"></span>'; document.body.appendChild(gEl); }
+        gEl.hidden = false;
+      }, 150);
+    }
+    if (pending === 0) { if (gTimer) { clearTimeout(gTimer); gTimer = null; } if (gEl) gEl.hidden = true; }
+  }
   async function rpc(fn, args) {
-    const { data, error } = await sb.rpc(fn, args || {});
-    if (error) { const e = new Error(error.message); e.detail = error.details || null; throw e; }
-    return data;
+    loadingTick(1);
+    try {
+      const { data, error } = await sb.rpc(fn, args || {});
+      if (error) { const e = new Error(error.message); e.detail = error.details || null; throw e; }
+      return data;
+    } finally { loadingTick(-1); }
   }
 
   /* ---------------------------------------------------------- formatação */

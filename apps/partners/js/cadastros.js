@@ -108,9 +108,9 @@
     const p = party ? { ...party, cnpj: normDoc(party.cnpj) } : {};
     const isPj = hasP(kind) && p.cnpj ? String(p.cnpj).length === 14 : (kind === 'cedente' || kind === 'sacado');
     const pessoaSel = () => (party && party.id ? `<div class="tag">${isPj ? 'Pessoa jurídica' : 'Pessoa física'}</div><input type="hidden" name="pessoa" value="${isPj ? 'pj' : 'pf'}">` : B.seg('pessoa', [['pj', 'Pessoa jurídica'], ['pf', 'Pessoa física']], 'pj'));
-    const box = B.drawer({ title: party ? (kind === 'investidor' ? 'Editar investidor' : kind === 'outro' ? 'Editar cadastro' : 'Editar empresa') : (kind === 'investidor' ? 'Novo investidor' : kind === 'outro' ? 'Novo cadastro' : 'Nova empresa'), subtitle: kind === 'outro' ? 'Quem o fundo paga ou de quem recebe fora das operações (fornecedor, prestador, banco…).' : kind === 'investidor' ? 'Dados usados no boletim de subscrição e nos pagamentos.' : kind === 'escriturador' ? 'Os dados entram automaticamente no termo de emissão para assinatura.' : 'Os dados preenchem os contratos automaticamente.',
+    const box = B.drawer({ title: party ? (kind === 'investidor' ? 'Editar investidor' : kind === 'outro' ? 'Editar cadastro' : 'Editar empresa') : (kind === 'investidor' ? 'Novo investidor' : kind === 'outro' ? 'Novo cadastro' : kind === 'escriturador' ? 'Novo parceiro' : 'Nova empresa'), subtitle: kind === 'outro' ? 'Quem o fundo paga ou de quem recebe fora das operações (fornecedor, prestador, banco…).' : kind === 'investidor' ? 'Dados usados no boletim de subscrição e nos pagamentos.' : kind === 'escriturador' ? 'Os dados entram automaticamente no termo de emissão para assinatura.' : 'Os dados preenchem os contratos automaticamente.',
       body: `<form id="pf" novalidate>
-        <div class="fsec"><h3>Tipo</h3>${pfpj(kind) ? `${party && party.id ? `<div class="tag">${isPj ? 'Pessoa jurídica' : 'Pessoa física'}</div><input type="hidden" name="pessoa" value="${isPj ? 'pj' : 'pf'}">` : B.seg('pessoa', [['pf', 'Pessoa física'], ['pj', 'Pessoa jurídica']], 'pf')}<input type="hidden" name="kind" value="investidor">` : (party && party.id) ? `<div class="tag">${LABEL[kind]}</div><input type="hidden" name="kind" value="${kind}">` : kind === 'escriturador' ? B.seg('kind', [['escriturador', 'Escriturador'], ['originador', 'Originador']], 'escriturador') : B.seg('kind', [['cedente', 'Cedente'], ['sacado', 'Sacado']], kind)}${kind === 'cedente' || kind === 'sacado' ? pessoaSel() : ''}</div>
+        ${party && party.id ? `<input type="hidden" name="kind" value="${pfpj(kind) ? 'investidor' : kind}">${hasP(kind) || kind === 'cedente' || kind === 'sacado' ? `<input type="hidden" name="pessoa" value="${isPj ? 'pj' : 'pf'}">` : ''}` : `<div class="fsec"><h3>Tipo</h3>${pfpj(kind) ? `${B.seg('pessoa', [['pf', 'Pessoa física'], ['pj', 'Pessoa jurídica']], 'pf')}<input type="hidden" name="kind" value="investidor">` : kind === 'escriturador' ? B.seg('kind', [['escriturador', 'Escriturador'], ['originador', 'Originador']], 'escriturador') : B.seg('kind', [['cedente', 'Cedente'], ['sacado', 'Sacado']], kind)}${kind === 'cedente' || kind === 'sacado' ? pessoaSel() : ''}</div>`}
         <div class="fsec"><h3>${kind === 'investidor' ? 'Investidor' : kind === 'outro' ? 'Cadastro' : 'Empresa'}</h3><div id="idf">${idFields(kind, isPj, p, !!party)}</div></div>
         <div class="fsec"><h3>Contato</h3><div class="fgrid">
           <div class="field"><label>E-mail</label><input class="input" type="email" name="email" value="${esc(p.email || '')}"></div>
@@ -202,7 +202,7 @@
   const commTxt = (o) => (o.default_kind === 'fixed' ? B.brl(o.default_value) : String(o.default_value).replace('.', ',') + '%');
   B.originatorForm = function (o, done) {
     const p = o || {};
-    const box = B.drawer({ title: o ? 'Editar originador' : 'Novo originador', subtitle: 'Quem traz operações ou investidores e recebe comissão.',
+    const box = B.drawer({ title: o ? 'Editar originador' : 'Novo parceiro', subtitle: 'Quem traz operações ou investidores e recebe comissão.',
       body: `<form id="of" novalidate>
         ${o ? '' : `<div class="fsec"><h3>Tipo</h3>${B.seg('kind', [['escriturador', 'Escriturador'], ['originador', 'Originador']], 'originador')}</div>`}
         <div class="fsec"><h3>Dados</h3>
@@ -248,7 +248,7 @@
 
   async function originadores(el, act) {
     const list = await rpc('partner_originators_list');
-    frame(el, 'parceiros', 'originador', 'Novo originador');
+    frame(el, 'parceiros', 'originador', 'Novo parceiro');
     const pg = B.ui.pager('orig', list.map((o, i) => [o, i]), { unit: list.length === 1 ? 'originador' : 'originadores', cols: [([o]) => o.name, ([o]) => commTxt(o), ([o]) => Number(o.deals || 0), ([o]) => Number(o.commission || 0)] });
     el.querySelector('#list').innerHTML = list.length ? `<div class="card"><table><thead><tr><th>Originador</th><th>Comissão padrão</th><th class="num">Negócios</th><th class="num">Comissões</th><th></th></tr></thead><tbody>
         ${pg.rows.map(([o, i]) => `<tr><td><b>${esc(o.name)}</b>${o.active === false ? ' <span class="tag">Inativo</span>' : ''}<div class="small muted">${esc(o.email || o.phone || '')}</div></td><td>${esc(commTxt(o))}</td><td class="num">${esc(o.deals)}</td><td class="num">${B.brl(o.commission)}</td>
@@ -267,7 +267,7 @@
     if (act === 'novo') { history.replaceState(null, '', '#/cadastros/originador'); B.originatorForm(null, again); }
   }
 
-  const NEW_LABEL = { investidor: 'Novo investidor', escriturador: 'Novo escriturador', outro: 'Novo cadastro' };
+  const NEW_LABEL = { investidor: 'Novo investidor', escriturador: 'Novo parceiro', outro: 'Novo cadastro' };
   B.partyForm = edit;
   B.views.cadastros = async (el, [rawKind, act]) => {
     let kind = rawKind === 'parceiros' ? partnerSub : rawKind;

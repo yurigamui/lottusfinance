@@ -1606,3 +1606,17 @@ table.rz-measure th:last-child, table.rz-measure td:last-child { padding-right: 
 table.rz-measure tfoot td[colspan] { font-size: 0; padding: 0; }
 /* o min-width legado vale por posição da célula e inflava colunas da linha de total (colspan): fora da medição e das tabelas ajustáveis */
 table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 0 !important; }
+
+/* Campos lado a lado (fgrid/grid-2) dentro de seções: sem margem extra no segundo campo, colunas sempre do mesmo tamanho */
+.modal .fsec .fgrid > .field, .modal .fsec .fgrid > .field + .field, .modal .fsec .grid-2 > .field, .modal .fsec .grid-2 > .field + .field { margin-top: 0; }
+.fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.fgrid .field { min-width: 0; }
+@media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Indicador global de carregamento */
+#gload { position: fixed; inset: 0 0 auto 0; z-index: 2000; pointer-events: none; height: 3px; }
+#gload[hidden] { display: none; }
+#gload .gload-bar { position: absolute; left: 0; top: 0; height: 3px; width: 40%; background: var(--rosa); animation: gload-slide 1.1s ease-in-out infinite; }
+#gload .spinner { position: fixed; top: 12px; right: 16px; width: 22px; height: 22px; background: var(--card, #fff); box-shadow: 0 1px 6px rgba(43, 35, 33, 0.2); }
+@keyframes gload-slide { 0% { left: -40%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { #gload .gload-bar { animation: none; width: 100%; opacity: .5; } }

@@ -260,7 +260,7 @@
   async function pagamentos(el, me, reload) {
     const [list, accounts, recs] = await Promise.all([rpc('partner_treasury_list'), rpc('partner_bank_accounts').catch(() => []), rpc('partner_recurring_list').catch(() => [])]);
     const canPay = me.can_sign !== false, t0 = today();
-    if (!state.pf) state.pf = { from: t0, to: t0, dir: 'all', st: 'all', show: 'agenda' };
+    if (!state.pf) state.pf = { from: t0, to: t0, dir: 'all', st: 'pending', show: 'agenda' };
     const pf = state.pf;
     if (!state.account || !accounts.some((a) => a.id === state.account)) state.account = (accounts[0] || {}).id || '';
     const isPaid = (x) => x.status === 'paid';
@@ -272,7 +272,7 @@
     const pg = B.ui.pager('pag', shown, { unit: 'itens', sig: JSON.stringify(pf), cols: [(x) => dayOf(x), (x) => x.who, (x) => Number(x.amount)] });
         const agenda = `<div class="card u-mb12"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;padding:12px">
         <input class="input" id="pf-range" style="max-width:240px" aria-label="Período">
-        <div class="row" style="gap:6px">${pill('data-st', 'all', 'Tudo', pf.st)}${pill('data-st', 'pending', 'A pagar', pf.st)}${pill('data-st', 'paid', 'Pagos', pf.st)}</div>
+        <div class="row" style="gap:6px">${pill('data-st', 'pending', 'A pagar', pf.st)}${pill('data-st', 'paid', 'Pagos', pf.st)}${pill('data-st', 'all', 'Tudo', pf.st)}</div>
         </div>
         <div class="small muted" style="padding:0 12px 12px">A pagar: <b class="u-danger">${brl(sumOut)}</b> · A receber: <b style="color:var(--success)">${brl(sumIn)}</b> · ${shown.length} ${shown.length === 1 ? 'item' : 'itens'}</div></div>
       ${shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="num">Tarifa</th><th class="num">Valor</th><th></th></tr></thead><tbody>
