@@ -8,7 +8,7 @@
 create or replace function public._render(p_body text, p_data jsonb)
 returns text language plpgsql immutable set search_path = '' as $$
 declare
-  r text := coalesce(p_body, '');
+  r text := p_body;   -- corpo nulo continua devolvendo nulo, como a versão anterior
   k text; v text;
   fmt boolean := split_part(replace(coalesce(p_body, ''), E'\r', ''), E'\n', 1) = '%%fmt1%%';
 begin
@@ -20,5 +20,5 @@ begin
     end if;
     r := replace(r, '{{' || k || '}}', v);
   end loop;
-  return regexp_replace(r, '{{[a-z_]+}}', '[a preencher]', 'g');
+  return regexp_replace(r, '\{\{[a-z_]+\}\}', '[a preencher]', 'g');
 end $$;
