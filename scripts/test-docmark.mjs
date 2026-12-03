@@ -46,6 +46,12 @@ r = DM.setLine('a\nb\nc', 0, 3, 'ol'); eq(r.value, '1. a\n2. b\nc', 'lista numer
 r = DM.setLine(r.value, r.s, r.e, 'ol'); eq(r.value, 'a\nb\nc', 'lista numerada alterna');
 r = DM.setLine('# t', 0, 0, 'c'); eq(r.value, '::centro:: # t', 'alinhar mantém o tipo'); r = DM.setLine(r.value, 0, 0, 'c'); eq(r.value, '# t', 'alinhar alterna');
 r = DM.setLine(DM.MARK + '\nx', 0, 12, 'h2'); eq(r.value, DM.MARK + '\n## x', 'não mexe na linha do marcador');
+// formatação depois de alinhamento/tipo: a marca envolve só o texto
+const pf = (v, kind, inl) => { const x = DM.setLine(v, 0, v.length, kind); return DM.toggleInline(x.value, x.s, x.e, inl).value; };
+eq(pf('Olá', 'c', '**'), '::centro:: **Olá**', 'centralizar + negrito'); eq(pf('Olá', 'h1', '**'), '# **Olá**', 'título + negrito');
+eq(pf('Olá', 'ul', '**'), '- **Olá**', 'lista + negrito'); eq(pf('Olá', 'ol', '*'), '1. *Olá*', 'lista numerada + itálico');
+{ let x = DM.setLine('texto', 0, 5, 'c'); x = DM.setLine(x.value, x.s, x.e, 'h1'); x = DM.setLine(x.value, x.s, x.e, 'ul'); x = DM.toggleInline(x.value, x.s, x.e, '__'); eq(x.value, '::centro:: - __texto__', 'centralizar + título + lista + sublinhado'); }
+r = DM.toggleInline('::centro:: - __texto__', 0, 22, '__'); eq(r.value, '::centro:: - texto', 'sublinhado alterna com prefixo');
 eq(DM.ensure('x'), DM.MARK + '\nx', 'ensure acrescenta o marcador'); eq(DM.ensure(DM.MARK + '\nx'), DM.MARK + '\nx', 'ensure não duplica');
 // desempenho
 for (const [nome, body] of [['uma linha', 'a **b** *c* __d__ \\* '.repeat(5000)], ['muitas linhas', '- **x** y\n'.repeat(10000)], ['marcas sem fecho', '*'.repeat(100000)]]) {

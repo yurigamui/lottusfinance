@@ -150,7 +150,7 @@
       host.querySelector('[data-retry]').onclick = reload; return;
     }
     list = list || [];
-    host.innerHTML = list.length ? `<div class="card"><div class="stack-sm">${list.map((t) => `<div class="u-ac list-row"><div class="grow"><b>${esc(t.title)}</b><div class="small muted">${esc(KIND[t.kind] || t.kind)} · versão ${esc(t.version)}</div></div><button class="btn secondary sm" type="button" data-k="${esc(t.kind)}" aria-label="${canEdit ? 'Editar' : 'Ver'} o modelo ${esc(t.title)}">${canEdit ? 'Editar' : 'Ver'}</button></div>`).join('')}</div></div>`
+    host.innerHTML = list.length ? `<div class="card"><div class="stack-sm">${list.map((t) => `<div class="u-ac list-row"><div class="grow"><b>${esc(t.title)}</b><div class="small muted">${esc(KIND[t.kind] || t.kind)} · versão ${esc(t.version)}</div></div><button class="btn secondary sm tpl-btn" type="button" data-k="${esc(t.kind)}" aria-label="${canEdit ? 'Editar' : 'Ver'} o modelo ${esc(t.title)}">${canEdit ? 'Editar' : 'Ver'}</button></div>`).join('')}</div></div>`
       : `<div class="card">${empty('Nenhum modelo de contrato cadastrado ainda. Quando o fundo tiver modelos, eles aparecem aqui para edição.')}</div>`;
     host.querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => editor(list.find((t) => t.kind === b.dataset.k), canEdit, reload)));
   };

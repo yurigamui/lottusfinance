@@ -127,6 +127,8 @@
   function toggleInline(value, s, e, mark) {
     if (s === e) return { value: value.slice(0, s) + mark + mark + value.slice(e), s: s + mark.length, e: s + mark.length };
     let a = s, z = e;
+    const ls = value.lastIndexOf('\n', s - 1) + 1, pm = /^(::(?:centro|direita|justificado|esquerda):: ?)?(## |# |- |\d{1,4}\. )?/.exec(value.slice(ls, ls + 80));
+    if (a < ls + pm[0].length) a = Math.min(ls + pm[0].length, z); /* o prefixo da linha (alinhamento, #, -, n.) nunca entra na marca */
     while (a < z && /\s/.test(value[a])) a++;
     while (z > a && /\s/.test(value[z - 1])) z--;
     if (a === z) return { value, s, e };
