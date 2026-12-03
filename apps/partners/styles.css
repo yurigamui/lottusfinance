@@ -1604,3 +1604,5 @@ table.rz-measure th, table.rz-measure td { padding-left: 12px; padding-right: 12
 table.rz-measure th:first-child, table.rz-measure td:first-child { padding-left: 20px; }
 table.rz-measure th:last-child, table.rz-measure td:last-child { padding-right: 20px; }
 table.rz-measure tfoot td[colspan] { font-size: 0; padding: 0; }
+/* o min-width legado vale por posição da célula e inflava colunas da linha de total (colspan): fora da medição e das tabelas ajustáveis */
+table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 0 !important; }

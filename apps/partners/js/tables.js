@@ -4,7 +4,7 @@
    Colunas de ação (botões, campos, título vazio) mantêm a largura do conteúdo e podem quebrar linha; as demais dividem o resto. */
 (function () {
   'use strict';
-  const MIN = 56, TINY = 14, LONGMIN = 150, SHORT = 190, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
+  const MIN = 56, TINY = 14, LONGMIN = 100, SHORT = 120, SKIP = 'table.pol, table.mini, .chart-table table, table[data-rz="off"]';
   const CTRL = 'button, a.btn, a.linkbtn, input, select';
   let store = {};
   try { store = JSON.parse(localStorage.getItem('lottus.rz2') || '{}') || {}; } catch (_) { store = {}; }
