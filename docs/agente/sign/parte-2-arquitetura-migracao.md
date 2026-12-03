@@ -433,3 +433,7 @@ Fecham ou avançam: P2.1-01 (M1/M3), P2.1-08 (M3), P2-R5 (M3), P2-R1 (M6), ON-1 
 - Edge Functions da 2.9 e o comportamento do Storage: só desenho.
 
 Arquivos consultados: `/home/user/lottusfinance/docs/agente/sign/parte-2-envio-e-acompanhamento.md`, `secao-2-1-lista-de-documentos.md`, `auditoria-2-1-ciclo-1.md`, `verificacao-2-1-ciclo-1.md`, `pendencias.md`, `decisoes.md`, `mapa-de-vinculos.md`, `parte-1-arquitetura.md`, `/home/user/lottusfinance/supabase/migrations/20261130120000_sign_ciclo2_1_2.sql`, `20261130130000_sign_aal2.sql`, `20261130140000_sign_aal2_demais.sql`, `/home/user/lottusfinance/scripts/sign-local/testes/t-seg-db.cjs`, `/home/user/lottusfinance/apps/sign/js/lib/api.js` e `/root/sign-schema.sql` (somente leitura, nada copiado ao repositório).
+
+
+## Nota C2b-4 (03/12/2026)
+A M5 (`20261201124000_sign_p2_env_create.sql`, editada no lugar, não aplicada) passou a incluir `filename` normalizado (`left(coalesce(nullif(trim(p->>'filename'),''),'documento.pdf'),200)`) na impressão digital do `payload_hash`; o replay com o mesmo PDF e outro nome de arquivo agora dá `idem_mismatch`. Risco: um cliente antigo com chave guardada reenvia o mesmo conteúdo com nome diferente dentro da janela de 24 h e recebe `idem_mismatch` (o front traduz para "Não foi possível enviar agora. Tente de novo." com chave nova). Provado em t-p2-db (251/251).

@@ -259,8 +259,9 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await p.fill('#codigo', '000000'); await p.click('form button[type=submit]'); await p.waitForFunction(() => /incorreto/.test(document.querySelector('#codigo-err').textContent));
     check('código errado: texto exato, campo limpo e com foco', (await text(p, '#codigo-err')) === 'Código incorreto ou vencido. Confira a hora do celular e tente de novo.' && (await p.inputValue('#codigo')) === '' && (await p.evaluate(() => document.activeElement.id)) === 'codigo');
     await p.fill('#codigo', d.fake.state.totp); await p.locator('form button[type=submit]').dblclick();
-    await wait(p, () => document.querySelector('.shell') && /^#\/documentos/.test(location.hash));
-    check('AC8 código certo: monta o app em #/documentos; 1 só verify certo (duplo clique), sign_me só depois', d.fake.state.calls.factors.verify.filter((x) => true).length === 2 && calls(d, 'POST /rest/v1/rpc/sign_me') >= 1);
+    /* 2.2 (achado 4): o ramo do MFA agora guarda o destino; a última rota tentada (#/conta/seguranca, da lista branca) é onde se volta, não mais #/documentos */
+    await wait(p, () => document.querySelector('.shell') && /^#\/conta\/seguranca/.test(location.hash));
+    check('AC8 código certo: monta o app em #/conta/seguranca (destino guardado no ramo do MFA); 1 só verify certo (duplo clique), sign_me só depois', d.fake.state.calls.factors.verify.filter((x) => true).length === 2 && calls(d, 'POST /rest/v1/rpc/sign_me') >= 1);
     const aal = await p.evaluate(() => { const k = Object.keys(localStorage).find((x) => /auth-token/.test(x)); const s = JSON.parse(localStorage[k]); return JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).aal; });
     check('AC8 a sessão guardada é aal2', aal === 'aal2', aal);
     check('AC8 código nunca em storage, URL ou console', (await vazou(d, ['123456'])).length === 0);
@@ -558,13 +559,14 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     const base = gzTree('b95f901');
     const agora = Object.fromEntries(fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js') && !/vendor/.test(x)).map((x) => [x, gz(x)]));
     const soma = (o, skip) => Object.entries(o).filter(([k]) => !skip.test(k)).reduce((a, [, n]) => a + n, 0);
-    const ELAZY = /^(views\/(seguranca|codigo|envio|envio-sig)|lib\/envio)\.js$/; /* lazy por import(): 1.6 (seguranca, codigo) e 2.3 a 2.5 (assistente de envio) */
+    const ELAZY = /^(views\/(seguranca|codigo|envio|envio-sig|detalhe)|lib\/(envio|detalhe))\.js$/; /* lazy por import(): 1.6 (seguranca, codigo), 2.3 a 2.5 (assistente de envio) e 2.2 (Detalhe) */
     const eager = soma(agora, ELAZY) - soma(base, /^$/);
     const total = soma(agora, /^$/) - soma(base, /^$/);
     res_lines(`  (medido) JS gzip -9 contra b95f901: caminho de entrada (tudo menos seguranca.js e codigo.js) ${eager >= 0 ? '+' : ''}${eager} B; seguranca.js + codigo.js (lazy) ${lazy} B; total ${total >= 0 ? '+' : ''}${total} B`);
     /* C2-4 (02/12/2026): teto = medido da 2.1 (f7fb33f: 11.895 B contra b95f901) + folga de 0,3 kB (307 B) + delta DECLARADO da 2.3 a 2.5 e da migração da lista para sign_env_page (+1.915 B; decisoes.md). O "~7,5 kB" da spec
        não cabe (a 1.6 e a 2.1 já somam 11,6 kB sem cortar função): levado ao Maestro, sem afrouxar em silêncio; este teto é só o medido + folga. */
-    const TETO = 11895 + 307 + 1915;
+    /* 2.2 + C2b (03/12/2026): delta DECLARADO de entrada +1.254 B gzip -9 (app +150, api +365, fmt +288, router +255, ui +138, shell +103, entrar +26, construcao -71; decisoes.md); detalhe.js e lib/detalhe.js (8.217 B) são lazy */
+    const TETO = 11895 + 307 + 1915 + 1254;
     check(`JS do caminho de entrada (o que o Entrar baixa) cresce ≤ ${TETO} B (${(TETO / 1024).toFixed(2)} kB) gzip em relação à base da 1.6 (2.1 medida + 0,3 kB + 2.3 a 2.5 declarada; o resto é lazy)`, eager <= TETO, eager);
     check('o JS lazy (rota de segurança + etapa do código) fica ≤ 8 kB gzip (informativo: a spec previa ≤ 6 kB no total, ver decisoes.md)', lazy <= 8192, lazy);
     const index = fs.readFileSync(path.join(ROOT, 'apps/sign/index.html'), 'utf8');
