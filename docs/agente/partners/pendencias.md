@@ -18,7 +18,7 @@
 | P-TAB-03 | Tabelas ajustáveis aprovadas com ressalvas no ciclo 5 (03/12): (a) link "Pagar" da Conciliação fica atrás das reticências com nome longo (inacessível; mover para coluna própria); (b) valores e datas cortam até 1024 px em Resgates e até 768 px em Séries/Posições (limite físico sem rolagem; decisão do Yuri: cartões ou ocultar colunas); (c) Pagamentos a 1024 px: conferir se a data corta ou só o subrótulo "Pendente"; (d) 1000 linhas ≈ 1,75 s (só tabelas sem paginação); (e) XSS não reexecutado no ciclo 5 | Média | Agente/Yuri | próxima sessão | Verificação 03/12 tabelas ciclo 5 |
 
 ## Lote 1 de ajustes (03/12/2026) — ressalvas do verificador
-- P-LOT1-01: migração `20261203120000_partners_conta_codigo_editavel.sql` não aplicada; comparar com a função de produção (auditor-dados) e pedir OK do Yuri.
+- P-LOT1-01: migração do código da conta APLICADA em produção em 03/12/2026 (OK do Yuri); rollback em release-evento-contabil.md.
 - P-LOT1-02: números com 3 decimais em quantidades/taxas (ex.: 0,001 vira 0,00) seguem a regra "2 decimais"; Yuri confirmar para colunas de quantidade.
 - P-LOT1-03: tabelas só são cortadas na criação; se uma tela passar a atualizar o tbody no lugar, chamar `BO.tables.refresh` (hoje nenhuma faz).
 - P-LOT1-04: telas logadas (Cobrança, Contratos, Posições, Pagamentos), filtro por conta e paginação de Movimentações, `showPicker` nativo e 320 px de Regras/Movimentações não testados.

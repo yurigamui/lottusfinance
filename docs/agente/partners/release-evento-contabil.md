@@ -91,3 +91,7 @@ O front antigo não chama as RPCs novas; o front novo precisa do `partner_acct_e
 - Ajuste pós-aplicação: já existia `partner_acct_entries(date, date, uuid)` em produção; a função nova foi renomeada em produção para `partner_acct_entry_list(int)` (`alter function ... rename`) e no repositório.
 - Conferido em leitura: coluna `acct_entries.event_id` criada; `anon` sem execução; `authenticated` executa pay/list/entry_list; `_acct_post` interna; 987 lançamentos existentes, 0 com evento (esperado).
 - **Front ainda não publicado.** Até publicar, o front antigo continua funcionando (as RPCs mantêm o contrato anterior e só acrescentam campos).
+
+## 03/12/2026 — Código da conta editável (aplicado em produção com OK do Yuri)
+Migração `20261203120000_partners_conta_codigo_editavel` aplicada. Conferido: `anon` sem execute, `authenticated` com execute.
+Rollback: recriar `partner_acct_account_save` com a linha original `if (a.system_key is not null or a.bank_account_id is not null) and (a.code <> v_code or a.kind <> v_kind) then raise exception 'system_account'; end if;` (o resto é idêntico).
