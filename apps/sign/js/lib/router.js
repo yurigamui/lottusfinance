@@ -1,7 +1,7 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261202a';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261202a';
-import { classify } from './api.js?v=20261202a';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261202b';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261202b';
+import { classify } from './api.js?v=20261202b';
 
 export const WHITELIST = ['#/documentos', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
@@ -9,7 +9,7 @@ export const DEFAULT_AFTER = '#/documentos';
 export const ONBOARDING = '#/onboarding/1';
 /* 1.3: #/onboarding e #/onboarding/x (passo inexistente) caem na view, que corrige o hash por replace */
 const ONB_RE = /^#\/onboarding(\/.*)?$/;
-/* 2.1: rota dinâmica do Detalhe provisório (#/documentos/<uuid>); a 2.2 troca a tela, a rota fica. Fora da lista branca do de= */
+/* 2.1/2.2: rota dinâmica do Detalhe do documento (#/documentos/<uuid>). Fora da WHITELIST (exata); o de= a aceita por este formato (2.2, RN13), guardado em minúsculas */
 const DOC_RE = /^#\/documentos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DOC_ROUTE = { view: 'documentoDetalhe' };
 
@@ -40,13 +40,15 @@ export function isAuthHash(raw) {
   return !!(p.get('access_token') || p.get('error_code') || p.get('error'));
 }
 
-/* R-7: só rota da lista branca; qualquer outro valor leva a #/documentos */
-export function safeDe(v) { return WHITELIST.includes(v) ? v : DEFAULT_AFTER; }
+/* R-7: só rota da lista branca ou o Detalhe (#/documentos/<uuid>, normalizado em minúsculas); qualquer outro valor leva a #/documentos */
+export function safeDe(v) { return WHITELIST.includes(v) ? v : typeof v === 'string' && DOC_RE.test(v) ? v.toLowerCase() : DEFAULT_AFTER; }
 
 const routeOf = (h) => ROUTES[h] || (DOC_RE.test(h) ? DOC_ROUTE : undefined);
 
 export function createRouter({ root, api, views, cfg }) {
   const session = safeStore('sessionStorage');
+  /* 2.2 (RN13): o destino do retorno pós-login é só o marcador de rota (lista branca ou Detalhe em minúsculas), nunca dado do envelope */
+  const guardarDe = (h) => { if (h && (WHITELIST.includes(h) || DOC_RE.test(h))) session.set(DE_KEY, h.toLowerCase()); };
   let seq = 0;
   let cleanup = null;
   let current = null; // { view, key }
@@ -105,7 +107,7 @@ export function createRouter({ root, api, views, cfg }) {
     if (ending) return;
     ending = true;
     const h = currentHash();
-    if (h && WHITELIST.includes(h)) session.set(DE_KEY, h);
+    guardarDe(h);
     if (dirty() && guard.keep) { try { guard.keep(); } catch (e) { /* sem rascunho */ } }
     const k = kind || (current && current.view && current.view.sessaoKind) || 'sessaoDados';
     flash = k === 'sessao' || k === 'sessaoEnvio' ? k : 'sessaoDados';
@@ -149,7 +151,7 @@ export function createRouter({ root, api, views, cfg }) {
     const stale = () => my !== seq;
     const sess = await api.getSession();
     if (stale()) return;
-    if (sess) ending = false; /* sessão viva de novo: um próximo fim de sessão volta a valer */
+    if (sess) { ending = false; api.idemAlheia(sess.user ? sess.user.id : ''); } /* sessão viva de novo: um próximo fim de sessão volta a valer; chave de envio de outra conta é apagada (C2b-1) */
 
     if (r && r.pub && sess && (hash === '#/entrar' || hash === '#/criar') && flash !== 'mfa') {
       try { await afterLogin(); return; } catch (e) { if (stale()) return; if (classify(e) === 'mfa') flash = 'mfa'; /* 1.6: sessão aal1 com MFA ativo: a tela abre na etapa do código */ }
@@ -158,11 +160,11 @@ export function createRouter({ root, api, views, cfg }) {
     if (r && !r.pub && sess) {
       const lv = await api.mfaLevel();
       if (stale()) return;
-      if (!lv.error && lv.next === 'aal2' && lv.current !== 'aal2') { reset(); flash = 'mfa'; go('#/entrar', true); return; }
+      if (!lv.error && lv.next === 'aal2' && lv.current !== 'aal2') { reset(); flash = 'mfa'; guardarDe(hash); go('#/entrar', true); return; }
     }
     if (r && !r.pub && !sess) {
-      if (WHITELIST.includes(hash)) session.set(DE_KEY, hash);
-      flash = 'sessao';
+      guardarDe(hash);
+      flash = current === null && DOC_RE.test(hash) ? 'entrarDoc' : 'sessao'; /* 2.2 (RN14): quem chega pelo link do e-mail sem sessão não "perdeu a sessão" */
       go('#/entrar', true);
       return;
     }
@@ -225,7 +227,7 @@ export function createRouter({ root, api, views, cfg }) {
     /* 1.6: qualquer RPC que volte aal2_required (MFA ligado em outro aparelho) leva à etapa do código */
     api.onMfaRequired(() => {
       const r = routeOf(currentHash());
-      if (r && !r.pub) { flash = 'mfa'; reset(); go('#/entrar', true); } /* em rota pública a própria tela já trata (sem deixar o aviso pendente para a próxima visita) */
+      if (r && !r.pub) { guardarDe(currentHash()); flash = 'mfa'; reset(); go('#/entrar', true); } /* em rota pública a própria tela já trata (sem deixar o aviso pendente para a próxima visita) */
     });
     window.addEventListener('hashchange', handle);
     /* AC15 e M-1: saída vinda de outra aba (o Supabase guarda a sessão em localStorage) */

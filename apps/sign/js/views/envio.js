@@ -1,18 +1,18 @@
 /* Seções 2.3 a 2.5: Novo envio em 3 passos (#/envio/novo/1, /2 e /3): 1 Documento, 2 Signatários, 3 Revisão e envio.
    Carregada sob demanda pelo app (import()). O estado do assistente vive em variável do MÓDULO, por usuário (nunca em storage, URL ou console; o PDF jamais sai da memória).
    A tela só monta o pedido e traduz as respostas; quem decide é o servidor (sign_env_create). Todo texto entra por DOM (h/setKids), nunca por HTML. */
-import { h, setKids, icon, ICON, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261202a';
-import { onForget } from '../lib/api.js?v=20261202a';
-import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261202a';
-import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261202a';
-import { marcarNovo } from './documentos.js?v=20261202a';
-import { passo2 } from './envio-sig.js?v=20261202a';
+import { h, setKids, icon, ICON, bannerIcon, safeHashHref, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261202b';
+import { onForget } from '../lib/api.js?v=20261202b';
+import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261202b';
+import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261202b';
+import { marcarNovo } from './documentos.js?v=20261202b';
+import { passo2 } from './envio-sig.js?v=20261202b';
 
 const T = {
   rot: ['Documento', 'Signatários', 'Revisão e envio'],
   sub: ['Escolha o PDF que será assinado.', 'Informe quem assina, em que ordem e por quanto tempo.', 'Confira tudo antes de enviar. Depois do envio não é possível editar.'],
   voltarDoc: 'Voltar para Documentos', etapas: 'Etapas', concluido: ' (concluído)', continuar: 'Continuar', voltar: 'Voltar', editar: 'Editar', tentar: 'Tentar de novo',
-  retomada: 'Retomamos o seu envio de onde você parou.', antes: 'Falta concluir esta etapa antes.', resumo: 'Corrija os campos marcados para continuar.',
+  retomada: 'Retomamos o seu envio de onde você parou.', enviadoAntes: 'Seu documento foi enviado. Este é um novo envio, em branco.', verEnviado: 'Ver o documento enviado', antes: 'Falta concluir esta etapa antes.', resumo: 'Corrija os campos marcados para continuar.',
   escolher: 'Escolher PDF', arraste: 'ou arraste o arquivo para cá', soltar: 'Solte o PDF aqui', ajudaArq: 'Só PDF, até 10 MB.', lendo: 'Lendo o arquivo…', trocar: 'Trocar arquivo', remover: 'Remover',
   nome: 'Nome do documento', ajudaNome: 'Aparece para você e para quem assina.', msg: 'Mensagem para os signatários (opcional)', semPdf: 'Escolha um PDF para continuar.',
   perdido: 'Escolha o PDF de novo. Os outros dados foram mantidos.', j04: '[preencher] Aviso sobre documentos que exigem forma legal específica (J-04).',
@@ -37,6 +37,7 @@ const T = {
     account_suspended: 'Sua conta está suspensa para envios. Nada foi enviado.',
     invalid_pdf: 'O servidor recusou o arquivo. Escolha o PDF de novo.',
     invalid_name: 'O nome do documento deve ter de 1 a 140 caracteres.',
+    semPermissao: 'Sua conta não tem permissão para enviar documentos. Nada foi enviado.',
     invalid_message: 'Use até 1.000 caracteres.',
     invalid_signers: 'Informe de 1 a 10 signatários.',
     invalid_signer: 'Um dos signatários tem dados que não foram aceitos. Revise nome, e-mail e CPF.',
@@ -50,7 +51,7 @@ const T = {
 };
 /* destino de cada erro do servidor (RN5.6). passo: volta a esse passo; acao: botão do banner; nova: troca a chave de idempotência */
 const DEST = {
-  identity_required: { acao: 'verificar' }, plan_limit: { acao: 'voltar' }, daily_limit: { acao: 'voltar' }, account_suspended: { acao: 'doc' }, profile_incomplete: { acao: 'perfil' },
+  identity_required: { acao: 'verificar' }, plan_limit: { acao: 'voltar' }, daily_limit: { acao: 'voltar' }, account_suspended: { acao: 'doc' }, semPermissao: { acao: 'doc' }, profile_incomplete: { acao: 'perfil' },
   invalid_pdf: { passo: 1, foco: 'arq', semPdf: true }, invalid_name: { passo: 1, foco: 'nome' }, invalid_message: { passo: 1, foco: 'msg' },
   invalid_signers: { passo: 2, foco: 'add' }, invalid_signer: { passo: 2, foco: 'linha' }, duplicate_signer: { passo: 2, foco: 'dup' }, invalid_expires: { passo: 2, foco: 'dias' },
   sha256_mismatch: { acao: 'tentar', nova: true }, limite: { acao: 'tentar' }, invalid_sequential: { acao: 'tentar', nova: true, t: 'geral' }, invalid_idem: { acao: 'tentar', nova: true, t: 'geral' }, idem_mismatch: { acao: 'tentar', nova: true, t: 'geral' },
@@ -61,6 +62,11 @@ let S = null;
 let preservar = false; /* true só nos desvios que mantêm o estado (identidade, perfil) */
 let avisoPend = null; /* 'retomada' | 'antes': vale para a próxima tela */
 let linhaN = 0;
+/* C2b-5: o último envio concluído, só em memória do módulo (10 min, a conta que o fez); apagado ao escolher um PDF, em onForget e na troca de usuário */
+let ultimoEnvio = null; /* { id, uid, t } */
+const TTL_ULTIMO = 10 * 60e3;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ultimoValido = (uid) => !!ultimoEnvio && ultimoEnvio.uid === uid && Date.now() - ultimoEnvio.t < TTL_ULTIMO;
 let UI = null; /* a tela do passo 3 em exibição: o envio em andamento atualiza SEMPRE a tela atual, mesmo depois de Voltar do navegador */
 const novaLinha = () => ({ id: ++linhaN, nome: '', email: '', cpf: '', papel: '', voce: false, e: {} });
 const novo = (uid) => ({ uid, passo: 1, pdf: null, pdfPerdido: false, lendo: false, nome: '', nomeEditado: false, mensagem: '', sigs: [novaLinha()], seq: false, dias: '30', aceite: false, enviando: false, fase: 'conta', me: null, erro: null, erroPasso: null, foco: '', erroArq: '', validar: false, encerrado: false });
@@ -72,6 +78,7 @@ const ROTA = (n) => '#/envio/novo/' + n;
 
 /* C2-2: sessão que termina descarta SÓ os bytes do PDF (os textos ficam); saída voluntária zera tudo */
 onForget((motivo) => {
+  ultimoEnvio = null;
   if (!S) return;
   if (motivo === 'saida') { S = null; return; }
   if (S.pdf) { S.pdf = null; S.pdfPerdido = true; }
@@ -85,7 +92,7 @@ const pendente = () => (erro1() ? 1 : !valido2() ? 2 : 3);
 
 /* ---------------------------------------------------------------- peças */
 function banner(kind, texto, role, ...acoes) {
-  return h('div', { class: 'banner ' + kind, role: role || null }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, texto), ...acoes);
+  return h('div', { class: 'banner ' + kind, role: role || null }, icon(bannerIcon(kind), 'ico'), h('div', { class: 'grow' }, texto), ...acoes);
 }
 function etapas(passo) {
   return h('ol', { class: 'ob-steps', 'aria-label': T.etapas }, T.rot.map((rot, i) => {
@@ -155,7 +162,7 @@ function passo1(X) {
   async function aceitar(fl) {
     const meu = ++seqL;
     if (fl.length > 1) { S.erroArq = T.arqErro.varios; pintaArq(); return; }
-    S.erroArq = ''; S.lendo = true; arqErr.hidden = true; pintaArq();
+    S.erroArq = ''; S.lendo = true; arqErr.hidden = true; ultimoEnvio = null; pintaArq();
     const r = await lerPdf(fl[0]);
     if (!vivo() || meu !== seqL) return;
     S.lendo = false;
@@ -294,7 +301,7 @@ function passo3(X) {
     try {
       const dados = { bytes: S.pdf.bytes, nome: normName(S.nome), nomeArquivo: S.pdf.nomeArquivo, mensagem: S.mensagem.trim(), signatarios, sequencial: S.seq, dias: S.dias };
       const fp = await impressao({ ...dados, sha256: S.pdf.sha256 });
-      res = await enviarPdf({ ...dados, idem: chaveIdem(fp) });
+      res = await enviarPdf({ ...dados, idem: chaveIdem(fp, meu.uid) });
     } catch (e) { falha = e; }
     clearTimeout(temporizador);
     if (S !== meu) return; /* o usuário descartou o envio enquanto esperava */
@@ -337,7 +344,8 @@ function passo3(X) {
     const seq = meu.seq;
     S = null;
     toast(T.ok, seq ? T.okPrimeiro : T.okTodos, 'ok');
-    ctx.go('#/documentos', true);
+    ultimoEnvio = UUID_RE.test(String(res.id)) ? { id: res.id, uid: meu.uid, t: Date.now() } : null; /* C2b-5 */
+    ctx.go(UUID_RE.test(String(res.id)) ? '#/documentos/' + String(res.id).toLowerCase() : '#/documentos', true); /* D2.2-d: o destino do sucesso é o Detalhe */
   }
 
   const retomado = S.enviando || S.fase === 'conferindo'; /* Voltar do navegador no meio do envio: a tela mostra o estado "enviando", sem reiniciar nada */
@@ -353,6 +361,7 @@ const eventoJanela = (nome, fn, limpa) => { window.addEventListener(nome, fn); l
 export function render(ctx) {
   const uid = ctx.session && ctx.session.user ? ctx.session.user.id : '';
   if (S && S.uid !== uid) S = null; /* outro usuário recomeça do zero */
+  if (ultimoEnvio && ultimoEnvio.uid !== uid) ultimoEnvio = null;
   if (!S) S = novo(uid);
   const meu = S;
   let morto = false;
@@ -382,7 +391,7 @@ export function render(ctx) {
   if (S.enviando && pedido !== 3) alvo = 3;
   if (alvo !== pedido) {
     if (!pedido && temConteudo(S) && !S.enviando) avisoPend = 'retomada';
-    else if (pedido > pend && !ctx.first && !S.pdfPerdido) avisoPend = 'antes';
+    else if (pedido > pend && !ctx.first && !S.pdfPerdido && !(ultimoValido(uid) && !temConteudo(S))) avisoPend = 'antes'; /* C2b-5: depois de um envio, voltar do navegador não acusa "falta concluir" */
     ctx.go(ROTA(alvo), true);
     return limpar;
   }
@@ -395,7 +404,9 @@ export function render(ctx) {
   const aviso = avisoPend; avisoPend = null;
   const p = passo === 1 ? passo1(X) : passo === 2 ? passo2(X) : passo3(X);
   const erroPasso = S.erroPasso; S.erroPasso = null;
+  const hrefEnviado = ultimoValido(uid) && !temConteudo(S) && passo === 1 ? safeHashHref('#/documentos/' + ultimoEnvio.id) : '';
   const banners = [aviso ? banner('info', aviso === 'retomada' ? T.retomada : T.antes, 'status') : null,
+    passo === 1 && ultimoValido(uid) && !temConteudo(S) ? banner('info', T.enviadoAntes, 'status', hrefEnviado ? h('a', { class: 'btn secondary sm', href: hrefEnviado }, T.verEnviado) : null) : null,
     erroPasso && erroPasso.texto ? Object.assign(banner('danger', erroPasso.texto, 'alert'), { id: 'env-erro-passo', tabIndex: -1 }) : null];
   setKids(root, pageHead(T.rot[passo - 1], T.sub[passo - 1], null, { href: '#/documentos', label: T.voltarDoc }), etapas(passo), ...banners, ...p.nodes);
   setKids(ctx.view, root);

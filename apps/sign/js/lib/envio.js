@@ -1,9 +1,9 @@
 /* Lottus Sign 2.3 a 2.5 (Novo envio): lógica sem DOM. Leitura e validação do PDF no navegador, SHA-256, validadores de campo, chave de idempotência,
    tradução dos erros do envio e a INTERFACE ÚNICA de envio (enviarPdf): só ela conhece pdf_b64 (a 2.9 troca por Storage sem mexer nas telas).
    Carregado sob demanda (import()) pelo assistente. Nada aqui guarda PDF, CPF, e-mail ou nome de signatário em storage, URL ou console. */
-import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261202a';
-import { safeStore } from './ui.js?v=20261202a';
-import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261202a';
+import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261202b';
+import { safeStore } from './ui.js?v=20261202b';
+import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261202b';
 
 export const MAX_BYTES = 10485760; /* 10 MB, como o servidor */
 export const cp = (s) => Array.from(String(s == null ? '' : s)).length; /* pontos de código, como o char_length do servidor */
@@ -61,18 +61,24 @@ export const dupEmails = (rows) => { /* índices de linhas com e-mail repetido (
 /* Impressão digital do envio: hash de {sha256 do PDF, nome, arquivo, mensagem, ordem, dias, signatários}. Qualquer campo que mude muda a chave.
    Só o hash vai ao sessionStorage (nunca o PDF, o SHA do PDF, CPF, e-mail ou nome). */
 export async function impressao(d) {
-  const canon = JSON.stringify([d.sha256, d.nome, d.nomeArquivo, d.mensagem || '', !!d.sequencial, d.dias, d.signatarios.map((s) => [s.name, s.email, s.cpf, s.role || ''])]);
+  const canon = JSON.stringify([d.sha256, d.nome, Array.from(String(d.nomeArquivo || '').trim()).slice(0, 200).join('') || 'documento.pdf', /* C2b-4: o nome do arquivo como o servidor o grava (trim, 200 pontos de código, vazio = documento.pdf) */ d.mensagem || '', !!d.sequencial, d.dias, d.signatarios.map((s) => [s.name, s.email, s.cpf, s.role || ''])]);
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon)));
 }
 const store = safeStore('sessionStorage');
 export const IDEM_KEY = 'lottus.sign.idem';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/* Mesma impressão = mesma chave (mesmo depois de F5, na mesma aba): o servidor reconhece o repasse e não cria outro envelope. Impressão nova = chave nova. */
-export function chaveIdem(fp) {
+/* C2b-1: a chave guardada é {fp, idem, t, u} (u = id da conta que a gerou). Registro de outra conta é ignorado E apagado; a saída voluntária (api.forgetAll) e a troca de usuário (router) também o apagam. */
+function lerIdem(uid) {
   let v = null; try { v = JSON.parse(store.get(IDEM_KEY) || 'null'); } catch (e) { v = null; }
+  if (v && v.u !== uid) { store.del(IDEM_KEY); return null; }
+  return v;
+}
+/* Mesma impressão = mesma chave (mesmo depois de F5, na mesma aba, e da queda de sessão do MESMO usuário): o servidor reconhece o repasse e não cria outro envelope. Impressão nova = chave nova. */
+export function chaveIdem(fp, uid) {
+  const v = lerIdem(uid);
   if (v && v.fp === fp && UUID.test(String(v.idem)) && Date.now() - Number(v.t) < 20 * 3600e3) return v.idem; /* o servidor guarda a chave por 24 h */
   const idem = crypto.randomUUID();
-  store.set(IDEM_KEY, JSON.stringify({ fp, idem, t: Date.now() }));
+  store.set(IDEM_KEY, JSON.stringify({ fp, idem, t: Date.now(), u: uid }));
   return idem;
 }
 export const soltarIdem = () => store.del(IDEM_KEY);
@@ -123,7 +129,9 @@ const CODIGOS = ['identity_required', 'plan_limit', 'daily_limit', 'account_susp
 export function classifyEnvio(e) {
   const msg = String((e && e.message) || '');
   for (const k of CODIGOS) if (new RegExp('\\b' + k + '\\b').test(msg)) return k;
-  return classify(e);
+  const c = classify(e);
+  /* C2b-2: 403 ou 42501 é "sem permissão": nada foi criado, não é resultado indeterminado (não confere a lista nem diz "tentar de novo") */
+  return c === 'geral' && e && (e.status === 403 || String(e.code) === '42501') ? 'semPermissao' : c;
 }
 
 /* D2.5-e: resultado indeterminado. Procura na lista um envelope criado agora (mesmo código de 24 caracteres do SHA-256, mesmo número de signatários).

@@ -36,10 +36,16 @@
 // 2.3 a 2.5 (Novo envio), só no modo memória: POST /rest/v1/rpc/sign_env_create DE FATO decodifica pdf_b64, calcula o SHA-256 e guarda state.envCreated[] ({id, name, filename, message, sequential,
 //      expires_days, signers[{name,email,cpf,role,ordem}], idem, pdfSha, pdfBytes, created_at, keys, contentLength}); NUNCA escreve esses campos em console ou arquivo, e o corpo não vai para state.log.
 //      Idempotência: mesma idem (mesmo conteúdo) devolve o mesmo {id, sha256, replayed:true} sem criar outro; conteúdo diferente = idem_mismatch; chave nova cria outro.
-//      sign_env_list e sign_env_page passam a INCLUIR os envelopes criados. state.mode.createFail = identity_required | plan_limit | daily_limit | account_suspended | invalid_pdf | invalid_name |
+//      sign_env_list e sign_env_page passam a INCLUIR os envelopes criados. state.mode.createFail = c42501 (400 com code 42501) | identity_required | plan_limit | daily_limit | account_suspended | invalid_pdf | invalid_name |
 //      invalid_signers | invalid_signer | duplicate_signer | profile_incomplete | sha256_mismatch | email_not_confirmed | not_authenticated | aal2_required | 401 | 403 | 429 | 500 | abort (derruba o socket
 //      ANTES de processar) | commitThenAbort (processa e cria, depois derruba o socket) | shaWrong (devolve sha256 diferente) | badBody (200 com corpo que não é objeto); createFailN = quantas vezes vale (padrão sempre);
 //      createFailIndex = posição (1 a 10) em details de invalid_signer/duplicate_signer; createDelay = ms. state.mode.me = { verified (padrão true), profile_complete (true), name, cpf, email, onboarding_done } configura sign_me.
+// 2.2 (Detalhe do documento), só no modo memória: POST /rest/v1/rpc/sign_env_get (p_id). state.mode.get = nome de fixture (enviado, aguardando, assinado, recusado, recusadoSemMotivo, cancelado, expirado,
+//      sequencial, semSignatarios, umSignatario, dez, eventos0, eventos5, eventos500, todosKinds, estranho, semM3, servidorAntigo, indevidos, aberto) | objeto literal | função (id, n) => objeto;
+//      sem state.mode.get o fake monta o detalhe do envelope criado pelo envio (state.envCreated) ou do item da lista (EID); id desconhecido = not_found.
+//      state.mode.getFail = 401 | 403 | 429 | 500 | 'abort' | 'not_authenticated' | 'not_found' | 'email_not_confirmed' | 'aal2_required' | 'badBody'; getFailN (quantas vezes); getDelay = ms.
+//      state.mode.getSeq = array de respostas (nome, objeto ou 'falha500'): a n-ésima chamada devolve a n-ésima (a última se repete) (para "Atualizar"). Contador: state.calls.n['POST /rest/v1/rpc/sign_env_get'].
+//      Cada resposta leva `state`, `owner_name`, `owner_email` e eventos com ip/hash (campos que a tela NÃO pode ler) e, no modo 'indevidos', pdf_b64 e cpf cheio.
 // Dados fictícios: contas @teste.example.
 const http = require('http');
 
@@ -69,6 +75,46 @@ function geraEnvs(n) {
     out.push({ id: EID(i + 1), name: `Contrato ${i + 1} (${tipo})`, status, created_at: new Date(criado).toISOString(), completed_at: concluido, expires_at: new Date(vence).toISOString(), sequential: false, code: 'ABCD' + String(i).padStart(20, '0'), signers: sg });
   }
   return out;
+}
+
+/* ---- 2.2: sign_env_get. Fixtures por estado; o formato é o da M3 (signers com cpf mascarado, events com kind/at/ip/signer/hash). ---- */
+const CPF_CHEIO = '44477788899';
+const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+function detFx(nome, id, extra) {
+  const agora = Date.now(); const iso = (min) => new Date(agora + min * 60000).toISOString();
+  const sg = (j, o) => ({ id: 's2000000-0000-4000-8000-' + String(j).padStart(12, '0'), name: ['Ana Exemplo', 'Bruno Exemplo', 'Carla Exemplo'][j % 3] + ' Silva', email: `pessoa${j}@exemplo.com.br`, cpf: '***.444.777-**', role: j === 0 ? 'Contratante' : '', status: 'pending', notified_at: iso(-300), viewed_at: null, signed_at: null, last_remind_at: null, declined_at: null, hash: null, decline_reason: null, ip: null, user_agent: null, ...o });
+  const ev = (kind, min, j, o) => ({ kind, at: iso(min), ip: '203.0.113.9', signer: j === null ? null : ['Ana Exemplo', 'Bruno Exemplo', 'Carla Exemplo'][j % 3] + ' Silva', hash: 'h'.repeat(64), ...o });
+  const e = { id, name: 'Contrato de prestação (exemplo)', message: 'Mensagem de exemplo para os signatários.', filename: 'contrato-exemplo.pdf', sha256: SHA, sequential: false, owner_name: 'Dona Exemplo', owner_email: 'dona@exemplo.com.br', status: 'open', state: 'enviado',
+    created_at: iso(-600), updated_at: iso(-300), completed_at: null, cancelled_at: null, declined_at: null, expires_at: iso(20 * 1440), signers: [sg(0), sg(1)], events: [ev('created', -600, null), ev('sent', -300, 0), ev('sent', -299, 1)] };
+  const ass = (j) => sg(j, { status: 'signed', viewed_at: iso(-200), signed_at: iso(-100), hash: 'f'.repeat(64), ip: '203.0.113.7', user_agent: 'Mozilla/5.0 (exemplo) Chrome/120' });
+  const rec = (j, motivo) => sg(j, { status: 'declined', viewed_at: iso(-200), declined_at: iso(-90), decline_reason: motivo, ip: '203.0.113.8', user_agent: 'Mozilla/5.0 (exemplo) Firefox/121' });
+  const N = {
+    enviado: () => e,
+    aberto: () => ({ ...e, signers: [sg(0, { viewed_at: iso(-200) }), sg(1)], events: [...e.events, ev('viewed', -200, 0)] }),
+    aguardando: () => ({ ...e, state: 'aguardando', signers: [ass(0), sg(1, { viewed_at: iso(-50) })], events: [...e.events, ev('viewed', -200, 0), ev('signed', -100, 0), ev('viewed', -50, 1), ev('reminder_sent', -40, 1)], updated_at: iso(-40) }),
+    assinado: () => ({ ...e, status: 'completed', state: 'assinado', completed_at: iso(-100), updated_at: iso(-100), signers: [ass(0), ass(1)], events: [...e.events, ev('viewed', -200, 0), ev('signed', -150, 0), ev('viewed', -180, 1), ev('signed', -100, 1), ev('completed', -100, null)] }),
+    recusado: () => ({ ...e, status: 'cancelled', state: 'recusado', cancelled_at: iso(-90), declined_at: iso(-90), updated_at: iso(-90), signers: [sg(0), rec(1, 'Não concordo com a cláusula 4 <b>e</b> "aspas"')], events: [...e.events, ev('viewed', -200, 1), ev('declined', -90, 1)] }),
+    recusadoSemMotivo: () => ({ ...N.recusado(), signers: [sg(0), rec(1, null)] }),
+    cancelado: () => ({ ...e, status: 'cancelled', state: 'cancelado', cancelled_at: iso(-90), updated_at: iso(-90), events: [...e.events, ev('cancelled', -90, null)] }),
+    expirado: () => ({ ...e, status: 'expired', state: 'expirado', expires_at: iso(-2 * 1440), signers: [sg(0, { viewed_at: iso(-3000) }), sg(1)] }),
+    sequencial: () => ({ ...e, sequential: true, signers: [sg(0, { viewed_at: iso(-200) }), sg(1, { notified_at: null }), sg(2, { notified_at: null })] }),
+    semSignatarios: () => ({ ...e, signers: [], events: [ev('created', -600, null)] }),
+    umSignatario: () => ({ ...e, signers: [sg(0)], events: [ev('created', -600, null), ev('sent', -300, 0)] }),
+    dez: () => ({ ...e, signers: Array.from({ length: 10 }, (_, j) => (j < 3 ? ass(j) : j === 3 ? rec(j, 'Motivo') : sg(j, j % 2 ? { viewed_at: iso(-60) } : {}))), status: 'cancelled', state: 'recusado', declined_at: iso(-90), cancelled_at: iso(-90) }),
+    eventos0: () => ({ ...e, events: [] }),
+    eventos5: () => ({ ...e, events: Array.from({ length: 5 }, (_, i) => ev('reminder_sent', -50 + i, i % 2)) }),
+    eventos500: () => ({ ...e, events: Array.from({ length: 500 }, (_, i) => ev(i === 0 ? 'created' : 'reminder_sent', -1000 + i, i === 0 ? null : i % 2, { signer: i === 0 ? null : 'Pessoa ' + (i + 1) + ' Exemplo' })) }),
+    todosKinds: () => ({ ...e, events: [ev('created', -600, null), ev('sent', -300, 0), ev('viewed', -250, 0), ev('reminder_sent', -240, 1), ev('cpf_mismatch', -230, 1, { ip: '198.51.100.77' }), ev('signed', -200, 0), ev('declined', -150, 1), ev('cancelled', -140, null), ev('completed', -130, null), ev('novo_tipo_x', -120, 0), ev('sent', -110, null), ev('viewed', -100, null), ev('signed', -90, null)] }),
+    estranho: () => ({ ...e, name: 'A'.repeat(140), message: 'M'.repeat(1000) + ' <script>window.__xss=1</script>', filename: 'F<img src=x onerror=window.__xss=2>.pdf',
+      signers: [sg(0, { name: 'N'.repeat(140), email: 'x'.repeat(160 - '@exemplo.com.br'.length) + '@exemplo.com.br', role: 'Papel <b>x</b> "q" 😀', ip: '203.0.113.<b>1</b>', user_agent: 'U'.repeat(400), hash: 'h'.repeat(64) }),
+        sg(1, { name: 'Fulano <img src=x onerror=window.__xss=3>', status: 'declined', declined_at: iso(-90), decline_reason: 'R'.repeat(500) }), sg(2, { name: 'مرحبا بالعالم 😀 "aspas" \'simples\'', email: 'r@exemplo.com.br' })], status: 'cancelled', state: 'recusado', declined_at: iso(-90), cancelled_at: iso(-90),
+      events: [ev('created', -600, null), ev('viewed', -200, 0, { signer: '<script>window.__xss=4</script>' }), ev('declined', -90, 1, { signer: 'Fulano <img src=x onerror=window.__xss=3>' })] }),
+    semM3: () => { const x = N.enviado(); for (const k of ['updated_at', 'declined_at', 'state']) delete x[k]; x.signers = x.signers.map((o) => { const y = { ...o }; delete y.last_remind_at; delete y.declined_at; return y; }); return x; },
+    servidorAntigo: () => ({ ...e, signers: [sg(0, { cpf: CPF_CHEIO }), sg(1, { cpf: '444.777.888-99' })] }),
+    indevidos: () => ({ ...e, pdf_b64: 'JVBERi0xLjQK'.repeat(10), cpf: CPF_CHEIO, signers: [sg(0, { cpf: '***.444.777-**', cpf_full: CPF_CHEIO, pdf_b64: 'JVBERi0xLjQK' })] }),
+  };
+  const f = N[nome];
+  return { ...(f ? f() : e), id, ...(extra || {}) };
 }
 const CPF_INDEVIDO = '00011122233';
 function envsEstranhos() {
@@ -365,6 +411,7 @@ function create(opts = {}) {
         if (modo === 'abort') return req.socket.destroy();
         if (modo === 401 || !u) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
         if (modo === 403) return falha(403, 'permission denied for function sign_env_create');
+        if (modo === 'c42501') return send(res, 400, { code: '42501', message: 'permission denied for function sign_env_create', details: null, hint: null }); /* C2b-2: 42501 no corpo de um erro 400 */
         if (modo === 429) return send(res, 429, { message: 'Too Many Requests' });
         if (modo === 500) return send(res, 500, { message: 'boom' });
         const COD = ['identity_required', 'plan_limit', 'daily_limit', 'account_suspended', 'invalid_pdf', 'invalid_name', 'invalid_signers', 'invalid_signer', 'duplicate_signer', 'profile_incomplete', 'sha256_mismatch', 'email_not_confirmed', 'not_authenticated', 'aal2_required'];
@@ -389,6 +436,37 @@ function create(opts = {}) {
         if (p.idem) state.idemMap.set(p.idem, { id, sha: pdfSha, fp });
         if (modo === 'commitThenAbort') return req.socket.destroy();
         return send(res, 200, { id, sha256: modo === 'shaWrong' ? '0'.repeat(64) : pdfSha, replayed: false });
+      }
+      if (p === '/rest/v1/rpc/sign_env_get') {
+        const m = state.mode; const c = parse(tok); const u = c && byId(c.sub); const pid = String((body || {}).p_id || '');
+        state.getN = (state.getN || 0) + 1;
+        if (m.getDelay) await new Promise((r) => setTimeout(r, m.getDelay));
+        let modo = m.getFail;
+        if (modo !== undefined && m.getFailN !== undefined) { if (m.getFailN <= 0) modo = undefined; else m.getFailN -= 1; }
+        if (modo === 'abort') return req.socket.destroy();
+        if (modo === 401 || !u) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+        if (modo === 403) return send(res, 403, { code: '42501', message: 'permission denied for function sign_env_get', details: null, hint: null });
+        if (modo === 429) return send(res, 429, { message: 'Too Many Requests' });
+        if (modo === 500) return send(res, 500, { message: 'boom' });
+        if (['not_authenticated', 'not_found', 'email_not_confirmed', 'aal2_required'].includes(modo)) return send(res, 400, { code: 'P0001', message: modo, details: null, hint: null });
+        if (!u.confirmed) return send(res, 400, { code: 'P0001', message: 'email_not_confirmed', details: null, hint: null });
+        if (hasVerified(u) && c.aal !== 'aal2') return send(res, 400, { code: 'P0001', message: 'aal2_required', details: null, hint: null });
+        if (modo === 'badBody') return send(res, 200, 'ok');
+        let sel = m.getSeq ? m.getSeq[Math.min(state.getN, m.getSeq.length) - 1] : m.get;
+        if (typeof sel === 'function') sel = sel(pid, state.getN);
+        if (sel === 'falha500') return send(res, 500, { message: 'boom' });
+        if (typeof sel === 'string') return send(res, 200, detFx(sel, pid));
+        if (sel && typeof sel === 'object') return send(res, 200, { ...sel, id: sel.id || pid });
+        const criado = state.envCreated.find((x) => x.id === pid);
+        if (criado) {
+          const it = itemCriado(criado);
+          return send(res, 200, { ...detFx('enviado', pid), name: criado.name, filename: criado.filename, message: criado.message || null, sequential: !!criado.sequential, sha256: criado.pdfSha, created_at: criado.created_at, expires_at: it.expires_at,
+            signers: criado.signers.map((x, i) => ({ ...detFx('enviado', pid).signers[0], id: it.signers[i].id, name: x.name, email: x.email, role: x.role || '', notified_at: criado.created_at })), events: [{ kind: 'created', at: criado.created_at, ip: null, signer: null, hash: 'h' }] });
+        }
+        const li = listaEnvs(m.env).find((x) => x && x.id === pid);
+        if (li) return send(res, 200, { ...detFx('enviado', pid), name: li.name, status: li.status, state: estadoDe(li), created_at: li.created_at, completed_at: li.completed_at, expires_at: li.expires_at, sequential: !!li.sequential,
+          signers: (li.signers || []).map((x, i) => ({ ...detFx('enviado', pid).signers[0], id: x.id, name: x.name, email: x.email, status: x.status, signed_at: x.signed_at, notified_at: li.created_at, role: '' })) });
+        return send(res, 400, { code: 'P0001', message: 'not_found', details: null, hint: null });
       }
       if (p === '/rest/v1/rpc/sign_env_list' || p === '/rest/v1/rpc/sign_env_page' || p === '/rest/v1/rpc/sign_env_signer_cpf') {
         const fn = p.split('/').pop();
@@ -467,4 +545,4 @@ function create(opts = {}) {
   const codeOf = async (email) => ((await pool.query(`select o.params ->> 'code' as c from public.sign_outbox o join auth.users u on u.id = o.user_id where lower(u.email) = lower($1) order by o.id desc limit 1`, [email])).rows[0] || {}).c;
   return { state, server, start, seed, mint, addFactor, recoveryHash, query, codeOf, loadUsers, stop: () => { server.close(); if (pool) pool.end().catch(() => {}); } };
 }
-module.exports = { create, rpcCount, geraEnvs, envsEstranhos, CPF_INDEVIDO, EID };
+module.exports = { create, rpcCount, geraEnvs, envsEstranhos, CPF_INDEVIDO, EID, detFx, CPF_CHEIO };

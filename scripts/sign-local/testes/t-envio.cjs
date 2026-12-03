@@ -16,6 +16,8 @@ const nSend = (d) => d.fake.state.calls.n[SEND] || 0;
 const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 8000 });
 const H = (p) => p.evaluate(() => location.hash);
 const foco = (p) => p.evaluate(() => { const a = document.activeElement; return a ? (a.id || a.tagName.toLowerCase() + ':' + (a.textContent || '').trim().slice(0, 30)) : null; });
+const DET_RE = /^#\/documentos\/[0-9a-f-]{36}$/;
+const DETHASH = () => /^#\/documentos\/[0-9a-f-]{36}$/.test(location.hash); /* D2.2-d: o destino do sucesso do envio é o Detalhe do documento (por replace) */
 const MODE = (o = {}) => ({ env: 2, me: {}, ...o });
 const FILE = (nome, buf, mimeType = 'application/pdf') => ({ name: nome, mimeType, buffer: buf });
 
@@ -226,10 +228,10 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC6 Descer mantém o foco no botão usado', (await p.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'Descer Bia Segunda, posição 2 de 3');
     await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.check('#env-aceite');
     check('AC6 revisão em sequência: lista ordenada com "1º ·"', (await p.locator('ol.env-rev-sigs li').count()) === 3 && (await text(p, 'ol.env-rev-sigs li:nth-child(1)')).startsWith('1º · Ana Primeira'), await text(p, '.env-rev-sigs'));
-    await p.click('#env-enviar'); await wait(p, () => location.hash === '#/documentos');
+    await p.click('#env-enviar'); await wait(p, DETHASH);
     const e = d.fake.state.envCreated[0];
     check('AC6 o pedido respeita a ordem final e sequential=true', e.sequential === true && e.signers.map((x) => x.name + ':' + x.ordem).join() === 'Ana Primeira:1,Bia Segunda:2,Caio Terceiro:3', e.signers);
-    await abre(d, {}); await passo1ok(p); await linhas(p, DOIS); await p.check('input[name=env-ordem] >> nth=1'); await p.check('input[name=env-ordem] >> nth=0'); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.check('#env-aceite'); await p.click('#env-enviar'); await wait(p, () => location.hash === '#/documentos');
+    await abre(d, {}); await passo1ok(p); await linhas(p, DOIS); await p.check('input[name=env-ordem] >> nth=1'); await p.check('input[name=env-ordem] >> nth=0'); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.check('#env-aceite'); await p.click('#env-enviar'); await wait(p, DETHASH);
     check('AC6 voltar a "Todos ao mesmo tempo": sequential=false', d.fake.state.envCreated[d.fake.state.envCreated.length - 1].sequential === false);
   });
 
@@ -242,7 +244,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     for (const v of ['1', '30', '90']) { await p.fill('#env-dias', v); await p.locator('#env-dias').blur(); check(`AC7 "${v}" passa e a previsão acompanha`, (await text(p, '#env-dias-err')) === '' && (await text(p, '.env-prev')) === 'Previsão de vencimento: ' + hoje(Number(v))); }
     await p.fill('#env-dias', '45'); await linhas(p, DOIS); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3');
     check('AC7 a revisão mostra "45 dias" e a previsão', /45 dias/.test(await text(p, '.env-bloco:nth-of-type(3)')) && (await text(p, '.ob')).includes(hoje(45)));
-    await p.check('#env-aceite'); await p.click('#env-enviar'); await wait(p, () => location.hash === '#/documentos');
+    await p.check('#env-aceite'); await p.click('#env-enviar'); await wait(p, DETHASH);
     check('AC7 expires_days=45 (número) no pedido', d.fake.state.envCreated[0].expires_days === 45);
   });
 
@@ -344,20 +346,23 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     const rev = await p.evaluate(() => document.querySelector('#view').innerText);
     check('AC20 <script>, aspas, emoji e RTL aparecem literais no passo 3 e nenhum elemento é injetado', rev.includes('<script>window.__xss=1</script>') && rev.includes('عقد') && (await p.locator('#view script, #view img').count()) === 0 && (await p.evaluate(() => window.__xss)) == null);
     await p.addInitScript(() => { window.__cons = []; });
-    await enviar(p); await wait(p, () => location.hash === '#/documentos');
+    await enviar(p); await wait(p, DETHASH);
     const e = d.fake.state.envCreated[0];
     check('AC11 o fake recebeu EXATAMENTE as chaves de RN5.5 (sem nenhuma a mais)', e.keys.join() === 'expires_days,filename,idem,message,name,pdf_b64,sequential,signers', e.keys);
     check('AC11 signers com name,email,cpf,role (CPF só com dígitos) na ordem da tela; idem em formato UUID', e.signerKeys.every((k) => k === 'cpf,email,name,role') && e.signers.map((s) => s.cpf).join() === CPF1 + ',' + CPF2 && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(e.idem), [e.signerKeys, e.idem]);
     check('AC11 pdf_b64 decodifica para o MESMO SHA do arquivo (1 MB) e filename é o do arquivo', e.pdfSha === sha(buf) && e.pdfBytes === buf.length && e.filename === 'um-megabyte.pdf');
     check('AC11 o dono NÃO vai no corpo (só as 8 chaves)', !e.keys.includes('owner') && !e.keys.includes('user_id'));
     check('AC11 toast "Documento enviado" com a frase da ordem', (await text(p, '.toast')) .includes('Documento enviado') && (await text(p, '.toast')).includes('Enviamos o convite por e-mail aos signatários.'), await text(p, '.toast'));
-    await p.waitForSelector('.doc-tabela tbody tr');
-    check('AC11 a lista traz o item novo destacado (.doc-novo) e "(recém-enviado)" para leitor de tela', (await p.locator('.doc-tabela tr.doc-novo').count()) === 1 && (await p.locator('.doc-tabela tr.doc-novo').innerText()).includes('(recém-enviado)') && (await p.locator('.doc-lista-sm .doc-card.doc-novo').count()) === 1);
+    await p.waitForSelector('.det-grid, .det-corpo .empty strong');
+    check('C2b-5a/AC11 depois do envio a rota é #/documentos/<id> (replace) e o Detalhe abre com o envelope novo', DET_RE.test(await H(p)) && (await H(p)).endsWith(e.id) && (await text(p, '#view h1')).startsWith('Contrato <script>window.__xss=1</script>') && (await text(p, '.det-sigs')).includes('maria@exemplo.com.br'), [await H(p), await text(p, '#view h1')]);
+    check('AC20 o nome com <script> no Detalhe também é literal e window.__xss é nulo', (await p.evaluate(() => window.__xss)) == null && (await p.locator('#view script, #view img').count()) === 0);
+    await p.click('#view a.back'); await wait(p, () => location.hash === '#/documentos'); await p.waitForSelector('.doc-tabela tbody tr');
+    check('C2b-5d/AC11 "Voltar para Documentos" do Detalhe abre a lista com o item novo destacado (.doc-novo) e "(recém-enviado)"', (await p.locator('.doc-tabela tr.doc-novo').count()) === 1 && (await p.locator('.doc-tabela tr.doc-novo').innerText()).includes('(recém-enviado)') && (await p.locator('.doc-lista-sm .doc-card.doc-novo').count()) === 1);
     check('AC11 busca e filtro zerados e o item novo é o primeiro', (await p.inputValue('#doc-busca')) === '' && (await p.inputValue('#doc-status')) === '' && (await p.locator('.doc-tabela tbody tr').first().innerText()).includes('Contrato'));
     check('AC20 o nome com <script> na lista também é literal e window.__xss é nulo', (await p.evaluate(() => document.querySelector('#view').innerText)).includes('<script>window.__xss=1</script>') && (await p.evaluate(() => window.__xss)) == null);
-    check('AC11 replace: Voltar do navegador não reabre o passo 3', await (async () => { await p.goBack().catch(() => {}); await p.waitForTimeout(500); return !/envio\/novo\/3/.test(await H(p)); })(), await H(p));
+    check('AC11 replace: Voltar do navegador (lista -> Detalhe) não reabre o passo 3', await (async () => { await p.goBack().catch(() => {}); await p.waitForTimeout(500); return !/envio\/novo\/3/.test(await H(p)); })(), await H(p));
     await p.evaluate(() => { location.hash = '#/envio/novo'; }); await wait(p, () => /envio\/novo\/1/.test(location.hash));
-    check('AC11 #/envio/novo abre um assistente VAZIO depois do envio', (await p.inputValue('#env-nome')) === '' && (await p.locator('.env-card').count()) === 0 && (await p.locator('.ob .banner[role=status]').count()) === 0);
+    check('AC11 #/envio/novo abre um assistente VAZIO depois do envio (sem estado), com o aviso de "novo envio, em branco" (C2b-5)', (await p.inputValue('#env-nome')) === '' && (await p.locator('.env-card').count()) === 0 && (await text(p, '.ob .banner[role=status]')).startsWith('Seu documento foi enviado. Este é um novo envio, em branco.'), await text(p, '.ob'));
     // privacidade
     const todo = await p.evaluate(() => document.documentElement.outerHTML + location.href + document.title + JSON.stringify(localStorage) + JSON.stringify(sessionStorage));
     const tira = (s) => s.replace(/sb-[^"]*-auth-token":"[^}]*}/g, '');
@@ -385,7 +390,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC12 Voltar do navegador no meio do envio leva ao passo 3 em "enviando" (sem 2ª chamada)', (await H(p)) === '#/envio/novo/3' && /Enviando/.test(await text(p, '#env-enviar')) && nSend(d) === 1, [await H(p), await text(p, '#env-enviar')]);
     await p.waitForTimeout(2200);
     check('AC12 depois de 3 s: "Isso pode levar alguns segundos."', (await text(p, '.env-status')).includes('Isso pode levar alguns segundos.'), await text(p, '.env-status'));
-    await wait(p, () => location.hash === '#/documentos', null, 12000);
+    await wait(p, DETHASH, null, 12000);
     check('AC12 o envio termina em Documentos; 1 só envelope criado', d.fake.state.envCreated.length === 1);
   });
 
@@ -393,7 +398,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     const p = d.page; await abre(d, {}); await ate3(d);
     d.fake.state.mode = MODE({ createFail: 'commitThenAbort', createFailN: 1 });
     // o resultado fica indeterminado; a tela confere a lista e segue o caminho do sucesso sem 2ª criação
-    await enviar(p); await wait(p, () => location.hash === '#/documentos', null, 12000);
+    await enviar(p); await wait(p, DETHASH, null, 12000);
     check('AC12 commitThenAbort: a conferência achou o envelope; 1 criação só', d.fake.state.envCreated.length === 1 && nSend(d) === 1, [d.fake.state.envCreated.length, nSend(d)]);
     await abre(d, {}); await ate3(d, { buf: pdf(2100) });
     d.fake.state.mode = MODE({ createFail: 'abort', createFailN: 1 });
@@ -401,7 +406,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC14 abort (nada criado): "O envio não foi concluído. Você pode tentar de novo."', (await text(p, '#env-erro')).startsWith('O envio não foi concluído. Você pode tentar de novo.') && d.fake.state.envCreated.length === 1, await text(p, '#env-erro'));
     const idem1 = await p.evaluate(() => JSON.parse(sessionStorage.getItem('lottus.sign.idem') || 'null'));
     check('AC12 a chave guardada é só um hash (sem PDF, CPF, e-mail nem nome) e um UUID', !!idem1 && /^[0-9a-f]{64}$/.test(idem1.fp) && !JSON.stringify(idem1).match(/Maria|exemplo|1114|JVBER/), idem1);
-    await p.click('#env-erro .btn'); await wait(p, () => location.hash === '#/documentos', null, 12000);
+    await p.click('#env-erro .btn'); await wait(p, DETHASH, null, 12000);
     check('AC14 a nova tentativa cria 1 envelope (total 2 do teste) com a MESMA idem', d.fake.state.envCreated.length === 2 && d.fake.state.envCreated[1].idem === idem1.idem, d.fake.state.envCreated.map((e) => e.idem));
     // repasse: mesma idem no fake devolve replayed e não cria outro
     await abre(d, {}); await ate3(d, { buf: pdf(2200) });
@@ -410,7 +415,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     const kA = await p.evaluate(() => JSON.parse(sessionStorage.getItem('lottus.sign.idem')).idem);
     await p.evaluate(() => { document.querySelector('.env-edit[href="#/envio/novo/2"]').click(); }); await wait(p, () => location.hash === '#/envio/novo/2');
     await p.fill('#env-dias', '31'); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.waitForSelector('#env-enviar:not([disabled])');
-    await enviar(p); await wait(p, () => location.hash === '#/documentos', null, 12000);
+    await enviar(p); await wait(p, DETHASH, null, 12000);
     const ult = d.fake.state.envCreated[d.fake.state.envCreated.length - 1];
     check('AC12 alterar qualquer campo antes de tentar de novo gera idem NOVA', ult.idem !== kA && ult.expires_days === 31, [kA, ult.idem]);
   });
@@ -461,7 +466,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
 
   await t('AC13b timeout maior que 15 s', open, { width: 1280, cfg: { timeoutMs: 1500 } }, async (d) => {
     const p = d.page; await abre(d, {}); await ate3(d); d.fake.state.mode = MODE({ createDelay: 4000 });
-    await enviar(p); await wait(p, () => location.hash === '#/documentos', null, 15000);
+    await enviar(p); await wait(p, DETHASH, null, 15000);
     check('AC13 o envio demora mais que o timeout global (1,5 s no teste) e NÃO é abortado', d.fake.state.envCreated.length === 1 && nSend(d) === 1);
   });
 
@@ -592,7 +597,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     await p.check('input[name=env-ordem] >> nth=0'); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.waitForSelector('#env-enviar:not([disabled])');
     await tx('passo 3', 1); await foto('p3', true); await med('passo 3');
     d.fake.state.mode = MODE({ createDelay: 2500 }); await p.check('#env-aceite'); await p.click('#env-enviar'); await p.waitForSelector('.env-status');
-    await tx('enviando', 1); await foto('p3-enviando'); await med('enviando'); await wait(p, () => location.hash === '#/documentos', null, 12000);
+    await tx('enviando', 1); await foto('p3-enviando'); await med('enviando'); await wait(p, DETHASH, null, 12000);
     await abre(d, {}); await tm(); await ate3(d, { buf: pdf(2000) }); d.fake.state.mode = MODE({ createFail: 'plan_limit' }); await enviar(p); await p.waitForSelector('#env-erro');
     await tx('erro de servidor', 1); await foto('p3-erro'); await med('erro de servidor');
     d.fake.state.mode = MODE({ me: { verified: false } }); await p.reload(); await wait(p, () => document.querySelector('#env-file')); await tm();
@@ -602,6 +607,122 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     await tx('retomada', 1); await foto('p3-retomada'); await med('retomada');
     check(`AC18 ${R}: sem erros de JS/CSP`, d.errors.length === 0, d.errors);
   });
+  // ================================================================================================ pacote C2b (ciclo 2 da 2.3 a 2.5)
+  const IDEM = 'lottus.sign.idem';
+  const ssIdem = (p) => p.evaluate((k) => sessionStorage.getItem(k), IDEM);
+  const PAGE = 'POST /rest/v1/rpc/sign_env_page';
+  await t('C2b-1 chave de idempotência: {fp, idem, t, u}, saída voluntária, troca de usuário, mesmo usuário', open, { width: 1280 }, async (d) => {
+    const p = d.page; const uidA = d.fake.state.users.get('pronto@teste.example').id;
+    await abre(d, {}); await ate3(d, { buf: pdf(2300) }); d.fake.state.mode = MODE({ createFail: 500, createFailN: 1 }); await enviar(p); await p.waitForSelector('#env-erro');
+    const v = JSON.parse(await ssIdem(p));
+    check('C2b-1d o valor tem EXATAMENTE as chaves fp, idem, t, u; idem é UUID, fp 64 hexadecimais, u é o id da conta', Object.keys(v).sort().join() === 'fp,idem,t,u' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v.idem) && /^[0-9a-f]{64}$/.test(v.fp) && v.u === uidA && typeof v.t === 'number', v);
+    const todo = await p.evaluate(() => JSON.stringify(localStorage) + JSON.stringify(sessionStorage));
+    check('C2b-1d nenhum e-mail, CPF, nome, SHA do PDF nem byte do PDF em nenhum storage (a chave de idempotência é o único item do assistente)', !/maria@exemplo|Maria Souza|11144477735|52998224725/.test(todo) && !todo.includes(sha(pdf(2300))) && !todo.includes(pdf(2300).toString('base64').slice(0, 40)));
+    await p.click('#avatar'); await p.click('.menu-item.danger'); await wait(p, () => location.hash === '#/entrar');
+    check('C2b-1a "Sair" (saída voluntária) deixa o sessionStorage SEM lottus.sign.idem', (await ssIdem(p)) === null, await ssIdem(p));
+  });
+
+  await t('C2b-1b troca de usuário apaga a chave do anterior', open, { width: 1280 }, async (d) => {
+    const p = d.page;
+    await abre(d, {}); await ate3(d, { buf: pdf(2310) }); d.fake.state.mode = MODE({ createFail: 401 }); await enviar(p); await wait(p, () => location.hash === '#/entrar' && document.querySelector('.sg-alert'), null, 12000);
+    check('C2b-1b a chave de A foi gravada (a sessão caiu no meio do envio)', !!(await ssIdem(p)) && JSON.parse(await ssIdem(p)).u === d.fake.state.users.get('pronto@teste.example').id);
+    d.fake.state.mode = MODE({}); await login(p, 'mfa@teste.example', PW); await p.waitForSelector('#codigo'); await p.fill('#codigo', '123456'); await p.click('form button[type=submit]');
+    await wait(p, () => /^#\/(documentos|envio)/.test(location.hash) && document.querySelector('#view h1'), null, 12000);
+    check('C2b-1b B entrou na mesma aba: a chave de A foi ignorada e APAGADA (u diferente)', (await ssIdem(p)) === null, await ssIdem(p));
+  });
+
+  await t('C2b-1c mesmo usuário reaproveita a chave (no máximo 1 envelope)', open, { width: 1280 }, async (d) => {
+    const p = d.page; const buf = pdf(2320);
+    await abre(d, {}); await ate3(d, { buf }); d.fake.state.mode = MODE({ createFail: 401 }); await enviar(p); await wait(p, () => location.hash === '#/entrar' && document.querySelector('.sg-alert'), null, 12000);
+    const k1 = JSON.parse(await ssIdem(p)).idem;
+    d.fake.state.mode = MODE({}); await login(p, 'pronto@teste.example', PW); await wait(p, () => /envio\/novo\/1/.test(location.hash) && document.querySelector('#env-nome'), null, 12000);
+    check('C2b-1c a queda de sessão MANTÉM a chave do mesmo usuário', !!(await ssIdem(p)) && JSON.parse(await ssIdem(p)).idem === k1);
+    await escolhe(p, 'contrato.pdf', buf); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/2'); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.waitForSelector('#env-enviar:not([disabled])');
+    await enviar(p); await wait(p, DETHASH, null, 12000);
+    check('C2b-1c refazendo o mesmo conteúdo a chave é reaproveitada e o fake tem 1 envelope só', d.fake.state.envCreated.length === 1 && d.fake.state.envCreated[0].idem === k1 && (await ssIdem(p)) === null, [d.fake.state.envCreated.map((e) => e.idem), k1]);
+  });
+
+  await t('C2b-2 403 no envio tem texto próprio', open, { width: 1280 }, async (d) => {
+    const p = d.page;
+    for (const modo of [403, 'c42501']) {
+      await abre(d, {}); await ate3(d, { buf: pdf(2330) }); d.fake.state.mode = MODE({ createFail: modo }); const n0 = d.fake.state.calls.n[PAGE] || 0, c0 = nSend(d);
+      await enviar(p); await p.waitForSelector('#env-erro'); await p.waitForTimeout(400);
+      check(`C2b-2 ${modo}: texto exato, foco no banner role=alert e botão "Ir para Documentos"`, (await text(p, '#env-erro')).startsWith('Sua conta não tem permissão para enviar documentos. Nada foi enviado.') && (await foco(p)) === 'env-erro' && (await p.getAttribute('#env-erro', 'role')) === 'alert' && (await text(p, '#env-erro .btn')) === 'Ir para Documentos', await text(p, '#env-erro'));
+      check(`C2b-2 ${modo}: 1 só chamada a sign_env_create, NENHUMA conferência em sign_env_page, sem "Conferindo" nem "tentar de novo"`, nSend(d) - c0 === 1 && (d.fake.state.calls.n[PAGE] || 0) === n0 && !/Conferindo|tentar de novo|Você pode tentar/i.test(await p.evaluate(() => document.querySelector('#view').innerText)));
+      check(`C2b-2 ${modo}: dados e PDF mantidos, Enviar volta a ficar ativo e a chave idem é mantida (nada foi criado)`, (await p.locator('.env-sha').innerText()) === sha(pdf(2330)) && !(await p.$eval('#env-enviar', (x) => x.disabled)) && !!(await ssIdem(p)) && d.fake.state.envCreated.length === 0);
+      await p.click('#env-erro .btn'); await p.waitForSelector('.modal');
+      check(`C2b-2 ${modo}: "Ir para Documentos" passa pelo guard ("Descartar alterações?")`, (await text(p, '.modal h2')) === 'Descartar alterações?' && (await H(p)) === '#/envio/novo/3');
+      await p.click('.modal .btn.secondary');
+    }
+    d.fake.state.mode = MODE({ createFail: 429, createFailN: 1 }); await enviar(p, false); await p.waitForSelector('#env-erro');
+    check('C2b-2b 429 continua "Muitas tentativas..." com "Tentar de novo"', (await text(p, '#env-erro')).startsWith('Muitas tentativas. Aguarde um pouco e tente de novo.') && (await text(p, '#env-erro .btn')) === 'Tentar de novo');
+  });
+
+  await t('C2b-3 ícone de informação nos banners informativos', open, { width: 1280 }, async (d) => {
+    const p = d.page; const INFO = 'M12 16v-5M12 8h.01', ALERTA = 'M12 9v4m0 4h.01';
+    await abre(d, {});
+    const d1 = await p.$$eval('.ob .banner.info svg path', (a) => a.map((x) => x.getAttribute('d')));
+    check('C2b-3a J-04 (passo 1): .banner.info com ícone de informação, diferente do triângulo', d1.includes(INFO) && !d1.includes(ALERTA), d1);
+    await escolhe(p, 'x.pdf', pdf(2400)); await p.fill('#env-nome', 'Doc'); await p.evaluate(() => { location.hash = '#/documentos'; }); await p.waitForSelector('.modal'); await p.click('.modal .btn.secondary');
+    await p.waitForTimeout(200);
+    await p.evaluate(() => { location.hash = '#/envio/novo'; }); await p.waitForSelector('.ob .banner.info');
+    const d2 = await p.$$eval('.ob .banner.info[role=status] svg path', (a) => a.map((x) => x.getAttribute('d')));
+    check('C2b-3a "Retomamos o seu envio..." com ícone de informação', (await text(p, '.ob .banner[role=status]')).startsWith('Retomamos') && d2.includes(INFO) && !d2.includes(ALERTA), d2);
+    d.fake.state.mode = MODE({ createFail: 401 });
+    await abre(d, {}); await ate3(d, { buf: pdf(2410) }); await enviar(p); await wait(p, () => location.hash === '#/entrar' && document.querySelector('.sg-alert'), null, 12000);
+    d.fake.state.mode = MODE({}); await login(p, 'pronto@teste.example', PW); await wait(p, () => /envio\/novo\/1/.test(location.hash) && document.querySelector('#env-nome'), null, 12000);
+    const d3 = await p.$$eval('.ob .banner[role=status] svg path', (a) => a.map((x) => x.getAttribute('d')));
+    check('C2b-3a "Escolha o PDF de novo..." com ícone de informação', /Escolha o PDF de novo/.test(await text(p, '.ob')) && d3.includes(INFO) && !d3.includes(ALERTA), d3);
+    await abre(d, {}); await ate3(d, { buf: pdf(2420) }); d.fake.state.mode = MODE({ createFail: 'plan_limit' }); await enviar(p); await p.waitForSelector('#env-erro');
+    const d4 = await p.$$eval('.ob .banner.danger svg path', (a) => a.map((x) => x.getAttribute('d')));
+    check('C2b-3a .banner.danger continua com o triângulo de alerta', d4.includes(ALERTA) && !d4.includes(INFO), d4);
+    d.fake.state.mode = MODE({ me: { verified: false } }); await p.reload(); await wait(p, () => document.querySelector('#env-file'));
+    await escolhe(p, 'v.pdf', pdf(2000)); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/2'); await linhas(p, DOIS); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/3'); await p.waitForSelector('#env-bloq');
+    const d5 = await p.$$eval('.ob .banner.warn svg path', (a) => a.map((x) => x.getAttribute('d')));
+    check('C2b-3a .banner.warn continua com o triângulo de alerta', d5.includes(ALERTA) && !d5.includes(INFO), d5);
+    const sz = await p.$$eval('.ob .banner svg', (a) => a.map((x) => Math.round(Math.max(x.getBoundingClientRect().width, x.getBoundingClientRect().height))));
+    check('C2b-3b ícones dos banners <= 32 px', sz.every((x) => x <= 32), sz);
+  });
+
+  await t('C2b-5 voltar após o sucesso', open, { width: 1280 }, async (d) => {
+    const p = d.page; const BANNER = 'Seu documento foi enviado. Este é um novo envio, em branco.';
+    await abre(d, {}); await ate3(d, { buf: pdf(2700) }); await enviar(p); await wait(p, DETHASH, null, 12000);
+    const det = await H(p);
+    check('C2b-5a depois do envio a rota é #/documentos/<id> (replace) e o toast "Documento enviado" aparece', DET_RE.test(det) && (await text(p, '.toast')).includes('Documento enviado') && !!(await p.waitForSelector('.det-grid, .det-corpo .empty strong')), det);
+    await p.goBack(); await wait(p, () => /envio\/novo\/1/.test(location.hash) && document.querySelector('#env-nome'), null, 9000);
+    const t1 = await text(p, '.ob');
+    check('C2b-5b Voltar (1x): o passo 1 abre limpo COM "Seu documento foi enviado. Este é um novo envio, em branco." e o link "Ver o documento enviado", sem "Falta concluir esta etapa antes."', t1.includes(BANNER) && t1.includes('Ver o documento enviado') && !t1.includes('Falta concluir esta etapa antes.') && (await p.getAttribute('.ob .banner[role=status] a', 'href')) === det && (await p.inputValue('#env-nome')) === '', t1.slice(0, 200));
+    await p.goBack().catch(() => {}); await p.waitForTimeout(700);
+    check('C2b-5b Voltar (2x): nunca mostra formulário vazio sem o aviso nem o "Falta concluir esta etapa antes."', !/Falta concluir esta etapa antes/.test(await p.evaluate(() => document.body.innerText)) && (!/^#\/envio\/novo/.test(await H(p)) || (await p.evaluate(() => document.body.innerText)).includes(BANNER)), await H(p));
+    await p.goForward().catch(() => {}); await p.waitForTimeout(500);
+    await p.evaluate(() => { location.hash = '#/envio/novo/3'; }); await p.waitForTimeout(500);
+    check('C2b-5b #/envio/novo/3 digitado depois do envio: vai ao passo 1 por replace, com o aviso de envio e SEM "Falta concluir esta etapa antes."', /envio\/novo\/1/.test(await H(p)) && !(await text(p, '.ob')).includes('Falta concluir esta etapa antes.') && (await text(p, '.ob')).includes(BANNER), [await H(p), (await text(p, '.ob')).slice(0, 100)]);
+    await p.click('.ob .banner a'); await p.waitForSelector('.det-grid, .det-corpo .empty strong');
+    check('C2b-5b o link "Ver o documento enviado" leva ao Detalhe', (await H(p)) === det);
+    // TTL (relógio simulado): passado o prazo o aviso não aparece
+    await p.evaluate(() => { const r = Date.now.bind(Date); Date.now = () => r() + 11 * 60e3; location.hash = '#/envio/novo'; }); await p.waitForSelector('#env-nome');
+    check('C2b-5c passados 10 min o aviso não aparece (e não há "Falta concluir esta etapa antes.")', !(await text(p, '.ob')).includes(BANNER) && !(await text(p, '.ob')).includes('Falta concluir'), (await text(p, '.ob')).slice(0, 120));
+    // F5: a memória some
+    await abre(d, {});
+    check('C2b-5c F5: a memória some e o passo 1 abre limpo, sem aviso de envio', !(await text(p, '.ob')).includes(BANNER) && !(await text(p, '.ob')).includes('Falta concluir'));
+    // escolher um PDF apaga o aviso
+    await ate3(d, { buf: pdf(2710) }); await enviar(p); await wait(p, DETHASH, null, 12000);
+    await p.goBack(); await wait(p, () => /envio\/novo\/1/.test(location.hash) && document.querySelector('#env-file'), null, 9000);
+    check('C2b-5 (precondição) novo envio: o aviso aparece de novo dentro do prazo', (await text(p, '.ob')).includes(BANNER));
+    await escolhe(p, 'novo.pdf', pdf(2720)); await seguir(p); await wait(p, () => location.hash === '#/envio/novo/2'); await p.evaluate(() => { location.hash = '#/envio/novo/1'; }); await wait(p, () => document.querySelector('#env-nome'));
+    check('C2b-5c depois de escolher um PDF o aviso não aparece mais', !(await text(p, '.ob')).includes(BANNER) && (await p.locator('.env-card').count()) === 1);
+  });
+
+  await t('C2b-5e trocar de usuário apaga o último envio', open, { width: 1280 }, async (d) => {
+    const p = d.page; const BANNER = 'Seu documento foi enviado. Este é um novo envio, em branco.';
+    await abre(d, {}); await ate3(d, { buf: pdf(2730) }); await enviar(p); await wait(p, DETHASH, null, 12000);
+    d.fake.state.mode = MODE({ envFail: 401 }); await p.click('#view a.back'); await wait(p, () => location.hash === '#/entrar' && document.querySelector('.sg-alert'), null, 12000);
+    d.fake.state.mode = MODE({}); await login(p, 'mfa@teste.example', PW); await p.waitForSelector('#codigo'); await p.fill('#codigo', '123456'); await p.click('form button[type=submit]');
+    await wait(p, () => /^#\/(documentos|envio)/.test(location.hash) && document.querySelector('#view h1'), null, 12000);
+    await p.evaluate(() => { location.hash = '#/envio/novo'; }); await wait(p, () => document.querySelector('#env-nome'));
+    check('C2b-5e o usuário B não vê o aviso do envio do A', !(await text(p, '.ob')).includes(BANNER) && (await p.locator('.ob .banner[role=status]').filter({ hasText: 'Seu documento foi enviado' }).count()) === 0, (await text(p, '.ob')).slice(0, 120));
+  });
+
   await t('AC19 [preencher] só 2 ocorrências por estado', open, { width: 1280 }, async (d) => {
     const p = d.page; await abre(d, {});
     check('AC19 passo 1: 1 ocorrência de [preencher] (J-04)', (await p.evaluate(() => (document.querySelector('#view').innerText.match(/\[preencher\]/g) || []).length)) === 1);

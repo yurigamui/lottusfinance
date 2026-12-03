@@ -445,6 +445,20 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       const s2 = await cria({ idem: k2, sequential: true, name: 'Impressão digital seq', signers: [signer(81), signer(80)] });
       check('M-2: em envio SEQUENCIAL a ordem dos signatários faz parte do payload (ordem trocada = idem_mismatch)', s1.status === 200 && erro(s2, /^idem_mismatch$/) && (await cria({ idem: k2, sequential: true, name: 'Impressão digital seq' })).body.replayed === true);
       check('M-2: só 1 envelope por chave e nenhum e-mail extra no replay', (await nEnv()) === 1);
+      // C2b-4 (auditoria B-1): o nome do arquivo COMO SERA GRAVADO entra na impressão digital
+      const nTot = async () => (await D.q(`select count(*)::int n from public.sign_envelopes where owner = $1`, [uid(2010)]))[0].n;
+      const antesFn = await nTot();
+      const rf = await cria({ idem: key, filename: 'outro-arquivo.pdf' });
+      check('C2b-4a: mesma chave e mesmo corpo, filename diferente: idem_mismatch, nenhum envelope criado', erro(rf, /^idem_mismatch$/) && (await nTot()) === antesFn && (await nEnv()) === 1, rf.msg);
+      check('C2b-4a: mesma chave, mesmo corpo e mesmo filename: replay com o mesmo id', (await cria({ idem: key })).body.replayed === true);
+      const k3 = crypto.randomUUID(); const longo = 'a'.repeat(250); const fnc3 = await cria({ idem: k3, filename: longo, name: 'Impressão digital fn' });
+      const fnr3 = await cria({ idem: k3, filename: 'a'.repeat(200), name: 'Impressão digital fn' });
+      check('C2b-4b: filename de 250 caracteres e o mesmo cortado em 200: replay (iguais depois do corte)', fnc3.status === 200 && fnr3.status === 200 && fnr3.body.replayed === true && fnr3.body.id === fnc3.body.id && (await D.q(`select char_length(filename)::int n from public.sign_envelopes where id = $1`, [fnc3.body.id]))[0].n === 200, [fnc3.body, fnr3.body]);
+      const k4 = crypto.randomUUID(); const fnc4 = await cria({ idem: k4, filename: '   ', name: 'Impressão digital fn2' });
+      const fnr4 = await cria({ idem: k4, filename: 'documento.pdf', name: 'Impressão digital fn2' });
+      const k5 = crypto.randomUUID(); const bs = base(); delete bs.filename; const fnc5 = await D.rpc('sign_env_create', { p: { ...bs, idem: k5, name: 'Impressão digital fn3' } }, u);
+      const fnr5 = await cria({ idem: k5, filename: '', name: 'Impressão digital fn3' });
+      check('C2b-4b: filename vazio, só espaços e ausente são tratados como o servidor grava (documento.pdf)', fnc4.status === 200 && fnr4.body.replayed === true && fnc5.status === 200 && fnr5.body.replayed === true && fnr5.body.id === fnc5.body.id, [fnc4.body, fnr4.body, fnc5.body, fnr5.body]);
 
       // B-1 / B-2: tamanhos antes do custo, medidos NO SERVIDOR (cliente do banco, sem HTTP), com 5 MB
       const big = 'a'.repeat(5 * 1024 * 1024); const grande = 'A'.repeat(20 * 1024 * 1024);

@@ -1,8 +1,8 @@
 /* Seção 1.1: Entrar e criar conta (e-mail e senha), confirmação de e-mail e reenvio. */
-import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261202a';
-import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261202a';
-import { classify } from '../lib/api.js?v=20261202a';
-import { setErr, pwField, textField } from './campo-senha.js?v=20261202a';
+import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261202b';
+import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261202b';
+import { classify } from '../lib/api.js?v=20261202b';
+import { setErr, pwField, textField } from './campo-senha.js?v=20261202b';
 
 const T = {
   login: 'E-mail ou senha incorretos.',
@@ -14,6 +14,7 @@ const T = {
   nome: 'Informe o nome completo.',
   aceite: 'Aceite os Termos e a Política para criar a conta.',
   sessao: 'Sua sessão terminou. Entre de novo para continuar.',
+  entrarDoc: 'Entre na sua conta para ver o documento.',
   sessaoDados: 'Sua sessão terminou. Entre de novo; seus dados continuam aqui.',
   sessaoEnvio: 'Sua sessão terminou. Entre de novo; os dados do envio continuam aqui, mas será preciso escolher o PDF de novo.',
   invalido: 'Não foi possível usar este link. Entre com seu e-mail e senha ou, se o link venceu, peça um novo.',
@@ -104,7 +105,7 @@ async function drawCodigo(card) {
   setTitle('Código de verificação');
   setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
   let mod;
-  try { mod = await import('./codigo.js?v=20261202a'); } catch (e) { setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), alertBox('err', T.geral), h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => drawCodigo(card) }, 'Tentar de novo')); return; }
+  try { mod = await import('./codigo.js?v=20261202b'); } catch (e) { setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), alertBox('err', T.geral), h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => drawCodigo(card) }, 'Tentar de novo')); return; }
   if (st.screen !== 'codigo' || !cardEl) return;
   st.stop = mod.etapaCodigo(card, ctx, {
     title: 'Código de verificação',
@@ -205,7 +206,7 @@ function drawForm(card, focusFirst) {
   const forgot = criar ? null : h('a', { class: 'sg-link', href: '#/recuperar', onclick: () => { const v = normEmail(email.input.value); if (isEmail(v)) sess.set(KEY_REC, v); } }, 'Esqueci minha senha');
 
   /* aviso vindo de fora (sessão terminou, link vencido ou inválido) */
-  if (st.flash === 'sessao' || st.flash === 'sessaoDados' || st.flash === 'sessaoEnvio') m.flash.append(alertBox('warn', T[st.flash]));
+  if (st.flash === 'sessao' || st.flash === 'sessaoDados' || st.flash === 'sessaoEnvio' || st.flash === 'entrarDoc') m.flash.append(alertBox('warn', T[st.flash]));
   if (st.flash === 'invalido') {
     const rb = h('button', { class: 'btn secondary', type: 'button' }, 'Reenviar e-mail');
     const rclick = async () => {

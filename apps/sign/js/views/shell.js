@@ -1,9 +1,9 @@
 /* Seção 1.0: esqueleto da área logada (menu, barra superior, aviso e #view). Montado por DOM; texto do usuário só por textContent. */
-import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261202a';
+import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261202b';
 
 /* Itens do menu. Só entra quem tem built:true; as seções futuras ligam o seu item sem mudar a estrutura. */
 export const NAV = [
-  { id: 'documentos', label: 'Documentos', href: '#/documentos', icon: 'documentos', built: true, on: (r) => r === '#/documentos' },
+  { id: 'documentos', label: 'Documentos', href: '#/documentos', icon: 'documentos', built: true, on: (r) => r === '#/documentos' || /^#\/documentos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(r) }, /* 2.2 (D2.2-k): casa o UUID, nunca o prefixo (a 2.8 terá #/documentos/para-assinar) */
   { id: 'envio', label: 'Novo envio', href: '#/envio/novo', icon: 'enviar', built: false, on: (r) => r === '#/envio/novo' },
   { id: 'verificar', label: 'Verificar', href: 'verificar.html', icon: 'check', built: false, on: () => false },
   { id: 'plano', label: 'Plano e uso', href: '#/plano', icon: 'plano', built: false, on: (r) => r === '#/plano' },

@@ -22,6 +22,10 @@
 --      chave e dos limites (daily_limit/plan_limit passam a vir depois de invalid_pdf/invalid_signer/invalid_signers; o resto da ordem e igual).
 --   7. (ciclo 2, B-6) expires_days e sequential invalidos: invalid_expires e invalid_sequential, sem repetir o valor digitado (antes: 22P02 com o valor no texto).
 --      expires_days aceita inteiro (numero ou texto de ate 9 digitos), fora de 1..90 continua sendo ajustado; sequential aceita booleano ou "true"/"false".
+--   8. (ciclo 2 da 2.3-2.5, C2b-4, auditoria B-1) a impressao digital passa a incluir o filename COMO SERA GRAVADO (trim, vazio vira 'documento.pdf', corte em 200 caracteres):
+--      mesma idem e mesmo corpo com filename diferente da idem_mismatch (antes devolvia o envelope antigo com replayed:true). Editada NO LUGAR porque a M5 nao foi aplicada
+--      fora do Postgres local. RISCO: linhas de sign_env_idem criadas por uma versao ANTERIOR desta M5 (so em banco local que a tenha aplicado) tem payload_hash sem o
+--      filename e dariam idem_mismatch no replay por ate 24 h (o front troca a chave e pode criar 1 envelope a mais nessa janela). Em banco novo nao ha efeito.
 --   Tudo o mais e identico: mensagens de erro, limites, validacao do PDF, inserts, eventos e notificacoes.
 --   O portao _sign_aal_ok continua sendo o primeiro comando.
 --
@@ -53,7 +57,7 @@ declare v_uid uuid := auth.uid(); v_email text := public._sign_me(); v_name text
   v_b64 text; v_raw bytea; v_id uuid; v_sig jsonb; x jsonb; i int := 0;
   v_seq boolean := false; v_days int := 30; v_ed jsonb; v_sq jsonb;
   v_emails text[] := '{}'; v_em text; v_first uuid; v_sid uuid;
-  v_idem uuid; v_prev public.sign_env_idem; v_sha text; v_role text; v_msg text; v_arr jsonb := '[]'::jsonb; v_fp text;
+  v_idem uuid; v_prev public.sign_env_idem; v_sha text; v_role text; v_msg text; v_arr jsonb := '[]'::jsonb; v_fp text; v_fn text;
 begin
   if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
   if v_uid is null or v_email is null then raise exception 'email_not_confirmed'; end if;
@@ -101,7 +105,8 @@ begin
   v_msg := nullif(left(trim(coalesce(p->>'message', '')), 1000), '');
   -- impressao digital canonica de TODO o payload relevante (ciclo 2, M-2): sequencial mantem a ordem; senao os signatarios entram ordenados por e-mail
   if not v_seq then v_arr := (select jsonb_agg(s order by s->>'email') from jsonb_array_elements(v_arr) s); end if;
-  v_fp := encode(sha256(convert_to(jsonb_build_object('pdf', v_sha, 'name', v_name, 'message', v_msg, 'sequential', v_seq, 'expires_days', v_days, 'signers', v_arr)::text, 'UTF8')), 'hex');
+  v_fn := left(coalesce(nullif(trim(p->>'filename'), ''), 'documento.pdf'), 200); -- C2b-4: o nome do arquivo COMO SERA GRAVADO entra na impressao digital
+  v_fp := encode(sha256(convert_to(jsonb_build_object('pdf', v_sha, 'name', v_name, 'filename', v_fn, 'message', v_msg, 'sequential', v_seq, 'expires_days', v_days, 'signers', v_arr)::text, 'UTF8')), 'hex');
   if nullif(p->>'idem', '') is not null then
     if char_length(p->>'idem') > 64 or (p->>'idem') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'invalid_idem'; end if;
     v_idem := (p->>'idem')::uuid;
@@ -116,7 +121,7 @@ begin
   perform public._sign_quota_check(v_uid);
   insert into public.sign_envelopes (owner, owner_name, owner_email, name, message, filename, pdf_b64, pdf_bytes, sha256, sequential, expires_at)
   values (v_uid, public._senv_owner_name(v_uid), v_email, v_name, v_msg,
-    left(coalesce(nullif(trim(p->>'filename'), ''), 'documento.pdf'), 200), v_b64, length(v_raw), v_sha, v_seq, now() + make_interval(days => v_days))
+    v_fn, v_b64, length(v_raw), v_sha, v_seq, now() + make_interval(days => v_days))
   returning id into v_id;
   perform public._senv_event(v_id, null, 'created', jsonb_build_object('by', v_email, 'sequential', v_seq));
   i := 0;

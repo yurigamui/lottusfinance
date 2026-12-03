@@ -1894,3 +1894,58 @@ a.doc-card:hover { background: var(--hover); }
 .doc-row.doc-novo td:first-child { box-shadow: inset 4px 0 0 var(--rosa); }
 .doc-card.doc-novo { background: var(--rosa-tint); box-shadow: inset 4px 0 0 var(--rosa); }
 @media (max-width: 640px) { .env-bloco .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; } .env-bloco .kv dd { margin-bottom: 10px; } }
+
+/* ===== 2.2 detalhe: Detalhe do documento e linha do tempo (só seletores .det-*) ===== */
+.det { padding-bottom: 32px; }
+.det h1 { overflow-wrap: anywhere; }
+.det-barra { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.det-fresco { color: var(--muted); font-size: 13px; }
+.det-aviso:empty { display: none; }
+.det-corpo > .banner { margin-bottom: 16px; }
+.det-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.det-col { display: contents; }
+.det-res { order: 1; }
+.det-sigs { order: 2; }
+.det-tl { order: 3; }
+.det-ac { order: 4; }
+.det-card { min-width: 0; }
+.det-card .banner { margin: 0; }
+.det-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+.det-sha, .det-lit { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; overflow-wrap: anywhere; word-break: break-all; white-space: pre-wrap; }
+.det-lit { font-family: inherit; font-size: inherit; word-break: normal; }
+.det-sha { word-break: break-all; }
+.det-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.det-sig { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.det-sig-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.det-sig-nome { min-width: 0; overflow-wrap: anywhere; }
+.det-sig .tag { white-space: normal; height: auto; line-height: 1.4; }
+.det-frase, .det-lin { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.det-datas { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 2px 14px; margin: 4px 0 0; font-size: 13px; }
+.det-datas dt { color: var(--muted); }
+.det-datas dd { margin: 0; }
+.det-motivo { border-left: 3px solid var(--danger); padding: 6px 0 6px 12px; display: grid; gap: 4px; min-width: 0; }
+.det-motivo-rot { font-weight: 700; font-size: 13px; }
+.det-tec { margin-top: 4px; }
+.det-tec summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 13px; }
+.det-tec .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; margin-bottom: 8px; }
+.det-tec .kv dd { margin-bottom: 8px; }
+.det-ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.det-ev { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 14px; overflow-wrap: anywhere; }
+.det-ev:last-child { padding-bottom: 0; }
+.det-ev:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--line); }
+.det-ev-ico { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.det-ev-ico .ico { width: 16px; height: 16px; }
+.det-ev-txt { min-width: 0; padding-top: 4px; }
+.det-mais { margin-bottom: 14px; }
+.det-botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.det-botoes .btn[aria-disabled='true'] { opacity: 0.65; cursor: not-allowed; }
+.det-botoes .btn[aria-disabled='true']:hover { background: transparent; opacity: 0.65; }
+.det-ac .help { margin: 0; }
+@media (min-width: 641px) { .det-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } .det-res .kv { grid-template-columns: minmax(150px, max-content) minmax(0, 1fr); } }
+@media (max-width: 640px) { .det-res .kv { grid-template-columns: minmax(0, 1fr); gap: 2px; } .det-res .kv dd { margin-bottom: 10px; } .det-card { padding: 18px 16px; } }
+@media (min-width: 1024px) {
+  .det-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+  .det-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .det-lista { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 240px) { .det-sig { padding: 10px 8px; } .det-botoes .btn { width: 100%; } }

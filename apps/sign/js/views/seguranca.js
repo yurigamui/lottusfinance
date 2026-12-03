@@ -1,11 +1,11 @@
 /* Seção 1.6: Conta > Segurança (#/conta/seguranca). Esta sessão, Senha, Verificação em duas etapas (TOTP) e Outros aparelhos.
    Carregada por import() só ao abrir a rota. Tudo por DOM e textContent. Senha, segredo TOTP, QR e códigos NUNCA vão a storage, URL nem console
    e saem do DOM (valor do campo, textContent, img) depois do uso. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261202a';
-import { classify } from '../lib/api.js?v=20261202a';
-import { alertBox, busy } from './entrar.js?v=20261202a';
-import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261202a';
-import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261202a';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, modal, confirm } from '../lib/ui.js?v=20261202b';
+import { classify } from '../lib/api.js?v=20261202b';
+import { alertBox, busy } from './entrar.js?v=20261202b';
+import { pwField, novasSenhas, setErr } from './campo-senha.js?v=20261202b';
+import { campoCodigo, codigoOk, TXT as CODIGO } from './codigo.js?v=20261202b';
 
 const T = {
   atualErrada: 'Senha atual incorreta.',

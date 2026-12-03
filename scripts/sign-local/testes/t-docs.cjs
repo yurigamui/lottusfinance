@@ -179,10 +179,10 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC10 no celular a linha inteira é o link (a.list-row.dup)', (await p.locator('.doc-lista-sm a.list-row.dup').count()) === 11);
     await p.fill('#doc-busca', 'signatário número 4'); await p.waitForTimeout(300); await p.selectOption('#doc-status', 'aguardando');
     await p.click('.doc-tabela tbody tr:has-text("Dez signatários") .doc-nome');
-    await p.waitForFunction(() => /^#\/documentos\/e0000000/.test(location.hash) && document.querySelector('#view h1').textContent === 'Detalhe do documento');
-    check('AC10 clique no nome da linha abre o Detalhe provisório com foco no h1', (await p.evaluate(() => document.activeElement.tagName)) === 'H1' && /Esta área está em construção\./.test(await text(p, '#view')));
-    check('AC10 "Voltar para Documentos" existe', (await text(p, '#view a.btn')) === 'Voltar para Documentos');
-    await p.click('#view a.btn'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
+    await p.waitForFunction(() => /^#\/documentos\/e0000000/.test(location.hash) && document.querySelector('.det-grid'));
+    check('AC10 clique no nome da linha abre o Detalhe real (2.2) com foco no h1, não a tela "em construção"', (await p.evaluate(() => document.activeElement.tagName)) === 'H1' && !/em construção/.test(await text(p, '#view')) && (await text(p, '#view h1')) === 'Dez signatários', await text(p, '#view h1'));
+    check('AC10 "Voltar para Documentos" existe', (await text(p, '#view a.back')) === 'Voltar para Documentos');
+    await p.click('#view a.back'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
     check('AC10 voltar mantém busca e filtro do mesmo usuário', (await p.inputValue('#doc-busca')) === 'signatário número 4' && (await p.inputValue('#doc-status')) === 'aguardando' && (await linhas(p)) === 1);
     await p.evaluate(() => { location.hash = '#/documentos/nao-e-uuid'; }); await p.waitForFunction(() => document.querySelector('#view h1').textContent === 'Página não encontrada');
     check('AC10 #/documentos/<não uuid> cai em "Página não encontrada" com saída', (await text(p, '#view a.btn')) === 'Ir para Documentos');
@@ -192,7 +192,7 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     await login(p, 'mfa@teste.example', PW); await p.waitForSelector('#codigo'); await p.fill('#codigo', '123456'); await p.click('form button[type=submit]');
     await p.waitForFunction(() => document.querySelector('.doc') && !document.querySelector('.doc-corpo .spinner'), null, { timeout: 12000 });
     check('AC10 trocar de usuário zera busca e filtro', (await p.inputValue('#doc-busca')) === '' && (await p.inputValue('#doc-status')) === '');
-    check('AC10 de=#/documentos/<id> não está na lista branca (cai em #/documentos)', await p.evaluate(async (v) => { const r = await import('/js/lib/router.js?v=' + v); return r.safeDe('#/documentos/e0000000-0000-4000-8000-000000000001') === '#/documentos' && !r.WHITELIST.includes('#/documentos/x'); }, require('./lib.cjs').VER));
+    check('AC10 (2.2, RN13) de= aceita #/documentos/<uuid> (em minúsculas), continua fora da WHITELIST exata e recusa o resto', await p.evaluate(async (v) => { const r = await import('/js/lib/router.js?v=' + v); const u = 'e0000000-0000-4000-8000-00000000000a'; return r.safeDe('#/documentos/' + u) === '#/documentos/' + u && r.safeDe('#/documentos/' + u.toUpperCase()) === '#/documentos/' + u && r.safeDe('#/documentos/' + u + 'x') === '#/documentos' && r.safeDe('#/documentos/x') === '#/documentos' && r.safeDe('https://x.example') === '#/documentos' && r.safeDe(null) === '#/documentos' && !r.WHITELIST.includes('#/documentos/' + u); }, require('./lib.cjs').VER));
   });
 
   // AC11 e AC12: 6 larguras x 2 temas x estados. Varredura de texto, alvos, ícones, contraste e capturas.

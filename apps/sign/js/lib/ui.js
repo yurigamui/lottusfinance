@@ -87,7 +87,11 @@ export const ICON = {
   olho: ['M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z', 'M12 9a3 3 0 100 6 3 3 0 000-6z'],
   olhoRiscado: ['M17.9 17.9A10.9 10.9 0 0112 19c-7 0-11-7-11-7a19.8 19.8 0 015.1-5.9M9.9 5.1A10.9 10.9 0 0112 5c7 0 11 7 11 7a19.7 19.7 0 01-3.2 4.2M14.1 14.1a3 3 0 11-4.2-4.2', 'M1 1l22 22'],
   alerta: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+  info: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M12 16v-5M12 8h.01'], /* C2b-3: círculo com "i" (banner informativo) */
 };
+
+/* C2b-3: ícone do banner por tipo. info: informação; success: check; warn e danger: o triângulo de alerta */
+export const bannerIcon = (kind) => (kind === 'info' ? ICON.info : kind === 'success' ? ICON.check : ICON.alerta);
 
 export function icon(paths, cls) {
   const s = document.createElementNS(SVGNS, 'svg');

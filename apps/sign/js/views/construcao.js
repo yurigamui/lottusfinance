@@ -1,6 +1,6 @@
 /* Telas provisórias: destinos que ainda não existem (Partes 2 a 5) e rota desconhecida. Sempre com saída.
    Pública (rota desconhecida sem sessão): .sg-single. Privadas: dentro do shell (1.0). A 1.2 tirou daqui #/recuperar e #/nova-senha (views/senha.js). */
-import { h, mount, setKids, brandLogo, pageHead, emptyState, abasConta } from '../lib/ui.js?v=20261202a';
+import { h, mount, setKids, brandLogo, pageHead, emptyState, abasConta } from '../lib/ui.js?v=20261202b';
 
 function pagina(ctx, title, text, actions) {
   mount(ctx.root, h('div', { class: 'sg-page sg-single' },
@@ -43,7 +43,6 @@ function privada(def) {
 const PARA_DOC = ['Ir para Documentos', '#/documentos'];
 
 export const privadas = {
-  documentoDetalhe: privada({ h1: 'Detalhe do documento', vazio: 'Esta área está em construção.', saida: ['Voltar para Documentos', '#/documentos'] }), /* 2.1 (D2.1-b): provisório; a 2.2 troca por sign_env_get */
   plano: privada({ h1: 'Plano e uso', sub: 'Acompanhe o uso do seu plano.', saida: PARA_DOC }),
   naoencontradaApp: privada({ h1: 'Página não encontrada', sub: 'Não encontramos esta página.', vazio: 'Esta página não existe.', saida: PARA_DOC }),
 };

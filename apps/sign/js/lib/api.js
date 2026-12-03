@@ -119,7 +119,13 @@ export async function setSessionFrom(access_token, refresh_token) {
 /* C2-2: telas que guardam dado em memória (filtro da lista, assistente de envio) registram aqui como esquecê-lo. motivo: 'sessao' (terminou) ou 'saida' (o usuário saiu). */
 const forgets = [];
 export const onForget = (fn) => { forgets.push(fn); };
-function forgetAll(motivo) { for (const f of forgets) { try { f(motivo); } catch (e) { /* limpeza best effort */ } } }
+/* C2b-1: a chave de idempotência do envio (sessionStorage, {fp, idem, t, u}) some na saída voluntária (mesmo sem o módulo do assistente carregado) e quando a conta da aba é outra (idemAlheia); a queda de sessão a mantém, para o mesmo usuário não duplicar o envio */
+const IDEM = 'lottus.sign.idem';
+export function idemAlheia(uid) { try { const v = JSON.parse(window.sessionStorage.getItem(IDEM) || 'null'); if (v && v.u !== uid) window.sessionStorage.removeItem(IDEM); } catch (e) { /* sem armazenamento ou valor ilegível */ } }
+function forgetAll(motivo) {
+  if (motivo === 'saida') { try { window.sessionStorage.removeItem(IDEM); } catch (e) { /* sem armazenamento */ } }
+  for (const f of forgets) { try { f(motivo); } catch (e) { /* limpeza best effort */ } }
+}
 
 /* Saída pedida pelo usuário: apaga também o rascunho em memória. O evento SIGNED_OUT chega com voluntary=true. */
 let voluntary = false;
@@ -236,6 +242,13 @@ export async function envPage({ limit, after, status, q } = {}) {
   if (q) args.p_q = q;
   const d = await callRpc('sign_env_page', args);
   if (!Array.isArray(d.items)) { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
+  return d;
+}
+
+/* 2.2: um envelope do usuário (sign_env_get). O dono vem do token; a lista branca de campos e a máscara do CPF são de lib/detalhe.js. Outra forma de resposta (não objeto) é erro. */
+export async function envGet(id) {
+  const d = await callRpc('sign_env_get', { p_id: id });
+  if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.id !== 'string') { const e = new Error('resposta_invalida'); e.code = 'resposta_invalida'; e.status = 200; throw e; }
   return d;
 }
 
