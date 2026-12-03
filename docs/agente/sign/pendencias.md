@@ -216,3 +216,12 @@
 | P2.2-C2-2 | A-1/A-2/A-3 feitos por edição no lugar de M3/M5/M2 | Feito, aguarda verificação |
 | P2.2-C2-3 | B-06 feito; B-05 feito (defeito de produto no cleanup de `documentos.js`, teste C2-05b); B-07 (trim cliente x servidor do filename) NÃO tratado como item próprio: A-2 normaliza no servidor com `_sign_text_safe`, mas a igualdade com `String.trim()` do cliente não foi reprovada em teste | Aberta |
 
+
+## Fechamento 2.6 ciclo 1 (03/12/2026)
+| ID | Pendência | Situação |
+| --- | --- | --- |
+| P2.6-C2-1 | Aud. M-1: ordem de travas invertida entre `sign_env_public_submit/decline` (signatário→envelope) e `remind/cancel` (envelope→signatário): deadlock 40P01. Padronizar envelope→signatário | Ciclo 2 (migração) |
+| P2.6-C2-2 | Aud. B-1 (`my_link` com `for update`), B-2 (cancelar envelope vencido sem e-mail), B-3 (evento na cadeia em `my_link`/remind; não zerar `attempts`), B-5 (VOLATILE nas autenticadas que ficaram STABLE), B-6 (filename: preservar marcas combinantes, NBSP vira espaço) | Ciclo 2 (migração) |
+| P2.6-C2-3 | Aud. M-2: teto técnico de e-mails por destinatário/dono em 24 h (valor conservador, reversível) | Ciclo 2; valor definitivo e opt-out dependem do Yuri/DPO |
+| P2.6-C2-4 | Verif. A-01 rolagem sem indício e aviso de 6 h fora da vista no lote; A-02 capturas 768 e diálogos nas 8 larguras; A-03 textarea da cópia manual; A-04 toasts; A-05 spec 2.2 desatualizada; A-06 registrar linha de base de JS; A-08 cobrir casos no t-acoes-db; A-09 `INTERVALO_LEMBRETE_H` único | Ciclo 2 |
+| P2.6-B4 | Link `env_` (copiado e do lembrete) cai em "Link indisponível" até a 3.1 | Depende da Parte 3 |
