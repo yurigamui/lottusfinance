@@ -13,17 +13,18 @@
   const firstLine = (text) => { const s = String(text == null ? '' : text); const i = s.indexOf('\n'); return (i < 0 ? s : s.slice(0, i)).replace(/\r$/, ''); };
   const isFmt = (text) => firstLine(text) === MARK;
 
-  /* Inline: devolve runs [{t,b,i,u}]. Uma marca só vale se tiver par e se abrir antes de texto e fechar depois de texto (não de espaço). */
-  function inline(s) {
-    const toks = []; let buf = '';
-    const flush = () => { if (buf) { toks.push({ s: buf }); buf = ''; } };
+  /* Inline: separa o texto em pedaços de texto e marcas. Uma marca só vale se tiver par e se abrir antes de texto e fechar
+     depois de texto (não de espaço). pos=true também guarda, para cada caractere, a posição de origem (usado na edição). */
+  function scan(s, pos) {
+    const toks = []; let buf = '', bp = pos ? [] : null;
+    const flush = () => { if (buf) { toks.push({ s: buf, p: bp }); buf = ''; bp = pos ? [] : null; } };
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
-      if (c === '\\' && i + 1 < s.length && /[^A-Za-z0-9\s]/.test(s[i + 1])) { buf += s[i + 1]; i++; continue; }
+      if (c === '\\' && i + 1 < s.length && /[^A-Za-z0-9\s]/.test(s[i + 1])) { buf += s[i + 1]; if (bp) bp.push(i); i++; continue; }
       if (c === '*' || c === '_') {
         let m = null;
         if (c === '*') m = s[i + 1] === '*' ? '**' : '*';
-        else if (s[i + 1] === '_') { let j = i; while (s[j] === '_') j++; if (j - i >= 3) { buf += s.slice(i, j); i = j - 1; continue; } m = '__'; } /* linha de assinatura ____ é texto */
+        else if (s[i + 1] === '_') { let j = i; while (s[j] === '_') j++; if (j - i >= 3) { for (let k = i; k < j; k++) { buf += '_'; if (bp) bp.push(k); } i = j - 1; continue; } m = '__'; } /* linha de assinatura ____ é texto */
         if (m) {
           flush();
           const prev = i > 0 ? s[i - 1] : '', next = s[i + m.length] || '';
@@ -31,7 +32,7 @@
           i += m.length - 1; continue;
         }
       }
-      buf += c;
+      buf += c; if (bp) bp.push(i);
     }
     flush();
     const open = { '**': -1, '*': -1, '__': -1 };
@@ -40,18 +41,33 @@
       if (open[tk.m] >= 0 && tk.close) { toks[open[tk.m]].pair = true; tk.pair = true; open[tk.m] = -1; }
       else if (open[tk.m] < 0 && tk.open) open[tk.m] = idx;
     });
+    return toks;
+  }
+
+  function inline(s) {
     const runs = []; let b = false, it = false, u = false;
     const push = (t) => {
       if (!t) return;
       const last = runs[runs.length - 1];
       if (last && last.b === b && last.i === it && last.u === u) last.t += t; else runs.push({ t, b, i: it, u });
     };
-    toks.forEach((tk) => {
+    scan(s, false).forEach((tk) => {
       if (!tk.m) push(tk.s);
       else if (!tk.pair) push(tk.lit);
       else if (tk.m === '**') b = !b; else if (tk.m === '*') it = !it; else u = !u;
     });
     return runs;
+  }
+
+  /* Um objeto por caractere visível: { c, b, i, u, p } (p = posição na origem). Base da edição de negrito/itálico/sublinhado. */
+  function chars(s) {
+    const out = []; let b = false, it = false, u = false;
+    scan(s, true).forEach((tk) => {
+      if (!tk.m) { for (let k = 0; k < tk.s.length; k++) out.push({ c: tk.s[k], b, i: it, u, p: tk.p[k] }); }
+      else if (!tk.pair) { for (let k = 0; k < tk.lit.length; k++) out.push({ c: tk.lit[k], b, i: it, u, p: -1 }); }
+      else if (tk.m === '**') b = !b; else if (tk.m === '*') it = !it; else u = !u;
+    });
+    return out;
   }
 
   /* Prefixos de uma linha: alinhamento + tipo. Devolve { align, type, n, rest }. */
@@ -120,26 +136,72 @@
 
   /* ---------- Edição na textarea (funções puras: recebem texto e seleção, devolvem texto e seleção) ---------- */
   const ensure = (value) => (isFmt(value) ? value : MARK + '\n' + value);
-  const lead = (str, c) => { let n = 0; while (n < str.length && str[n] === c) n++; return n; };
-  const trail = (str, c) => { let n = 0; while (n < str.length && str[str.length - 1 - n] === c) n++; return n; };
+  const WS = /\s/;
+  const PRE_RE = /^(::(?:centro|direita|justificado|esquerda):: ?)?(## |# |- |\d{1,4}\. )?/;
+  const MK = { b: '**', i: '*', u: '__' };
 
-  /* mark: '**', '*' ou '__'. Sem seleção, insere o par e deixa o cursor no meio. */
+  /* Reescreve uma linha a partir dos caracteres e das marcas de cada um. Marcas nunca abrem antes de espaço nem fecham depois dele. */
+  function emit(ch, hasType, hasPre) {
+    ['b', 'i', 'u'].forEach((f) => { // espaços nas pontas de um trecho marcado ficam fora da marca
+      let k = 0;
+      while (k < ch.length) {
+        if (!ch[k][f]) { k++; continue; }
+        let y = k; while (y < ch.length && ch[y][f]) y++;
+        let x = k; while (x < y && WS.test(ch[x].c)) { ch[x][f] = false; x++; }
+        let z = y; while (z > x && WS.test(ch[z - 1].c)) { ch[z - 1][f] = false; z--; }
+        k = y;
+      }
+    });
+    let out = ''; const on = { b: false, i: false, u: false }, st = [], en = [];
+    ch.forEach((x, k) => {
+      ['u', 'i', 'b'].forEach((f) => { if (on[f] && !x[f]) { out += MK[f]; on[f] = false; } });
+      ['b', 'i', 'u'].forEach((f) => { if (!on[f] && x[f]) { out += MK[f]; on[f] = true; } });
+      st[k] = out.length; out += x.c === '*' || x.c === '_' || x.c === '\\' ? '\\' + x.c : x.c; en[k] = out.length;
+    });
+    ['u', 'i', 'b'].forEach((f) => { if (on[f]) out += MK[f]; });
+    // texto que, solto no começo da linha, viraria título, lista, alinhamento ou quebra de página: protege com barra
+    let g = -1;
+    if (!hasType && /^(## |# |- |---\s*$|\[\[)/.test(out)) g = 0;
+    else if (!hasType && /^\d{1,4}\. /.test(out)) g = out.indexOf('.');
+    else if (!hasPre && ALIGN_RE.test(out)) g = 0;
+    if (g >= 0) { out = out.slice(0, g) + '\\' + out.slice(g); for (let k = 0; k < ch.length; k++) { if (st[k] >= g) st[k]++; if (en[k] >= g) en[k]++; } }
+    return { out, st, en };
+  }
+
+  /* mark: '**', '*' ou '__'. Atua linha a partir da seleção (o parser é por linha), ignorando o prefixo de cada linha, linhas vazias,
+     a linha do marcador, '---' e '[[assinaturas]]. Se todo o texto selecionado já tem a marca, remove; senão aplica em tudo.
+     Sem seleção, atua na palavra sob o cursor (se não houver palavra, nada muda): nunca deixa um par vazio. */
   function toggleInline(value, s, e, mark) {
-    if (s === e) return { value: value.slice(0, s) + mark + mark + value.slice(e), s: s + mark.length, e: s + mark.length };
-    let a = s, z = e;
-    const ls = value.lastIndexOf('\n', s - 1) + 1, pm = /^(::(?:centro|direita|justificado|esquerda):: ?)?(## |# |- |\d{1,4}\. )?/.exec(value.slice(ls, ls + 80));
-    if (a < ls + pm[0].length) a = Math.min(ls + pm[0].length, z); /* o prefixo da linha (alinhamento, #, -, n.) nunca entra na marca */
-    while (a < z && /\s/.test(value[a])) a++;
-    while (z > a && /\s/.test(value[z - 1])) z--;
-    if (a === z) return { value, s, e };
-    const c = mark[0], sel = value.slice(a, z);
-    let n = Math.min(lead(sel, c), trail(sel, c)), inside = n > 0;
-    if (!inside) n = Math.min(trail(value.slice(0, a), c), lead(value.slice(z), c));
-    const has = mark === '*' ? n % 2 === 1 : n >= 2;
-    const k = mark.length;
-    if (!has) return { value: value.slice(0, a) + mark + sel + mark + value.slice(z), s: a + k, e: z + k };
-    if (inside) return { value: value.slice(0, a) + sel.slice(k, sel.length - k) + value.slice(z), s: a, e: z - 2 * k };
-    return { value: value.slice(0, a - k) + sel + value.slice(z + k), s: a - k, e: z - k };
+    const flag = mark === '**' ? 'b' : mark === '*' ? 'i' : 'u', lim = Math.max(s, e), plans = [];
+    let pos = value.lastIndexOf('\n', s - 1) + 1;
+    for (;;) {
+      const nl = value.indexOf('\n', pos), end = nl < 0 ? value.length : nl;
+      const raw = value.slice(pos, end), cr = raw.endsWith('\r') ? '\r' : '', text = cr ? raw.slice(0, -1) : raw;
+      if (text !== MARK && text.trim() !== '---' && text.trim() !== '[[assinaturas]]' && text.trim()) {
+        const pre = PRE_RE.exec(text.slice(0, 80))[0], rest = text.slice(pre.length), base = pos + pre.length;
+        let a = Math.max(s, base) - base, z = Math.min(Math.max(e, s), pos + text.length) - base;
+        if (s === e) { a = Math.min(Math.max(s - base, 0), rest.length); z = a; while (a > 0 && !WS.test(rest[a - 1])) a--; while (z < rest.length && !WS.test(rest[z])) z++; }
+        if (a < z) {
+          const ch = chars(rest), sel = ch.filter((x) => x.p >= a && x.p < z);
+          if (sel.some((x) => !WS.test(x.c))) plans.push({ pos, end, cr, pre, ch, sel });
+        }
+      }
+      if (nl < 0 || nl >= lim) break;
+      pos = nl + 1;
+    }
+    if (!plans.length) return { value, s, e };
+    const allHave = plans.every((p) => p.sel.filter((x) => !WS.test(x.c)).every((x) => x[flag]));
+    let outV = '', last = 0, ns = -1, ne = -1;
+    plans.forEach((p, n) => {
+      p.sel.forEach((x) => { x[flag] = !allHave; });
+      const r = emit(p.ch, /(## |# |- |\d{1,4}\. )$/.test(p.pre), p.pre !== '');
+      outV += value.slice(last, p.pos) + p.pre; const at = outV.length;
+      const idx = (x) => p.ch.indexOf(x), vis = p.sel.filter((x) => !WS.test(x.c));
+      if (n === 0) ns = at + r.st[idx(vis[0])];
+      if (n === plans.length - 1) ne = at + r.en[idx(vis[vis.length - 1])];
+      outV += r.out + p.cr; last = p.end;
+    });
+    return { value: outV + value.slice(last), s: ns, e: ne };
   }
 
   /* kind: h1 h2 ul ol (tipo da linha, alterna) · c r j l (alinhamento, alterna). Atua em todas as linhas tocadas pela seleção. */

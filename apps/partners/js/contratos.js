@@ -67,7 +67,9 @@
       if (!DM.isFmt(v)) { const off = DM.MARK.length + 1; v = DM.ensure(v); s += off; e += off; if (note) note.hidden = false; }
       usedFmt = true;
       const a = FMT.find((x) => x && x[0] === kind)[3];
-      apply(a[0] === 'i' ? DM.toggleInline(v, s, e, a[1]) : DM.setLine(v, s, e, kind));
+      const res = a[0] === 'i' ? DM.toggleInline(v, s, e, a[1]) : DM.setLine(v, s, e, kind);
+      if (a[0] === 'i' && res.value === ta.value) B.toast('Selecione o texto (ou clique numa palavra) para aplicar.');
+      apply(res);
       ta.focus();
     };
     box.querySelectorAll('[data-fmt]').forEach((b) => (b.onclick = () => fmt(b.dataset.fmt)));
