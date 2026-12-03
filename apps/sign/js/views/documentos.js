@@ -1,10 +1,10 @@
 /* Seção 2.1 (migrada na Parte 2 para sign_env_page): Lista de documentos (#/documentos). Busca, filtro, contagens e total vêm do SERVIDOR; "Mostrar mais" pede a próxima página por cursor.
    Todo texto vindo do envelope entra por DOM (h/setKids/textContent), nunca por HTML em texto. Campos fora da lista branca são descartados na leitura. */
-import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261202b';
-import { statusDe } from '../lib/status.js?v=20261202b';
-import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261202b';
-import { onForget } from '../lib/api.js?v=20261202b';
-import { cleanName } from './shell.js?v=20261202b';
+import { h, setKids, icon, ICON, pageHead, emptyState, loading, statusTag, STATUS, safeHashHref, focusEl, focusH1 } from '../lib/ui.js?v=20261203a';
+import { statusDe } from '../lib/status.js?v=20261203a';
+import { fmtDataBR, fmtMilhar } from '../lib/fmt.js?v=20261203a';
+import { onForget } from '../lib/api.js?v=20261203a';
+import { cleanName } from './shell.js?v=20261203a';
 
 const PASSO = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -224,9 +224,10 @@ export const documentos = {
       carregar(false, true).then(() => focusEl(busca));
     }
 
+    let pend = false; /* C2-05: digitação ainda não aplicada (o temporizador de 200 ms não disparou) */
     busca.addEventListener('input', () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => { memo.q = busca.value; memo.passo = 1; if (S.fase === 'ok') carregar(false, true); }, 200);
+      clearTimeout(timer); pend = true;
+      timer = setTimeout(() => { pend = false; memo.q = busca.value; memo.passo = 1; if (S.fase === 'ok') carregar(false, true); }, 200);
     });
     selStatus.addEventListener('change', () => { memo.status = selStatus.value; memo.passo = 1; if (S.fase === 'ok') carregar(false, true); });
 
@@ -273,6 +274,6 @@ export const documentos = {
     }
 
     carregar(false);
-    return () => { morto = true; clearTimeout(timer); };
+    return () => { morto = true; clearTimeout(timer); if (pend) { memo.q = busca.value; memo.passo = 1; pend = false; } }; /* C2-05: sair da rota com o debounce pendente grava o que foi digitado (a volta mostra o campo e a lista filtrada) */
   },
 };

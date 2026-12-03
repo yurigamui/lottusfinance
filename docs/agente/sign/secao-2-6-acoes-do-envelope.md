@@ -14,7 +14,7 @@ Status: especificação (Fase 3.0). Rota: a mesma do Detalhe, `#/documentos/<uui
    - my_link: `aal2_required`, `email_not_confirmed`, `not_found`, `not_open`, `not_your_turn`.
    - remind e cancel não têm `email_not_confirmed` nem `not_authenticated`; sem `auth.uid()` respondem `not_found` (P2-21 aberta).
 3. **Lembrar e copiar link giram o token do signatário** (`token_hash` novo, `attempts = 0`). O link anterior, inclusive o do e-mail, deixa de funcionar. Copiar o meu link invalida o link do meu próprio e-mail. A tela avisa antes de agir.
-4. **`_senv_notify` sobrescreve `notified_at = now()` a cada lembrete.** Depois de lembrar, "Convite enviado em" mostra a hora do lembrete. Decisão do Arquiteto (F2.6-1): migração de uma linha com `coalesce` (recomendada), ou o front rotula a data como "Último envio do convite em".
+4. **[Resolvido na M7, 03/12: ver "Correções após o banco local"] `_senv_notify` sobrescrevia `notified_at = now()` a cada lembrete.** Depois de lembrar, "Convite enviado em" mostra a hora do lembrete. Decisão do Arquiteto (F2.6-1): migração de uma linha com `coalesce` (recomendada), ou o front rotula a data como "Último envio do convite em".
 5. **Cancelar não confere validade** (o servidor aceita cancelar `open` vencido; P2-09: manter, a tela não oferece). Não grava motivo e não tem parâmetro para ele.
 6. **Cancelar avisa por e-mail só quem está pendente e já foi notificado.** Quem assinou e quem ainda não foi notificado (sequencial) não recebe aviso. O diálogo diz só isso.
 7. **`sign_env_my_link` não grava evento e não tem limite de frequência.** Fica como pendência de auditoria (P2.6-05).
@@ -258,7 +258,7 @@ Sem beco: todo diálogo fecha por botão, Esc ou fundo; todo erro tem ação; `.
   - **Obrigatória na 2.6: nenhuma.**
   - **DEP-MIG já em andamento:** `is_me` na M3 (D2.6-d).
   - **Decisões para o Arquiteto (recomendação em cada):**
-    1. F2.6-1: `_senv_notify` mantém `notified_at` em lembrete. **Fazer** (uma linha). Sem isso, rótulo alternativo no front.
+    1. F2.6-1: `_senv_notify` mantém `notified_at` em lembrete. **Feito na M7 (`20261203120000`, não aplicada).** Sem isso, rótulo alternativo no front.
     2. `_sign_me()` em `remind` e `cancel` (P2-21). Fazer por consistência, baixa urgência.
     3. Evento `link_issued` em `sign_env_my_link`. **Não agora**: a tabela de eventos é a cadeia de evidência e aparece no relatório público. Vira P2.6-05.
     4. Limite de frequência de `my_link`. Nenhum na v1: só o próprio signatário chama e só gira o próprio token.
@@ -821,8 +821,8 @@ Entrada: C2-07 reduz ≈ 295 B gzip; o resto é CSS e banco, sem JS novo. Os tet
 ## Relatório ao Maestro
 
 Nada foi executado nem gravado por este papel. Pontos de atenção:
-1. As três RPCs já existem com aal e grants; a 2.6 **não exige migração**.
-2. **`notified_at` é sobrescrito a cada lembrete**, então "Convite enviado em" mostra a hora do lembrete (decisão do Arquiteto, F2.6-1).
+1. As três RPCs já existem com aal e grants; ~~a 2.6 não exige migração~~ **corrigido em 03/12: a M7 (`20261203120000_sign_2_6_acoes.sql`, não aplicada) é necessária** (corrida do lembrete e `notified_at`).
+2. ~~`notified_at` é sobrescrito a cada lembrete~~ (corrigido pela M7), antes disso "Convite enviado em" mostra a hora do lembrete (decisão do Arquiteto, F2.6-1).
 3. Lembrar e copiar link **desativam o link anterior**; a tela avisa antes e na confirmação.
 4. `assinar.js` ainda não aceita token `env_`, então "o link assina" fica não verificado até a 3.1 e a publicação segue a P2.3-A1.
 5. `is_me` em `sign_env_get` entra na mesma edição de M3 do pacote C2 (A-1 e A-3); a spec supõe que M3 e M5 não foram aplicadas fora do banco local (P2.2-I6, o Arquiteto confirma).
@@ -850,3 +850,12 @@ Nada foi executado nem gravado por este papel. Pontos de atenção:
 - `/home/user/lottusfinance/supabase/migrations/20261201122000_sign_p2_env_leitura.sql`
 - `/home/user/lottusfinance/supabase/migrations/20261201124000_sign_p2_env_create.sql`
 - `/root/sign-schema.sql` (somente leitura, nada copiado ao repositório)
+
+## Correções após o banco local (Desenvolvedor, 03/12/2026; NÃO verificado)
+
+Conferido em Postgres local (`t-acoes-db`, 33 verificações), contra o que esta spec supunha:
+1. **A spec errava: `sign_env_remind` tinha corrida.** O signatário era lido antes do `for update` do envelope. Com 8 chamadas em 8 conexões distintas, o banco SEM a M7 deixou passar as 8 (8 e-mails e 8 eventos); a spec previa "1 ok + 7 `too_soon`" e não tratava a corrida. A M7 trava o envelope, relê o signatário com `for update` e só então confere as 6 h: COM a M7, 1 ok, 7 `too_soon`, 1 e-mail. Pelo servidor HTTP do fake (uma conexão só) a corrida não aparece; o teste usa conexões próprias.
+2. **F2.6-1 feita na M7:** em lembrete `notified_at` fica como estava (`coalesce`); só o convite grava `now()`.
+3. **`sign_env_cancel`** e **`sign_env_my_link`** se comportam como descrito: 8 cancelamentos paralelos = 1 ok + 7 `not_open`; `my_link` devolve só `{token}` (`^env_[0-9a-f]{64}$`), grava o sha256 e não mexe em `last_remind_at` nem `notified_at`; não grava evento nem envia e-mail.
+4. `sign_env_get` devolve o estado como `cancelado` (não `cancelled`).
+5. Numeração dos casos de banco no teste: AC31 lembrar (inclui a corrida), AC32 cancelar (inclui 8 paralelas), AC33 copiar link, AC34 IDOR/grants.

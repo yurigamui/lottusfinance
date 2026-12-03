@@ -39,7 +39,7 @@ drop index if exists public.sign_envelopes_owner_idx;
 create or replace function public.sign_env_page(p_limit integer default 50, p_after_created timestamptz default null,
   p_after_id uuid default null, p_status text default null, p_q text default null)
 returns jsonb
-language plpgsql stable security definer
+language plpgsql volatile security definer -- C2-04 (A-3): VOLATILE (era STABLE) para o PostgREST nao a expor por GET com o filtro e a busca na URL; editada no lugar (nunca aplicada fora do local)
 set search_path = ''
 set plan_cache_mode = force_custom_plan
 as $f$

@@ -252,6 +252,15 @@ export async function envGet(id) {
   return d;
 }
 
+/* 2.6: lembrar, cancelar e copiar o link. O dono vem do token; nenhuma recebe e-mail ou id de usuário. O servidor decide (6 h entre lembretes, só envelope aberto, é a vez).
+   envMyLink devolve o token cru: quem chama valida o formato e o descarta (nunca guarda). */
+export const envRemind = (signerId) => callRpc('sign_env_remind', { p_signer: signerId });
+export const envCancel = (id) => callRpc('sign_env_cancel', { p_id: id });
+export async function envMyLink(signerId) {
+  const d = await callRpc('sign_env_my_link', { p_signer: signerId });
+  return d.token;
+}
+
 /* 1.3: conclui o onboarding. O servidor decide (perfil completo e identidade verificada); sem isso lança Error com code 'onboarding_incomplete'.
    Devolve sign_me e o põe no cache. */
 export async function onboardingDone() {

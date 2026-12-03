@@ -425,23 +425,32 @@ const L = [320, 360, 375, 768, 1024, 1280, 1920, 2560];
     check('AC12 resposta que chega depois de sair da rota é descartada (a tela atual é a de Plano e nada foi pintado)', (await text(p, '#view h1')) === 'Plano e uso' && !(await p.$('.det-grid')) && d.errors.length === 0, d.errors);
   });
 
+  // ================================================================================================ C2-01 (B-01 da verificação da 2.2): datas dos signatários não quebram no meio do número
+  await t('C2-01 datas a 320 e 340 px', open, { width: 320 }, async (d) => {
+    const p = d.page; d.fake.state.mode = { get: 'recusado' }; await logged(d, { hash: DET(1) }); await pronto(p);
+    for (const w of [320, 340, 359, 360, 390]) {
+      await p.setViewportSize({ width: w, height: 900 }); await vai(d, 'recusado', 70); await p.waitForTimeout(150);
+      const r = await p.evaluate(() => [...document.querySelectorAll('.det-datas time')].map((e) => { const tn = e.firstChild; const txt = e.textContent; let pos = 0; const partes = txt.split(' ').map((w) => { const r = document.createRange(); r.setStart(tn, pos); r.setEnd(tn, pos + w.length); pos += w.length + 1; return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }); return { t: txt, linhas: Math.max(...partes) }; }));
+      check(`C2-01a ${w} px: data e hora nunca quebram no meio do número (só no espaço entre elas) e há datas na tela`, r.length > 0 && r.every((x) => x.linhas === 1), r.filter((x) => x.linhas !== 1));
+      const o = await overflow(p);
+      check(`C2-01b ${w} px: sem rolagem horizontal`, !o.hscroll && o.over.length === 0, o);
+      if (w < 360) { const col = await p.evaluate(() => { const l = document.querySelector('.det-datas'); return l ? getComputedStyle(l).gridTemplateColumns.split(' ').length : 0; }); check(`C2-01b ${w} px: lista de datas empilhada (1 coluna) abaixo de 360 px`, col === 1, col); }
+    }
+  });
+
   // ================================================================================================ AC13
   await t('AC13 ações desativadas', open, { width: 1280 }, async (d) => {
     const p = d.page; d.fake.state.mode = { get: 'enviado' }; await logged(d, { hash: DET(1) }); await pronto(p);
-    const bs = await p.$$eval('.det-ac button', (a) => a.map((b) => ({ id: b.getAttribute('data-acao'), dis: b.getAttribute('aria-disabled'), real: b.disabled, desc: b.getAttribute('aria-describedby'), txt: b.textContent, tab: b.tabIndex })));
-    check('AC13 5 botões com data-acao, aria-disabled="true", focáveis (não "disabled") e rótulos exatos', JSON.stringify(bs.map((b) => b.id)) === JSON.stringify(['lembrar', 'cancelar', 'copiar-link', 'baixar-original', 'baixar-final']) && bs.every((b) => b.dis === 'true' && !b.real && b.tab === 0) && bs.map((b) => b.txt).join('|') === 'Lembrar signatários|Cancelar envio|Copiar meu link|Baixar original|Baixar PDF assinado', bs);
-    check('AC13 aria-describedby aponta para a frase de ajuda, que é visível e exata', bs.every((b) => b.desc === 'det-acoes-ajuda') && (await text(p, '#det-acoes-ajuda')) === 'Estas ações ainda não estão disponíveis. Por enquanto você acompanha o andamento por aqui.' && (await p.locator('#det-acoes-ajuda').isVisible()));
-    check('AC13 selo "Em breve" no cartão', (await text(p, '.det-ac .tag')) === 'Em breve');
+    const bs = await p.$$eval('.det-ac button[data-acao^=baixar]', (a) => a.map((b) => ({ id: b.getAttribute('data-acao'), dis: b.getAttribute('aria-disabled'), real: b.disabled, desc: b.getAttribute('aria-describedby'), txt: b.textContent, tab: b.tabIndex })));
+    check('AC13 (2.6) baixar original e baixar PDF assinado seguem com aria-disabled="true", focáveis (não "disabled") e rótulos exatos', JSON.stringify(bs.map((b) => b.id)) === JSON.stringify(['baixar-original', 'baixar-final']) && bs.every((b) => b.dis === 'true' && !b.real && b.tab === 0) && bs.map((b) => b.txt).join('|') === 'Baixar original|Baixar PDF assinado', bs);
+    check('AC13 (2.6) aria-describedby aponta para a frase de ajuda, visível', (await Promise.all(bs.map(async (b) => (await p.locator('#' + b.desc).isVisible()) && (await text(p, '#' + b.desc)).length > 0))).every(Boolean), bs);
     const antes = d.fake.state.log.length; const h0 = await hash(p);
-    for (const id of ['lembrar', 'cancelar', 'copiar-link', 'baixar-original', 'baixar-final']) { await p.click(`[data-acao=${id}]`, { force: true }); await p.focus(`[data-acao=${id}]`); await p.keyboard.press('Enter'); await p.keyboard.press('Space'); }
+    for (const id of ['baixar-original', 'baixar-final']) { await p.click(`[data-acao=${id}]`, { force: true }); await p.focus(`[data-acao=${id}]`); await p.keyboard.press('Enter'); await p.keyboard.press('Space'); }
     await p.waitForTimeout(250);
-    check('AC13 clique, Enter e Espaço não fazem nada: mesma rota, nenhuma chamada nova', (await hash(p)) === h0 && d.fake.state.log.length === antes, [d.fake.state.log.length, antes]);
-    await p.focus('.det-barra button'); const ordem = [];
-    for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; return a.getAttribute('data-acao') || ''; })); }
-    check('AC13 os 5 botões são alcançados por Tab, na ordem', ['lembrar', 'cancelar', 'copiar-link', 'baixar-original', 'baixar-final'].every((x) => ordem.includes(x)));
-    const proibidas = d.fake.state.log.filter((l) => /sign_env_(remind|cancel|my_link|pdf|signer_cpf)/.test(l.path));
-    check('AC13 nenhuma chamada a sign_env_remind, sign_env_cancel, sign_env_my_link, sign_env_pdf nem sign_env_signer_cpf', proibidas.length === 0, proibidas.map((l) => l.path));
-    for (const nome of ['assinado', 'recusado', 'cancelado', 'expirado']) { await vai(d, nome, 3); check(`AC13 ${nome}: os 5 botões continuam desativados`, (await p.locator('.det-ac button[aria-disabled=true]').count()) === 5); }
+    check('AC13 clique, Enter e Espaço em baixar não fazem nada: mesma rota, nenhuma chamada nova', (await hash(p)) === h0 && d.fake.state.log.length === antes, [d.fake.state.log.length, antes]);
+    const proibidas = d.fake.state.log.filter((l) => /sign_env_(pdf|signer_cpf)/.test(l.path));
+    check('AC13 nenhuma chamada a sign_env_pdf nem sign_env_signer_cpf', proibidas.length === 0, proibidas.map((l) => l.path));
+    for (const nome of ['assinado', 'recusado', 'cancelado', 'expirado']) { await vai(d, nome, 3); check(`AC13 ${nome}: baixar original e baixar final continuam desativados`, (await p.locator('.det-ac button[data-acao^=baixar][aria-disabled=true]').count()) === 2); }
   });
 
   // ================================================================================================ AC14
@@ -510,7 +519,8 @@ const L = [320, 360, 375, 768, 1024, 1280, 1920, 2560];
         check(`AC17 ${rot} ${R}: ícones <= 32 px`, m.icones === 0, m.icones);
         check(`AC17 ${rot} ${R}: contraste AA (>= 4,5) nos selos muted`, m.tags.every((x) => cr(x.fg, x.bg) >= 4.5), m.tags.map((x) => cr(x.fg, x.bg).toFixed(2)));
       };
-      const foto = async (nome) => { await p.waitForTimeout(120); await p.screenshot({ path: path.join(SHOTS, tag(nome)), fullPage: true }); };
+      /* B-04 (2.6): >= 1024 o shell tem rolagem interna e o fullPage corta; além do topo, cada cartão abaixo da dobra é fotografado por elemento */
+      const foto = async (nome) => { await p.waitForTimeout(120); if (w >= 1024) { await p.screenshot({ path: path.join(SHOTS, tag(nome).replace('.png', '-topo.png')) }); for (const [k, q] of [['sigs', '.det-sigs'], ['acoes', '.det-ac'], ['linha', '.det-tl']]) { const el = p.locator(q); if (await el.count()) await el.first().screenshot({ path: path.join(SHOTS, tag(nome).replace('.png', '-' + k + '.png')) }); } } else await p.screenshot({ path: path.join(SHOTS, tag(nome)), fullPage: true }); };
       for (const [nome, fx] of ESTADOS) {
         const dado = fx === 'recusadoLongo' ? { ...detFx('recusado', ID(60)), signers: detFx('recusado', ID(60)).signers.map((s) => (s.status === 'declined' ? { ...s, decline_reason: 'Motivo de recusa com quinhentos caracteres. '.repeat(13).slice(0, 500) } : s)) } : fx;
         await vai(d, dado, 60); if (tema === 'dark') await d.setTheme('dark');
@@ -531,7 +541,7 @@ const L = [320, 360, 375, 768, 1024, 1280, 1920, 2560];
     await p.reload(); await pronto(p); /* F5: 1º carregamento, o foco começa livre e o Tab parte do topo */
     const ordem = [];
     for (let i = 0; i < 30; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; return a.tagName.toLowerCase() + ':' + (a.getAttribute('data-acao') || String(a.className).split(' ')[0] || '') + ':' + (a.textContent || '').trim().slice(0, 22); })); }
-    check('AC18 Tab percorre, nesta ordem: pular para o conteúdo, menu, avatar, .back, "Atualizar", "Detalhes técnicos", as 5 ações', (() => { const ks = ['Ir para o conteúdo', 'nav-btn', 'avatar', 'back:Voltar', 'Atualizar', 'Detalhes técnicos', 'lembrar', 'cancelar', 'copiar-link', 'baixar-original', 'baixar-final']; let pos = -1; for (const k of ks) { const i = ordem.findIndex((x, j) => j > pos && x.includes(k)); if (i < 0) return false; pos = i; } return true; })(), ordem.join(' | '));
+    check('AC18 Tab percorre, nesta ordem: pular para o conteúdo, menu, avatar, .back, "Atualizar", "Detalhes técnicos", as ações (copiar link só aparece a quem é signatário)', (() => { const ks = ['Ir para o conteúdo', 'nav-btn', 'avatar', 'back:Voltar', 'Atualizar', 'Detalhes técnicos', 'lembrar', 'cancelar', 'baixar-original', 'baixar-final']; let pos = -1; for (const k of ks) { const i = ordem.findIndex((x, j) => j > pos && x.includes(k)); if (i < 0) return false; pos = i; } return true; })(), ordem.join(' | '));
     const foco = await p.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a); return { out: cs.outlineStyle, w: parseFloat(cs.outlineWidth), sh: cs.boxShadow }; });
     check('AC18 foco visível (contorno ou sombra) no elemento focado', (foco.out !== 'none' && foco.w >= 2) || foco.sh !== 'none', foco);
     await p.focus('.det-sig:nth-child(2) summary'); await p.keyboard.press('Enter');

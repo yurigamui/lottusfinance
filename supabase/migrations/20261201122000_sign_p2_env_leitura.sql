@@ -17,6 +17,11 @@
 --   sign_env_signer_cpf(p_signer) NOVA: devolve o CPF completo so ao DONO do envelope, so quando ele pede. Quem nao e dono (inclusive o proprio signatario)
 --                    recebe not_found, igual a "nao existe". E VOLATILE (nao STABLE; ciclo 2, B-4): STABLE ficaria acessivel por GET no PostgREST e cacheavel. Nao grava evento (sign_env_events e a cadeia de evidencia); trilha LGPD de acesso ao CPF = pendencia P2-14.
 --
+--   Pacote C2 da 2.2 + 2.6 (03/12/2026, editada NO LUGAR: nunca aplicada fora do Postgres local; decisao do Maestro):
+--     C2-02 (A-1): events passa a ter so {kind, at, signer} (sem ip nem hash do evento) e o envelope sai sem owner_name e owner_email; o signatario mantem ip, user_agent, hash e decline_reason.
+--     C2-04 (A-3): sign_env_get e sign_env_list VOLATILE (a resposta tem e-mail, CPF mascarado e IP; STABLE a expunha por GET no PostgREST).
+--     D2.6-d: signers[].is_me = (lower(email) = _sign_me()); _sign_me() e null sem e-mail confirmado, e sign_env_get ja recusa (email_not_confirmed) quem nao tem e-mail confirmado, entao is_me nunca e null na resposta.
+--
 -- ORDEM DE APLICACAO: depois da M1 e da M2 (o indice novo). Seguem M4 a M6.
 -- Aplicar com:  psql -v ON_ERROR_STOP=1 --single-transaction -f <arquivo>   (com backup antes; sem \set/begin/commit na migracao).
 -- Como reverter: arquivo gerado ANTES de aplicar por scripts/sign-local/gerar-reversao-p2.sh (reversao-p2-m3.sql): devolve sign_env_list e sign_env_get
@@ -37,7 +42,7 @@ end $pre$;
 
 create or replace function public.sign_env_list()
 returns jsonb
-language plpgsql stable security definer
+language plpgsql volatile security definer
 set search_path = ''
 as $f$
 begin
@@ -50,7 +55,7 @@ end $f$;
 
 create or replace function public.sign_env_get(p_id uuid)
 returns jsonb
-language plpgsql stable security definer
+language plpgsql volatile security definer
 set search_path = ''
 as $f$
 declare e record; v_dec boolean; v_sig boolean;
@@ -58,12 +63,12 @@ begin
   if not public._sign_aal_ok() then raise exception 'aal2_required'; end if;
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if public._sign_me() is null then raise exception 'email_not_confirmed'; end if;
-  select x.id, x.name, x.message, x.filename, x.sha256, x.sequential, x.owner_name, x.owner_email, x.status, x.created_at, x.completed_at, x.cancelled_at, x.expires_at
+  select x.id, x.name, x.message, x.filename, x.sha256, x.sequential, x.status, x.created_at, x.completed_at, x.cancelled_at, x.expires_at
     into e from public.sign_envelopes x where x.id = p_id and x.owner = auth.uid();
   if not found then raise exception 'not_found'; end if;
   select coalesce(bool_or(s.status = 'declined'), false), coalesce(bool_or(s.status = 'signed'), false) into v_dec, v_sig
     from public.sign_env_signers s where s.envelope_id = e.id;
-  return jsonb_build_object('id', e.id, 'name', e.name, 'message', e.message, 'filename', e.filename, 'sha256', e.sha256, 'sequential', e.sequential, 'owner_name', e.owner_name, 'owner_email', e.owner_email,
+  return jsonb_build_object('id', e.id, 'name', e.name, 'message', e.message, 'filename', e.filename, 'sha256', e.sha256, 'sequential', e.sequential,
     'status', case when e.status = 'open' and e.expires_at < now() then 'expired' else e.status end,
     'state', public._sign_env_state(e.status, e.expires_at, v_dec, v_sig),
     'created_at', e.created_at,
@@ -72,10 +77,10 @@ begin
     'declined_at', case when v_dec then (select min(v.at) from public.sign_env_events v where v.envelope_id = e.id and v.kind = 'declined') end,
     'expires_at', e.expires_at,
     'signers', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'email', s.email, 'cpf', public._senv_mask(s.cpf), 'role', s.role, 'status', s.status, 'notified_at', s.notified_at, 'viewed_at', s.viewed_at, 'signed_at', s.signed_at,
-        'last_remind_at', s.last_remind_at,
+        'last_remind_at', s.last_remind_at, 'is_me', (lower(s.email) = public._sign_me()),
         'declined_at', case when s.status = 'declined' then (select v.at from public.sign_env_events v where v.envelope_id = e.id and v.signer_id = s.id and v.kind = 'declined' order by v.id desc limit 1) end,
         'hash', s.signed_hash, 'decline_reason', s.decline_reason, 'ip', s.evidence #>> '{network,ip}', 'user_agent', s.evidence #>> '{network,user_agent}') order by s.sort), '[]'::jsonb) from public.sign_env_signers s where s.envelope_id = e.id),
-    'events', (select coalesce(jsonb_agg(jsonb_build_object('kind', v.kind, 'at', v.at, 'ip', v.ip, 'signer', (select n.name from public.sign_env_signers n where n.id = v.signer_id), 'hash', v.hash) order by v.id), '[]'::jsonb) from public.sign_env_events v where v.envelope_id = e.id));
+    'events', (select coalesce(jsonb_agg(jsonb_build_object('kind', v.kind, 'at', v.at, 'signer', (select n.name from public.sign_env_signers n where n.id = v.signer_id)) order by v.id), '[]'::jsonb) from public.sign_env_events v where v.envelope_id = e.id));
 end $f$;
 
 create or replace function public.sign_env_signer_cpf(p_signer uuid)

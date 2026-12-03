@@ -200,3 +200,19 @@
 | P2.2-C2-2 | A-1/A-2/A-3 da auditoria (M3 sem ip/hash/owner_*, M5 `_sign_text_safe` no filename, `sign_env_get/list` VOLATILE) | Ciclo 2 |
 | P2.2-C2-3 | B-06 reescrever D2.3-b/RN5.7 no corpo da spec 2.3-2.5; B-05 estabilizar t-docs AC10; B-07 trim de filename cliente x servidor | Ciclo 2 |
 | P2.2-I6 | M5 editada no lugar: se produção/branch a aplicou, `idem_mismatch` por até 24 h. Confirmar com o Yuri antes de aplicar | Depende do Yuri |
+
+## Construção 2.6 (03/12/2026; NÃO verificada)
+| ID | Pendência | Situação |
+| --- | --- | --- |
+| P2.6-01 | F2.6-1 `notified_at` em lembrete | Feita na M7 (`20261203120000`, não aplicada) |
+| P2.6-M7 | **M7 nova e a corrida de `sign_env_remind`** (8 e-mails em 8 chamadas paralelas sem a M7). Aplicar só com OK do Yuri, com backup, depois da M6 | Depende do Yuri |
+| P2.6-02 | `_sign_me()` em `remind`/`cancel` (P2-21): não feito, baixa urgência | Aberta (Arquiteto) |
+| P2.6-03 | Publicar "Lembrar" e "Copiar link" segue a P2.3-A1 (`assinar.js` ainda não aceita token `env_`; "o link assina" só na 3.1) | Depende da 3.1 |
+| P2.6-04 | Motivo opcional do cancelamento (v2: migração e texto do e-mail) | Ideia, fora de escopo |
+| P2.6-05 | Evento `link_issued` em `my_link` (tabela de eventos é cadeia de evidência) | Ideia, fora de escopo |
+| P2.6-06 | Em < 1024 px a ordem de Tab (Ações antes da Linha do tempo no DOM) difere da ordem visual; herdada da 2.2 | Aberta (Designer) |
+| P2.6-07 | Leitor de tela (NVDA/VoiceOver), Safari (ClipboardItem), Firefox, clipboard de dispositivo real: não testados | Aberta |
+| P2.2-C2-1 | B-01 feito (CSS + `t-detalhe` C2-01, teste prova o defeito sem a regra); B-04 feito (capturas por elemento em `t-detalhe` e `t-acoes`) | Feito, aguarda verificação |
+| P2.2-C2-2 | A-1/A-2/A-3 feitos por edição no lugar de M3/M5/M2 | Feito, aguarda verificação |
+| P2.2-C2-3 | B-06 feito; B-05 feito (defeito de produto no cleanup de `documentos.js`, teste C2-05b); B-07 (trim cliente x servidor do filename) NÃO tratado como item próprio: A-2 normaliza no servidor com `_sign_text_safe`, mas a igualdade com `String.trim()` do cliente não foi reprovada em teste | Aberta |
+

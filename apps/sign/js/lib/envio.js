@@ -1,9 +1,9 @@
 /* Lottus Sign 2.3 a 2.5 (Novo envio): lógica sem DOM. Leitura e validação do PDF no navegador, SHA-256, validadores de campo, chave de idempotência,
    tradução dos erros do envio e a INTERFACE ÚNICA de envio (enviarPdf): só ela conhece pdf_b64 (a 2.9 troca por Storage sem mexer nas telas).
    Carregado sob demanda (import()) pelo assistente. Nada aqui guarda PDF, CPF, e-mail ou nome de signatário em storage, URL ou console. */
-import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261202b';
-import { safeStore } from './ui.js?v=20261202b';
-import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261202b';
+import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261203a';
+import { safeStore } from './ui.js?v=20261203a';
+import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261203a';
 
 export const MAX_BYTES = 10485760; /* 10 MB, como o servidor */
 export const cp = (s) => Array.from(String(s == null ? '' : s)).length; /* pontos de código, como o char_length do servidor */

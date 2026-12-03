@@ -63,7 +63,7 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
 
 (async () => {
   console.info('recriando bancos locais isolados (ANTES = até 20261130140000, DEPOIS = + M1..M6)...');
-  reset('antes2'); reset('depois');
+  reset('antes2'); reset('depois', { SIGN_SO_ATE: '2.0f' });
   const A = await banco(DB_ANTES), D = await banco(DB);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sign-p2-'));
   const abertos = [A, D];
@@ -183,8 +183,9 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
     const ga = await A.rpc('sign_env_get', { p_id: fx[0][0] }, em(2020)), gd = await D.rpc('sign_env_get', { p_id: fx[0][0] }, em(2020));
     check('sign_env_get ANTES devolvia o CPF completo (a exposição que a M3 fecha)', ga.status === 200 && ga.body.signers.every((s) => s.cpf === '11144477735'), ga.body.signers && ga.body.signers[0]);
     check('sign_env_get DEPOIS: cpf mascarado ***.444.777-** e nenhum valor de 11 dígitos em todo o JSON', gd.status === 200 && gd.body.signers.every((s) => s.cpf === '***.444.777-**') && !/\d{11}/.test(JSON.stringify(gd.body)) && !/11144477735/.test(JSON.stringify(gd.body)), gd.body.signers);
-    check('sign_env_get DEPOIS: todas as chaves antigas (envelope e signatário) continuam; as novas são state, updated_at, cancelled_at, declined_at, last_remind_at', Object.keys(ga.body).every((k) => k in gd.body) && ga.body.signers.every((s, i) => Object.keys(s).every((k) => k in gd.body.signers[i])) && ['state', 'updated_at', 'cancelled_at', 'declined_at'].every((k) => k in gd.body) && 'last_remind_at' in gd.body.signers[0] && 'declined_at' in gd.body.signers[0] && 'events' in gd.body && 'decline_reason' in gd.body.signers[0] && !('pdf_b64' in gd.body), K(gd.body));
-    check('sign_env_get: os valores antigos iguais (exceto cpf)', Object.keys(ga.body).filter((k) => !['signers', 'events'].includes(k)).every((k) => JSON.stringify(ga.body[k]) === JSON.stringify(gd.body[k])) && ga.body.signers.every((s, i) => Object.keys(s).filter((k) => k !== 'cpf').every((k) => JSON.stringify(s[k]) === JSON.stringify(gd.body.signers[i][k]))));
+    const OWN = (k) => /^owner_/.test(k);
+    check('sign_env_get DEPOIS (C2 A-1): nenhuma chave owner_* e nenhum ip/hash em events; as demais chaves antigas (envelope e signatário) continuam; as novas são state, updated_at, cancelled_at, declined_at, last_remind_at', Object.keys(ga.body).filter((k) => !OWN(k)).every((k) => k in gd.body) && !Object.keys(gd.body).some(OWN) && gd.body.events.every((e) => !('ip' in e) && !('hash' in e)) && ga.body.signers.every((s, i) => Object.keys(s).every((k) => k in gd.body.signers[i])) && ['state', 'updated_at', 'cancelled_at', 'declined_at'].every((k) => k in gd.body) && 'last_remind_at' in gd.body.signers[0] && 'declined_at' in gd.body.signers[0] && 'events' in gd.body && 'decline_reason' in gd.body.signers[0] && !('pdf_b64' in gd.body), K(gd.body));
+    check('sign_env_get: os valores antigos iguais (exceto cpf)', Object.keys(ga.body).filter((k) => !['signers', 'events'].includes(k) && !OWN(k)).every((k) => JSON.stringify(ga.body[k]) === JSON.stringify(gd.body[k])) && ga.body.signers.every((s, i) => Object.keys(s).filter((k) => k !== 'cpf').every((k) => JSON.stringify(s[k]) === JSON.stringify(gd.body.signers[i][k]))));
 
     sec('Paridade do estado: _sign_env_state (SQL) contra statusDe de apps/sign/js/lib/status.js, na grade completa');
     {
@@ -486,7 +487,7 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       check('B-5: sign_env_get com os mesmos portões: e-mail não confirmado = email_not_confirmed; sem sub = not_authenticated; não dono = not_found; dono = 200', erro(gd, /^email_not_confirmed$/) && mg === 'not_authenticated' && erro(gb, /^not_found$/) && ga.status === 200, [gd.msg, mg, gb.msg, ga.status]);
       // B-4
       const vol = Object.fromEntries((await D.q(`select proname, provolatile from pg_proc where pronamespace = 'public'::regnamespace and proname in ('sign_env_signer_cpf','sign_env_page','sign_env_list','sign_env_get','sign_env_create')`)).map((r) => [r.proname, r.provolatile]));
-      check('B-4: sign_env_signer_cpf é VOLATILE (v), não STABLE (não vira GET nem é cacheável); page, list e get seguem STABLE (s); create VOLATILE', vol.sign_env_signer_cpf === 'v' && vol.sign_env_page === 's' && vol.sign_env_list === 's' && vol.sign_env_get === 's' && vol.sign_env_create === 'v', vol);
+      check('B-4: sign_env_signer_cpf é VOLATILE (v), não STABLE (não vira GET nem é cacheável); page, list e get também VOLATILE (v; C2-03, a 2.6 chama sign_env_get depois de ações); create VOLATILE', vol.sign_env_signer_cpf === 'v' && vol.sign_env_page === 'v' && vol.sign_env_list === 'v' && vol.sign_env_get === 'v' && vol.sign_env_create === 'v', vol);
       // A-04
       check('A-04: o contrato "next.created_at é string opaca" está no cabeçalho da M2 e o teste do cursor (anda sem tocar no valor; a variante pelo Date do JS perde linhas) continua nesta suíte', /STRING OPACA/.test(fs.readFileSync(MIGS[1], 'utf8').slice(0, 4000)) && /Date/.test(fs.readFileSync(MIGS[1], 'utf8').slice(0, 4000)));
     }

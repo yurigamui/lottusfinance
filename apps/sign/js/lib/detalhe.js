@@ -1,7 +1,7 @@
 /* Lottus Sign 2.2 (Detalhe do documento): lógica sem DOM. Lista branca de campos, situação por signatário, texto dos eventos, CPF só mascarado,
    encaixes das ações e classificação de erro. Funções puras: nunca lançam, sem relógio escondido, sem storage. Carregado sob demanda pelo app. */
-import { statusDe } from './status.js?v=20261202b';
-import { classify } from './api.js?v=20261202b';
+import { statusDe } from './status.js?v=20261203a';
+import { classify } from './api.js?v=20261203a';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 /* nome, e-mail e papel: sem caracteres invisíveis (mesma regra do shell e da lista); mensagem, motivo, IP e navegador ficam literais */
@@ -19,7 +19,7 @@ export function lerEnvelope(raw) {
   const sg = (Array.isArray(r.signers) ? r.signers : []).filter((s) => s && typeof s === 'object').map((s) => ({
     id: str(s.id), name: limpo(s.name), email: limpo(s.email), cpf: cpfVisivel(s.cpf), role: limpo(s.role), status: str(s.status),
     notified_at: str(s.notified_at), viewed_at: str(s.viewed_at), signed_at: str(s.signed_at), last_remind_at: str(s.last_remind_at), declined_at: str(s.declined_at),
-    hash: str(s.hash), decline_reason: str(s.decline_reason), ip: str(s.ip), user_agent: str(s.user_agent),
+    hash: str(s.hash), decline_reason: str(s.decline_reason), ip: str(s.ip), user_agent: str(s.user_agent), is_me: s.is_me === true, /* 2.6 D2.6-d: vem do servidor (M3); ausente = falso */
   }));
   const ev = (Array.isArray(r.events) ? r.events : []).filter((e) => e && typeof e === 'object').map((e) => ({ kind: str(e.kind), at: str(e.at), signer: limpo(e.signer) }));
   return {
@@ -84,11 +84,82 @@ export function eventoDe(ev, recusa) {
   }
 }
 
-/* D2.2-f: encaixes das ações da 2.6 e da 2.7. Na 2.2 todas voltam indisponíveis; os ids (data-acao) são contrato. */
+/* 2.2: data e hora "dd/mm/aaaa HH:mm" (America/Sao_Paulo). Ausente ou inválida vira "—". */
+let fmtDH = null;
+export function fmtDataHoraBR(v) {
+  const t = typeof v === 'string' && v !== '' ? Date.parse(v) : NaN;
+  if (!Number.isFinite(t)) return '—';
+  try {
+    if (!fmtDH) fmtDH = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const p = Object.fromEntries(fmtDH.formatToParts(t).map((x) => [x.type, x.value]));
+    return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+  } catch (e) { return '—'; }
+}
+/* HH:mm do horário de Brasília (rótulo "Informações lidas às") */
+export function fmtHoraBR(t) {
+  const n = typeof t === 'number' ? t : Date.parse(t);
+  return Number.isFinite(n) ? fmtDataHoraBR(new Date(n).toISOString()).slice(11) : '—';
+}
+
+/* ---------------- 2.6: ações do envelope (puras: nunca lançam, recebem o `agora`) ---------------- */
+export const INTERVALO_LEMBRETE_H = 6; /* espelho do servidor (sign_env_remind: 6 horas); o teste de banco reprova divergência (D2.6-g) */
+const H_MS = INTERVALO_LEMBRETE_H * 3600e3;
+
+/* "hoje às HH:mm", "amanhã às HH:mm" ou "em dd/mm/aaaa às HH:mm" (America/Sao_Paulo). Inválido: '' (o chamador usa o texto sem hora). */
+export function quandoBR(t, agora) {
+  try {
+    const a = fmtDataHoraBR(new Date(t).toISOString()); const b = fmtDataHoraBR(new Date(agora).toISOString());
+    if (a === '—' || b === '—') return '';
+    const dia = (x) => Date.UTC(+x.slice(6, 10), +x.slice(3, 5) - 1, +x.slice(0, 2)) / 864e5;
+    const d = dia(a) - dia(b); const hm = a.slice(11);
+    return d === 0 ? `hoje às ${hm}` : d === 1 ? `amanhã às ${hm}` : `em ${a.slice(0, 10)} às ${hm}`;
+  } catch (e) { return ''; }
+}
+
+export const MOTIVO = {
+  cancelado: 'Envio cancelado.', assinado: 'Todos já assinaram.', recusado: 'Envio encerrado por uma recusa.', expirado: 'Prazo vencido.',
+  desconhecido: 'Não foi possível identificar a situação deste envio.', semPendentes: 'Não há signatários aguardando assinatura que já tenham recebido o convite.',
+  eVoce: 'Este é você. Use “Copiar meu link”.', naoEVez: 'Ainda não é a sua vez.', jaAssinou: 'Você já assinou.', jaRecusou: 'Você recusou este envio.',
+  ocupado: 'Aguarde a ação em andamento.', download: 'Disponível em breve.',
+};
+export const AVISO = {
+  lembrar: 'Cada lembrete envia um e-mail com um link novo. O link anterior da pessoa deixa de funcionar.',
+  'copiar-link': 'Gera um link novo e desativa o anterior, inclusive o que chegou no seu e-mail.',
+  cancelar: 'Cancela para todos. Não pode ser desfeito.',
+};
 export const ACOES = [['lembrar', 'Lembrar signatários'], ['cancelar', 'Cancelar envio'], ['copiar-link', 'Copiar meu link'], ['baixar-original', 'Baixar original'], ['baixar-final', 'Baixar PDF assinado']];
-export const AJUDA_ACOES = 'Estas ações ainda não estão disponíveis. Por enquanto você acompanha o andamento por aqui.';
-export function acoesDoEnvelope() {
-  return ACOES.map(([id, rotulo]) => ({ id, rotulo, disponivel: false, motivo: AJUDA_ACOES }));
+const aberto = (e) => e === 'enviado' || e === 'aguardando';
+const doEstado = (e) => (['cancelado', 'assinado', 'recusado', 'expirado'].includes(e) ? MOTIVO[e] : MOTIVO.desconhecido);
+
+/* RN-A1: situação do botão "Lembrar" de UM signatário (espelho do servidor). mostra: existe botão; proximo: ms em que libera (só se em intervalo). */
+export function lembreteDe(env, estado, i, agora) {
+  try {
+    const s = env && Array.isArray(env.signers) ? env.signers[i] : null;
+    if (!s || !aberto(estado) || s.status !== 'pending' || !s.notified_at || s.is_me) return { mostra: false, disponivel: false, proximo: 0 };
+    const u = Date.parse(s.last_remind_at); const prox = Number.isFinite(u) ? u + H_MS : 0;
+    return prox > agora ? { mostra: true, disponivel: false, proximo: prox } : { mostra: true, disponivel: true, proximo: 0 };
+  } catch (e) { return { mostra: false, disponivel: false, proximo: 0 }; }
+}
+
+/* RN-A8: as 5 ações do cartão. [{id, rotulo, visivel, disponivel, motivo, alvos?, proximo?}]; alvos = índices dos signatários elegíveis. */
+export function acoesDoEnvelope(env, estado, agora) {
+  const sg = env && Array.isArray(env.signers) ? env.signers : [];
+  const ab = aberto(estado);
+  const me = sg.findIndex((s) => s && s.is_me === true);
+  const lem = sg.map((s, i) => ({ i, ...lembreteDe(env, estado, i, agora) })).filter((x) => x.mostra);
+  const alvos = lem.filter((x) => x.disponivel).map((x) => x.i);
+  const prox = lem.filter((x) => !x.disponivel).map((x) => x.proximo).sort((a, b) => a - b)[0] || 0;
+  const q = prox ? quandoBR(prox, agora) : '';
+  const lembrar = { disponivel: alvos.length > 0, alvos, proximo: prox, motivo: alvos.length ? '' : !ab ? doEstado(estado) : lem.length ? (q ? `Poderá lembrar de novo ${q}.` : 'Poderá lembrar de novo mais tarde.') : MOTIVO.semPendentes };
+  const cancelar = { disponivel: ab, motivo: ab ? '' : doEstado(estado) };
+  let copiar = { disponivel: false, motivo: doEstado(estado) };
+  if (ab && me >= 0) {
+    const m = sg[me];
+    const vez = !env.sequential || sg.slice(0, me).every((x) => x && x.status === 'signed');
+    copiar = m.status === 'signed' ? { disponivel: false, motivo: MOTIVO.jaAssinou } : m.status === 'declined' ? { disponivel: false, motivo: MOTIVO.jaRecusou } : m.status !== 'pending' ? { disponivel: false, motivo: MOTIVO.desconhecido } : !vez ? { disponivel: false, motivo: MOTIVO.naoEVez } : { disponivel: true, motivo: '' };
+  }
+  const x = { lembrar, cancelar, 'copiar-link': copiar };
+  return ACOES.map(([id, rotulo]) => (x[id] ? { id, rotulo, visivel: id !== 'copiar-link' || me >= 0, ...x[id] } : { id, rotulo, visivel: true, disponivel: false, motivo: MOTIVO.download }));
 }
 
 /* "k de n assinaram" (n = 1: "k de 1 assinou"); sem signatários: "Sem signatários" */
@@ -114,6 +185,7 @@ export const MSG = {
   geral: 'Não foi possível carregar este documento agora. Tente de novo.',
   limite: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
   modulo: 'Não foi possível abrir esta tela agora. Tente de novo.',
+  moduloAcao: 'Não foi possível abrir esta ação agora. Tente de novo.', /* 2.6 AC27 */
 };
 
 /* RN3: texto do banner do estado. Devolve { kind, texto } ou null (enviado e aguardando não têm banner). dataBR já formatada ('' se ausente). */

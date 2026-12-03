@@ -46,6 +46,13 @@
 //      state.mode.getFail = 401 | 403 | 429 | 500 | 'abort' | 'not_authenticated' | 'not_found' | 'email_not_confirmed' | 'aal2_required' | 'badBody'; getFailN (quantas vezes); getDelay = ms.
 //      state.mode.getSeq = array de respostas (nome, objeto ou 'falha500'): a n-ésima chamada devolve a n-ésima (a última se repete) (para "Atualizar"). Contador: state.calls.n['POST /rest/v1/rpc/sign_env_get'].
 //      Cada resposta leva `state`, `owner_name`, `owner_email` e eventos com ip/hash (campos que a tela NÃO pode ler) e, no modo 'indevidos', pdf_b64 e cpf cheio.
+// 2.6 (Lembrar, cancelar e copiar link), só no modo memória: POST /rest/v1/rpc/sign_env_remind (p_signer), sign_env_cancel (p_id) e sign_env_my_link (p_signer), COM estado em state.act:
+//      lembrar grava last_remind_at (6 h: too_soon se o último lembrete, inclusive o da fixture, foi há menos de 6 h) e o evento reminder_sent; cancelar muda a próxima resposta de sign_env_get
+//      (status cancelled, state cancelado, cancelled_at, evento cancelled; segundo cancelamento = not_open); my_link devolve env_ + 64 hex NOVO a cada chamada (state.act.tokens guarda os já emitidos, só para o teste).
+//      sign_env_get passa a levar signers[].is_me (state.mode.isMe = índice do signatário que é o dono, ou 'ultimo'; ausente = todos false). state.act.signerEnv[signerId] = id do envelope (aprendido nos gets).
+//      state.mode.actFail = 401 | 403 | 429 | 500 | 'abort' | 'too_soon' | 'not_open' | 'not_your_turn' | 'not_found' | 'aal2_required' | 'email_not_confirmed' | 'badBody' (my_link: {}, {token:123}, {token:'x'});
+//      state.mode.actFailOnly = 'sign_env_remind' | 'sign_env_cancel' | 'sign_env_my_link' (só essa); actFailN = quantas vezes; actFailAt = só a n-ésima chamada de remind (1-based); actDelay = ms (lento); actBad = 'vazio'|'num'|'curto' (badBody do my_link).
+//      state.act.calls = [{ fn, arg, t0, t1 }] (início e fim, para provar que o lote é sequencial); state.act.clipboard não existe (o navegador é quem copia).
 // Dados fictícios: contas @teste.example.
 const http = require('http');
 
@@ -192,6 +199,7 @@ function create(opts = {}) {
     state.users.set('mfa@teste.example', { id: 'u-4', email: 'mfa@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true, factors: [{ id: 'f-seed', friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status: 'verified', created_at: new Date().toISOString(), updated_at: '2026-10-05T14:30:00.000Z', secret: 'JBSWY3DPEHPK3PXP' }] });
     state.recUsed = new Set(); state.recN = 0;
     state.envCreated = []; state.idemMap = new Map(); state.createN = 0;
+    state.act = { remind: {}, cancelled: {}, tokens: [], calls: [], signerEnv: {}, signerLast: {}, signerName: {}, ev: {} };
   };
   seed();
   const itemCriado = (e) => ({ id: e.id, name: e.name, status: 'open', created_at: e.created_at, completed_at: null, expires_at: new Date(Date.parse(e.created_at) + e.expires_days * 864e5).toISOString(), sequential: e.sequential, code: e.pdfSha.slice(0, 24),
@@ -206,6 +214,7 @@ function create(opts = {}) {
     return { access_token: jwt(claims), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: Buffer.from(JSON.stringify({ id: u.id, aal })).toString('base64url'), user: userObj(u) };
   };
   const hasVerified = (u) => !!(u && (u.factors || []).some((f) => f.status === 'verified'));
+  const send0 = (res, status, body, extra = {}) => send(res, status, body, extra);
   const send = (res, status, body, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*', ...extra }); res.end(body === undefined ? '' : JSON.stringify(body)); };
   const authErr = (res, msg, code, error_code) => send(res, code, { code, error_code, msg, message: msg, error: error_code, error_description: msg });
   const byId = (id) => [...state.users.values()].find((u) => u.id === id);
@@ -439,6 +448,19 @@ function create(opts = {}) {
       }
       if (p === '/rest/v1/rpc/sign_env_get') {
         const m = state.mode; const c = parse(tok); const u = c && byId(c.sub); const pid = String((body || {}).p_id || '');
+        const A = state.act;
+        /* 2.6: is_me, aprende signerEnv/signerLast e aplica o estado das ações (lembrar, cancelar) sobre qualquer resposta 200 de objeto */
+        const send = (rs, st, b, ex) => {
+          if (st === 200 && b && typeof b === 'object' && Array.isArray(b.signers)) {
+            b = JSON.parse(JSON.stringify(b)); const eid = pid; /* o estado das ações é por id da ROTA (o do servidor real é o mesmo do envelope) */
+            const im = m.isMe === 'ultimo' ? b.signers.length - 1 : m.isMe;
+            b.signers.forEach((sg, k) => { if (sg && typeof sg === 'object') { A.signerEnv[sg.id] = eid; A.signerName[sg.id] = sg.name; if (!A.signerLast[sg.id]) A.signerLast[sg.id] = sg.last_remind_at || null; if (im !== undefined) sg.is_me = k === im; const r = A.remind[eid + '|' + sg.id]; if (r) sg.last_remind_at = r; } });
+            if (A.cancelled[eid]) { b.status = 'cancelled'; b.state = b.state === 'assinado' ? b.state : 'cancelado'; b.cancelled_at = A.cancelled[eid]; b.updated_at = A.cancelled[eid]; }
+            const extra = (A.ev[eid] || []).map((x) => ({ ...x }));
+            if (extra.length && Array.isArray(b.events)) b.events = b.events.concat(extra);
+          }
+          return send0(rs, st, b, ex);
+        };
         state.getN = (state.getN || 0) + 1;
         if (m.getDelay) await new Promise((r) => setTimeout(r, m.getDelay));
         let modo = m.getFail;
@@ -467,6 +489,45 @@ function create(opts = {}) {
         if (li) return send(res, 200, { ...detFx('enviado', pid), name: li.name, status: li.status, state: estadoDe(li), created_at: li.created_at, completed_at: li.completed_at, expires_at: li.expires_at, sequential: !!li.sequential,
           signers: (li.signers || []).map((x, i) => ({ ...detFx('enviado', pid).signers[0], id: x.id, name: x.name, email: x.email, status: x.status, signed_at: x.signed_at, notified_at: li.created_at, role: '' })) });
         return send(res, 400, { code: 'P0001', message: 'not_found', details: null, hint: null });
+      }
+      if (p === '/rest/v1/rpc/sign_env_remind' || p === '/rest/v1/rpc/sign_env_cancel' || p === '/rest/v1/rpc/sign_env_my_link') { /* 2.6 */
+        const fn = p.split('/').pop(); const m = state.mode; const A = state.act; const c = parse(tok); const u = c && byId(c.sub);
+        const arg = String((body || {}).p_signer || (body || {}).p_id || '');
+        const call = { fn, arg, t0: Date.now(), t1: 0 }; A.calls.push(call);
+        const fim = (st, b) => { call.t1 = Date.now(); return send(res, st, b); };
+        const err = (msg) => fim(400, { code: 'P0001', message: msg, details: null, hint: null });
+        if (m.actDelay) await new Promise((r) => setTimeout(r, m.actDelay));
+        let modo = m.actFail;
+        if (modo !== undefined && m.actFailOnly && m.actFailOnly !== fn) modo = undefined;
+        if (modo !== undefined && m.actFailAt !== undefined && A.calls.filter((x) => x.fn === fn).length !== m.actFailAt) modo = undefined;
+        if (modo !== undefined && m.actFailN !== undefined) { if (m.actFailN <= 0) modo = undefined; else m.actFailN -= 1; }
+        if (modo === 'abort') { call.t1 = Date.now(); return req.socket.destroy(); }
+        if (modo === 401 || !u) return fim(401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+        if (modo === 403) return fim(403, { code: '42501', message: 'permission denied for function ' + fn, details: null, hint: null });
+        if (modo === 429) return fim(429, { message: 'Too Many Requests' });
+        if (modo === 500) return fim(500, { message: 'boom' });
+        if (['too_soon', 'not_open', 'not_your_turn', 'not_found', 'aal2_required', 'email_not_confirmed'].includes(modo)) return err(modo);
+        if (!u.confirmed) return err('email_not_confirmed');
+        if (hasVerified(u) && c.aal !== 'aal2') return err('aal2_required');
+        const agora = Date.now();
+        if (fn === 'sign_env_cancel') {
+          if (A.cancelled[arg]) return err('not_open');
+          A.cancelled[arg] = new Date(agora).toISOString(); (A.ev[arg] = A.ev[arg] || []).push({ kind: 'cancelled', at: A.cancelled[arg], ip: null, signer: null, hash: 'h'.repeat(64) });
+          return fim(200, null);
+        }
+        const eid = A.signerEnv[arg];
+        if (!eid) return err('not_found');
+        if (A.cancelled[eid]) return err('not_open');
+        if (fn === 'sign_env_remind') {
+          const last = Date.parse(A.remind[eid + '|' + arg] || A.signerLast[arg] || '');
+          if (Number.isFinite(last) && last > agora - 6 * 3600e3) return err('too_soon');
+          A.remind[eid + '|' + arg] = new Date(agora).toISOString();
+          (A.ev[eid] = A.ev[eid] || []).push({ kind: 'reminder_sent', at: A.remind[eid + '|' + arg], ip: null, signer: A.signerName[arg] || null, hash: 'h'.repeat(64) });
+          return fim(200, null);
+        }
+        if (m.actFail === 'badBody') return fim(200, m.actBad === 'num' ? { token: 123 } : m.actBad === 'curto' ? { token: 'x' } : {});
+        const tk = 'env_' + require('crypto').randomBytes(32).toString('hex'); A.tokens.push(tk);
+        return fim(200, { token: tk });
       }
       if (p === '/rest/v1/rpc/sign_env_list' || p === '/rest/v1/rpc/sign_env_page' || p === '/rest/v1/rpc/sign_env_signer_cpf') {
         const fn = p.split('/').pop();

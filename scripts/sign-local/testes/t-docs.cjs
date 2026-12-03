@@ -162,6 +162,20 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     check('AC8 aal2: conta com MFA e token aal1 cai na etapa do código; a lista não monta nem é pedida', (await p.locator('.doc').count()) === 0 && (await p.locator('.shell').count()) === 0 && n(d) === antes, [n(d), antes]);
   });
 
+  await t('C2-05b produto: digitar e clicar antes do debounce', open, { width: 1280 }, async (d) => {
+    const p = d.page; await abre(d, { env: 3 });
+    for (let i = 0; i < 5; i++) {
+      await p.evaluate(() => { const b = document.querySelector('#doc-busca'); b.value = 'Contrato 2'; b.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.doc-tabela tbody tr a.doc-nome, .doc-tabela tbody tr .doc-nome').click(); }); /* digita e clica na mesma tarefa: bem antes dos 200 ms */
+      await p.waitForFunction(() => /^#\/documentos\/[0-9a-f-]{36}$/.test(location.hash) && document.querySelector('.det-grid'), null, { timeout: 10000 });
+      await p.click('#view a.back'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
+      await p.waitForFunction(() => document.querySelector('#doc-busca')?.value === 'Contrato 2' && document.querySelectorAll('.doc-tabela tbody tr').length === 1, null, { timeout: 10000 });
+      check(`C2-05b volta ${i + 1}: o campo mostra o que foi digitado e a lista está filtrada (flush no cleanup)`, (await p.inputValue('#doc-busca')) === 'Contrato 2' && (await linhas(p)) === 1);
+      await p.evaluate(() => { const b = document.querySelector('#doc-busca'); b.value = ''; b.dispatchEvent(new Event('input', { bubbles: true })); });
+      await p.waitForFunction(() => document.querySelectorAll('.doc-tabela tbody tr').length === 3 && !document.querySelector('.doc-lista[aria-busy]'), null, { timeout: 10000 });
+    }
+    check('C2-05b sem erros de JS', d.errors.length === 0, d.errors);
+  });
+
   await t('AC9 e AC10 dado estranho, segurança, vínculos', open, { width: 1280 }, async (d) => {
     const p = d.page; await abre(d, { env: 'estranho' });
     const html = await p.evaluate(() => document.querySelector('#view').innerHTML);
@@ -177,12 +191,21 @@ const L = [320, 375, 768, 1280, 1920, 2560];
     const hrefs = await p.$$eval('.doc-tabela a.btn', (a) => a.map((x) => x.getAttribute('href')));
     check('AC10 os demais href são #/documentos/<uuid>; 1 link por linha na tabela', hrefs.length === 11 && hrefs.every((x) => /^#\/documentos\/[0-9a-f-]{36}$/.test(x)), hrefs);
     check('AC10 no celular a linha inteira é o link (a.list-row.dup)', (await p.locator('.doc-lista-sm a.list-row.dup').count()) === 11);
-    await p.fill('#doc-busca', 'signatário número 4'); await p.waitForTimeout(300); await p.selectOption('#doc-status', 'aguardando');
+    /* C2-05a: esperas por condição, não por tempo. Depois do fill, espera a resposta da busca (o fake conta a chamada) e o valor estável do campo; depois do select, a lista refiltrada */
+    const n0 = n(d);
+    await p.fill('#doc-busca', 'signatário número 4');
+    await p.evaluate(() => new Promise((r) => setTimeout(r, 300))); /* janela maior que o debounce de 200 ms, medida DENTRO da página (o relógio do teste não entra) */
+    await p.waitForFunction(() => document.querySelector('#doc-busca')?.value === 'signatário número 4' && !document.querySelector('.doc-lista[aria-busy]'), null, { timeout: 10000 });
+    await fim(p);
+    check('AC10 (C2-05a) a busca foi aplicada ao servidor antes de seguir', n(d) > n0, [n0, n(d)]);
+    await p.selectOption('#doc-status', 'aguardando');
+    await p.waitForFunction(() => document.querySelector('#doc-status').value === 'aguardando' && !document.querySelector('.doc-lista[aria-busy]') && document.querySelectorAll('.doc-tabela tbody tr').length === 1, null, { timeout: 10000 });
     await p.click('.doc-tabela tbody tr:has-text("Dez signatários") .doc-nome');
     await p.waitForFunction(() => /^#\/documentos\/e0000000/.test(location.hash) && document.querySelector('.det-grid'));
     check('AC10 clique no nome da linha abre o Detalhe real (2.2) com foco no h1, não a tela "em construção"', (await p.evaluate(() => document.activeElement.tagName)) === 'H1' && !/em construção/.test(await text(p, '#view')) && (await text(p, '#view h1')) === 'Dez signatários', await text(p, '#view h1'));
     check('AC10 "Voltar para Documentos" existe', (await text(p, '#view a.back')) === 'Voltar para Documentos');
     await p.click('#view a.back'); await p.waitForFunction(() => location.hash === '#/documentos'); await pronta(p);
+    await p.waitForFunction(() => document.querySelector('#doc-busca')?.value === 'signatário número 4' && document.querySelector('#doc-status')?.value === 'aguardando' && document.querySelectorAll('.doc-tabela tbody tr').length === 1, null, { timeout: 10000 });
     check('AC10 voltar mantém busca e filtro do mesmo usuário', (await p.inputValue('#doc-busca')) === 'signatário número 4' && (await p.inputValue('#doc-status')) === 'aguardando' && (await linhas(p)) === 1);
     await p.evaluate(() => { location.hash = '#/documentos/nao-e-uuid'; }); await p.waitForFunction(() => document.querySelector('#view h1').textContent === 'Página não encontrada');
     check('AC10 #/documentos/<não uuid> cai em "Página não encontrada" com saída', (await text(p, '#view a.btn')) === 'Ir para Documentos');

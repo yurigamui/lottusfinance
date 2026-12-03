@@ -82,20 +82,3 @@ export function fmtTamanho(bytes, cima) {
   const kb = n / 1024;
   return kb < 1023.95 ? `${v(kb)} KB` : `${v(n / 1048576)} MB`;
 }
-
-/* 2.2: data e hora "dd/mm/aaaa HH:mm" (America/Sao_Paulo). Ausente ou inválida vira "—". */
-let fmtDH = null;
-export function fmtDataHoraBR(v) {
-  const t = typeof v === 'string' && v !== '' ? Date.parse(v) : NaN;
-  if (!Number.isFinite(t)) return '—';
-  try {
-    if (!fmtDH) fmtDH = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    const p = Object.fromEntries(fmtDH.formatToParts(t).map((x) => [x.type, x.value]));
-    return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
-  } catch (e) { return '—'; }
-}
-/* HH:mm do horário de Brasília (rótulo "Informações lidas às") */
-export function fmtHoraBR(t) {
-  const n = typeof t === 'number' ? t : Date.parse(t);
-  return Number.isFinite(n) ? fmtDataHoraBR(new Date(n).toISOString()).slice(11) : '—';
-}

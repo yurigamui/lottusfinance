@@ -4,6 +4,7 @@
 # Os arquivos contêm código das funções do banco: grave FORA do repositório (público). O script recusa um diretório de saída dentro do repositório.
 #   Uso: scripts/sign-local/gerar-reversao-p2.sh <banco ANTES de aplicar> <diretório de saída, fora do repositório>
 # Saída (um arquivo por migração, mais um "tudo"):
+#   reversao-p2-m7.sql  (secao 2.6, 20261203120000) devolve sign_env_remind e _senv_notify
 #   reversao-p2-m6.sql  devolve sign_env_public_decline e sign_env_public_submit
 #   reversao-p2-m5.sql  devolve sign_env_create
 #   reversao-p2-m4.sql  remove a tabela sign_env_idem, a purga e o agendamento (RECUSA se alguma função ainda citar sign_env_idem: M5 aplicada)
@@ -11,7 +12,7 @@
 #   reversao-p2-m2.sql  remove sign_env_page; recria sign_envelopes_owner_idx; remove sign_envelopes_owner_created_id_idx
 #   reversao-p2-m1.sql  remove os 7 helpers (RECUSA se qualquer OUTRA função ainda citar um deles: M2/M3/M5/M6 aplicadas)
 #   reversao-p2-tudo.sql  M6, M5, M4, M3, M2, M1 numa só transação (os guardas veem as reversões anteriores da mesma transação)
-# ORDEM DE REVERSÃO: M6, M5, M4, M3, M2, M1. Cada arquivo começa com \set ON_ERROR_STOP on e begin; e termina com commit;. Se um guarda recusar, a transação
+# ORDEM DE REVERSÃO: M7, M6, M5, M4, M3, M2, M1. Cada arquivo começa com \set ON_ERROR_STOP on e begin; e termina com commit;. Se um guarda recusar, a transação
 # aborta e NADA é alterado (também em psql sem ON_ERROR_STOP, porque o commit de uma transação abortada vira rollback).
 # O que NÃO reverte: ver o cabeçalho de cada migração (dados já gravados; as chaves de idempotência são perdidas no drop table da M4).
 # O arquivo da 20261130140000 (gerar-reversao-1-6b.sh) só pode ser usado DEPOIS de reverter M3 e M5.
@@ -35,6 +36,7 @@ done
 IDX="$("${PSQL[@]}" -c "select replace(indexdef, 'CREATE INDEX ', 'CREATE INDEX IF NOT EXISTS ') || ';' from pg_indexes where schemaname = 'public' and indexname = 'sign_envelopes_owner_idx'")"
 [ -n "$IDX" ] || { echo "falta o índice sign_envelopes_owner_idx no banco $DB" >&2; exit 1; }
 
+m7() { echo "-- M7 (secao 2.6): devolve sign_env_remind e _senv_notify à definição anterior (gerada de $DB)"; def 'public.sign_env_remind(uuid)'; def 'public._senv_notify(uuid,boolean)'; }
 m6() { echo "-- M6: devolve as duas funções públicas à definição anterior (gerada de $DB)"; def 'public.sign_env_public_decline(text,text)'; def 'public.sign_env_public_submit(text,text,boolean)'; echo "-- (sem revoke/grant: os grants públicos nunca foram alterados)"; }
 m5() { echo "-- M5: devolve sign_env_create à definição anterior (gerada de $DB)"; def 'public.sign_env_create(jsonb)'; }
 m4() {
@@ -79,5 +81,5 @@ arq() { # $1 = nome, $2.. = seções
   local out="$DIR/reversao-p2-$1.sql"; shift
   { echo '\set ON_ERROR_STOP on'; echo 'begin;'; echo "-- reversão da Parte 2 do Sign (gerada de $DB). ORDEM: M6, M5, M4, M3, M2, M1."; for s in "$@"; do "$s"; done; echo 'commit;'; } > "$out"
 }
-arq m6 m6; arq m5 m5; arq m4 m4; arq m3 m3; arq m2 m2; arq m1 m1; arq tudo m6 m5 m4 m3 m2 m1
+arq m7 m7; arq m6 m6; arq m5 m5; arq m4 m4; arq m3 m3; arq m2 m2; arq m1 m1; arq tudo m7 m6 m5 m4 m3 m2 m1
 echo "reversões gravadas em $DIR (reversao-p2-m6.sql ... m1.sql e reversao-p2-tudo.sql)"

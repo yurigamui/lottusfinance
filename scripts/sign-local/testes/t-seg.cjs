@@ -559,7 +559,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     const base = gzTree('b95f901');
     const agora = Object.fromEntries(fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js') && !/vendor/.test(x)).map((x) => [x, gz(x)]));
     const soma = (o, skip) => Object.entries(o).filter(([k]) => !skip.test(k)).reduce((a, [, n]) => a + n, 0);
-    const ELAZY = /^(views\/(seguranca|codigo|envio|envio-sig|detalhe)|lib\/(envio|detalhe))\.js$/; /* lazy por import(): 1.6 (seguranca, codigo), 2.3 a 2.5 (assistente de envio) e 2.2 (Detalhe) */
+    const ELAZY = /^(views\/(seguranca|codigo|envio|envio-sig|detalhe|detalhe-acoes)|lib\/(envio|detalhe|detalhe-acoes))\.js$/; /* lazy por import(): 1.6 (seguranca, codigo), 2.3 a 2.5 (assistente de envio), 2.2 (Detalhe) e 2.6 (ações do Detalhe) */
     const eager = soma(agora, ELAZY) - soma(base, /^$/);
     const total = soma(agora, /^$/) - soma(base, /^$/);
     res_lines(`  (medido) JS gzip -9 contra b95f901: caminho de entrada (tudo menos seguranca.js e codigo.js) ${eager >= 0 ? '+' : ''}${eager} B; seguranca.js + codigo.js (lazy) ${lazy} B; total ${total >= 0 ? '+' : ''}${total} B`);

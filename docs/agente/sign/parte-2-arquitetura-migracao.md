@@ -437,3 +437,7 @@ Arquivos consultados: `/home/user/lottusfinance/docs/agente/sign/parte-2-envio-e
 
 ## Nota C2b-4 (03/12/2026)
 A M5 (`20261201124000_sign_p2_env_create.sql`, editada no lugar, não aplicada) passou a incluir `filename` normalizado (`left(coalesce(nullif(trim(p->>'filename'),''),'documento.pdf'),200)`) na impressão digital do `payload_hash`; o replay com o mesmo PDF e outro nome de arquivo agora dá `idem_mismatch`. Risco: um cliente antigo com chave guardada reenvia o mesmo conteúdo com nome diferente dentro da janela de 24 h e recebe `idem_mismatch` (o front traduz para "Não foi possível enviar agora. Tente de novo." com chave nova). Provado em t-p2-db (251/251).
+
+## Nota M7 e edições no lugar da 2.6 (03/12/2026)
+**M7 (`20261203120000_sign_2_6_acoes.sql`, não aplicada):** redefine `sign_env_remind` (trava o envelope e relê o signatário antes da regra de 6 h) e `_senv_notify` (`notified_at` só no convite). Sem alterar grants. Ordem: depois da M6. Reversão: `gerar-reversao-p2.sh` agora gera `reversao-p2-m7.sql` e o `tudo` começa por M7. `reset.sh`: rótulo `2.6`, modo `antes26`. **Edições no lugar (M2/M3/M5, nunca aplicadas fora do banco local; P2.2-I6):** A-1 sem `ip`/`hash`/`owner_*`; A-2 `_sign_text_safe` por caractere no filename; A-3 `sign_env_page`, `sign_env_list` e `sign_env_get` VOLATILE. `t-p2-db` segue em M1..M6 (251 casos).
+

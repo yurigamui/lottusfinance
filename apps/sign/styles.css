@@ -1923,6 +1923,8 @@ a.doc-card:hover { background: var(--hover); }
 .det-datas { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 2px 14px; margin: 4px 0 0; font-size: 13px; }
 .det-datas dt { color: var(--muted); }
 .det-datas dd { margin: 0; }
+.det time { overflow-wrap: normal; word-break: keep-all; } /* C2-01: data e hora só quebram no espaço entre as duas, nunca dentro de um número */
+@media (max-width: 359px) { .det-datas { grid-template-columns: minmax(0, 1fr); gap: 0; } .det-datas dd { margin-bottom: 6px; } }
 .det-motivo { border-left: 3px solid var(--danger); padding: 6px 0 6px 12px; display: grid; gap: 4px; min-width: 0; }
 .det-motivo-rot { font-weight: 700; font-size: 13px; }
 .det-tec { margin-top: 4px; }
@@ -1949,3 +1951,24 @@ a.doc-card:hover { background: var(--hover); }
   .det-lista { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 240px) { .det-sig { padding: 10px 8px; } .det-botoes .btn { width: 100%; } }
+
+/* ===== 2.6 ações: lembrar, cancelar e copiar o link (só seletores .det-ac-*, .det-dlg-*, .det-res-acao, .det-voce, .det-link) ===== */
+.det-botoes { display: grid; gap: 14px; margin-bottom: 0; }
+.det-ac-item { display: grid; gap: 6px; justify-items: stretch; min-width: 0; }
+.det-ac-item .btn { width: 100%; }
+.det-ac-item .help { margin: 0; overflow-wrap: anywhere; }
+.det-res-acao:empty { display: none; }
+.det-res-acao { margin-bottom: 14px; }
+.det-res-acao .banner { flex-wrap: wrap; gap: 8px 12px; }
+.det-res-acao .banner .grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.det-ac-sig { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 4px; min-width: 0; }
+.det-ac-sig.help { display: block; }
+.det-ac-sig .help { overflow-wrap: anywhere; min-width: 0; flex: 1 1 160px; }
+.det-voce { font-weight: 400; white-space: nowrap; }
+.det-dlg-lista { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.det-dlg-erro:empty { display: none; }
+.det-dlg-erro { margin-top: 12px; }
+.det-dlg .modal-head .btn, .det-dlg .modal-foot .btn { min-height: 44px; min-width: 44px; }
+.det-link { width: 100%; resize: none; overflow-wrap: anywhere; word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+@media (min-width: 641px) { .det-ac-item { grid-template-columns: 200px minmax(0, 1fr); align-items: center; gap: 6px 14px; } .det-ac-sig .btn { min-width: 110px; } }
+@media (max-width: 480px) { .det-ac-sig .btn { width: 100%; } }

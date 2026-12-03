@@ -6,7 +6,8 @@ const L = path.resolve(__dirname, '../../../apps/sign/js/lib/');
 const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
 (async () => {
   const D = await import(pathToFileURL(path.join(L, 'detalhe.js')).href);
-  const { fmtDataHoraBR, fmtDataBR, fmtHoraBR } = await import(pathToFileURL(path.join(L, 'fmt.js')).href);
+  const { fmtDataBR } = await import(pathToFileURL(path.join(L, 'fmt.js')).href);
+  const { fmtDataHoraBR, fmtHoraBR } = D; /* C2-07: saíram de fmt.js (entrada) para lib/detalhe.js (lazy) */
   const { statusDe } = await import(pathToFileURL(path.join(L, 'status.js')).href);
   const ID = 'e0000000-0000-4000-8000-000000000001';
 
@@ -67,7 +68,7 @@ const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
   const env = D.lerEnvelope(raw);
   const json = JSON.stringify(env);
   check('AC1 lista branca: pdf_b64, cpf indevido, owner_*, state, ip/hash de evento não passam', !/JVBERi|44477788899|dona@exemplo|Dona Exemplo|"state"|203\.0\.113\.9|"hhhh/.test(json) && !('pdf_b64' in env) && env.events.every((e) => !('ip' in e) && !('hash' in e)), Object.keys(env));
-  check('AC1 lista branca: signatário só leva os campos previstos', Object.keys(env.signers[0]).sort().join() === 'cpf,decline_reason,declined_at,email,hash,id,ip,last_remind_at,name,notified_at,role,signed_at,status,user_agent,viewed_at', Object.keys(env.signers[0]));
+  check('AC1 lista branca: signatário só leva os campos previstos', Object.keys(env.signers[0]).sort().join() === 'cpf,decline_reason,declined_at,email,hash,id,ip,is_me,last_remind_at,name,notified_at,role,signed_at,status,user_agent,viewed_at', Object.keys(env.signers[0]));
   const servAntigo = D.lerEnvelope(detFx('servidorAntigo', ID));
   check('AC1 servidor antigo (11 dígitos): o CPF vira vazio já na leitura', servAntigo.signers.every((s) => s.cpf === '') && !JSON.stringify(servAntigo).includes('44477788899') && !JSON.stringify(servAntigo).includes('444.777.888'));
   for (const x of [null, undefined, 'x', 7, [], {}, { signers: 'x', events: 5 }, { signers: [null, 1, 'a'], events: [null, 3] }]) { let r; try { r = D.lerEnvelope(x); } catch (e) { r = null; } check(`AC1 lerEnvelope(${JSON.stringify(x)}) não lança e devolve listas`, !!r && Array.isArray(r.signers) && Array.isArray(r.events)); }
@@ -85,10 +86,10 @@ const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
   check('AC1 expiração por relógio local: aberto vencido = expirado (exceção declarada à paridade com state)', statusDe(vencido, AG) === 'expirado' && vencido.state === 'enviado');
 
   // ---- ações
-  const ac = D.acoesDoEnvelope({}, 'enviado');
-  check('AC1 acoesDoEnvelope: 5 ids, todos indisponíveis, com motivo', ac.map((a) => a.id).join() === 'lembrar,cancelar,copiar-link,baixar-original,baixar-final' && ac.every((a) => a.disponivel === false && a.motivo && a.rotulo), ac);
+  const ac = D.acoesDoEnvelope({}, 'enviado', Date.now());
+  check('AC1 acoesDoEnvelope: 5 ids na ordem; sem signatários só "Cancelar envio" fica disponível (a 2.6 mudou a assinatura: env, estado, agora)', ac.map((a) => a.id).join() === 'lembrar,cancelar,copiar-link,baixar-original,baixar-final' && ac.filter((a) => a.disponivel).map((a) => a.id).join() === 'cancelar' && ac.every((a) => a.rotulo), ac);
   check('AC1 acoesDoEnvelope: rótulos exatos', ac.map((a) => a.rotulo).join('|') === 'Lembrar signatários|Cancelar envio|Copiar meu link|Baixar original|Baixar PDF assinado');
-  for (const e of ['enviado', 'aguardando', 'assinado', 'recusado', 'cancelado', 'expirado', null]) check(`AC1 acoesDoEnvelope(${e}): todas indisponíveis`, D.acoesDoEnvelope({}, e).every((a) => a.disponivel === false));
+  for (const e of ['assinado', 'recusado', 'cancelado', 'expirado', null]) check(`AC1 acoesDoEnvelope(${e}): todas indisponíveis, com motivo`, D.acoesDoEnvelope({}, e, Date.now()).every((a) => a.disponivel === false && a.motivo));
 
   // ---- progresso, tipoErro, bannerDe
   check('AC1 progresso: k de n', D.progresso([{ status: 'signed' }, { status: 'pending' }]) === '1 de 2 assinaram' && D.progresso([{ status: 'signed' }]) === '1 de 1 assinou' && D.progresso([{ status: 'pending' }]) === '0 de 1 assinou' && D.progresso([]) === 'Sem signatários' && D.progresso(null) === 'Sem signatários');
