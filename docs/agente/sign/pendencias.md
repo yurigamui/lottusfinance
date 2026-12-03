@@ -192,3 +192,11 @@
 | P2.3-AUD-B1 | Replay de idempotência ignora `filename` (nova migração pequena) | Ciclo 2 |
 | P2.3-M03 | Heap de 180 MB com PDF de 10 MB: medir em celular real, decidir cópias ou limite | Aberta (Yuri se mexer no limite) |
 | P2.3-M01 | Orçamento de JS estourado e aceito (t-seg 14.117 B; t-verif 59,4 kB); avaliar minificação na publicação | Aceita |
+
+## Fechamento 2.2 ciclo 1 (03/12/2026)
+| ID | Pendência | Situação |
+| --- | --- | --- |
+| P2.2-C2-1 | B-01: data/hora quebra no meio em 320 px (`.det-datas dd`); B-04 capturas abaixo da dobra em ≥1024 | Ciclo 2 |
+| P2.2-C2-2 | A-1/A-2/A-3 da auditoria (M3 sem ip/hash/owner_*, M5 `_sign_text_safe` no filename, `sign_env_get/list` VOLATILE) | Ciclo 2 |
+| P2.2-C2-3 | B-06 reescrever D2.3-b/RN5.7 no corpo da spec 2.3-2.5; B-05 estabilizar t-docs AC10; B-07 trim de filename cliente x servidor | Ciclo 2 |
+| P2.2-I6 | M5 editada no lugar: se produção/branch a aplicou, `idem_mismatch` por até 24 h. Confirmar com o Yuri antes de aplicar | Depende do Yuri |
