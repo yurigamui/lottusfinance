@@ -32,7 +32,35 @@ begin
   if r <> E'%%fmt1%%\nA: x\r\n\\- y' then raise exception 'FALHA CRLF em valor: %', r; end if;
   -- sem marcador o valor com quebras não muda nada
   b := E'{{t}}'; if public._render(b, jsonb_build_object('t', E'- a\n---')) is distinct from public._render_old(b, jsonb_build_object('t', E'- a\n---')) then raise exception 'FALHA sem marcador com quebras'; end if;
+  -- 4c. texto-fonte produzido pela barra: a variável fica intacta e é substituída (A1)
+  r := public._render(E'%%fmt1%%\n**Cedente**: {{cedente_razao}}\n# *{{cedente_razao}}* e __{{valor_total}}__', '{"cedente_razao":"Acme Ltda","valor_total":"R$ 1.000,00"}');
+  if r <> E'%%fmt1%%\n**Cedente**: Acme Ltda\n# *Acme Ltda* e __R$ 1.000,00__' then raise exception 'FALHA variavel apos negrito: %', r; end if;
+  if r ~ '\{\{' then raise exception 'FALHA sobrou chave: %', r; end if;
+  -- 4d. M1: espaços nas pontas saem; valor vazio vira U+200B (nunca "**", "*" + "*" ou "____" soltos)
+  r := public._render(E'%%fmt1%%\n**Nome: {{n}}**', '{"n":" Acme "}');
+  if r <> E'%%fmt1%%\n**Nome: Acme**' then raise exception 'FALHA trim: %', r; end if;
+  r := public._render(E'%%fmt1%%\n*{{a}}* __{{a}}__ **{{a}}**', '{"a":""}');
+  if r <> E'%%fmt1%%\n*​* __​__ **​**' then raise exception 'FALHA vazio: %', r; end if;
+  r := public._render(E'%%fmt1%%\n*{{a}}*', '{"a":"   "}');
+  if r <> E'%%fmt1%%\n*​*' then raise exception 'FALHA so espacos: %', r; end if;
+  r := public._render(E'%%fmt1%%\n{{a}}', E'{"a":"  x\\n  y  "}');
+  if r <> E'%%fmt1%%\nx\n  y' then raise exception 'FALHA trim multilinha: %', r; end if;
+  -- 4e. B1: valores adjacentes não formam lista, lista numerada nem quebra de página
+  r := public._render(E'%%fmt1%%\n{{a}}{{b}}', '{"a":"-","b":" x"}');
+  if r <> E'%%fmt1%%\n\\-x' then raise exception 'FALHA adjacentes lista: %', r; end if;
+  r := public._render(E'%%fmt1%%\n{{a}}{{b}}', '{"a":"1","b":". x"}');
+  if r <> E'%%fmt1%%\n1\\. x' then raise exception 'FALHA adjacentes numerada: %', r; end if;
+  r := public._render(E'%%fmt1%%\n{{a}}{{b}}', '{"a":"1","b":"2. x"}');
+  if r <> E'%%fmt1%%\n12\\. x' then raise exception 'FALHA adjacentes numerada 2: %', r; end if;
+  r := public._render(E'%%fmt1%%\n{{a}}{{b}}', '{"a":"-","b":"--"}');
+  if r <> E'%%fmt1%%\n\\-\\--' then raise exception 'FALHA adjacentes quebra de pagina: %', r; end if;
+  r := public._render(E'%%fmt1%%\n{{a}}{{b}}', '{"a":"[","b":"[assinaturas]]"}');
+  if r <> E'%%fmt1%%\n\\[\\[assinaturas]]' then raise exception 'FALHA adjacentes assinaturas: %', r; end if;
+  -- 4f. sem marcador: valores com espaços, vazios e símbolos continuam idênticos à produção
+  foreach b in array array['**Nome: {{n}}** *{{a}}* __{{a}}__', '{{a}}{{b}}', E'{{n}}\n{{b}}'] loop
+    if public._render(b, '{"n":" Acme ","a":"","b":". x"}') is distinct from public._render_old(b, '{"n":" Acme ","a":"","b":". x"}') then raise exception 'FALHA sem marcador (4f): %', b; end if;
+  end loop;
   -- 5. é IMMUTABLE e não concede a anon
   if (select provolatile from pg_proc where oid = 'public._render(text,jsonb)'::regprocedure) <> 'i' then raise exception 'FALHA: nao IMMUTABLE'; end if;
-  raise notice 'render: % casos ok', n + 6;
+  raise notice 'render: % casos ok', n + 17;
 end $$;

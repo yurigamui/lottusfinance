@@ -1632,7 +1632,7 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 .dm-b { font-weight: 700; } .dm-i { font-style: italic; } .dm-u { text-decoration: underline; }
 .dm-pb { border: 0; border-top: 1px dashed var(--line, #d9d3cb); margin: 1em 0; }
 .dm-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-.dm-bar .btn { min-height: 36px; min-width: 36px; }
+.dm-bar .btn { min-height: 44px; min-width: 44px; }
 .dm-bar .dm-sep { width: 1px; background: var(--line); margin: 4px 2px; }
 .dm-bar .btn:focus-visible { outline: none; box-shadow: var(--focus); }
 .drawer .modal-foot { flex-wrap: wrap; }

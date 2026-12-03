@@ -2,6 +2,8 @@
    Um texto com formatação começa com a linha exata %%fmt1%%. Sem ela, o texto é "puro" e é exibido como sempre foi.
    Inline: **negrito**  *itálico*  __sublinhado__ (aninham; marca sem fechamento vira texto) · escape com \ (\* mostra *)
    Linha: "# " título (centralizado) · "## " subtítulo · "- " lista · "1. " lista numerada · ---  quebra de página · [[assinaturas]]
+   Variáveis {{nome}} (chave só com [a-z_]) são blocos atômicos: nada dentro delas vira marca e a edição nunca as escapa nem as divide.
+   O valor vazio chega do servidor como U+200B (espaço de largura zero): o parser o descarta, então marcas ao redor não ficam soltas.
    Alinhamento por prefixo: ::centro:: ::direita:: ::justificado:: ::esquerda::  (pode vir antes de # , - etc.) */
 (function () {
   'use strict';
@@ -10,21 +12,26 @@
   const ALIGN_RE = /^::(centro|direita|justificado|esquerda)::[ \t]?/;
   const CLS = { center: 'dm-c', right: 'dm-r', justify: 'dm-j', left: 'dm-l' };
 
+  const VAR = /\{\{[a-z_]+\}\}/y, ZW = /\u200b/g;
   const firstLine = (text) => { const s = String(text == null ? '' : text); const i = s.indexOf('\n'); return (i < 0 ? s : s.slice(0, i)).replace(/\r$/, ''); };
   const isFmt = (text) => firstLine(text) === MARK;
 
   /* Inline: separa o texto em pedaços de texto e marcas. Uma marca só vale se tiver par e se abrir antes de texto e fechar
      depois de texto (não de espaço). pos=true também guarda, para cada caractere, a posição de origem (usado na edição). */
   function scan(s, pos) {
-    const toks = []; let buf = '', bp = pos ? [] : null;
-    const flush = () => { if (buf) { toks.push({ s: buf, p: bp }); buf = ''; bp = pos ? [] : null; } };
+    const toks = []; let buf = '', bp = pos ? [] : null, bg = pos ? [] : null, gid = 0;
+    const flush = () => { if (buf) { toks.push({ s: buf, p: bp, g: bg }); buf = ''; bp = pos ? [] : null; bg = pos ? [] : null; } };
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
-      if (c === '\\' && i + 1 < s.length && /[^A-Za-z0-9\s]/.test(s[i + 1])) { buf += s[i + 1]; if (bp) bp.push(i); i++; continue; }
+      if (c === '{' && s[i + 1] === '{') { // variável: bloco atômico, entra como texto sem interpretar nada
+        VAR.lastIndex = i; const vm = VAR.exec(s);
+        if (vm) { gid++; for (let k = 0; k < vm[0].length; k++) { buf += vm[0][k]; if (bp) { bp.push(i + k); bg.push(gid); } } i += vm[0].length - 1; continue; }
+      }
+      if (c === '\\' && i + 1 < s.length && /[^A-Za-z0-9\s]/.test(s[i + 1])) { buf += s[i + 1]; if (bp) { bp.push(i); bg.push(0); } i++; continue; }
       if (c === '*' || c === '_') {
         let m = null;
         if (c === '*') m = s[i + 1] === '*' ? '**' : '*';
-        else if (s[i + 1] === '_') { let j = i; while (s[j] === '_') j++; if (j - i >= 3) { for (let k = i; k < j; k++) { buf += '_'; if (bp) bp.push(k); } i = j - 1; continue; } m = '__'; } /* linha de assinatura ____ é texto */
+        else if (s[i + 1] === '_') { let j = i; while (s[j] === '_') j++; if (j - i >= 3) { for (let k = i; k < j; k++) { buf += '_'; if (bp) { bp.push(k); bg.push(0); } } i = j - 1; continue; } m = '__'; } /* linha de assinatura ____ é texto */
         if (m) {
           flush();
           const prev = i > 0 ? s[i - 1] : '', next = s[i + m.length] || '';
@@ -32,7 +39,7 @@
           i += m.length - 1; continue;
         }
       }
-      buf += c; if (bp) bp.push(i);
+      buf += c; if (bp) { bp.push(i); bg.push(0); }
     }
     flush();
     const open = { '**': -1, '*': -1, '__': -1 };
@@ -52,7 +59,7 @@
       if (last && last.b === b && last.i === it && last.u === u) last.t += t; else runs.push({ t, b, i: it, u });
     };
     scan(s, false).forEach((tk) => {
-      if (!tk.m) push(tk.s);
+      if (!tk.m) push(tk.s.replace(ZW, ''));
       else if (!tk.pair) push(tk.lit);
       else if (tk.m === '**') b = !b; else if (tk.m === '*') it = !it; else u = !u;
     });
@@ -63,7 +70,7 @@
   function chars(s) {
     const out = []; let b = false, it = false, u = false;
     scan(s, true).forEach((tk) => {
-      if (!tk.m) { for (let k = 0; k < tk.s.length; k++) out.push({ c: tk.s[k], b, i: it, u, p: tk.p[k] }); }
+      if (!tk.m) { for (let k = 0; k < tk.s.length; k++) out.push({ c: tk.s[k], b, i: it, u, p: tk.p[k], v: tk.g[k] }); }
       else if (!tk.pair) { for (let k = 0; k < tk.lit.length; k++) out.push({ c: tk.lit[k], b, i: it, u, p: -1 }); }
       else if (tk.m === '**') b = !b; else if (tk.m === '*') it = !it; else u = !u;
     });
@@ -156,7 +163,7 @@
     ch.forEach((x, k) => {
       ['u', 'i', 'b'].forEach((f) => { if (on[f] && !x[f]) { out += MK[f]; on[f] = false; } });
       ['b', 'i', 'u'].forEach((f) => { if (!on[f] && x[f]) { out += MK[f]; on[f] = true; } });
-      st[k] = out.length; out += x.c === '*' || x.c === '_' || x.c === '\\' ? '\\' + x.c : x.c; en[k] = out.length;
+      st[k] = out.length; out += !x.v && (x.c === '*' || x.c === '_' || x.c === '\\') ? '\\' + x.c : x.c; en[k] = out.length;
     });
     ['u', 'i', 'b'].forEach((f) => { if (on[f]) out += MK[f]; });
     // texto que, solto no começo da linha, viraria título, lista, alinhamento ou quebra de página: protege com barra
@@ -182,7 +189,9 @@
         let a = Math.max(s, base) - base, z = Math.min(Math.max(e, s), pos + text.length) - base;
         if (s === e) { a = Math.min(Math.max(s - base, 0), rest.length); z = a; while (a > 0 && !WS.test(rest[a - 1])) a--; while (z < rest.length && !WS.test(rest[z])) z++; }
         if (a < z) {
-          const ch = chars(rest), sel = ch.filter((x) => x.p >= a && x.p < z);
+          const ch = chars(rest); let sel = ch.filter((x) => x.p >= a && x.p < z);
+          const gs = new Set(sel.filter((x) => x.v).map((x) => x.v)); // seleção que toca uma variável a inclui inteira (bloco indivisível)
+          if (gs.size) sel = ch.filter((x) => (x.p >= a && x.p < z) || gs.has(x.v));
           if (sel.some((x) => !WS.test(x.c))) plans.push({ pos, end, cr, pre, ch, sel });
         }
       }

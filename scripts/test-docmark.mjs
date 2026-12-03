@@ -67,28 +67,85 @@ r = DM.toggleInline('**ab cd**', 3, 7, '**'); eq(r.value, '**a**b cd', 'tirar ne
 r = DM.toggleInline('a *b* c', 0, 7, '*'); eq(r.value, '*a b c*', 'itálico sobre trecho com itálico no meio não deixa marcas soltas');
 // escape de valores com quebra de linha (o banco escapa "- ", "n. ", "---" e "[[" no começo das linhas do valor)
 eq(DM.parse(DM.MARK + '\n\\- a\n1\\. b\n\\---\n\\[[assinaturas]]\n\\# t').map((b) => b.type + ':' + b.runs.map((x) => x.t).join('')), ['p:- a', 'p:1. b', 'p:---', 'p:[[assinaturas]]', 'p:# t'], 'escapes de começo de linha viram texto');
+// variáveis {{nome}}: blocos atômicos (A1)
+const V = '{{cedente_razao}}', V2 = '{{valor_total}}', fm = (t) => DM.MARK + '\n' + t;
+const vc = (t) => (t.match(/\{\{[a-z_]+\}\}/g) || []).join(',');
+r = DM.toggleInline('Cedente: ' + V, 0, 7, '**'); eq(r.value, '**Cedente**: ' + V, 'A1: negrito na palavra antes da variável não escapa o _');
+r = DM.toggleInline('Cedente: ' + V, 0, 7 + 2 + V.length, '**'); eq(r.value, '**Cedente: ' + V + '**', 'A1: seleção da linha toda com variável');
+r = DM.toggleInline(V, 0, V.length, '**'); eq(r.value, '**' + V + '**', 'A1: linha só com variável');
+r = DM.toggleInline(V, 0, V.length, '__'); eq(r.value, '__' + V + '__', 'A1: sublinhado em variável'); r = DM.toggleInline(r.value, r.s, r.e, '__'); eq(r.value, V, 'A1: sublinhado alterna');
+r = DM.toggleInline(V, 0, V.length, '*'); eq(r.value, '*' + V + '*', 'A1: itálico em variável');
+r = DM.toggleInline('a ' + V + ' b ' + V2 + ' c', 0, 100, '**'); eq(r.value, '**a ' + V + ' b ' + V2 + ' c**', 'A1: duas variáveis');
+r = DM.toggleInline('x ' + V + ' y', 5, 8, '**'); eq(r.value, 'x **' + V + '** y', 'A1: seleção que corta a variável ao meio a inclui inteira');
+r = DM.toggleInline('x ' + V + ' y', 4, 5, '*'); eq(r.value, 'x *' + V + '* y', 'A1: seleção dentro da variável');
+r = DM.toggleInline('x ' + V, 3, 3, '**'); eq(r.value, 'x **' + V + '**', 'A1: cursor dentro da variável atua nela');
+r = DM.toggleInline('**' + V + '**', 3, 6, '**'); eq(r.value, V, 'A1: remove negrito de variável');
+r = DM.toggleInline('1 ' + V + '\n2 ' + V2 + '\nok', 0, 100, '**'); eq(r.value, '**1 ' + V + '**\n**2 ' + V2 + '**\n**ok**', 'A1: multilinha com variáveis');
+r = DM.toggleInline('Linha ' + V + '\n' + V2 + ' fim', 4, 24, '*'); eq(vc(r.value), V + ',' + V2, 'A1: multilinha cortando variáveis: variáveis intactas');
+eq(DM.setLine('Cedente: ' + V, 0, 5, 'h1').value, '# Cedente: ' + V, 'A1: título com variável');
+for (const [kind, pre] of [['h1', '# '], ['ul', '- '], ['c', '::centro:: ']]) { const x = DM.setLine('Cedente: ' + V, 0, 3, kind); eq(DM.toggleInline(x.value, 0, 40, '**').value, pre + '**Cedente: ' + V + '**', 'A1: ' + kind + ' + negrito com variável'); }
+r = DM.toggleInline('::centro:: - Cedente: ' + V, 0, 30, '__'); eq(r.value, '::centro:: - __Cedente: ' + V + '__', 'A1: prefixos + variável');
+eq(runs('**' + V + '**'), [V + '|b||'], 'A1: parse: variável em negrito');
+eq(runs('{{a__b}} e {{a_b}}'), ['{{a__b}} e {{a_b}}|||'], 'A1: __ dentro de chave não é marca (chave inválida é texto)');
+eq(runs('__{{cedente_razao}}__ x_y'), ['{{cedente_razao}}|||u', ' x_y|||'], 'A1: _ dentro da variável não abre marca');
+eq(runs('{{a_b}} *x* {{c_d}}'), ['{{a_b}} |||', 'x||i|', ' {{c_d}}|||'], 'A1: variável antes e depois de marca');
+eq(runs('{{a_*b}}'), ['{{a_*b}}|||'], 'A1: chave inválida com * não interpreta');
+eq(DM.strip(fm('**Cedente**: ' + V)), 'Cedente: ' + V, 'A1: strip mantém a variável literal');
+// M1: valor vazio chega como U+200B; espaços nas pontas já saíram no servidor
+eq(runs('*\u200b* a'), [' a|||'], 'M1: par com valor vazio some'); eq(runs('__\u200b__ a'), [' a|||'], 'M1: sublinhado vazio some'); eq(runs('**\u200b**'), [], 'M1: negrito vazio some');
+eq(runs('**Nome: Acme**'), ['Nome: Acme|b||'], 'M1: valor aparado dentro de **'); eq(DM.strip(fm('Nome: \u200b')), 'Nome: ', 'M1: strip descarta U+200B');
+// simulação do _render do servidor (mesmas regras da migração) para testar de ponta a ponta
+const sim = (src, map) => {
+  const f = DM.isFmt(src); let r = src;
+  for (const [k, v0] of Object.entries(map)) {
+    let v = v0;
+    if (v === null) v = '[a preencher]';
+    else if (f) {
+      v = v.replace(/^\s+|\s+$/g, '').replace(/([\\*_#:])/g, '\\$1').replace(/(^|\n)([-.[])/g, '$1\\$2').replace(/(\d)\. /g, '$1\\. ');
+      if (v === '') v = '\u200b';
+    }
+    r = r.split('{{' + k + '}}').join(v);
+  }
+  return r.replace(/\{\{[a-z_]+\}\}/g, '[a preencher]');
+};
+const visOf = (t) => DM.parse(t).map((x) => x.runs.map((y) => y.t).join('')).join('\n');
+{
+  const m = { cedente_razao: 'Acme Ltda', valor_total: 'R$ 1.000,00' };
+  eq(visOf(sim(fm('**Cedente**: ' + V), m)), 'Cedente: Acme Ltda', 'A1 ponta a ponta: variável substituída após negrito');
+  eq(visOf(sim(fm('**Nome: {{n}}**'), { n: ' Acme ' })), 'Nome: Acme', 'M1 ponta a ponta: espaços nas pontas');
+  eq(visOf(sim(fm('x *{{a}}* y __{{a}}__ z **{{a}}**'), { a: '' })), 'x  y  z ', 'M1 ponta a ponta: valor vazio sem asteriscos');
+  eq(DM.parse(sim(fm('{{a}}{{b}}'), { a: '-', b: ' x' })).map((b) => b.type + ':' + b.runs.map((y) => y.t).join('')), ['p:-x'], 'B1: "-" + " x" não vira lista');
+  eq(DM.parse(sim(fm('{{a}}{{b}}'), { a: '1', b: '. x' })).map((b) => b.type + ':' + b.runs.map((y) => y.t).join('')), ['p:1. x'], 'B1: "1" + ". x" não vira numerada');
+  eq(DM.parse(sim(fm('{{a}}{{b}}'), { a: '-', b: '--' })).map((b) => b.type + ':' + b.runs.map((y) => y.t).join('')), ['p:---'], 'B1: "-" + "--" não vira quebra de página');
+  eq(DM.parse(sim(fm('{{a}}{{b}}'), { a: '1', b: '2. x' })).map((b) => b.type), ['p'], 'B1: "1" + "2. x" não vira numerada');
+  eq(sim('{{a}} y', { a: ' x ' }), ' x  y', 'sem marcador: valor intacto (sem trim)');
+}
 // fuzz determinístico: sequências aleatórias de botões e seleções nunca deixam marca literal nem alteram o texto visível
 {
   let seed = 20261204; const rnd = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
-  const W = ['Olá', 'mundo', 'cláusula', 'R$ 1.000,00', 'contrato', 'a', 'b c', '(x)', 'Acme', 'foo-bar', '12/03'], PRE = ['', '', '', '# ', '## ', '- ', '1. ', '::centro:: ', '::direita:: - ', '::justificado:: # '];
+  const W = ['Olá', 'mundo', 'cláusula', 'R$ 1.000,00', 'contrato', 'a', 'b c', '(x)', 'Acme', 'foo-bar', '12/03', V, V2, 'ced ' + V, V + ' e ' + V2, V + V2, V2 + ' fim'], PRE = ['', '', '', '# ', '## ', '- ', '1. ', '::centro:: ', '::direita:: - ', '::justificado:: # '];
   const BTN = ['b', 'i', 'u', 'h1', 'h2', 'ul', 'ol', 'c', 'r', 'j', 'l'], INL = { b: '**', i: '*', u: '__' };
   const vis = (v) => DM.parse(v).map((x) => x.runs.map((y) => y.t).join('')).join('\n');
-  const t0 = performance.now(); let seqs = 0, badLit = 0, badTxt = 0, shown = 0;
+  const t0 = performance.now(); let seqs = 0, badLit = 0, badTxt = 0, badVar = 0, badSim = 0, shown = 0;
+  const MAPS = [{ cedente_razao: 'Acme Ltda', valor_total: 'R$ 1.000,00' }, { cedente_razao: ' Acme ', valor_total: '' }, { cedente_razao: '', valor_total: '   ' }, { cedente_razao: '-', valor_total: '--' }, { cedente_razao: '1', valor_total: '. x' }, { cedente_razao: null, valor_total: '2. y' }];
   for (; seqs < 6000; seqs++) {
     const nl = 1 + rnd(5); let v = Array.from({ length: nl }, () => (rnd(6) === 0 ? '' : PRE[rnd(PRE.length)] + Array.from({ length: 1 + rnd(4) }, () => W[rnd(W.length)]).join(' '))).join('\n');
-    v = DM.ensure(v); const base = vis(v); let cur = null;
+    v = DM.ensure(v); const base = vis(v), vars0 = vc(v), mp = MAPS[rnd(MAPS.length)]; let cur = null;
     for (let st = 0; st < 6; st++) {
       let s = rnd(v.length + 1), e = rnd(v.length + 1); if (e < s) [s, e] = [e, s]; if (rnd(5) === 0) e = s; if (cur && rnd(2)) { s = cur.s; e = cur.e; }
       if (rnd(4) === 0) { s = 0; e = v.length; }
       const k = BTN[rnd(BTN.length)], out = INL[k] ? DM.toggleInline(v, s, e, INL[k]) : DM.setLine(v, s, e, k);
       v = out.value; cur = { s: out.s, e: out.e };
-      const lit = DM.parse(v).some((b) => b.runs.some((x) => /[*_]/.test(x.t)));
+      const lit = DM.parse(v).some((b) => b.runs.some((x) => /[*_]/.test(x.t.replace(/\{\{[a-z_]+\}\}/g, ''))));
       if (lit) { badLit++; if (shown++ < 3) console.error('fuzz literal: ' + JSON.stringify(v)); }
+      if (vc(v) !== vars0 || /\\[{}]|\{\{[a-z]*[*\\][^}]*\}\}/.test(v)) { badVar++; if (shown++ < 3) console.error('fuzz variável alterada: ' + JSON.stringify(v)); }
+      const sm = sim(v, mp);
+      if (/\{\{/.test(sm) || DM.parse(sm).some((b) => b.runs.some((x) => /[*_]/.test(x.t)))) { badSim++; if (shown++ < 3) console.error('fuzz substituição: ' + JSON.stringify(v) + ' -> ' + JSON.stringify(sm)); }
       if (vis(v) !== base) { badTxt++; if (shown++ < 3) console.error('fuzz texto mudou: ' + JSON.stringify(v)); }
     }
   }
   const ms = performance.now() - t0;
-  ok(badLit === 0, `fuzz: ${badLit} resultados com * ou _ literais (de ${seqs} sequências)`); ok(badTxt === 0, `fuzz: ${badTxt} resultados com texto visível alterado`); ok(ms < 5000, `fuzz: ${seqs} sequências em ${ms.toFixed(0)} ms (limite 5000)`);
+  ok(badLit === 0, `fuzz: ${badLit} resultados com * ou _ literais (de ${seqs} sequências)`); ok(badVar === 0, `fuzz: ${badVar} resultados com variável alterada ou escapada`); ok(badSim === 0, `fuzz: ${badSim} resultados com {{ ou marca literal após a substituição simulada`); ok(badTxt === 0, `fuzz: ${badTxt} resultados com texto visível alterado`); ok(ms < 5000, `fuzz: ${seqs} sequências em ${ms.toFixed(0)} ms (limite 5000)`);
 }
 eq(DM.ensure('x'), DM.MARK + '\nx', 'ensure acrescenta o marcador'); eq(DM.ensure(DM.MARK + '\nx'), DM.MARK + '\nx', 'ensure não duplica');
 // desempenho
