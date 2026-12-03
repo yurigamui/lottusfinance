@@ -70,13 +70,13 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
   try {
     // ------------------------------------------------------------------ usuários
     // 2001 ana (dona de A), 2002 bruno (dono de B e signatário de A), 2003 carla (signatária de A), 2004 davi (e-mail NÃO confirmado), 2005 eva (perfil incompleto),
-    // 2006 fabio (perfil completo, sem identidade), 2007 gui (limites; isento), 2008 hugo (cota do plano), 2009 ivo (lock), 2010 joana (limite diário), 2011 kaio (cursor), 2012 lia (filtros), 2013 mara (PD-10)
+    // 2014 (nome do arquivo gravado, B-6); 2006 fabio (perfil completo, sem identidade), 2007 gui (limites; isento), 2008 hugo (cota do plano), 2009 ivo (lock), 2010 joana (limite diário), 2011 kaio (cursor), 2012 lia (filtros), 2013 mara (PD-10)
     for (const X of [A, D]) {
-      for (const n of [2001, 2002, 2003, 2005, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2020]) await mk(X.q, n, { verif: 'email', done: true });
+      for (const n of [2001, 2002, 2003, 2005, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2020]) await mk(X.q, n, { verif: 'email', done: true });
       await mk(X.q, 2004, { verif: 'email', done: true, confirmado: false });
       await mk(X.q, 2005, { verif: 'email', done: true, nome: null });
       await mk(X.q, 2006, { done: true });
-      for (const n of [2001, 2002, 2003, 2007, 2009, 2010, 2011, 2012, 2013, 2020]) await exempt(X, uid(n));
+      for (const n of [2001, 2002, 2003, 2007, 2009, 2010, 2011, 2012, 2013, 2014, 2020]) await exempt(X, uid(n));
       await X.fake.loadUsers();
     }
     const ana = em(2001), bruno = em(2002), carla = em(2003), davi = em(2004);
@@ -460,6 +460,25 @@ const usados = async (X, id) => Number((await X.q(`select (public._sign_calc(pub
       const k5 = crypto.randomUUID(); const bs = base(); delete bs.filename; const fnc5 = await D.rpc('sign_env_create', { p: { ...bs, idem: k5, name: 'Impressão digital fn3' } }, u);
       const fnr5 = await cria({ idem: k5, filename: '', name: 'Impressão digital fn3' });
       check('C2b-4b: filename vazio, só espaços e ausente são tratados como o servidor grava (documento.pdf)', fnc4.status === 200 && fnr4.body.replayed === true && fnc5.status === 200 && fnr5.body.replayed === true && fnr5.body.id === fnc5.body.id, [fnc4.body, fnr4.body, fnc5.body, fnr5.body]);
+
+      // C2-03 e B-6 (ciclo 2 da 2.6): o nome do arquivo gravado. NBSP vira espaço comum; marcas combinantes são preservadas; controle e invisíveis saem
+      const Cp = (...cps) => String.fromCodePoint(...cps);
+      let nfn = 0;
+      const fnOk = async (entrada, esperado, rot) => { const r = await cria({ name: 'Impressão digital fnx ' + (++nfn), filename: entrada }, em(2014)); const g = r.status === 200 ? (await D.q(`select filename from public.sign_envelopes where id = $1`, [r.body.id]))[0].filename : null; check(`B-6 filename ${rot}`, g === esperado, [r.status, g, esperado]); return r; };
+      await fnOk('p' + Cp(0x202e) + 'txt.fdp' + Cp(0x0a) + 'x', 'ptxt.fdpx', 'com U+202E e quebra de linha: saem, sem recusar');
+      await fnOk(Cp(0x200b, 0x202e, 0x09, 0x0a), 'documento.pdf', 'só invisíveis e controles: vira documento.pdf');
+      await fnOk('a' + Cp(0xa0) + 'b.pdf', 'a b.pdf', 'com NBSP: vira espaço comum (palavras não coladas)');
+      await fnOk('a' + Cp(0x2003, 0x202f, 0x3000) + 'b.pdf', 'a   b.pdf', 'com outros espaços Unicode (em space, NNBSP, ideográfico): viram espaço comum');
+      await fnOk(Cp(0x939, 0x93f, 0x928, 0x94d, 0x926, 0x940) + '.pdf', Cp(0x939, 0x93f, 0x928, 0x94d, 0x926, 0x940) + '.pdf', 'hindi com marcas combinantes (vogais e virama): preservado inteiro');
+      await fnOk(Cp(0xe44, 0xe17, 0xe22) + Cp(0xe48) + '.pdf', Cp(0xe44, 0xe17, 0xe22) + Cp(0xe48) + '.pdf', 'tailandês com marca de tom: preservado');
+      await fnOk('cafe' + Cp(0x301) + '.pdf', 'caf' + Cp(0xe9) + '.pdf', 'acento decomposto: compõe em NFC (1 caractere), a marca não some');
+      await fnOk('x' + Cp(0x5d0, 0x5b8) + '.pdf', 'x' + Cp(0x5d0, 0x5b8) + '.pdf', 'hebraico com ponto vocálico: preservado');
+      await fnOk(Cp(0x65e5, 0x672c, 0x8a9e, 0x1f600) + '.pdf', Cp(0x65e5, 0x672c, 0x8a9e, 0x1f600) + '.pdf', 'CJK e emoji: preservados');
+      await fnOk('  a.pdf  ', 'a.pdf', 'espaços nas pontas: aparados');
+      await fnOk('a'.repeat(250), 'a'.repeat(200), 'de 250 caracteres: corta em 200');
+      await fnOk('x' + Cp(0xfeff, 0xad, 0x2060, 0xe0041, 0x2028) + 'y.pdf', 'xy.pdf', 'com BOM, hífen suave, word joiner, tag Unicode e separador de linha: saem');
+      { const kk = crypto.randomUUID(); const r1 = await cria({ idem: kk, name: 'Impressão digital fnr', filename: ' a' + Cp(0xa0) + 'b.pdf ' }, em(2014)); const r2 = await cria({ idem: kk, name: 'Impressão digital fnr', filename: 'a b.pdf' }, em(2014));
+        check('B-6 replay: o filename com NBSP e o mesmo já normalizado são o mesmo payload (replay, mesmo id)', r1.status === 200 && r2.status === 200 && r2.body.replayed === true && r2.body.id === r1.body.id, [r1.status, r2.status, r2.body]); }
 
       // B-1 / B-2: tamanhos antes do custo, medidos NO SERVIDOR (cliente do banco, sem HTTP), com 5 MB
       const big = 'a'.repeat(5 * 1024 * 1024); const grande = 'A'.repeat(20 * 1024 * 1024);

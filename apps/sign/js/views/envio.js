@@ -1,12 +1,12 @@
 /* Seções 2.3 a 2.5: Novo envio em 3 passos (#/envio/novo/1, /2 e /3): 1 Documento, 2 Signatários, 3 Revisão e envio.
    Carregada sob demanda pelo app (import()). O estado do assistente vive em variável do MÓDULO, por usuário (nunca em storage, URL ou console; o PDF jamais sai da memória).
    A tela só monta o pedido e traduz as respostas; quem decide é o servidor (sign_env_create). Todo texto entra por DOM (h/setKids), nunca por HTML. */
-import { h, setKids, icon, ICON, bannerIcon, safeHashHref, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261203a';
-import { onForget } from '../lib/api.js?v=20261203a';
-import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261203a';
-import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261203a';
-import { marcarNovo } from './documentos.js?v=20261203a';
-import { passo2 } from './envio-sig.js?v=20261203a';
+import { h, setKids, icon, ICON, bannerIcon, safeHashHref, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261203b';
+import { onForget } from '../lib/api.js?v=20261203b';
+import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261203b';
+import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261203b';
+import { marcarNovo } from './documentos.js?v=20261203b';
+import { passo2 } from './envio-sig.js?v=20261203b';
 
 const T = {
   rot: ['Documento', 'Signatários', 'Revisão e envio'],
@@ -34,6 +34,7 @@ const T = {
     identity_required: 'Para enviar documentos, verifique seu contato antes.',
     plan_limit: 'Você atingiu o limite de envios do seu plano neste período. Nada foi enviado e seus dados continuam aqui.',
     daily_limit: 'Você atingiu o limite diário de envios. Nada foi enviado. Tente de novo mais tarde.',
+    email_limit: 'Um dos destinatários já recebeu muitos e-mails hoje, ou você atingiu o limite de e-mails de hoje. Nada foi enviado. Tente de novo amanhã.',
     account_suspended: 'Sua conta está suspensa para envios. Nada foi enviado.',
     invalid_pdf: 'O servidor recusou o arquivo. Escolha o PDF de novo.',
     invalid_name: 'O nome do documento deve ter de 1 a 140 caracteres.',
@@ -51,7 +52,7 @@ const T = {
 };
 /* destino de cada erro do servidor (RN5.6). passo: volta a esse passo; acao: botão do banner; nova: troca a chave de idempotência */
 const DEST = {
-  identity_required: { acao: 'verificar' }, plan_limit: { acao: 'voltar' }, daily_limit: { acao: 'voltar' }, account_suspended: { acao: 'doc' }, semPermissao: { acao: 'doc' }, profile_incomplete: { acao: 'perfil' },
+  identity_required: { acao: 'verificar' }, plan_limit: { acao: 'voltar' }, daily_limit: { acao: 'voltar' }, email_limit: { acao: 'voltar' }, account_suspended: { acao: 'doc' }, semPermissao: { acao: 'doc' }, profile_incomplete: { acao: 'perfil' },
   invalid_pdf: { passo: 1, foco: 'arq', semPdf: true }, invalid_name: { passo: 1, foco: 'nome' }, invalid_message: { passo: 1, foco: 'msg' },
   invalid_signers: { passo: 2, foco: 'add' }, invalid_signer: { passo: 2, foco: 'linha' }, duplicate_signer: { passo: 2, foco: 'dup' }, invalid_expires: { passo: 2, foco: 'dias' },
   sha256_mismatch: { acao: 'tentar', nova: true }, limite: { acao: 'tentar' }, invalid_sequential: { acao: 'tentar', nova: true, t: 'geral' }, invalid_idem: { acao: 'tentar', nova: true, t: 'geral' }, idem_mismatch: { acao: 'tentar', nova: true, t: 'geral' },

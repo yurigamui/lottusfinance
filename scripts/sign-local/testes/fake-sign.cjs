@@ -50,7 +50,7 @@
 //      lembrar grava last_remind_at (6 h: too_soon se o último lembrete, inclusive o da fixture, foi há menos de 6 h) e o evento reminder_sent; cancelar muda a próxima resposta de sign_env_get
 //      (status cancelled, state cancelado, cancelled_at, evento cancelled; segundo cancelamento = not_open); my_link devolve env_ + 64 hex NOVO a cada chamada (state.act.tokens guarda os já emitidos, só para o teste).
 //      sign_env_get passa a levar signers[].is_me (state.mode.isMe = índice do signatário que é o dono, ou 'ultimo'; ausente = todos false). state.act.signerEnv[signerId] = id do envelope (aprendido nos gets).
-//      state.mode.actFail = 401 | 403 | 429 | 500 | 'abort' | 'too_soon' | 'not_open' | 'not_your_turn' | 'not_found' | 'aal2_required' | 'email_not_confirmed' | 'badBody' (my_link: {}, {token:123}, {token:'x'});
+//      state.mode.actFail = 401 | 403 | 429 | 500 | 'abort' | 'too_soon' | 'not_open' | 'not_your_turn' | 'not_found' | 'aal2_required' | 'email_not_confirmed' | 'email_limit_dest' | 'email_limit_owner' | 'badBody' (my_link: {}, {token:123}, {token:'x'});
 //      state.mode.actFailOnly = 'sign_env_remind' | 'sign_env_cancel' | 'sign_env_my_link' (só essa); actFailN = quantas vezes; actFailAt = só a n-ésima chamada de remind (1-based); actDelay = ms (lento); actBad = 'vazio'|'num'|'curto' (badBody do my_link).
 //      state.act.calls = [{ fn, arg, t0, t1 }] (início e fim, para provar que o lote é sequencial); state.act.clipboard não existe (o navegador é quem copia).
 // Dados fictícios: contas @teste.example.
@@ -495,7 +495,7 @@ function create(opts = {}) {
         const arg = String((body || {}).p_signer || (body || {}).p_id || '');
         const call = { fn, arg, t0: Date.now(), t1: 0 }; A.calls.push(call);
         const fim = (st, b) => { call.t1 = Date.now(); return send(res, st, b); };
-        const err = (msg) => fim(400, { code: 'P0001', message: msg, details: null, hint: null });
+        const err = (msg, det) => fim(400, { code: 'P0001', message: msg, details: det || null, hint: null });
         if (m.actDelay) await new Promise((r) => setTimeout(r, m.actDelay));
         let modo = m.actFail;
         if (modo !== undefined && m.actFailOnly && m.actFailOnly !== fn) modo = undefined;
@@ -504,6 +504,7 @@ function create(opts = {}) {
         if (modo === 'abort') { call.t1 = Date.now(); return req.socket.destroy(); }
         if (modo === 401 || !u) return fim(401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
         if (modo === 403) return fim(403, { code: '42501', message: 'permission denied for function ' + fn, details: null, hint: null });
+        if (modo === 'email_limit_dest' || modo === 'email_limit_owner') return err('email_limit', modo === 'email_limit_owner' ? 'owner' : 'dest');
         if (modo === 429) return fim(429, { message: 'Too Many Requests' });
         if (modo === 500) return fim(500, { message: 'boom' });
         if (['too_soon', 'not_open', 'not_your_turn', 'not_found', 'aal2_required', 'email_not_confirmed'].includes(modo)) return err(modo);

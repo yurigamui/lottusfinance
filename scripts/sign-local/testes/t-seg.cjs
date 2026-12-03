@@ -566,7 +566,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     /* C2-4 (02/12/2026): teto = medido da 2.1 (f7fb33f: 11.895 B contra b95f901) + folga de 0,3 kB (307 B) + delta DECLARADO da 2.3 a 2.5 e da migração da lista para sign_env_page (+1.915 B; decisoes.md). O "~7,5 kB" da spec
        não cabe (a 1.6 e a 2.1 já somam 11,6 kB sem cortar função): levado ao Maestro, sem afrouxar em silêncio; este teto é só o medido + folga. */
     /* 2.2 + C2b (03/12/2026): delta DECLARADO de entrada +1.254 B gzip -9 (app +150, api +365, fmt +288, router +255, ui +138, shell +103, entrar +26, construcao -71; decisoes.md); detalhe.js e lib/detalhe.js (8.217 B) são lazy */
-    const TETO = 11895 + 307 + 1915 + 1254;
+    const TETO = 11895 + 307 + 1915 + 1254 - 221; /* ciclo 2 da 2.6 (A-06): 15.371 desce para 15.150 B (medido 15.094; folga 56 B), declarado em decisoes.md */
     check(`JS do caminho de entrada (o que o Entrar baixa) cresce ≤ ${TETO} B (${(TETO / 1024).toFixed(2)} kB) gzip em relação à base da 1.6 (2.1 medida + 0,3 kB + 2.3 a 2.5 declarada; o resto é lazy)`, eager <= TETO, eager);
     check('o JS lazy (rota de segurança + etapa do código) fica ≤ 8 kB gzip (informativo: a spec previa ≤ 6 kB no total, ver decisoes.md)', lazy <= 8192, lazy);
     const index = fs.readFileSync(path.join(ROOT, 'apps/sign/index.html'), 'utf8');

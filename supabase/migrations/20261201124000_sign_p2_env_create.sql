@@ -22,7 +22,8 @@
 --      chave e dos limites (daily_limit/plan_limit passam a vir depois de invalid_pdf/invalid_signer/invalid_signers; o resto da ordem e igual).
 --   7. (ciclo 2, B-6) expires_days e sequential invalidos: invalid_expires e invalid_sequential, sem repetir o valor digitado (antes: 22P02 com o valor no texto).
 --      expires_days aceita inteiro (numero ou texto de ate 9 digitos), fora de 1..90 continua sendo ajustado; sequential aceita booleano ou "true"/"false".
---   9. (pacote C2 da 2.2, 03/12/2026, C2-03) o filename passa por _sign_text_safe (remove, nao recusa) em vez de so trim; o cliente e o servidor deixam de divergir em TAB/NBSP/quebra de linha.
+--   9. (pacote C2 da 2.2, 03/12/2026, C2-03) o filename e normalizado no servidor (remove, nao recusa) em vez de so trim; o cliente e o servidor deixam de divergir em TAB/NBSP/quebra de linha.
+--      Ciclo 2 da 2.6 (auditoria B-6): NBSP e demais espacos Unicode viram espaco comum e as marcas combinantes sao preservadas (nao usa mais _sign_text_safe).
 --      Editada NO LUGAR (nunca aplicada fora do Postgres local; decisao do Maestro, registrada em decisoes.md). Mesmo risco de idem_mismatch descrito no item 8 para bancos locais antigos.
 --   8. (ciclo 2 da 2.3-2.5, C2b-4, auditoria B-1) a impressao digital passa a incluir o filename COMO SERA GRAVADO (trim, vazio vira 'documento.pdf', corte em 200 caracteres):
 --      mesma idem e mesmo corpo com filename diferente da idem_mismatch (antes devolvia o envelope antigo com replayed:true). Editada NO LUGAR porque a M5 nao foi aplicada
@@ -107,9 +108,13 @@ begin
   v_msg := nullif(left(trim(coalesce(p->>'message', '')), 1000), '');
   -- impressao digital canonica de TODO o payload relevante (ciclo 2, M-2): sequencial mantem a ordem; senao os signatarios entram ordenados por e-mail
   if not v_seq then v_arr := (select jsonb_agg(s order by s->>'email') from jsonb_array_elements(v_arr) s); end if;
-  -- C2-03 (A-2 e B-07): o nome do arquivo e normalizado NO SERVIDOR antes de entrar na impressao digital e na tabela: NFC; REMOVE (nao recusa) cada caractere que
-  -- _sign_text_safe proibe (Cc como TAB e LF, Cf como U+202E, Zs exceto o espaco comum, marcas); btrim de espacos; vazio vira 'documento.pdf'; corte em 200. Entrada limitada a 1000 antes.
-  v_fn := left(coalesce(nullif(btrim((select string_agg(t.c, '' order by t.o) from regexp_split_to_table(left(normalize(coalesce(p->>'filename', ''), nfc), 1000), '') with ordinality as t(c, o) where public._sign_text_safe(t.c)), ' '), ''), 'documento.pdf'), 200); -- C2b-4: o nome do arquivo COMO SERA GRAVADO entra na impressao digital
+  -- C2-03 (A-2 e B-07) e ciclo 2 da 2.6 (auditoria B-6): o nome do arquivo e normalizado NO SERVIDOR antes de entrar na impressao digital e na tabela: NFC; espacos Unicode (Zs: NBSP,
+  -- U+2000 a U+200A, U+202F, U+205F, U+3000, U+1680) viram o espaco comum; REMOVE (nao recusa) controle (Cc: TAB, LF, CR), formatacao invisivel (Cf: U+202E e demais bidi, largura zero, BOM,
+  -- tags), separadores de linha e paragrafo, uso privado e nao-caracteres. MARCAS COMBINANTES SAO PRESERVADAS (hindi, tailandes, hebraico, arabe e acentos nao compostos). Ja NAO usa
+  -- _sign_text_safe (essa classe, identica a _sign_name_ok, e para NOMES de pessoas e tambem remove marcas). btrim de espacos; vazio vira 'documento.pdf'; corte em 200. Entrada limitada a 1000 antes.
+  v_fn := left(coalesce(nullif(btrim(regexp_replace(regexp_replace(normalize(left(coalesce(p->>'filename', ''), 1000), nfc),
+    '[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]', ' ', 'g'),
+    '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u08E2\u180E\u200B-\u200F\u2028-\u202E\u2060-\u206F\uE000-\uF8FF\uFDD0-\uFDEF\uFEFF\uFFF9-\uFFFB\uFFFE\uFFFF\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A\U000E0000-\U000E007F\U000F0000-\U0010FFFF]', '', 'g'), ' '), ''), 'documento.pdf'), 200); -- C2b-4: o nome do arquivo COMO SERA GRAVADO entra na impressao digital
   v_fp := encode(sha256(convert_to(jsonb_build_object('pdf', v_sha, 'name', v_name, 'filename', v_fn, 'message', v_msg, 'sequential', v_seq, 'expires_days', v_days, 'signers', v_arr)::text, 'UTF8')), 'hex');
   if nullif(p->>'idem', '') is not null then
     if char_length(p->>'idem') > 64 or (p->>'idem') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then raise exception 'invalid_idem'; end if;

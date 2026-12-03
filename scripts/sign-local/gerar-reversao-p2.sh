@@ -4,7 +4,8 @@
 # Os arquivos contêm código das funções do banco: grave FORA do repositório (público). O script recusa um diretório de saída dentro do repositório.
 #   Uso: scripts/sign-local/gerar-reversao-p2.sh <banco ANTES de aplicar> <diretório de saída, fora do repositório>
 # Saída (um arquivo por migração, mais um "tudo"):
-#   reversao-p2-m7.sql  (secao 2.6, 20261203120000) devolve sign_env_remind e _senv_notify
+#   reversao-p2-m7.sql  (secao 2.6, 20261203120000) devolve sign_env_remind, sign_env_cancel, sign_env_my_link e _senv_notify, e a volatilidade de sign_env_pdf, sign_env_inbox,
+#                       sign_my_documents, sign_contacts_list e sign_me (alter function ... stable, lida do banco de origem)
 #   reversao-p2-m6.sql  devolve sign_env_public_decline e sign_env_public_submit
 #   reversao-p2-m5.sql  devolve sign_env_create
 #   reversao-p2-m4.sql  remove a tabela sign_env_idem, a purga e o agendamento (RECUSA se alguma função ainda citar sign_env_idem: M5 aplicada)
@@ -30,13 +31,21 @@ if [ "$("${PSQL[@]}" -c "select to_regprocedure('public._sign_env_item(uuid)') i
   echo "recuso: este banco já tem a M1 aplicada. Gere a reversão ANTES de aplicar a Parte 2 (estado anterior)." >&2; exit 2
 fi
 def() { "${PSQL[@]}" -c "select pg_get_functiondef('$1'::regprocedure) || ';'" ; }
-for f in 'public.sign_env_public_decline(text,text)' 'public.sign_env_public_submit(text,text,boolean)' 'public.sign_env_create(jsonb)' 'public.sign_env_list()' 'public.sign_env_get(uuid)'; do
+for f in 'public.sign_env_remind(uuid)' 'public.sign_env_cancel(uuid)' 'public.sign_env_my_link(uuid)' 'public._senv_notify(uuid,boolean)' 'public.sign_env_public_decline(text,text)' 'public.sign_env_public_submit(text,text,boolean)' 'public.sign_env_create(jsonb)' 'public.sign_env_list()' 'public.sign_env_get(uuid)'; do
   [ "$("${PSQL[@]}" -c "select to_regprocedure('$f') is not null")" = "t" ] || { echo "falta $f no banco $DB" >&2; exit 1; }
 done
 IDX="$("${PSQL[@]}" -c "select replace(indexdef, 'CREATE INDEX ', 'CREATE INDEX IF NOT EXISTS ') || ';' from pg_indexes where schemaname = 'public' and indexname = 'sign_envelopes_owner_idx'")"
 [ -n "$IDX" ] || { echo "falta o índice sign_envelopes_owner_idx no banco $DB" >&2; exit 1; }
 
-m7() { echo "-- M7 (secao 2.6): devolve sign_env_remind e _senv_notify à definição anterior (gerada de $DB)"; def 'public.sign_env_remind(uuid)'; def 'public._senv_notify(uuid,boolean)'; }
+m7() {
+  echo "-- M7 (secao 2.6, ciclo 2): devolve sign_env_remind, sign_env_cancel, sign_env_my_link e _senv_notify à definição anterior e a volatilidade das 5 autenticadas (gerada de $DB)"
+  def 'public.sign_env_remind(uuid)'; def 'public.sign_env_cancel(uuid)'; def 'public.sign_env_my_link(uuid)'; def 'public._senv_notify(uuid,boolean)'
+  local f v
+  for f in 'public.sign_env_pdf(uuid)' 'public.sign_env_inbox()' 'public.sign_my_documents()' 'public.sign_contacts_list()' 'public.sign_me()'; do
+    v="$("${PSQL[@]}" -c "select case provolatile when 's' then 'STABLE' when 'i' then 'IMMUTABLE' else 'VOLATILE' end from pg_proc where oid = '$f'::regprocedure")"
+    echo "ALTER FUNCTION $f $v;"
+  done
+}
 m6() { echo "-- M6: devolve as duas funções públicas à definição anterior (gerada de $DB)"; def 'public.sign_env_public_decline(text,text)'; def 'public.sign_env_public_submit(text,text,boolean)'; echo "-- (sem revoke/grant: os grants públicos nunca foram alterados)"; }
 m5() { echo "-- M5: devolve sign_env_create à definição anterior (gerada de $DB)"; def 'public.sign_env_create(jsonb)'; }
 m4() {

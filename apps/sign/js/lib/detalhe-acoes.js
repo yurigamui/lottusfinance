@@ -1,11 +1,13 @@
 /* Lottus Sign 2.6 (lembrar, cancelar e copiar link): lógica e textos sem DOM. Funções puras: nunca lançam. Carregado sob demanda junto de views/detalhe-acoes.js.
    O código cru do servidor nunca vai à tela: tudo passa por tipoErroAcao e MSG_ACAO. O token do link só existe em variável local (RN-C1). */
-import { classify } from './api.js?v=20261203a';
+import { classify } from './api.js?v=20261203b';
+import { INTERVALO_LEMBRETE_H } from './detalhe.js?v=20261203b';
 
-/* RN-G8: sessao | mfa | naoconfirmado | naoencontrado | naoaberto | intervalo | vez | negado | limite | rede | indeterminado | resposta | geral */
+/* RN-G8: sessao | mfa | naoconfirmado | naoencontrado | naoaberto | intervalo | vez | negado | limite | emailDest | emailDono | rede | indeterminado | resposta | geral */
 export function tipoErroAcao(e) {
   try {
     const msg = String((e && e.message) || '');
+    if (/\bemail_limit\b/.test(msg)) return e && e.detail === 'owner' ? 'emailDono' : 'emailDest'; /* M-2: teto técnico de e-mails em 24 h (detail dest | owner) */
     if (/\bnot_found\b/.test(msg)) return 'naoencontrado';
     if (/\bnot_open\b/.test(msg)) return 'naoaberto';
     if (/\btoo_soon\b/.test(msg)) return 'intervalo';
@@ -28,6 +30,8 @@ export const MSG_ACAO = {
   naoconfirmado: 'Confirme seu e-mail para copiar o seu link.',
   negado: 'Você não tem permissão para esta ação.',
   limite: 'Muitas tentativas. Aguarde um pouco e tente de novo.',
+  emailDest: 'Esta pessoa já recebeu muitos e-mails hoje. Tente de novo amanhã.',
+  emailDono: 'Você atingiu o limite de e-mails enviados por hoje. Tente de novo amanhã.',
   resposta: 'Não foi possível gerar o link agora. Tente de novo.',
   geral: { lembrar: 'Não foi possível enviar o lembrete agora. Tente de novo.', cancelar: 'Não foi possível cancelar agora. Tente de novo.', copiar: 'Não foi possível gerar o link agora. Tente de novo.' },
   indeterminado: {
@@ -43,7 +47,7 @@ export const MSG_ACAO = {
   respondeu: '{nome} já respondeu a este envio.',
 };
 /* falha parcial do lote: motivo curto por tipo */
-export const CURTO = { intervalo: 'já recebeu um lembrete há pouco', vez: 'ainda não é a vez', naoaberto: 'o envio não está mais aberto', naoencontrado: 'não encontrado', rede: 'sem confirmação do envio', indeterminado: 'sem confirmação do envio', geral: 'não foi possível enviar' };
+export const CURTO = { emailDest: 'limite diário de e-mails desta pessoa', emailDono: 'limite diário de e-mails', intervalo: 'já recebeu um lembrete há pouco', vez: 'ainda não é a vez', naoaberto: 'o envio não está mais aberto', naoencontrado: 'não encontrado', rede: 'sem confirmação do envio', indeterminado: 'sem confirmação do envio', geral: 'não foi possível enviar' };
 
 export const TXT = {
   voltar: 'Voltar', enviar: 'Enviar lembrete', enviando: 'Enviando…', manter: 'Manter envio', cancelar: 'Cancelar envio', cancelando: 'Cancelando…', fechar: 'Fechar', selecionar: 'Selecionar link', dispensar: 'Dispensar', tentar: 'Tentar de novo',
@@ -51,7 +55,8 @@ export const TXT = {
   tLembrete1: (n) => `Enviar lembrete a ${n}?`, tLembreteN: (k) => `Enviar lembrete a ${k} signatários?`,
   corpo1: (em) => `Enviaremos um e-mail de lembrete para ${em}.`, corpoN: 'Enviaremos um e-mail de lembrete para:',
   link1: 'O link do convite anterior deixa de funcionar; o lembrete leva um link novo.', linkN: 'O link do convite anterior de cada pessoa deixa de funcionar; o lembrete leva um link novo.',
-  prazo1: 'Você só poderá enviar outro lembrete a esta pessoa depois de 6 horas.', prazoN: 'Você só poderá enviar outro lembrete a cada uma depois de 6 horas.',
+  /* A-09: o intervalo vem de INTERVALO_LEMBRETE_H (único lugar); o texto nunca diverge da regra */
+  prazo1: `Você só poderá enviar outro lembrete a esta pessoa depois de ${INTERVALO_LEMBRETE_H} horas.`, prazoN: `Você só poderá enviar outro lembrete a cada uma depois de ${INTERVALO_LEMBRETE_H} horas.`,
   tCancelar: 'Cancelar este envio?',
   cancelar1: (n) => `“${n}” será cancelado para todos os signatários.`, cancelar2: 'Ninguém mais poderá assinar. Esta ação não pode ser desfeita.',
   cancelar3: 'Quem ainda não assinou e já recebeu o convite será avisado por e-mail.', cancelar4: 'O histórico do envio continua disponível nesta tela.',

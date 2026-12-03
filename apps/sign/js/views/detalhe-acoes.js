@@ -1,11 +1,13 @@
 /* Seção 2.6: lembrar, cancelar e copiar o link (lazy; carregado pelo Detalhe no 1º clique ou ocioso). Só escreve por RPC existente e SEMPRE relê o envelope no fim.
    Uma ação por vez (trava de módulo). Nunca reexecuta sozinha. O token do link só existe em variável local e no campo da cópia manual; nada vai a storage, URL, data-*, aria-* nem console.
    Todo texto entra por DOM (h/textContent), nunca por HTML em texto. */
-import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203a';
-import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203a';
-import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203a';
+import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203b';
+import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203b';
+import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203b';
 
 let emVoo = false; let geracao = 0; let dlg = null; let campo = null;
+/* A-04: um diálogo de ação não abre por cima de avisos pendentes (cobririam o rodapé a 320 px); o aviso da própria ação é mostrado DEPOIS de fechar */
+const limpaAvisos = () => { const r = document.getElementById('toast-root'); if (r) for (const t of [...r.querySelectorAll('.toast')]) { const x = t.querySelector('.toast-close'); if (x) x.click(); else t.remove(); } };
 const nomeDe = (s) => s.name || s.email || 'Signatário sem nome';
 const par = (t) => h('p', { dir: 'auto' }, t);
 
@@ -23,7 +25,7 @@ function dialogo(host, { titulo, corpo, ok, ocupado, perigo, voltar, chave, exec
   const bV = h('button', { class: 'btn secondary', type: 'button', onclick: () => m.close() }, voltar);
   const bOk = h('button', { class: perigo ? 'btn danger' : 'btn', type: 'button', onclick: () => go() }, ok);
   const m = modal({ title: titulo, body: [corpo, erro].flat(), foot: [bV, bOk], onClose: () => { aberto = false; if (dlg === m) dlg = null; host.foco(chave); } });
-  dlg = m; m.el.classList.add('det-dlg'); bV.focus();
+  dlg = m; m.el.classList.add('det-dlg'); limpaAvisos(); bV.focus();
   const ctl = {
     fecha: () => { if (aberto) m.close(); },
     dentro: (msg) => { if (aberto) { setKids(erro, h('div', { class: 'banner danger', role: 'alert' }, h('div', { class: 'grow', dir: 'auto' }, msg))); } else host.res({ kind: 'danger', texto: msg, origem: chave }); },
@@ -44,7 +46,7 @@ function dialogo(host, { titulo, corpo, ok, ocupado, perigo, voltar, chave, exec
 /* tratamento comum dos erros de uma chamada (RN-G4 a G8). a = lembrar | cancelar | copiar; alvo = { id, nome } */
 async function tratar(host, ctl, k, a, alvo) {
   if (k === 'sessao' || k === 'mfa') { ctl.fecha(); if (k === 'sessao') host.sessionEnded(); return 'x'; }
-  if (k === 'limite' || k === 'geral' || k === 'resposta') { ctl.dentro(k === 'limite' ? MSG_ACAO.limite : k === 'resposta' ? MSG_ACAO.resposta : MSG_ACAO.geral[a]); return 'manter'; }
+  if (k === 'limite' || k === 'geral' || k === 'resposta' || k === 'emailDest' || k === 'emailDono') { ctl.dentro(k === 'resposta' ? MSG_ACAO.resposta : k === 'geral' ? MSG_ACAO.geral[a] : MSG_ACAO[k]); return 'manter'; }
   ctl.fecha();
   const info = (texto, extra) => host.res({ kind: 'info', texto, ...extra });
   if (k === 'negado') return host.res({ kind: 'danger', texto: MSG_ACAO.negado, acao: { rotulo: TXT.irDocs, href: '#/documentos' } });
@@ -69,7 +71,7 @@ function lembrar(host, idx, chave) {
   dialogo(host, {
     titulo: um ? TXT.tLembrete1(alvos[0].nome) : TXT.tLembreteN(alvos.length),
     corpo: um ? [par(TXT.corpo1(alvos[0].email)), par(TXT.link1), par(TXT.prazo1)]
-      : [par(TXT.corpoN), h('ul', { class: 'det-dlg-lista' }, alvos.map((a) => h('li', { dir: 'auto' }, `${a.nome} · ${a.email}`))), par(TXT.linkN), par(TXT.prazoN)],
+      : [par(TXT.corpoN), par(TXT.prazoN), par(TXT.linkN), h('ul', { class: 'det-dlg-lista' }, alvos.map((a) => h('li', { dir: 'auto' }, `${a.nome} · ${a.email}`)))], /* A-01: as consequências (prazo e link) ficam ANTES da lista, que é a parte que rola */
     ok: TXT.enviar, ocupado: TXT.enviando, voltar: TXT.voltar, chave,
     executar: async (ctl) => {
       const falhas = []; let ok = 0; let corte = '';
@@ -103,7 +105,7 @@ function cancelar(host) {
 
 /* ---------------- copiar o meu link ---------------- */
 function manual(host, link, chave) {
-  const ta = h('textarea', { class: 'input det-link', id: 'det-link', readonly: true, rows: '3', autocomplete: 'off', spellcheck: 'false' });
+  const ta = h('textarea', { class: 'input det-link', id: 'det-link', readonly: true, rows: '5', autocomplete: 'off', spellcheck: 'false' });
   ta.value = link; campo = ta;
   const sel = () => { ta.focus(); ta.select(); };
   ta.addEventListener('focus', () => ta.select());
@@ -111,7 +113,7 @@ function manual(host, link, chave) {
   const bS = h('button', { class: 'btn secondary', type: 'button', onclick: sel }, TXT.selecionar);
   const bF = h('button', { class: 'btn', type: 'button', onclick: () => m.close() }, TXT.fechar);
   const m = modal({ title: TXT.tCopia, body: [par(TXT.copia1), par(TXT.copia2), h('div', { class: 'field' }, h('label', { for: 'det-link' }, TXT.campo), ta)], foot: [bS, bF], onClose: () => { limpa(); ta.remove(); if (dlg === m) dlg = null; host.foco(chave); } });
-  dlg = m; m.el.classList.add('det-dlg'); sel();
+  dlg = m; m.el.classList.add('det-dlg'); limpaAvisos(); while (ta.scrollHeight > ta.clientHeight + 1 && ta.rows < 12) ta.rows += 1; /* A-03: o link inteiro à vista, sem rolar dentro do campo (sem .style: regra do AC18) */ sel();
 }
 
 async function copiar(host) {

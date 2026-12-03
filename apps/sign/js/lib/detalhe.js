@@ -1,7 +1,7 @@
 /* Lottus Sign 2.2 (Detalhe do documento): lógica sem DOM. Lista branca de campos, situação por signatário, texto dos eventos, CPF só mascarado,
    encaixes das ações e classificação de erro. Funções puras: nunca lançam, sem relógio escondido, sem storage. Carregado sob demanda pelo app. */
-import { statusDe } from './status.js?v=20261203a';
-import { classify } from './api.js?v=20261203a';
+import { statusDe } from './status.js?v=20261203b';
+import { classify } from './api.js?v=20261203b';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 /* nome, e-mail e papel: sem caracteres invisíveis (mesma regra do shell e da lista); mensagem, motivo, IP e navegador ficam literais */
@@ -57,7 +57,7 @@ export function situacaoDe(s, env, estado) {
   }
 }
 
-/* RN10: texto e ícone de cada tipo de evento (tipos conferidos em /sign_env_events: created, sent, reminder_sent, viewed, cpf_mismatch, signed, declined, cancelled, completed).
+/* RN10: texto e ícone de cada tipo de evento (tipos conferidos em /sign_env_events: created, sent, reminder_sent, link_issued, viewed, cpf_mismatch, signed, declined, cancelled, completed).
    O código cru nunca vai à tela. recusa = o envelope tem signatário que recusou. */
 const E = (c, sem, icon) => ({ c, sem, icon });
 export const EVENTO = {
@@ -65,6 +65,7 @@ export const EVENTO = {
   sent: E((n) => `Convite enviado a ${n}`, 'Convites enviados', 'enviar'),
   viewed: E((n) => `${n} abriu o documento`, 'Um signatário abriu o documento', 'olho'),
   reminder_sent: E((n) => `Lembrete enviado a ${n}`, 'Lembrete enviado', 'relogio'),
+  link_issued: E((n) => `${n} gerou um novo link de assinatura`, 'Um signatário gerou um novo link de assinatura', 'olho'),
   cpf_mismatch: E((n) => `A tentativa de confirmação de ${n} falhou`, 'Uma tentativa de confirmação falhou', 'alerta'),
   signed: E((n) => `${n} assinou`, 'Um signatário assinou', 'check'),
   declined: E((n) => `${n} recusou assinar`, 'Um signatário recusou assinar', 'x'),

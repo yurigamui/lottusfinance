@@ -1,10 +1,10 @@
 /* Seção 1.6: etapa "Código de verificação" (aal2). Usada no Entrar, na Nova senha (recuperação) e quando uma sessão aal1 com MFA ativo tenta abrir o app.
    Carregada por import() só quando a etapa aparece. O código nunca vai a storage, URL nem console e é apagado do campo depois do uso. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261203a';
-import { classify } from '../lib/api.js?v=20261203a';
-import { textField, setErr } from './campo-senha.js?v=20261203a';
-import { alertBox, busy } from './entrar.js?v=20261203a';
-import { suporte } from './perfil-form.js?v=20261203a';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261203b';
+import { classify } from '../lib/api.js?v=20261203b';
+import { textField, setErr } from './campo-senha.js?v=20261203b';
+import { alertBox, busy } from './entrar.js?v=20261203b';
+import { suporte } from './perfil-form.js?v=20261203b';
 
 export const TXT = {
   curto: 'Digite os 6 números do aplicativo.',

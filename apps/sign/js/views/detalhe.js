@@ -1,8 +1,8 @@
 /* Seção 2.2: Detalhe do documento e linha do tempo (#/documentos/<uuid>). SÓ LÊ (sign_env_get). Carregada sob demanda pelo app (import()).
    Todo texto do envelope e dos signatários entra por DOM (h/setKids/textContent), nunca por HTML em texto. Nada do envelope vai a storage, URL, title, data-* ou console. */
-import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, statusTag, focusEl, focusH1 } from '../lib/ui.js?v=20261203a';
-import { fmtDataBR } from '../lib/fmt.js?v=20261203a';
-import { lerEnvelope, statusDe, situacaoDe, eventoDe, acoesDoEnvelope, lembreteDe, quandoBR, MOTIVO, AVISO, fmtDataHoraBR, fmtHoraBR, progresso, tipoErro, bannerDe, MSG } from '../lib/detalhe.js?v=20261203a';
+import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, statusTag, focusEl, focusH1 } from '../lib/ui.js?v=20261203b';
+import { fmtDataBR } from '../lib/fmt.js?v=20261203b';
+import { lerEnvelope, statusDe, situacaoDe, eventoDe, acoesDoEnvelope, lembreteDe, quandoBR, MOTIVO, AVISO, fmtDataHoraBR, fmtHoraBR, progresso, tipoErro, bannerDe, MSG } from '../lib/detalhe.js?v=20261203b';
 
 const PASSO = 50;
 const FRESCO_MS = 30000; /* releitura automática ao voltar à aba: no mínimo 30 s entre leituras (hipótese da spec) */
@@ -131,7 +131,7 @@ export function render(ctx) {
   }
 
   /* 2.6: módulo de ações (lazy): no 1º clique ou ocioso depois do 1º ok. Com o módulo já carregado, o diálogo abre no mesmo gesto (o ClipboardItem do Safari precisa disso). */
-  const carregaMod = () => import('./detalhe-acoes.js?v=20261203a' + (falhasMod ? '&r=' + falhasMod : '')).then((m) => { mod = m; return m; }, (e) => { falhasMod += 1; throw e; });
+  const carregaMod = () => import('./detalhe-acoes.js?v=20261203b' + (falhasMod ? '&r=' + falhasMod : '')).then((m) => { mod = m; return m; }, (e) => { falhasMod += 1; throw e; });
   async function abrirAcao(acao, i) {
     if (morto || ocupado) return;
     if (!mod) {

@@ -13,6 +13,9 @@
 -- Risco de ordem com a Parte 3 (T-04 reescreve submit e get): a Parte 3 deve PARTIR do corpo desta migracao (pendencia P2-18). Teste de guarda: nenhuma funcao com
 --   prosrc contendo app.html#/doc.
 --
+-- CICLO 2 DA 2.6 (auditoria M-1, editada NO LUGAR porque a M6 nao foi aplicada fora do Postgres local): as duas funcoes passam a travar ENVELOPE e depois SIGNATARIO,
+--   a mesma ordem de sign_env_remind, sign_env_cancel e sign_env_my_link (antes: signatario e depois envelope = deadlock 40P01 contra elas, reproduzido com a RPC real).
+--   Mesmos erros, mesmos grants, mesma regra. Se algum ambiente aplicou a versao anterior da M6, a ordem antiga fica la (risco P2.6-C2-6).
 -- ORDEM DE APLICACAO: depois da M1 (usa _senv_detail_url). E a ultima da Parte 2 (M1 a M6).
 -- Aplicar com:  psql -v ON_ERROR_STOP=1 --single-transaction -f <arquivo>   (com backup antes; sem \set/begin/commit na migracao).
 -- Como reverter: arquivo gerado ANTES de aplicar por scripts/sign-local/gerar-reversao-p2.sh (reversao-p2-m6.sql): devolve as duas definicoes anteriores.
@@ -32,11 +35,15 @@ end $pre$;
 
 CREATE OR REPLACE FUNCTION public.sign_env_public_decline(p_token text, p_reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
-declare s public.sign_env_signers; e public.sign_envelopes;
+declare s public.sign_env_signers; e public.sign_envelopes; v_env uuid;
 begin
-  select * into s from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, '')) for update;
+  -- ORDEM DE TRAVAS (ciclo 2 da 2.6, auditoria M-1): ENVELOPE primeiro, depois o signatario (a mesma de remind, cancel e my_link). A busca pelo token e SEM trava;
+  -- depois de travar o envelope o signatario e relido com for update e o token e conferido de novo (se foi girado ou apagado enquanto esperava: link_invalid).
+  select envelope_id into v_env from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, ''));
   if not found then raise exception 'link_invalid'; end if;
-  select * into e from public.sign_envelopes where id = s.envelope_id for update;
+  select * into e from public.sign_envelopes where id = v_env for update;
+  select * into s from public.sign_env_signers where envelope_id = v_env and token_hash = public._sha256(coalesce(p_token, '')) for update;
+  if not found then raise exception 'link_invalid'; end if;
   if e.status <> 'open' or s.status <> 'pending' then raise exception 'link_invalid'; end if;
   update public.sign_env_signers set status = 'declined', decline_reason = nullif(left(trim(coalesce(p_reason, '')), 500), ''), token_hash = null where id = s.id;
   update public.sign_envelopes set status = 'cancelled', cancelled_at = now() where id = e.id;
@@ -51,11 +58,14 @@ end $function$;
 CREATE OR REPLACE FUNCTION public.sign_env_public_submit(p_token text, p_cpf text, p_accept boolean) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
 AS $function$
 declare s public.sign_env_signers; e public.sign_envelopes; v_h jsonb := coalesce(nullif(current_setting('request.headers', true), '')::jsonb, '{}'::jsonb);
-  v_ip text; v_ctx jsonb; v_at timestamptz := clock_timestamp(); v_ctx_h text; v_next uuid; v_done boolean;
+  v_ip text; v_ctx jsonb; v_at timestamptz := clock_timestamp(); v_ctx_h text; v_next uuid; v_done boolean; v_env uuid;
 begin
-  select * into s from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, '')) for update;
+  -- ORDEM DE TRAVAS (auditoria M-1): envelope primeiro, depois o signatario; ver sign_env_public_decline.
+  select envelope_id into v_env from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, ''));
   if not found then raise exception 'link_invalid'; end if;
-  select * into e from public.sign_envelopes where id = s.envelope_id for update;
+  select * into e from public.sign_envelopes where id = v_env for update;
+  select * into s from public.sign_env_signers where envelope_id = v_env and token_hash = public._sha256(coalesce(p_token, '')) for update;
+  if not found then raise exception 'link_invalid'; end if;
   if s.status = 'signed' then raise exception 'already_signed'; end if;
   if e.status <> 'open' or s.status <> 'pending' then raise exception 'link_invalid'; end if;
   if e.expires_at < now() then raise exception 'expired'; end if;
@@ -88,7 +98,9 @@ begin
   else
     if e.sequential then
       select id into v_next from public.sign_env_signers where envelope_id = e.id and status = 'pending' order by sort limit 1;
-      if v_next is not null then perform public._senv_notify(v_next); end if;
+      -- o convite ao proximo e consequencia da assinatura de OUTRA pessoa: se o teto tecnico de e-mails (M7, _senv_notify) disser email_limit, a assinatura NAO pode falhar
+      -- por isso; o proximo fica sem convite (notified_at nulo) e o caso e a pendencia P2.6-C2-5. Qualquer outro erro continua subindo.
+      if v_next is not null then begin perform public._senv_notify(v_next); exception when raise_exception then if sqlerrm <> 'email_limit' then raise; end if; end; end if;
     end if;
     perform public._send_email(e.owner_email, s.name || ' assinou “' || e.name || '”',
       public._email_html('Nova assinatura recebida', array['<b>' || public._senv_esc(s.name) || '</b> assinou <b>' || public._senv_esc(e.name) || '</b>.'], 'Acompanhar', public._senv_detail_url(e.id)),

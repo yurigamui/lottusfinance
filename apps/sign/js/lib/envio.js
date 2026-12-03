@@ -1,9 +1,9 @@
 /* Lottus Sign 2.3 a 2.5 (Novo envio): lógica sem DOM. Leitura e validação do PDF no navegador, SHA-256, validadores de campo, chave de idempotência,
    tradução dos erros do envio e a INTERFACE ÚNICA de envio (enviarPdf): só ela conhece pdf_b64 (a 2.9 troca por Storage sem mexer nas telas).
    Carregado sob demanda (import()) pelo assistente. Nada aqui guarda PDF, CPF, e-mail ou nome de signatário em storage, URL ou console. */
-import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261203a';
-import { safeStore } from './ui.js?v=20261203a';
-import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261203a';
+import { envPage, classify, getSession, cfgDe, rpcError } from './api.js?v=20261203b';
+import { safeStore } from './ui.js?v=20261203b';
+import { normName, normEmail, isEmail, INVISIVEL, cpfOk, onlyDigits } from './fmt.js?v=20261203b';
 
 export const MAX_BYTES = 10485760; /* 10 MB, como o servidor */
 export const cp = (s) => Array.from(String(s == null ? '' : s)).length; /* pontos de código, como o char_length do servidor */
@@ -123,7 +123,7 @@ export async function enviarPdf({ bytes, nome, nomeArquivo, mensagem, signatario
 }
 
 /* ---------- erros ---------- */
-const CODIGOS = ['identity_required', 'plan_limit', 'daily_limit', 'account_suspended', 'invalid_pdf', 'invalid_name', 'invalid_signers', 'invalid_signer', 'duplicate_signer',
+const CODIGOS = ['identity_required', 'plan_limit', 'daily_limit', 'email_limit', 'account_suspended', 'invalid_pdf', 'invalid_name', 'invalid_signers', 'invalid_signer', 'duplicate_signer',
   'profile_incomplete', 'sha256_mismatch', 'invalid_message', 'invalid_expires', 'invalid_sequential', 'invalid_idem', 'idem_mismatch'];
 /* Casa o código do servidor; senão devolve classify(e): sessao | mfa | naoconfirmado | limite | rede | geral. classify (compartilhado) não muda. */
 export function classifyEnvio(e) {

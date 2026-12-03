@@ -48,6 +48,7 @@ const { detFx, geraEnvs, CPF_CHEIO } = require('./fake-sign.cjs');
     ['sent', 'Convite enviado a Ana', 'Convites enviados', 'enviar'],
     ['viewed', 'Ana abriu o documento', 'Um signatário abriu o documento', 'olho'],
     ['reminder_sent', 'Lembrete enviado a Ana', 'Lembrete enviado', 'relogio'],
+    ['link_issued', 'Ana gerou um novo link de assinatura', 'Um signatário gerou um novo link de assinatura', 'olho'],
     ['cpf_mismatch', 'A tentativa de confirmação de Ana falhou', 'Uma tentativa de confirmação falhou', 'alerta'],
     ['signed', 'Ana assinou', 'Um signatário assinou', 'check'],
     ['declined', 'Ana recusou assinar', 'Um signatário recusou assinar', 'x'],

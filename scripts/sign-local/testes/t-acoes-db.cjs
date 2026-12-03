@@ -148,6 +148,225 @@ async function cenario(X, tag) {
     for (let i = 0; i < 10; i++) { const idx = await c.mkEnv('Orç cancel ' + i, [c.sg(15, 'orc2-d@exemplo.com.br')]); const t = process.hrtime.bigint(); await D.rpc('sign_env_cancel', { p_id: idx }, c.ana); tm.cancel.push(Number(process.hrtime.bigint() - t) / 1e6); }
     info(`tempo ida e volta pelo fake local (p95): remind ${p95(tm.remind).toFixed(0)} ms, my_link ${p95(tm.link).toFixed(0)} ms, cancel ${p95(tm.cancel).toFixed(0)} ms (inclui o servidor HTTP do fake; só o banco é menor)`);
     check('orçamento: p95 de cada ação < 400 ms no banco local (limite generoso: o envio de e-mail é só um insert em outbox/http)', p95(tm.remind) < 400 && p95(tm.link) < 400 && p95(tm.cancel) < 400, [p95(tm.remind), p95(tm.link), p95(tm.cancel)]);
+
+    { // ================================================================================== CICLO 2 (bloco próprio: nomes locais)
+    const cA = ra.c, cD = rd.c; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const conn = async (db) => { const x = new Client({ host: '127.0.0.1', port: Number(PORT), user: 'postgres', database: db }); await x.connect(); return x; };
+    const tenta = async (x, sql, params) => { try { const r = await x.query(sql, params); return { ok: true, rows: r.rows }; } catch (e) { return { ok: false, code: e.code, msg: e.message, detail: e.detail }; } };
+    const subDe = async (X, email) => (await X.q(`select id from auth.users where email = $1`, [email]))[0].id;
+    const claimsDe = (sub, email, aal) => JSON.stringify({ sub, role: 'authenticated', aud: 'authenticated', aal: aal || 'aal1', email });
+    const iniAuth = async (x, X, email, aal) => { await x.query('begin'); await x.query(`select set_config('request.jwt.claims', $1, true)`, [claimsDe(await subDe(X, email), email, aal)]); await x.query('set local role authenticated'); };
+    const mkEnvPor = async (X, tag, who, nome, signers, extra) => (await X.q(`update public.sign_envelopes set created_at = created_at - interval '2 days' where created_at > now() - interval '12 hours'`), X).rpc('sign_env_create', { p: { name: nome + ' ' + tag, filename: 'a.pdf', pdf_b64: pdf, signers, ...(extra || {}) } }, who);
+    const dadosSig = async (X, id) => X.q(`select id, name, email, cpf, status, token_hash, attempts, notified_at, last_remind_at, sort from public.sign_env_signers where envelope_id = $1 order by sort`, [id]);
+    const colocaToken = async (X, sigId, tok) => X.q(`update public.sign_env_signers set token_hash = public._sha256($2) where id = $1`, [sigId, tok]);
+    const unico = () => crypto.randomUUID().slice(0, 8);
+    /* o limite diário (30 envelopes em 24 h) não é o assunto deste bloco: antes de cada criação os envelopes recentes são empurrados 2 dias para trás */
+    for (const [X, c] of [[A, cA], [D, cD]]) { const orig = c.mkEnv; c.mkEnv = async (...a) => { await X.q(`update public.sign_envelopes set created_at = created_at - interval '2 days' where created_at > now() - interval '12 hours'`); return orig(...a); }; }
+    const mkEnvPorOrig = mkEnvPor;
+    const nEv = async (X, id, kind) => Number((await X.q(`select count(*)::int as n from public.sign_env_events where envelope_id = $1 and ($2::text is null or kind = $2)`, [id, kind || null]))[0].n);
+
+    // ---------------------------------------------------------- M-1: ordem de travas envelope -> signatário em TODAS as RPCs
+    const ordem = async (X, c, rot, chamada) => { /* T1 segura o envelope (a ordem de remind, cancel e my_link) e depois pede o signatário; T2 entra pelo token */
+      const id = await c.mkEnv('Trava ' + rot, [c.sg(21, `trava1-${rot}-${unico()}@exemplo.com.br`), c.sg(22, `trava2-${rot}-${unico()}@exemplo.com.br`)]);
+      const [g1] = await dadosSig(X, id); const tok = 'env_' + crypto.randomBytes(32).toString('hex'); await colocaToken(X, g1.id, tok);
+      const t1 = await conn(X.db), t2 = await conn(X.db);
+      try {
+        await t1.query('begin'); await t1.query(`select 1 from public.sign_envelopes where id = $1 for update`, [id]);
+        await t2.query('begin'); if (chamada.anon) await t2.query('set local role anon');
+        const p2 = tenta(t2, chamada.sql, chamada.params(tok, g1));
+        await sleep(500);
+        const p1 = tenta(t1, `select 1 from public.sign_env_signers where id = $1 for update`, [g1.id]);
+        const r1 = await p1; await t1.query(r1.ok ? 'commit' : 'rollback').catch(() => {}); /* T1 termina antes de esperar T2: na ordem nova T2 só anda depois do commit de T1; na antiga o Postgres escolhe a vítima */
+        const r2 = await p2; await t2.query(r2.ok ? 'commit' : 'rollback').catch(() => {});
+        return { r1, r2, id, g1 };
+      } finally { await t1.end(); await t2.end(); }
+    };
+    // ANTES: a ordem antiga (signatário, depois envelope), recriada numa função de teste, dá deadlock contra quem trava envelope primeiro (reproduz o achado M-1; a reprodução com a RPC antiga real está na nota de construção)
+    await A.q(`create or replace function public._t_ordem_antiga(p_token text) returns void language plpgsql as $f$ declare s public.sign_env_signers; begin
+      select * into s from public.sign_env_signers where token_hash = public._sha256(coalesce(p_token, '')) for update; perform 1 from public.sign_envelopes where id = s.envelope_id for update; end $f$`);
+    const old = await ordem(A, cA, 'antiga', { sql: `select public._t_ordem_antiga($1)`, params: (t) => [t] });
+    info(`M-1 ordem ANTIGA (imitada): T1 = ${old.r1.ok ? 'ok' : old.r1.code}, T2 = ${old.r2.ok ? 'ok' : old.r2.code}`);
+    check('M-1 ANTES (reprodução): a ordem antiga (signatário, depois envelope) contra a ordem envelope-primeiro termina em deadlock 40P01', old.r1.code === '40P01' || old.r2.code === '40P01', [old.r1, old.r2]);
+    for (const [X, c, rot] of [[A, cA, 'A'], [D, cD, 'D']]) {
+      const sub = await ordem(X, c, 'submit' + rot, { anon: true, sql: `select public.sign_env_public_submit($1, $2, true) as r`, params: (t, g) => [t, g.cpf] });
+      check(`M-1 ${rot}: sign_env_public_submit REAL contra quem trava o envelope primeiro: sem deadlock, T1 e T2 terminam e a assinatura vale`, sub.r1.ok && sub.r2.ok && sub.r2.rows[0].r.ok === true && (await dadosSig(X, sub.id))[0].status === 'signed', [sub.r1, sub.r2]);
+      const dec = await ordem(X, c, 'decline' + rot, { anon: true, sql: `select public.sign_env_public_decline($1, 'teste')`, params: (t) => [t] });
+      check(`M-1 ${rot}: sign_env_public_decline REAL: sem deadlock e o envelope fica cancelado`, dec.r1.ok && dec.r2.ok && (await X.q(`select status from public.sign_envelopes where id = $1`, [dec.id]))[0].status === 'cancelled', [dec.r1, dec.r2]);
+    }
+    // mistura real: cancel + remind (dono) contra submit + decline (anon), 4 conexões por rodada, em cada banco
+    for (const [X, c, rot] of [[A, cA, 'A'], [D, cD, 'D']]) {
+      let deadlocks = 0; const inesperados = []; const idsMist = []; const permitidos = /not_open|too_soon|link_invalid|already_signed|not_found|not_your_turn/;
+      for (let r = 0; r < 8; r++) {
+        const id = await c.mkEnv('Mistura ' + rot + r, [c.sg(23, `mist1-${rot}${r}-${unico()}@exemplo.com.br`), c.sg(24, `mist2-${rot}${r}-${unico()}@exemplo.com.br`)]);
+        const [g1, g2] = await dadosSig(X, id); idsMist.push(g1.id, g2.id); const k1 = 'env_' + crypto.randomBytes(32).toString('hex'), k2 = 'env_' + crypto.randomBytes(32).toString('hex'); await colocaToken(X, g1.id, k1); await colocaToken(X, g2.id, k2);
+        const cs = await Promise.all([1, 2, 3, 4].map(() => conn(X.db)));
+        try {
+          const subA = await subDe(X, c.ana);
+          for (const [i, x] of cs.entries()) { await x.query('begin'); if (i < 2) { await x.query(`select set_config('request.jwt.claims', $1, true)`, [claimsDe(subA, c.ana)]); await x.query('set local role authenticated'); } else await x.query('set local role anon'); }
+          const op = [`select public.sign_env_cancel('${id}')`, `select public.sign_env_remind('${g1.id}')`, `select public.sign_env_public_submit('${k1}', '${g1.cpf}', true)`, `select public.sign_env_public_decline('${k2}', 'x')`];
+          const rs = await Promise.all(cs.map(async (x, i) => { const r0 = await tenta(x, op[i]); await x.query(r0.ok ? 'commit' : 'rollback').catch(() => {}); /* cada transação termina assim que a sua chamada volta (senão o teste mesmo se trava) */ return r0; }));
+          for (const r1 of rs) if (!r1.ok) { if (r1.code === '40P01') deadlocks++; else if (!permitidos.test(r1.msg || '')) inesperados.push(r1.msg); }
+        } finally { await Promise.all(cs.map((x) => x.end())); }
+      }
+      check(`M-1 ${rot}: 8 rodadas de cancel + remind + submit + decline em 4 conexões distintas: zero deadlock e nenhum erro fora do domínio`, deadlocks === 0 && inesperados.length === 0, [deadlocks, inesperados.slice(0, 3)]);
+      check(`M-1 ${rot}: nenhum signatário assinado ficou com credencial viva (token_hash nulo)`, Number((await X.q(`select count(*)::int as n from public.sign_env_signers where id = any($1) and status = 'signed' and token_hash is not null`, [idsMist]))[0].n) === 0);
+    }
+
+    // ---------------------------------------------------------- B-1: my_link relê o signatário depois de travar o envelope
+    const toctou = async (X, c, rot) => {
+      const id = await c.mkEnv('Toctou ' + rot, [c.sg(25, em(4002)), c.sg(26, `toc2-${rot}-${unico()}@exemplo.com.br`)]);
+      const [g1] = await dadosSig(X, id); const t1 = await conn(X.db), t2 = await conn(X.db);
+      try {
+        await t1.query('begin'); await t1.query(`select 1 from public.sign_envelopes where id = $1 for update`, [id]);
+        await iniAuth(t2, X, c.bruno); const p2 = tenta(t2, `select public.sign_env_my_link($1::uuid)`, [g1.id]);
+        await sleep(500);
+        await t1.query(`update public.sign_env_signers set status = 'signed', token_hash = null, signed_at = now() where id = $1`, [g1.id]); await t1.query('commit');
+        const r2 = await p2; await t2.query(r2.ok ? 'commit' : 'rollback').catch(() => {});
+        return { r2, linha: (await dadosSig(X, id))[0] };
+      } finally { await t1.end(); await t2.end(); }
+    };
+    const tA = await toctou(A, cA, 'A'), tD = await toctou(D, cD, 'D');
+    check('B-1 ANTES (reprodução): my_link lia o signatário antes da trava e gravou token em signatário já assinado', tA.r2.ok && tA.linha.status === 'signed' && tA.linha.token_hash !== null, [tA.r2, tA.linha.status]);
+    check('B-1 DEPOIS: my_link espera a trava, relê e responde not_open; o signatário assinado fica sem token', !tD.r2.ok && /not_open/.test(tD.r2.msg) && tD.linha.status === 'signed' && tD.linha.token_hash === null, [tD.r2, tD.linha]);
+
+    // ---------------------------------------------------------- B-2: cancelar envelope vencido
+    const venc = async (X, c, rot) => {
+      const id = await c.mkEnv('Vencido ' + rot, [c.sg(27, `venc-${rot}@exemplo.com.br`)]);
+      await X.q(`update public.sign_envelopes set expires_at = now() - interval '1 day' where id = $1`, [id]);
+      const antes = await c.mails(`venc-${rot}@exemplo.com.br`, 'sign_cancelled');
+      const r = await X.rpc('sign_env_cancel', { p_id: id }, c.ana);
+      return { r, st: (await X.q(`select status, cancelled_at from public.sign_envelopes where id = $1`, [id]))[0], mails: (await c.mails(`venc-${rot}@exemplo.com.br`, 'sign_cancelled')) - antes, ev: await nEv(X, id, 'cancelled') };
+    };
+    const vA = await venc(A, cA, 'a'), vD = await venc(D, cD, 'd');
+    check('B-2 ANTES (reprodução): cancelar um envelope vencido mandava o e-mail "você não precisa mais assinar"', vA.r.status === 200 && vA.mails === 1, vA.mails);
+    check('B-2 DEPOIS: cancelar vencido continua aceito (P2-09), vira cancelled com cancelled_at e 1 evento, e NÃO envia e-mail', vD.r.status === 200 && vD.st.status === 'cancelled' && vD.st.cancelled_at && vD.ev === 1 && vD.mails === 0, [vD.r.status, vD.st, vD.mails, vD.ev]);
+
+    // ---------------------------------------------------------- A-08: casos que faltavam (vencido, concluído, aal1 com MFA, sem sub, e-mail não confirmado)
+    const idV = await cD.mkEnv('Vencido aberto', [cD.sg(28, em(4002)), cD.sg(29, 'venc2-d@exemplo.com.br')]);
+    await D.q(`update public.sign_envelopes set expires_at = now() - interval '1 hour' where id = $1`, [idV]);
+    const [v1, v2] = await dadosSig(D, idV);
+    check('A-08: remind e my_link em envelope aberto e vencido: not_open', erro(await D.rpc('sign_env_remind', { p_signer: v2.id }, cD.ana), /not_open/) && erro(await D.rpc('sign_env_my_link', { p_signer: v1.id }, cD.bruno), /not_open/));
+    const idF = await cD.mkEnv('Concluído', [cD.sg(36, em(4002)), cD.sg(37, 'concl2-d@exemplo.com.br')]);
+    const [f1, f2] = await dadosSig(D, idF);
+    await D.q(`update public.sign_envelopes set status = 'completed', completed_at = now() where id = $1`, [idF]);
+    check('A-08: envelope concluído: remind, cancel e my_link dão not_open', erro(await D.rpc('sign_env_remind', { p_signer: f2.id }, cD.ana), /not_open/) && erro(await D.rpc('sign_env_cancel', { p_id: idF }, cD.ana), /not_open/) && erro(await D.rpc('sign_env_my_link', { p_signer: f1.id }, cD.bruno), /not_open/));
+    const idM2 = await cD.mkEnv('MFA', [cD.sg(38, em(4002)), cD.sg(39, 'mfa2-d@exemplo.com.br')]);
+    const [m1, m2] = await dadosSig(D, idM2);
+    const uAna = await subDe(D, cD.ana), uBru = await subDe(D, cD.bruno);
+    await D.q(`insert into auth.mfa_factors (user_id, friendly_name, factor_type, status) values ($1, 'Aplicativo', 'totp', 'verified'), ($2, 'Aplicativo', 'totp', 'verified')`, [uAna, uBru]);
+    const aalErr = (r) => r.status === 400 && /aal2_required/.test(r.msg);
+    check('A-08: aal1 com fator MFA verificado: aal2_required nas 3 RPCs (antes de qualquer e-mail)', aalErr(await D.rpc('sign_env_remind', { p_signer: m2.id }, { email: cD.ana, aal: 'aal1' })) && aalErr(await D.rpc('sign_env_cancel', { p_id: idM2 }, { email: cD.ana, aal: 'aal1' })) && aalErr(await D.rpc('sign_env_my_link', { p_signer: m1.id }, { email: cD.bruno, aal: 'aal1' })));
+    check('A-08: aal2 com o mesmo fator passa nas 3 (lembrar, copiar o link e cancelar)', (await D.rpc('sign_env_remind', { p_signer: m2.id }, { email: cD.ana, aal: 'aal2' })).status === 200 && (await D.rpc('sign_env_my_link', { p_signer: m1.id }, { email: cD.bruno, aal: 'aal2' })).status === 200 && (await D.rpc('sign_env_cancel', { p_id: idM2 }, { email: cD.ana, aal: 'aal2' })).status === 200);
+    await D.q(`delete from auth.mfa_factors where user_id = any($1)`, [[uAna, uBru]]);
+    const idSS = await cD.mkEnv('Sem sub', [cD.sg(40, em(4002))]); const [ss] = await dadosSig(D, idSS);
+    const xs = await conn(D.db);
+    try {
+      await xs.query('begin'); await xs.query(`select set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', true)`); await xs.query('set local role authenticated');
+      const a = await tenta(xs, `select public.sign_env_remind($1::uuid)`, [ss.id]); await xs.query('rollback'); await xs.query('begin'); await xs.query(`select set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', true)`); await xs.query('set local role authenticated');
+      const b = await tenta(xs, `select public.sign_env_cancel($1::uuid)`, [idSS]); await xs.query('rollback'); await xs.query('begin'); await xs.query(`select set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', true)`); await xs.query('set local role authenticated');
+      const c3 = await tenta(xs, `select public.sign_env_my_link($1::uuid)`, [ss.id]); await xs.query('rollback');
+      check('A-08: JWT sem sub: not_found em remind e cancel, email_not_confirmed em my_link', /^not_found$/.test(a.msg || '') && /^not_found$/.test(b.msg || '') && /^email_not_confirmed$/.test(c3.msg || ''), [a.msg, b.msg, c3.msg]);
+    } finally { await xs.end(); }
+    await D.q(`update auth.users set email_confirmed_at = null where email = $1`, [cD.bruno]);
+    const nc = await D.rpc('sign_env_my_link', { p_signer: ss.id }, cD.bruno);
+    await D.q(`update auth.users set email_confirmed_at = now() where email = $1`, [cD.bruno]);
+    check('A-08: e-mail não confirmado: my_link devolve email_not_confirmed e nenhum token', erro(nc, /email_not_confirmed/) && !/env_[0-9a-f]{64}/.test(JSON.stringify(nc.body)), nc.msg);
+
+    // ---------------------------------------------------------- B-3: my_link deixa rastro na cadeia e não zera attempts; remind zera (decisão registrada)
+    const idB3 = await cD.mkEnv('Rastro', [cD.sg(41, em(4002)), cD.sg(42, 'rastro2-d@exemplo.com.br')]);
+    const [b3a, b3b] = await dadosSig(D, idB3);
+    await D.q(`update public.sign_env_signers set attempts = 3 where id = any($1)`, [[b3a.id, b3b.id]]);
+    const evAntes = await nEv(D, idB3); const mailAntes = await cD.mails(em(4002), null);
+    const lk = await D.rpc('sign_env_my_link', { p_signer: b3a.id }, cD.bruno);
+    const evsB3 = await D.q(`select kind, meta::text as meta, signer_id, prev_hash, hash from public.sign_env_events where envelope_id = $1 order by id`, [idB3]);
+    check('B-3: my_link grava UM evento link_issued com o signatário certo, sem token em nenhum evento da cadeia', lk.status === 200 && evsB3.length === evAntes + 1 && evsB3[evsB3.length - 1].kind === 'link_issued' && evsB3[evsB3.length - 1].signer_id === b3a.id && !evsB3.some((x) => /env_[0-9a-f]{32}/.test(x.meta)), evsB3.map((x) => x.kind));
+    check('B-3: a cadeia de hash continua íntegra (cada prev_hash é o hash do evento anterior)', evsB3.every((x, i) => (i === 0 ? x.prev_hash === null : x.prev_hash === evsB3[i - 1].hash)));
+    check('B-3: my_link NÃO zera attempts (continua 3) e não envia e-mail', (await dadosSig(D, idB3))[0].attempts === 3 && (await cD.mails(em(4002), null)) === mailAntes);
+    await D.rpc('sign_env_remind', { p_signer: b3b.id }, cD.ana);
+    check('B-3 (decisão): o lembrete do dono ainda zera attempts, para quem travou nas 5 tentativas ter caminho de volta (decisoes.md)', (await dadosSig(D, idB3))[1].attempts === 0);
+
+    // ---------------------------------------------------------- M-2: teto técnico de e-mails em 24 h (por destinatário e por dono)
+    const evFalso = async (X, envId, sigId, n, quando) => X.q(`insert into public.sign_env_events (envelope_id, signer_id, kind, at, meta, hash) select $1::uuid, $2::uuid, 'reminder_sent', $3::timestamptz, '{}'::jsonb, md5(random()::text || g::text) from generate_series(1, $4) g`, [envId, sigId, quando, n]);
+    const zera = (X, id) => X.q(`update public.sign_env_signers set last_remind_at = null where id = $1`, [id]);
+    const idE = (await mkEnvPor(D, 't1', cD.ana, 'Teto dest', [cD.sg(43, 'teto-d@exemplo.com.br')])).body.id; const [e1] = await dadosSig(D, idE);
+    await evFalso(D, idE, e1.id, 18, new Date().toISOString()); /* 1 convite + 18 = 19 */
+    check('M-2 dest: com 19 e-mails nas últimas 24 h o lembrete ainda passa (o 20º)', (await D.rpc('sign_env_remind', { p_signer: e1.id }, cD.ana)).status === 200);
+    await zera(D, e1.id); const mTeto0 = await cD.mails('teto-d@exemplo.com.br', null); const ev0 = await nEv(D, idE);
+    const lim = await D.rpc('sign_env_remind', { p_signer: e1.id }, cD.ana);
+    check('M-2 dest: no 21º, erro email_limit com details "dest", nenhum e-mail novo e nenhum evento novo', lim.status === 400 && lim.msg === 'email_limit' && lim.body.details === 'dest' && (await cD.mails('teto-d@exemplo.com.br', null)) === mTeto0 && (await nEv(D, idE)) === ev0, [lim.status, lim.msg, lim.body && lim.body.details]);
+    await D.q(`update public.sign_env_events set at = now() - interval '25 hours' where signer_id = $1`, [e1.id]);
+    check('M-2 dest: eventos com mais de 24 h não contam (o teto se desfaz sozinho)', (await D.rpc('sign_env_remind', { p_signer: e1.id }, cD.ana)).status === 200);
+    const idO = (await mkEnvPor(D, 't2', cD.bruno, 'Teto outro dono', [cD.sg(44, 'teto3-d@exemplo.com.br')])).body.id; const [o1] = await dadosSig(D, idO);
+    await evFalso(D, idO, o1.id, 19, new Date().toISOString());
+    const nEnvAntes = Number((await D.q(`select count(*)::int as n from public.sign_envelopes where owner = $1`, [uAna]))[0].n);
+    const cr = await mkEnvPor(D, 't3', cD.ana, 'Teto cruzado', [cD.sg(45, 'teto3-d@exemplo.com.br')]);
+    check('M-2 dest entre donos: o mesmo e-mail em envelope de OUTRO dono conta; o create é recusado inteiro (email_limit/dest), sem envelope e sem chave de idempotência', cr.status === 400 && cr.msg === 'email_limit' && cr.body.details === 'dest' && Number((await D.q(`select count(*)::int as n from public.sign_envelopes where owner = $1`, [uAna]))[0].n) === nEnvAntes);
+    // por dono: carla (sem envelopes) até o teto
+    const uCar = await subDe(D, cD.carla);
+    const idC1 = (await mkEnvPor(D, 't4', cD.carla, 'Teto dono', [cD.sg(46, 'tetodono1-d@exemplo.com.br'), cD.sg(47, 'tetodono2-d@exemplo.com.br')])).body.id; const [c1, c2] = await dadosSig(D, idC1);
+    const jaTem = Number((await D.q(`select count(*)::int as n from public.sign_env_events v join public.sign_envelopes o on o.id = v.envelope_id where o.owner = $1 and v.kind in ('sent','reminder_sent')`, [uCar]))[0].n);
+    await evFalso(D, idC1, null, 299 - jaTem, new Date().toISOString()); /* 299 no total, sem signatário (conta no teto do dono e não no do destinatário) */
+    check('M-2 dono: com 299 e-mails nas últimas 24 h o lembrete passa (o 300º)', (await D.rpc('sign_env_remind', { p_signer: c1.id }, cD.carla)).status === 200);
+    const lim2 = await D.rpc('sign_env_remind', { p_signer: c2.id }, cD.carla);
+    check('M-2 dono: no 301º, erro email_limit com details "owner"', lim2.status === 400 && lim2.msg === 'email_limit' && lim2.body.details === 'owner', [lim2.status, lim2.msg, lim2.body && lim2.body.details]);
+    const nEnvC = Number((await D.q(`select count(*)::int as n from public.sign_envelopes where owner = $1`, [uCar]))[0].n);
+    const cr2 = await mkEnvPor(D, 't5', cD.carla, 'Teto dono 2', [cD.sg(48, 'tetodono3-d@exemplo.com.br')]);
+    check('M-2 dono: criar envelope no teto é recusado inteiro (email_limit/owner): nada é gravado', cr2.status === 400 && cr2.msg === 'email_limit' && cr2.body.details === 'owner' && Number((await D.q(`select count(*)::int as n from public.sign_envelopes where owner = $1`, [uCar]))[0].n) === nEnvC);
+    check('M-2: o teto não toca assinatura nem cancelamento (cancelar com o dono no teto continua funcionando)', (await D.rpc('sign_env_cancel', { p_id: idC1 }, cD.carla)).status === 200);
+    // assinatura que dispara o convite ao próximo (sequencial) nunca falha pelo teto (M6 trata email_limit)
+    const idQ = (await mkEnvPor(D, 't6', cD.ana, 'Teto sequencial', [cD.sg(49, 'seqteto1-d@exemplo.com.br'), cD.sg(50, 'teto-seq2-d@exemplo.com.br')], { sequential: true })).body.id; const [q1, q2] = await dadosSig(D, idQ);
+    await evFalso(D, idO, o1.id, 20, new Date().toISOString()); await D.q(`update public.sign_env_signers set email = 'teto-seq2-d@exemplo.com.br' where id = $1`, [o1.id]); /* o outro dono já esgotou este destinatário */
+    const kq = 'env_' + crypto.randomBytes(32).toString('hex'); await colocaToken(D, q1.id, kq);
+    const xq = await conn(D.db);
+    let rq; try { await xq.query('begin'); await xq.query('set local role anon'); rq = await tenta(xq, `select public.sign_env_public_submit($1, $2, true) as r`, [kq, q1.cpf]); await xq.query(rq.ok ? 'commit' : 'rollback'); } finally { await xq.end(); }
+    const [q1d, q2d] = await dadosSig(D, idQ);
+    check('M-2: a assinatura do 1º signatário NÃO falha quando o convite ao próximo bate no teto: ela vale, o próximo fica sem convite (notified_at nulo; pendência P2.6-C2-5)', rq.ok && rq.rows[0].r.ok === true && q1d.status === 'signed' && q2d.notified_at === null && q2d.status === 'pending', [rq, q1d.status, q2d.notified_at]);
+
+    // ---------------------------------------------------------- B-5: volatilidade (retorno e grants intactos)
+    const vol = await D.q(`select proname, provolatile from pg_proc where pronamespace = 'public'::regnamespace and proname = any($1)`, [['sign_env_pdf', 'sign_env_inbox', 'sign_my_documents', 'sign_contacts_list', 'sign_me', 'sign_env_get', 'sign_env_list', 'sign_env_page', 'sign_env_remind', 'sign_env_cancel', 'sign_env_my_link']]);
+    check('B-5: as 5 autenticadas que estavam STABLE agora são VOLATILE (e as demais da 2.x continuam)', vol.length === 11 && vol.every((x) => x.provolatile === 'v'), vol.filter((x) => x.provolatile !== 'v'));
+    const volA = await A.q(`select proname, provolatile from pg_proc where pronamespace = 'public'::regnamespace and proname = any($1)`, [['sign_env_pdf', 'sign_env_inbox', 'sign_my_documents', 'sign_contacts_list', 'sign_me']]);
+    check('B-5 ANTES: no banco sem a M7 as 5 eram STABLE (a prova de que a M7 é que muda)', volA.length === 5 && volA.every((x) => x.provolatile === 's'), volA);
+    const gr = await D.q(`select p.proname, has_function_privilege('anon', p.oid, 'execute') as a, has_function_privilege('authenticated', p.oid, 'execute') as u from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any($1)`, [['sign_env_pdf', 'sign_env_inbox', 'sign_my_documents', 'sign_contacts_list', 'sign_me']]);
+    const grA = await A.q(`select p.proname, has_function_privilege('anon', p.oid, 'execute') as a, has_function_privilege('authenticated', p.oid, 'execute') as u from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any($1)`, [['sign_env_pdf', 'sign_env_inbox', 'sign_my_documents', 'sign_contacts_list', 'sign_me']]);
+    check('B-5: os grants das 5 são idênticos antes e depois da M7', JSON.stringify(gr.sort((x, y) => x.proname.localeCompare(y.proname))) === JSON.stringify(grA.sort((x, y) => x.proname.localeCompare(y.proname))), [gr, grA]);
+    const rme = await D.rpc('sign_me', {}, cD.ana);
+    check('B-5: sign_me e sign_env_inbox seguem respondendo normalmente como authenticated', rme.status === 200 && (await D.rpc('sign_env_inbox', {}, cD.bruno)).status === 200);
+
+    // ---------------------------------------------------------- orçamento com 10 signatários e com muitos envelopes (o teto conta eventos): tempos e EXPLAIN
+    const dez = Array.from({ length: 10 }, (_, i) => cD.sg(60 + i, `dez${i}-d@exemplo.com.br`));
+    const idD = (await mkEnvPor(D, 't7', cD.ana, 'Dez', dez)).body.id; const sd = await dadosSig(D, idD);
+    const tmx = { get: [], page: [], link: [], remind: [], cancel: [] };
+    const xd = await conn(D.db);
+    try {
+      const uB = await subDe(D, cD.bruno);
+      const roda = async (sub, email, sql, params) => { await xd.query('begin'); await xd.query(`select set_config('request.jwt.claims', $1, true)`, [claimsDe(sub, email)]); await xd.query('set local role authenticated'); const t = process.hrtime.bigint(); const r = await tenta(xd, sql, params); const ms = Number(process.hrtime.bigint() - t) / 1e6; await xd.query('rollback'); return { r, ms }; };
+      for (let i = 0; i < 30; i++) {
+        tmx.get.push((await roda(uAna, cD.ana, `select public.sign_env_get($1::uuid)`, [idD])).ms);
+        tmx.page.push((await roda(uAna, cD.ana, `select public.sign_env_page(10, null, null, null, null)`, [])).ms);
+        tmx.remind.push((await roda(uAna, cD.ana, `select public.sign_env_remind($1::uuid)`, [sd[3].id])).ms);
+        tmx.cancel.push((await roda(uAna, cD.ana, `select public.sign_env_cancel($1::uuid)`, [idD])).ms);
+        tmx.link.push((await roda(uB, cD.bruno, `select public.sign_env_my_link($1::uuid)`, [(await dadosSig(D, idV))[0].id])).ms);
+      }
+      /* o teto conta eventos do dono: com 1.000 envelopes e 5.000 eventos do mesmo dono, a conta custa quanto? */
+      const uZ = uid(4004); await mk(D.q, 4004, { verif: 'email', done: true });
+      await D.q(`insert into public.sign_envelopes (id, owner, name, filename, pdf_b64, pdf_bytes, sha256, status, expires_at, created_at) select gen_random_uuid(), $1::uuid, 'volume ' || g, 'a.pdf', 'JVBERi0=', 5, md5(g::text) || md5(g::text || 'x'), 'open', now() + interval '20 days', now() - (g || ' minutes')::interval from generate_series(1, 1000) g`, [uZ]);
+      await D.q(`insert into public.sign_env_signers (envelope_id, name, email, cpf, sort, notified_at) select id, 'Fulano Exemplo', 'vol' || row_number() over () || '@exemplo.com.br', '52998224725', 1, now() from public.sign_envelopes where owner = $1`, [uZ]);
+      await D.q(`insert into public.sign_env_events (envelope_id, signer_id, kind, at, meta, hash) select s.envelope_id, s.id, 'sent', now() - (g || ' hours')::interval, '{}'::jsonb, md5(random()::text) from public.sign_env_signers s, generate_series(1, 5) g where s.envelope_id in (select id from public.sign_envelopes where owner = $1)`, [uZ]);
+      await D.q(`analyze public.sign_env_events; analyze public.sign_env_signers; analyze public.sign_envelopes`);
+      const q = `select count(*) from public.sign_envelopes o join public.sign_env_events v on v.envelope_id = o.id where o.owner = $1 and o.created_at > now() - interval '91 days' and v.kind in ('sent','reminder_sent') and v.at > now() - interval '24 hours'`;
+      const tq = []; for (let i = 0; i < 15; i++) { const t = process.hrtime.bigint(); await xd.query(q.replace('$1', `'${uZ}'`)); tq.push(Number(process.hrtime.bigint() - t) / 1e6); }
+      const plano = (await xd.query('explain (analyze, costs off) ' + q.replace('$1', `'${uZ}'`))).rows.map((r) => r['QUERY PLAN']).join('\n');
+      info(`com 1.000 envelopes e 5.000 eventos do mesmo dono, a conta do teto por dono: p95 ${p95(tq).toFixed(1)} ms. Plano:\n    ` + plano.split('\n').join('\n    '));
+      check('M-2 orçamento: a conta do teto por dono com 1.000 envelopes e 5.000 eventos tem p95 < 100 ms', p95(tq) < 100, p95(tq));
+      const qd = `select count(*) from public.sign_env_signers x join public.sign_env_events v on v.envelope_id = x.envelope_id and v.signer_id = x.id where lower(x.email) = 'vol7@exemplo.com.br' and v.kind in ('sent','reminder_sent') and v.at > now() - interval '24 hours'`;
+      const td = []; for (let i = 0; i < 15; i++) { const t = process.hrtime.bigint(); await xd.query(qd); td.push(Number(process.hrtime.bigint() - t) / 1e6); }
+      info(`a conta do teto por destinatário (índice por lower(email)): p95 ${p95(td).toFixed(1)} ms`);
+      check('M-2 orçamento: a conta do teto por destinatário tem p95 < 50 ms', p95(td) < 50, p95(td));
+    } finally { await xd.end(); }
+    info(`10 signatários, banco direto, 30 execuções, p95 em ms: get ${p95(tmx.get).toFixed(1)} · page ${p95(tmx.page).toFixed(1)} · my_link ${p95(tmx.link).toFixed(1)} · remind ${p95(tmx.remind).toFixed(1)} · cancel ${p95(tmx.cancel).toFixed(1)}`);
+    check('A-08 orçamento (banco, sem o fake): p95 de get, page, remind, my_link e cancel com 10 signatários < 150 ms', [tmx.get, tmx.page, tmx.remind, tmx.link, tmx.cancel].every((a) => p95(a) < 150), Object.fromEntries(Object.entries(tmx).map(([k, a]) => [k, p95(a)])));
+    }
   } finally { await A.close(); await D.close(); }
   done();
 })().catch((e) => { console.error(e); process.exit(1); });

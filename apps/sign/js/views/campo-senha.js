@@ -1,7 +1,7 @@
 /* Campos de formulário e de senha compartilhados (Entrar, Nova senha da 1.2 e Segurança da 1.6). Extraído de entrar.js e senha.js: nada duplicado.
    A senha nunca é guardada aqui: só vive no value do input e é apagada por quem chama (limpar). */
-import { h, icon, ICON, setKids } from '../lib/ui.js?v=20261203a';
-import { passwordMissing, LIMITS } from '../lib/fmt.js?v=20261203a';
+import { h, icon, ICON, setKids } from '../lib/ui.js?v=20261203b';
+import { passwordMissing, LIMITS } from '../lib/fmt.js?v=20261203b';
 
 export function field({ id, label, type, autocomplete, help, value, maxlength, extra, inputmode, pattern }) {
   const err = h('div', { class: 'ferr', id: id + '-err', hidden: true });

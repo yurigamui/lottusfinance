@@ -577,6 +577,54 @@ const TOKEN = /env_[0-9a-f]{64}/;
     check('AC28 ids data-acao e ordem preservados', (await p.$$eval('.det-ac button', (a) => a.map((b) => b.getAttribute('data-acao')))).join() === 'lembrar,cancelar,baixar-original,baixar-final');
   });
 
+  // ================================================================================================ ciclo 2: A-01, A-03, A-04 e M-2 na tela
+  await t('C2 A-01 o aviso de 6 h do lote fica à vista sem rolar (320x568, 10 signatários)', open, { width: 320, height: 568 }, async (d) => {
+    const p = d.page; await abreDet(d, fx(10), {});
+    await p.click('[data-k=a-lembrar]'); await p.waitForSelector('.modal'); await p.waitForTimeout(400);
+    const v = await p.evaluate(() => {
+      const corpo = [...document.querySelectorAll('.modal *')].find((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      const alvo = (txt) => { const e = [...document.querySelectorAll('.modal p')].find((x) => x.textContent.includes(txt)); if (!e) return null; const r = e.getBoundingClientRect(); const c = (corpo || document.querySelector('.modal')).getBoundingClientRect(); return { dentro: r.top >= c.top - 1 && r.bottom <= c.bottom + 1 }; };
+      return { rola: !!corpo, prazo: alvo('horas'), link: alvo('link novo'), botao: !!document.querySelector('.modal-foot .btn') && document.querySelector('.modal-foot .btn:last-child').getBoundingClientRect().bottom <= innerHeight + 1 };
+    });
+    check('C2 A-01: com a lista rolando por dentro, as frases do prazo (6 horas) e do link novo estão DENTRO da área visível do diálogo, sem rolar', v.rola && v.prazo && v.prazo.dentro && v.link && v.link.dentro && v.botao, v);
+    check('C2 A-01: a frase do prazo vem antes da lista de signatários', await p.evaluate(() => { const ps = [...document.querySelectorAll('.modal p')]; const pz = ps.find((x) => x.textContent.includes('horas')); const ul = document.querySelector('.modal ul'); return !!(pz.compareDocumentPosition(ul) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+    await p.keyboard.press('Escape');
+  });
+  await t('C2 A-03 o link da cópia manual aparece inteiro, sem rolar dentro do campo (320)', open, { width: 320, height: 700 }, async (d) => {
+    const p = d.page; await grant(d);
+    await p.addInitScript(() => { const rej = () => Promise.reject(new DOMException('negado', 'NotAllowedError')); try { navigator.clipboard.write = rej; navigator.clipboard.writeText = rej; } catch (e) { /* sem clipboard */ } });
+    await abreDet(d, fx(2), { isMe: 0 });
+    await p.click('[data-k=a-copiar-link]'); await p.waitForSelector('#det-link'); await p.waitForTimeout(400);
+    const o = await p.evaluate(() => { const t = document.querySelector('#det-link'); return { sh: t.scrollHeight, ch: t.clientHeight, st: t.scrollTop, len: t.value.length }; });
+    check('C2 A-03: o campo não rola por dentro (scrollHeight <= clientHeight) e está no topo', o.sh <= o.ch + 1 && o.st === 0 && o.len > 60, o);
+    await p.keyboard.press('Escape');
+  });
+  await t('C2 A-04 diálogo de ação dispensa os avisos pendentes (não cobrem o rodapé)', open, { width: 320, height: 700 }, async (d) => {
+    const p = d.page; await abreDet(d, fx(3), {});
+    await p.click(btnSig(0)); await p.waitForSelector('.modal'); await p.click(okBtn); await wait(p, () => !document.querySelector('.modal') && document.querySelector('#toast-root .toast'));
+    check('C2 A-04: o aviso de sucesso aparece depois do lembrete', (await toastTxt(p)).includes('Lembrete enviado'));
+    await p.click('[data-k=a-cancelar]'); await p.waitForSelector('.modal'); await p.waitForTimeout(250);
+    check('C2 A-04: ao abrir o diálogo de cancelar, nenhum aviso pendente fica sobre ele', (await p.locator('#toast-root .toast:not(.out)').count()) === 0, await toastTxt(p));
+    await p.keyboard.press('Escape');
+  });
+  await t('C2 M-2 teto técnico de e-mails: mensagens por tipo', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page; await abreDet(d, fx(2), { actFail: 'email_limit_dest', actFailOnly: 'sign_env_remind', actFailN: 1 });
+    await p.click(btnSig(0)); await p.waitForSelector('.modal'); const g0 = nRpc(d, 'sign_env_get'); await p.click(okBtn);
+    await wait(p, () => document.querySelector('.modal .banner.danger'));
+    check('C2 M-2 dest: texto traduzido dentro do diálogo (alert), sem o código cru, diálogo aberto e sem releitura', (await tx(p, '.modal .banner')) === 'Esta pessoa já recebeu muitos e-mails hoje. Tente de novo amanhã.' && (await p.getAttribute('.modal .banner', 'role')) === 'alert' && (await dlgAberto(p)) && !/email_limit/.test(await tx(p, '.modal')) && nRpc(d, 'sign_env_get') === g0, await tx(p, '.modal'));
+    await p.keyboard.press('Escape');
+    d.fake.state.mode.actFail = 'email_limit_owner'; d.fake.state.mode.actFailN = 1;
+    await p.click(btnSig(0)); await p.waitForSelector('.modal'); await p.click(okBtn); await wait(p, () => document.querySelector('.modal .banner.danger'));
+    check('C2 M-2 owner: texto traduzido e sem o código cru', (await tx(p, '.modal .banner')) === 'Você atingiu o limite de e-mails enviados por hoje. Tente de novo amanhã.' && !/email_limit/.test(await tx(p, '.modal')), await tx(p, '.modal'));
+    await p.keyboard.press('Escape');
+  });
+  await t('C2 M-2 teto técnico de e-mails: lote com uma pessoa no teto', open, { width: 1280, height: 1000 }, async (d) => {
+    const p = d.page; await abreDet(d, fx(3), { actFail: 'email_limit_dest', actFailOnly: 'sign_env_remind', actFailAt: 2 });
+    await p.click('[data-k=a-lembrar]'); await p.waitForSelector('.modal'); await p.click(okBtn);
+    await wait(p, () => !document.querySelector('.modal') && document.querySelector('#det-res-acao .banner'));
+    check('C2 M-2 lote: a falha da 2ª pessoa vira motivo curto na região de resultado, sem código cru', /limite diário de e-mails desta pessoa/.test(await tx(p, '#det-res-acao')) && !/email_limit/.test(await tx(p, '#det-res-acao')), await tx(p, '#det-res-acao'));
+  });
+
   // ================================================================================================ AC29 capturas (320 a 2560, claro e escuro, todos os estados, inclusive abaixo da dobra em >= 1024)
   if (!process.env.SEM_CAPTURAS) {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -604,11 +652,11 @@ const TOKEN = /env_[0-9a-f]{64}/;
       /* >= 1024: o shell tem rolagem interna; o cartão Ações, os Signatários e a Linha do tempo são fotografados por elemento (abaixo da dobra) */
       const foto = async (nome, cartoes) => {
         await p.waitForTimeout(120);
-        if (w >= 1024 && cartoes) { await p.screenshot({ path: path.join(SHOTS, tag(nome, 'topo')) }); for (const [k, selr] of [['sigs', '.det-sigs'], ['acoes', '.det-ac'], ['linha', '.det-tl']]) { const el = p.locator(selr); if (await el.count()) await el.first().screenshot({ path: path.join(SHOTS, tag(nome, k)) }); } } else await p.screenshot({ path: path.join(SHOTS, tag(nome)), fullPage: !(await p.locator('.modal').count()) });
+        if (w >= 768 && cartoes) { await p.screenshot({ path: path.join(SHOTS, tag(nome, 'topo')) }); for (const [k, selr] of [['sigs', '.det-sigs'], ['acoes', '.det-ac'], ['linha', '.det-tl']]) { const el = p.locator(selr); if (await el.count()) await el.first().screenshot({ path: path.join(SHOTS, tag(nome, k)) }); } } else await p.screenshot({ path: path.join(SHOTS, tag(nome)), fullPage: !(await p.locator('.modal').count()) });
       };
       const rola = (sl) => p.evaluate((q) => { const e = document.querySelector(q); if (e) e.scrollIntoView({ block: 'center' }); }, sl);
       const estado = async (nome, fixture, mode, cartoes = true) => { await vai(d, fixture, { isMe: undefined, actFail: undefined, actFailAt: undefined, actFailOnly: undefined, actFailN: undefined, getFail: undefined, ...mode }); if (tema === 'dark') await d.setTheme('dark'); await medidas(nome); await foto(nome, cartoes); };
-      const comDialogo = async (nome, abre, fixture, mode) => { await vai(d, fixture, { isMe: undefined, actFail: undefined, ...mode }); if (tema === 'dark') await d.setTheme('dark'); await p.click(abre); await p.waitForSelector('.modal'); await p.waitForTimeout(400); /* fim da animação de entrada */ await medidas(nome); await foto(nome, false); await p.keyboard.press('Escape'); await wait(p, () => !document.querySelector('.modal')); };
+      const comDialogo = async (nome, abre, fixture, mode) => { await vai(d, fixture, { isMe: undefined, actFail: undefined, ...mode }); if (tema === 'dark') await d.setTheme('dark'); await p.click(abre); await p.waitForSelector('.modal'); await p.waitForTimeout(400); /* fim da animação de entrada */ await medidas(nome); await foto(nome, false); if (/lote10/.test(nome)) { await p.evaluate(() => { for (const e of document.querySelectorAll('.modal *')) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(80); await p.screenshot({ path: path.join(SHOTS, tag(nome, 'fim')) }); /* A-01: o diálogo rolado até o fim */ } await p.keyboard.press('Escape'); await wait(p, () => !document.querySelector('.modal')); };
       // 1 e 2: cartão com tudo habilitado e indisponíveis
       await estado('cartao-habilitado', fx(3), { isMe: 2 });
       await rola('.det-ac');

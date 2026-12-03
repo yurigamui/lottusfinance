@@ -78,6 +78,10 @@ const L = path.resolve(__dirname, '../../../apps/sign/js/lib/');
     [E('not_found', { status: 401 }), 'naoencontrado'],
   ];
   for (const [e, esp] of tab) check(`AC4 tipoErroAcao(${e && e.message ? e.message + (e.status ? '/' + e.status : '') : String(e)}) = ${esp}`, A.tipoErroAcao(e) === esp, A.tipoErroAcao(e));
+  const ee = (msg, detail) => Object.assign(new Error(msg), { status: 400, code: 'P0001', detail });
+  check('C2 M-2 tipoErroAcao: email_limit com detail owner = emailDono; dest ou sem detail = emailDest', A.tipoErroAcao(ee('email_limit', 'owner')) === 'emailDono' && A.tipoErroAcao(ee('email_limit', 'dest')) === 'emailDest' && A.tipoErroAcao(ee('email_limit')) === 'emailDest');
+  check('C2 M-2 cada tipo tem texto próprio em MSG_ACAO e motivo curto em CURTO, sem o código cru', ['emailDest', 'emailDono'].every((k) => typeof A.MSG_ACAO[k] === 'string' && A.MSG_ACAO[k].length > 20 && !/email_limit/.test(A.MSG_ACAO[k]) && typeof A.CURTO[k] === 'string'));
+  check('C2 A-09 o texto do prazo é montado de INTERVALO_LEMBRETE_H (único lugar): troca na constante = troca no texto', A.TXT.prazo1.includes(`depois de ${D.INTERVALO_LEMBRETE_H} horas`) && A.TXT.prazoN.includes(`depois de ${D.INTERVALO_LEMBRETE_H} horas`) && /const INTERVALO_LEMBRETE_H = \d+;/.test(require('fs').readFileSync(path.join(L, 'detalhe.js'), 'utf8')) && !/\b6 horas\b/.test(require('fs').readFileSync(path.join(L, 'detalhe-acoes.js'), 'utf8')));
   const folhas = (o) => Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : folhas(v)));
   const todos = folhas(A.MSG_ACAO).concat(folhas(A.CURTO), folhas(D.MOTIVO), Object.values(D.AVISO));
   check('AC4 nenhum código cru nem inglês em MSG_ACAO, CURTO, MOTIVO e AVISO', todos.every((t) => !/\b(too_soon|not_open|not_your_turn|aal2_required|not_found|not_authenticated|email_not_confirmed|null|undefined|NaN|Invalid)\b|\[preencher\]|\[object/.test(t)), todos.filter((t) => /_/.test(t)));

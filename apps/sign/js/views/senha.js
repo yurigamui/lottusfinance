@@ -1,9 +1,9 @@
 /* Seção 1.2: Recuperar senha (#/recuperar) e Nova senha (#/nova-senha). Só o Supabase Auth. A senha nunca vai ao DOM como texto, a storage, URL nem console. */
-import { h, mount, setKids, setTitle, focusEl, brandLogo, safeStore, toast } from '../lib/ui.js?v=20261203a';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261203a';
-import { classify } from '../lib/api.js?v=20261203a';
-import { KEY_REC, alertBox, busy } from './entrar.js?v=20261203a';
-import { setErr, textField, novasSenhas } from './campo-senha.js?v=20261203a';
+import { h, mount, setKids, setTitle, focusEl, brandLogo, safeStore, toast } from '../lib/ui.js?v=20261203b';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261203b';
+import { classify } from '../lib/api.js?v=20261203b';
+import { KEY_REC, alertBox, busy } from './entrar.js?v=20261203b';
+import { setErr, textField, novasSenhas } from './campo-senha.js?v=20261203b';
 
 const T = {
   rede: 'Sem conexão. Verifique a internet e tente de novo.',
@@ -137,7 +137,7 @@ export const novasenha = {
     async function etapaCodigo() {
       tela(card, 'Confirme que é você', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
       let mod;
-      try { mod = await import('./codigo.js?v=20261203a'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
+      try { mod = await import('./codigo.js?v=20261203b'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
       if (morto) return;
       parar = mod.etapaCodigo(card, ctx, { title: 'Confirme que é você', lead: 'Sua conta usa verificação em duas etapas. Digite o código de 6 números do aplicativo autenticador para criar a nova senha.', onOk: () => { parar = null; formulario(); }, alt: { label: 'Voltar ao Entrar', run: async () => { limpar('ok'); await ctx.api.dropSession(); ctx.go('#/entrar', true); } } });
     }
