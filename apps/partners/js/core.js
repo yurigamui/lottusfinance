@@ -13,6 +13,8 @@
     forbidden: 'Este login não faz parte da equipe Lottus.',
     mfa_required: 'Confirme o código do autenticador para continuar.',
     insufficient_level: 'Seu nível de acesso não permite esta ação.',
+    attachment_internal_only: 'Este modelo de e-mail leva um relatório de gestão em anexo, que só pode ir para o usuário do fundo. Troque o público da rotina ou o anexo do modelo.',
+    moved_to_routines: 'Os lembretes de parcela agora ficam em Notificações › Rotinas de envio.',
     not_found: 'Não encontrado. Atualize a página.',
     signing_url_missing: 'Peça a um administrador do fundo para enviar o primeiro documento (isso define o endereço de assinatura).',
     signer_required: 'O representante precisa de nome, CPF e e-mail.',

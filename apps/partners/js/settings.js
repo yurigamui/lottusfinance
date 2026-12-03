@@ -31,7 +31,7 @@
     if (tab === 'politica') policy(pane, s, adm);
     else if (tab === 'banco') bank(pane, s, adm);
     else if (tab === 'contabilidade') B.acct.settingsPane(pane, adm, sub).catch(fail);
-    else if (tab === 'modelos') modelos(pane, adm, sub).catch(fail);
+    else if (tab === 'modelos') modelos(pane, adm, sub, me).catch(fail);
     else if (tab === 'notificacoes') B.notif.pane(pane, adm).catch(fail);
     else team(pane, s, adm);
   };
@@ -39,13 +39,14 @@
 
   /* -------------------------------------------------- modelos: contratos, e-mails e relatórios */
   const MSUBS = [['contratos', 'Contratos'], ['emails', 'E-mails'], ['relatorios', 'Relatórios']];
-  async function modelos(pane, adm, rawSub) {
+  async function modelos(pane, adm, rawSub, me) {
     const sub = MSUBS.some(([k]) => k === rawSub) ? rawSub : 'contratos';
     pane.innerHTML = `<div class="u-g6mb14 row">${MSUBS.map(([k, l]) => B.pill('data-msub', k, l, sub)).join('')}</div><div id="mpane"></div>`;
     pane.querySelectorAll('[data-msub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/modelos/${b.dataset.msub}`; }));
     const box = pane.querySelector('#mpane');
     if (sub === 'contratos') await B.contractTemplates(box, adm);
-    else await B.notif.templates(box, adm, sub === 'emails' ? 'email' : 'relatorio');
+    else if (sub === 'relatorios') B.notif.reportCatalog(box, me);
+    else await B.notif.templates(box, adm);
   }
 
   /* -------------------------------------------------- política de crédito */

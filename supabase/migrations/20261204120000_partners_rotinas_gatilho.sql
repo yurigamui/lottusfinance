@@ -114,6 +114,11 @@ begin
     if coalesce(array_length(v_md,1),0) not between 1 and 6 or v_md[1] < 1 or v_md[array_length(v_md,1)] > 31 then raise exception 'invalid_input'; end if;
     v_due_hour := v_hours[1]; v_rules := null;
   end if;
+  -- relatório de gestão como anexo mostra a carteira inteira: só para a equipe do fundo
+  if v_tpl is not null and v_aud <> 'usuario' and exists (select 1 from public.fund_notification_templates t where t.id = v_tpl
+       and split_part(coalesce(t.attachment, ''), ':', 1) in ('operacoes', 'extrato_duplicatas', 'lancamentos', 'tesouraria', 'agenda')) then
+    raise exception 'attachment_internal_only';
+  end if;
   if v_id is null then
     insert into public.fund_notification_routines (funder_id, name, audience, content, frequency, weekday, month_day, send_hour, template_id, active, trigger_kind, weekdays, send_hours, month_days, repeat_every, starts_on, ends_on, due_rules)
     values (m.funder_id, trim(p->>'name'), v_aud, v_content, v_freq, coalesce(v_wd[1], 1), least(coalesce(v_md[1], 1), 28), v_due_hour, v_tpl, v_active, v_kind, v_wd, v_hours, v_md, v_rep, v_start, v_end, v_rules);

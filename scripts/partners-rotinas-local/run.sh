@@ -12,5 +12,7 @@ P=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK" -p "$PORT" -U postgres -d postgres)
 MIG="$ROOT/supabase/migrations/20261204120000_partners_rotinas_gatilho.sql"
 "${P[@]}" -f "$D/_stub.sql" 2>&1 | grep -v NOTICE || true
 echo "== aplicando migração"; "${P[@]}" -f "$MIG"
+"${P[@]}" -f "$ROOT/supabase/migrations/20261204140000_partners_anexos_relatorios.sql"
 echo "== testes"; "${P[@]}" -f "$D/_test.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
-echo "== reaplicando (idempotência)"; "${P[@]}" -f "$MIG"; echo "  ok"
+echo "== testes anexos"; "${P[@]}" -f "$D/_test_anexos.sql" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /'
+echo "== reaplicando (idempotência)"; "${P[@]}" -f "$MIG"; "${P[@]}" -f "$ROOT/supabase/migrations/20261204140000_partners_anexos_relatorios.sql"; echo "  ok"

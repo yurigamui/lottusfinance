@@ -38,7 +38,26 @@
   }
 
   /* ---------------- Modelos ---------------- */
-  const ATT = [['vencimentos_semana', 'Vencimentos da semana'], ['vencidos', 'Parcelas vencidas'], ['carteira', 'Carteira em aberto']];
+  /* anexos: os do catálogo "Relatórios" (CSV) mais os antigos por parcela; PDFs ainda não saem por e-mail */
+  const ATT_OLD = [['vencimentos_semana', 'Vencimentos da semana'], ['vencidos', 'Parcelas vencidas']];
+  const PERIODS = [['last_30', 'Últimos 30 dias'], ['last_7', 'Últimos 7 dias'], ['month_to_date', 'Mês até hoje'], ['previous_month', 'Mês anterior']];
+  const catalog = () => B.REPORT_CATALOG || [];
+  const attSplit = (v) => { const [k, p] = String(v || '').split(':'); return [k || '', p || 'last_30']; };
+  const attOptions = (cur) => {
+    const [ck] = attSplit(cur), o = (k, l, extra) => `<option value="${esc(k)}" ${ck === k ? 'selected' : ''}>${esc(l)}${extra || ''}</option>`;
+    return `<option value="">Sem anexo</option><optgroup label="Por parcela (filtrado para quem recebe)">${ATT_OLD.map(([k, l]) => o(k, l)).join('')}${o('carteira', 'Carteira em aberto')}</optgroup>
+      <optgroup label="Relatórios (CSV)">${catalog().filter((c) => c.attach && c.attach !== 'carteira').map((c) => o(c.attach, c.title, ' · só equipe do fundo')).join('')}</optgroup>
+      <optgroup label="PDF (ainda não disponível por e-mail)">${catalog().filter((c) => !c.attach).map((c) => `<option disabled>${esc(c.title)}</option>`).join('')}</optgroup>`;
+  };
+  const isInternal = (k) => catalog().some((c) => c.attach === k && c.internal);
+  /** Aba Modelos › Relatórios: os mesmos relatórios da janela Relatórios, com o que cada um permite */
+  function reportCatalog(box, me) {
+    box.innerHTML = `<div class="card stack"><div class="u-g12w row between"><div><h2 class="u-m0">Modelos de relatórios</h2><p class="u-lead small muted">São os relatórios da janela Relatórios. Os de planilha (CSV) podem ir como anexo de um modelo de e-mail, em Modelos › E-mails.</p></div>
+      <button class="btn sm" id="genr">Abrir Relatórios</button></div>
+      <div class="stack-sm">${catalog().map((c) => `<div class="u-ac list-row"><div class="grow"><b>${esc(c.title)}</b> <span class="tag">${esc(c.group)}</span><div class="small muted">${esc(c.desc)}</div></div>
+        <div class="small muted">${c.formats.map(esc).join(' · ')}${c.attach ? (c.internal ? ' · anexo: só equipe do fundo' : ' · anexo') : ' · sem anexo por e-mail'}</div></div>`).join('')}</div></div>`;
+    box.querySelector('#genr').onclick = () => B.openReports(me);
+  }
   async function templates(box, adm, only) {
     const list = (await rpc('partner_notif_templates')).filter((t) => !only || t.kind === only);
     const KIND = { email: 'E-mail', relatorio: 'Relatório' };
@@ -61,14 +80,20 @@
         <div class="field"><label>Texto</label><textarea class="input" name="body" rows="8" maxlength="6000" ${adm ? '' : 'disabled'}>${esc(d.body)}</textarea>
           ${adm ? `<div class="u-mt6 chips">${VARS.map(([k, l]) => `<button type="button" class="chip" data-var="${esc(k)}" title="${esc(l)}">${esc(k)}</button>`).join('')}</div>` : ''}</div>
         <div class="field"><label>Relatório em anexo <span class="small muted">(planilha CSV, abre no Excel)</span></label>
-          <select class="input" name="attachment" ${adm ? '' : 'disabled'}><option value="">Sem anexo</option>${ATT.map(([k, l]) => `<option value="${k}" ${d.attachment === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          <div class="help">O anexo já vai filtrado para quem recebe (o sacado vê só as parcelas dele, o cedente só as dele). Sem parcelas, o e-mail não é enviado.</div></div>
+          <div class="grid-2"><select class="input" name="attachment" aria-label="Relatório em anexo" ${adm ? '' : 'disabled'}>${attOptions(d.attachment)}</select>
+          <div id="attp"><select class="input" name="att_period" aria-label="Período do relatório" ${adm ? '' : 'disabled'}>${PERIODS.map(([k, l]) => `<option value="${k}" ${attSplit(d.attachment)[1] === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div></div>
+          <div class="help" id="atth"></div></div>
         <div class="note-box small"><b>Prévia</b><div id="pv" style="white-space:pre-wrap;margin-top:6px"></div></div>
         <div class="error-box" id="te" hidden></div></form>`,
       foot: `${t && adm ? '<button class="btn danger ghost" data-act="del">Excluir</button>' : ''}<button class="btn secondary" data-act="cancel">${adm ? 'Cancelar' : 'Fechar'}</button>${adm ? '<button class="btn" data-act="ok">Salvar</button>' : ''}` });
     const f = m.querySelector('#tf'), pv = m.querySelector('#pv');
     const paint = () => { pv.textContent = `${fill(f.subject.value)}\n\n${fill(f.body.value)}`; };
-    f.oninput = paint; paint();
+    const attHelp = () => {
+      const k = f.attachment.value, h = m.querySelector('#atth'); m.querySelector('#attp').hidden = !isInternal(k);
+      h.textContent = !k ? 'Sem anexo.' : isInternal(k) ? 'Relatório de gestão: mostra a carteira inteira, por isso só vai quando a rotina é para o usuário do fundo. O período conta a partir do dia do envio.'
+        : 'O anexo já vai filtrado para quem recebe (o sacado vê só as parcelas dele, o cedente só as dele). Sem parcelas, o e-mail não é enviado.';
+    };
+    f.oninput = () => { paint(); attHelp(); }; f.onchange = attHelp; paint(); attHelp();
     m.querySelectorAll('[data-var]').forEach((b) => (b.onclick = () => {
       const ta = f.body, s = ta.selectionStart ?? ta.value.length;
       ta.value = ta.value.slice(0, s) + b.dataset.var + ta.value.slice(ta.selectionEnd ?? s); ta.focus(); paint();
@@ -82,7 +107,7 @@
     const ok = m.querySelector('[data-act=ok]');
     if (ok) ok.onclick = () => {
       if (!f.name.value.trim()) { const e = m.querySelector('#te'); e.hidden = false; e.textContent = 'Dê um nome ao modelo.'; return; }
-      run(ok, () => rpc('partner_notif_template_save', { p: { id: t && t.id, name: f.name.value, kind: f.kind.value, subject: f.subject.value, body: f.body.value, attachment: f.attachment.value || null } }), 'Modelo salvo')
+      run(ok, () => rpc('partner_notif_template_save', { p: { id: t && t.id, name: f.name.value, kind: f.kind.value, subject: f.subject.value, body: f.body.value, attachment: f.attachment.value ? (isInternal(f.attachment.value) ? `${f.attachment.value}:${f.att_period.value}` : f.attachment.value) : null } }), 'Modelo salvo')
         .then(() => { closeModal(); done(); }).catch(() => null);
     };
   }
@@ -227,5 +252,5 @@
     };
   }
 
-  B.notif = { pane, templates };
+  B.notif = { pane, templates, reportCatalog };
 })();

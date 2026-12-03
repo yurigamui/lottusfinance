@@ -4,7 +4,7 @@ do $$ begin
 end $$;
 create table public.funders (id uuid primary key default gen_random_uuid(), reminders_on boolean not null default false, legal_name text);
 create table public.funder_members (id uuid primary key default gen_random_uuid(), funder_id uuid not null references public.funders, is_admin boolean default true);
-create table public.fund_notification_templates (id uuid primary key default gen_random_uuid(), funder_id uuid not null);
+create table public.fund_notification_templates (id uuid primary key default gen_random_uuid(), funder_id uuid not null, attachment text);
 create table public.fund_notification_routines (
   id uuid primary key default gen_random_uuid(), funder_id uuid not null references public.funders on delete cascade, name text not null check (length(name) between 1 and 80),
   audience text not null check (audience in ('cedente','sacado','investidor','originador','usuario')), content text not null check (content in ('vencimentos_semana','vencidos','resumo_carteira')),
@@ -28,4 +28,21 @@ insert into public.funder_members (id, funder_id) values ('bbbbbbbb-0000-0000-00
 insert into public.fund_reminder_rules (funder_id, days, kind) values ('aaaaaaaa-0000-0000-0000-000000000001', -2, 'lembrete'), ('aaaaaaaa-0000-0000-0000-000000000001', 3, 'cobranca');
 insert into public.fund_reminder_rules (funder_id, days, kind, active) values ('aaaaaaaa-0000-0000-0000-000000000004', 0, 'vencimento', false);
 insert into public.fund_notification_routines (id, funder_id, name, audience, content, frequency, weekday, send_hour) values ('cccccccc-0000-0000-0000-000000000001','aaaaaaaa-0000-0000-0000-000000000001','Antiga','sacado','vencimentos_semana','weekly',1,8);
+
+-- tabelas mínimas para os anexos de relatório (item 10)
+create table public.companies (id uuid primary key, legal_name text, cnpj text);
+create table public.operations (id uuid primary key, company_id uuid, funder_id uuid, status text, gross_amount numeric, net_amount numeric, monthly_rate numeric, created_at timestamptz, paid_at timestamptz);
+create table public.invoices (id uuid primary key, number text, recipient_name text, recipient_cnpj text);
+create table public.invoice_installments (id uuid primary key, invoice_id uuid, number text, due_date date, amount numeric);
+create table public.operation_items (operation_id uuid, installment_id uuid, amount numeric, discount numeric, iof numeric);
+create table public.receivable_charges (id uuid primary key default gen_random_uuid(), installment_id uuid, due_date date, status text, paid_at timestamptz);
+create table public.acct_accounts (id uuid primary key, code text, name text);
+create table public.acct_events (id uuid primary key, name text);
+create table public.acct_entries (id uuid primary key, funder_id uuid, entry_date date, history text, event_id uuid);
+create table public.acct_lines (id uuid primary key default gen_random_uuid(), entry_id uuid, account_id uuid, debit numeric, credit numeric);
+create table public.funder_bank_accounts (id uuid primary key, label text);
+create table public.fund_payments (id uuid primary key default gen_random_uuid(), funder_id uuid, kind text, ref_id uuid default gen_random_uuid(), status text, paid_at timestamptz, due_date date, who text, label text, amount numeric, direction text, note text, account_id uuid);
+create table public.fund_payment_fees (funder_id uuid, kind text, ref_id uuid, fee numeric);
+create function public._treasury_items(p_funder uuid) returns table(kind text, ref_id uuid, label text, who text, amount numeric, ref_date date, state text) language sql stable as $$ select 'cedente'::text, gen_random_uuid(), 'Pagamento de operação'::text, 'Cedente X'::text, 1000::numeric, public._today_br() + 2, 'pending'::text $$;
+create function public._notif_attachment(p_funder uuid, p_kind text, p_audience text, p_doc text) returns jsonb language sql as $$ select '[{"base":true}]'::jsonb $$;
 grant select on all tables in schema public to authenticated;
