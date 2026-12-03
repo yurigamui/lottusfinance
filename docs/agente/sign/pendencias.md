@@ -236,3 +236,8 @@
 | P2.6-C3-4 | N-7 da auditoria: `/`, `\`, `..`, aspas e `<>` passam no filename (só exibido por DOM) e `\u0000` dá erro de JSON no PostgREST (22P05), não do RPC; U+1160 e U+2800 ficam no nome de propósito | Aberta (Arquiteto; baixo) |
 | P2.6-C3-5 | Teto por dono (300) e por destinatário (20) e a regra `+tag` removida em todos os domínios: valores e regra são técnicos e provisórios; confirmar com o Yuri/DPO junto de P2.6-C2-3 | Depende do Yuri/DPO |
 | P2.6-C3-6 | Se algum ambiente já aplicou M3, M5, M6 ou M7 antes das edições do ciclo 3, a versão antiga fica lá (sem `_senv_cap`, sem trava do dono, filename sem ZWJ): conferir `pg_get_functiondef` antes de aplicar e reaplicar as quatro (mesmo risco de P2.6-C2-6) | Aberta (antes de qualquer aplicação; só com OK do Yuri) |
+
+## 2.6 ciclo 3 — fechamento (03/12)
+- P2.6-C3-7 (médio, LGPD): `verify_envelope_pdf`/`verify_collection_pdf` STABLE com CPF em parâmetro; tornar VOLATILE e conferir POST. Destino: Parte 4 (ou antes, se a verificação pública for tocada).
+- P2.6-C3-8 (baixo): `sign_env_public_decline` aceita recusa em envelope vencido; conferir `expires_at`. Destino: 3.1.
+- P2.6-V3-01/02/03: peso do módulo de ações (7,4 kB), toast residual na captura 320 claro, textarea vs. input readonly: registrar/ajustar no próximo toque da seção.
