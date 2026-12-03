@@ -43,7 +43,8 @@
   B.viewDocument = async function (id) {
     const ev = String(id).startsWith('ev:');
     const d = ev ? await rpc('partner_evidence_text', { p_id: Number(String(id).slice(3)) }) : await rpc('partner_doc_text', { p_id: id });
-    const box = B.drawer({ title: d.title, subtitle: `${ev && d.signer ? esc(d.signer) + ' · ' : ''}Código ${esc(String(d.sha256).slice(0, 16))}…`, body: `<div class="fsec"><div class="doc-text">${esc(d.text)}</div></div>`, foot: '<button class="btn secondary" data-act="cancel">Fechar</button>' });
+    const box = B.drawer({ title: d.title, subtitle: `${ev && d.signer ? esc(d.signer) + ' · ' : ''}Código ${esc(String(d.sha256).slice(0, 16))}…`, body: `<div class="fsec"><div class="doc-text" id="dtxt"></div></div>`, foot: '<button class="btn secondary" data-act="cancel">Fechar</button>' });
+    const dt = box.querySelector('#dtxt'); if (window.DocMark) window.DocMark.render(dt, d.text); else dt.textContent = d.text == null ? '' : String(d.text);
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
   };
 

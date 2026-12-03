@@ -155,5 +155,9 @@ for (const f of files.filter((f) => extname(f) === '.py')) {
 
 if (SHOW_WARN) for (const w of warns) console.warn('aviso  ' + w);
 for (const e of errors) console.error('ERRO   ' + e);
+// 6. Formato de documentos (docmark.js): parser, edição e paridade das cópias Partners/Sign
+try { execFileSync(process.execPath, [join(ROOT, 'scripts', 'test-docmark.mjs')], { stdio: 'pipe' }); }
+catch (e) { err(join(ROOT, 'scripts/test-docmark.mjs'), 'testes do docmark falharam: ' + String(e.stderr || e.message).split('\n').slice(0, 6).join(' | ')); }
+
 console.info(`\n${files.length} arquivos · ${errors.length} erro(s) · ${warns.length} aviso(s)`);
 process.exit(errors.length ? 1 : 0);
