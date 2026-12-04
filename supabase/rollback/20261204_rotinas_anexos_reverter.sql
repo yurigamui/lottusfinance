@@ -119,3 +119,14 @@ end $$;
 -- 5) restrição do anexo do modelo: só depois de limpar anexos novos (update public.fund_notification_templates set attachment = null where attachment not in ('vencimentos_semana','vencidos','carteira');)
 -- alter table public.fund_notification_templates drop constraint fund_notification_templates_attachment_check;
 -- alter table public.fund_notification_templates add constraint fund_notification_templates_attachment_check check (attachment is null or attachment = any (array['vencimentos_semana','vencidos','carteira']));
+
+-- 6) contratos (migração 20261203150000, aplicada em 04/12/2026): voltar a _render para a versão anterior de produção
+-- create or replace function public._render(p_body text, p_data jsonb)
+-- returns text language plpgsql immutable set search_path = '' as $$
+-- declare k text; v text; out text := p_body;
+-- begin
+--   for k, v in select key, value from jsonb_each_text(p_data) loop
+--     out := replace(out, '{{' || k || '}}', coalesce(v, '[a preencher]'));
+--   end loop;
+--   return regexp_replace(out, '\{\{[a-z_]+\}\}', '[a preencher]', 'g');
+-- end $$;

@@ -64,11 +64,14 @@
     };
     const fmt = (kind) => {
       let v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
-      if (!DM.isFmt(v)) { const off = DM.MARK.length + 1; v = DM.ensure(v); s += off; e += off; if (note) note.hidden = false; }
-      usedFmt = true;
+      const was = DM.isFmt(v);
+      if (!was) { const off = DM.MARK.length + 1; v = DM.ensure(v); s += off; e += off; }
       const a = FMT.find((x) => x && x[0] === kind)[3];
       const res = a[0] === 'i' ? DM.toggleInline(v, s, e, a[1]) : DM.setLine(v, s, e, kind);
-      if (a[0] === 'i' && res.value === ta.value) B.toast('Selecione o texto (ou clique numa palavra) para aplicar.');
+      /* sem efeito (nada selecionado e sem palavra sob o cursor): não converte o modelo antigo, só avisa */
+      if (res.value === v) { B.toast('Selecione o texto (ou clique numa palavra) para aplicar.'); ta.focus(); return; }
+      if (!was && note) note.hidden = false;
+      usedFmt = true;
       apply(res);
       ta.focus();
     };
