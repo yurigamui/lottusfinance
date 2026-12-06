@@ -33,3 +33,10 @@
 | S-029 | Confirmar que a função `site_lead` (fora do repositório) aceita `product = business`; hoje, se devolver 400, `lead.js` reenvia como "ambos" com "[Interesse: Lottus Business]" | Média | Agente / Yuri | antes de divulgar | 06/12 |
 | S-030 | Prints/ilustração do Business: `app-notas.webp` e `app-antecipacoes.webp` mostram nomes e valores de exemplo; Yuri confirmar que são dados de teste e que o app publicado é igual. Trocar se o visual mudar | Média | Yuri | antes de divulgar | 06/12 |
 | S-031 | Perguntas em aberto sobre a divisão: confirmar `/fundos/` como URL, Wealth fora do menu, item "Visão geral" no submenu e botões de loja levando ao formulário enquanto não há link | Baixa | Yuri | antes de divulgar | 06/12 |
+
+## Verificação "Duas frentes" (06/12/2026): ressalvas abertas
+- S-032 (M1): conferir visualmente o contraste de "em um só lugar." no h1 do hero da home sobre a foto (medida automática inconclusiva).
+- S-033 (B2): alvos abaixo de 44 px no logo, links inline do rodapé e sumário lateral de termos, privacidade e desenvolvedores (já existiam).
+- S-034 (B3): páginas legais sem og:url e twitter:title/description.
+- S-035 (B4): tabela e blocos de código passando da borda em desenvolvedores e privacidade; conferir contêiner com rolagem.
+- Corrigidos em 06/12: M2 ("sem burocracia" trocado por texto lastreado em /business/) e B1 (Esc fecha o menu mobile).
