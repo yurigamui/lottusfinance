@@ -37,5 +37,5 @@
 - P-LOT2-11 — Contratos: C5 (documento já gerado não muda quando o modelo muda) não foi verificado (RPCs de modelo/documento não estão no repositório). Conferir antes de ligar a formatação em modelos de uso real. Nenhum modelo de produção usa o marcador ainda.
 
 ## Lote 3 — 06/12/2026
-- P-LOT3-01 — Sign precisa de telas para lista de contratos e edição de modelos (com a formatação `%%fmt1%%` já pronta em `docmark.js`); enquanto não existe, modelos não podem ser editados em lugar nenhum.
+- P-LOT3-01 — Sign precisa das telas de central de documentos (lista de contratos de todas as origens) e cadastro de documentos manuais; enquanto não existem, documentos manuais não podem ser cadastrados em lugar nenhum. Os modelos de contrato continuam sendo editados no Partners.
 - P-LOT3-02 — Cadastro aberto: confirmar no Supabase (Authentication › Providers › Email) se "Allow new users to sign up" está ligado e se a confirmação de e-mail é obrigatória; sem isso a tela de cadastro não funciona. Plano/preço inicial e termos usados vêm de `billing_settings` (decisão do Yuri).
