@@ -1,0 +1,419 @@
+// Supabase FALSO e local, só para testar o Lottus Sign (1.1 em diante). Nada aqui fala com a produção.
+// Dois modos:
+//  - memória (padrão): Auth em memória e /rest/v1/rpc/sign_me simulado (os testes t-ac, t-shell, t-layout, t-comp, t-corr usam este).
+//  - repasse (create({ pg: '<banco>' }) ou open({ pg })): Auth lê auth.users do Postgres LOCAL (127.0.0.1:54350, ver reset.sh) e TODA
+//    chamada POST /rest/v1/rpc/<fn> roda no banco real como o PostgREST faz: uma transação com request.jwt.claims vindo do token
+//    emitido por este Auth (nunca do corpo), set local role authenticated (ou anon sem token válido), select public.<fn>(...), commit.
+//    Erros do Postgres viram {code, message, details, hint} (P0001 = 400; 42501 = 401 sem login, 403 com login). Precisa do pacote `pg`
+//    (npm i em scripts/sign-local/testes; node_modules não é commitado). Modelo: scripts/wealth-local/fake-supabase.cjs.
+// Simula /auth/v1/* (token, signup, resend, user, logout). No repasse o signup continua só em memória (não grava no banco).
+// Modos forçáveis (state.mode): delay (ms), down (derruba a conexão), rl429 {token, signup, resend}, revealExisting, autoConfirm,
+// meName, meNoName, meVerified, meCert, meCertVencido (conteúdo de sign_me, só no modo memória) e meDown (só sign_me cai).
+// Só no repasse: expired (401 JWT expired em toda RPC), rpcFail { fn: { status, body } }, rpcDrop { fn: true } (derruba a conexão), rpcDelay { fn: ms }.
+// 1.5: (a) fake.codeOf(email): lê do banco isolado o código de 6 dígitos que sign_phone_send gravou em sign_outbox (o e-mail real não existe aqui);
+//      (b) "função de borda" do certificado SIMULADA em /functions/v1/sign-cert-validate (a real, T-07, não existe no repositório): GET = ping;
+//          POST {nonce, signed_b64} lê o arquivo como JSON de campos do certificado e chama _sign_cert_save no banco isolado (o resultado
+//          do vínculo é do banco; a validação criptográfica NÃO é simulada). state.mode.certEdge: 'down' (derruba a conexão), 'timeout' (não responde),
+//          '404', '500' ou ausente (funciona). Só no repasse.
+// 1.2 (Recuperar senha): POST /auth/v1/recover (registra e-mail e redirect_to; responde 200 {} sempre; modos rl429.recover e down; com revealExisting um
+//      e-mail desconhecido devolve 400 user_not_found), PUT /auth/v1/user (modos weak, same, expired, rl429.update; sucesso troca a senha e conta),
+//      POST /auth/v1/logout (registra o scope da query; modo others500), emissor de link: fake.recoveryHash(email, {expired|used|bad}) e
+//      fake.recovery.* (o token de recuperação vale UMA vez: a 1ª consulta GET /auth/v1/user o consome, a 2ª dá 401, como o link que já foi usado).
+//      state.calls: contadores consultáveis { recover: [{email, redirect_to}], update, logout: [scope], user } (zerados por seed()).
+// 1.6 (Segurança da conta, MFA TOTP): POST /auth/v1/factors (enroll: devolve qr_code como SVG CRU, como o GoTrue; o supabase-js o prefixa) e o segredo,
+//      POST /factors/:id/challenge, POST /factors/:id/verify (código certo = state.totp, padrão 123456; devolve sessão aal2), DELETE /factors/:id (fator
+//      verified exige token aal2: 403 insufficient_aal), GET /user com factors e last_sign_in_at. O JWT leva aal (aal1 no login com senha; aal2 só após verify)
+//      e amr; o refresh_token guarda o aal. Usuário com fator verified: PUT /user sem aal2 = 400 insufficient_aal; sign_me (memória) = 400 aal2_required.
+//      Conta mfa@teste.example já nasce com fator verified. fake.addFactor(email, 'verified'|'unverified'). Modos: rl429.{enroll,challenge,verify,unenroll},
+//      mfa500.{enroll,challenge,verify,unenroll}, enrollDown (derruba a conexão), userFail (status do GET /user), logout.{others|local} = 204|200|401|403|404|429|500|'abort',
+//      recReuse (o token do link de recuperação passa a valer em várias consultas GET /user: o Auth real não o invalida depois de aberta a sessão; necessário porque a etapa do código chama listFactors, que consulta /user), rl429.token, updateDown (derruba só o PUT /user). state.calls.n['METHOD /caminho'] conta cada rota (zerado por seed()); state.calls.factors guarda os últimos enroll/verify/delete.
+// 2.1 (Lista de documentos), só no modo memória: POST /rest/v1/rpc/sign_env_list. state.mode.env = número de envelopes gerados (padrão 3; seis tipos de status em ciclo, 3 signatários cada),
+//      'estranho' (nome com <script>, aspas, emoji e RTL, nome de 140 caracteres sem espaço, e-mail de 160 caracteres, 10 signatários, campo cpf indevido, id inválido, dados ausentes) ou um array literal;
+//      state.mode.envRaw = qualquer JSON devolvido como está (ex.: {} para "resposta que não é lista"); state.mode.envFail = 401 | 403 | 429 | 500 | 'abort' | 'not_authenticated' | 'email_not_confirmed' | 'aal2_required';
+//      state.mode.envDelay = ms (lento); state.mode.meFail = 401 (sign_me morto). Contador por rota: state.calls.n['POST /rest/v1/rpc/sign_env_list'].
+//      Parte 2 (2.0), mesmos modos e falhas: POST /rest/v1/rpc/sign_env_page (p_limit, p_after_created, p_after_id, p_status, p_q; devolve {items,next,total,counts}; invalid_cursor, invalid_status) e
+//      POST /rest/v1/rpc/sign_env_signer_cpf (p_signer; devolve o CPF do signatário da lista ou 52998224725 se o item não trouxer; not_found se o id não existe).
+// Dados fictícios: contas @teste.example.
+const http = require('http');
+
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (claims) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(claims)}.local`;
+const parse = (t) => { try { return JSON.parse(Buffer.from(String(t).split('.')[1], 'base64url').toString()); } catch { return null; } };
+
+let Pool = null;
+try { ({ Pool } = require('pg')); } catch { /* sem o pacote pg: só o modo memória funciona */ }
+const rpcCount = (state, fn) => state.log.filter((l) => l.path === '/rest/v1/rpc/' + fn).length;
+
+/* ---- 2.1: envelopes fictícios para sign_env_list (formato do RPC real: id, name, status, created_at, completed_at, expires_at, sequential, code, signers) ---- */
+const EID = (i) => 'e0000000-0000-4000-8000-' + String(i).padStart(12, '0');
+const TIPOS = ['enviado', 'aguardando', 'assinado', 'recusado', 'expirado', 'cancelado'];
+function geraEnvs(n) {
+  const agora = Date.now(); const out = [];
+  for (let i = 0; i < n; i++) {
+    const tipo = TIPOS[i % 6];
+    const criado = agora - (i + 1) * 5 * 3600e3;
+    const sg = [0, 1, 2].map((j) => ({ id: 's0000000-0000-4000-8000-' + String(i * 3 + j).padStart(12, '0'), name: `Signatário ${String.fromCharCode(65 + j)}${i + 1}`, email: `pessoa${j}.${i + 1}@exemplo.com.br`, status: 'pending', signed_at: null }));
+    let status = 'open'; let concluido = null; let vence = agora + 20 * 864e5;
+    if (tipo === 'aguardando') { sg[0].status = 'signed'; sg[0].signed_at = new Date(criado + 3600e3).toISOString(); }
+    if (tipo === 'assinado') { status = 'completed'; sg.forEach((x) => { x.status = 'signed'; x.signed_at = new Date(criado + 7200e3).toISOString(); }); concluido = new Date(criado + 7200e3).toISOString(); }
+    if (tipo === 'recusado') { status = 'cancelled'; sg[1].status = 'declined'; }
+    if (tipo === 'expirado') { status = 'expired'; vence = agora - 2 * 864e5; }
+    if (tipo === 'cancelado') status = 'cancelled';
+    out.push({ id: EID(i + 1), name: `Contrato ${i + 1} (${tipo})`, status, created_at: new Date(criado).toISOString(), completed_at: concluido, expires_at: new Date(vence).toISOString(), sequential: false, code: 'ABCD' + String(i).padStart(20, '0'), signers: sg });
+  }
+  return out;
+}
+const CPF_INDEVIDO = '00011122233';
+function envsEstranhos() {
+  const agora = Date.now(); const iso = (dias) => new Date(agora + dias * 864e5).toISOString();
+  const base = (i, extra) => ({ id: EID(900 + i), name: 'Documento ' + i, status: 'open', created_at: iso(-i), completed_at: null, expires_at: iso(10), sequential: false, code: 'X'.repeat(24), signers: [{ id: 's9' + i, name: 'Pessoa Exemplo', email: 'pessoa@exemplo.com.br', status: 'pending', signed_at: null }], ...extra });
+  const emailLongo = 'x'.repeat(160 - '@exemplo.com.br'.length) + '@exemplo.com.br';
+  return [
+    base(1, { name: '<script>window.__xss=1</script>' }),
+    base(2, { name: 'Contrato "aspas" e \'simples\' & <b>negrito</b> 😀 emoji', signers: [{ id: 'sa', name: 'Fulano <img src=x onerror=window.__xss=2>', email: 'f@exemplo.com.br', status: 'signed', signed_at: iso(-1) }] }),
+    base(3, { name: 'عقد الإيجار مع Fulano 2026', signers: [{ id: 'sb', name: 'مرحبا بالعالم', email: 'r@exemplo.com.br', status: 'pending', signed_at: null }] }),
+    base(4, { name: 'A'.repeat(140) }),
+    base(5, { name: 'E-mail de 160 caracteres', signers: [{ id: 'sc', name: '', email: emailLongo, status: 'pending', signed_at: null }] }),
+    base(6, { name: 'Dez signatários', signers: Array.from({ length: 10 }, (_, j) => ({ id: 'sd' + j, name: 'Signatário Número ' + (j + 1) + ' com Nome Comprido', email: 'p' + j + '@exemplo.com.br', status: j < 3 ? 'signed' : 'pending', signed_at: j < 3 ? iso(-1) : null })) }),
+    base(7, { name: 'Com cpf indevido', cpf: CPF_INDEVIDO, signers: [{ id: 'se', name: 'Pessoa Com Cpf', email: 'c@exemplo.com.br', cpf: CPF_INDEVIDO, status: 'pending', signed_at: null }] }),
+    base(8, { id: 'nao-e-uuid', name: 'Id fora do formato UUID' }),
+    base(9, { name: '', created_at: 'lixo', signers: null }),
+    base(10, { name: 'Status desconhecido', status: 'weird' }),
+    base(11, { name: 'Aberto já vencido (relógio local)', expires_at: iso(-1) }),
+    base(12, { name: 'Concluído com validade vencida', status: 'completed', completed_at: iso(-3), expires_at: iso(-2), signers: [{ id: 'sf', name: 'Pessoa Final', email: 'z@exemplo.com.br', status: 'signed', signed_at: iso(-3) }] }),
+  ];
+}
+const listaEnvs = (m) => (m === undefined ? geraEnvs(3) : typeof m === 'number' ? geraEnvs(m) : m === 'estranho' ? envsEstranhos() : m);
+/* ---- Parte 2 (2.0), só no modo memória: sign_env_page (cursor created_at desc, id desc; filtro de estado e busca; total/counts só na 1ª página) e sign_env_signer_cpf ----
+   O estado segue a mesma precedência de lib/status.js e de _sign_env_state no banco (a paridade é testada em t-p2-db.cjs e t-status.cjs). */
+const ESTADOS = ['enviado', 'aguardando', 'assinado', 'recusado', 'expirado', 'cancelado'];
+function estadoDe(e) {
+  const sg = Array.isArray(e && e.signers) ? e.signers.filter((s) => s && typeof s === 'object') : [];
+  if (sg.some((s) => s.status === 'declined')) return 'recusado';
+  if (e.status === 'completed') return 'assinado';
+  if (e.status === 'cancelled') return 'cancelado';
+  if (e.status === 'expired') return 'expirado';
+  if (e.status !== 'open') return null;
+  const v = Date.parse(e.expires_at);
+  if (Number.isFinite(v) && v < Date.now()) return 'expirado';
+  return sg.some((s) => s.status === 'signed') ? 'aguardando' : 'enviado';
+}
+const normQ = (x) => String(x || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function paginaEnvs(lista, a) {
+  const lim = Math.min(Math.max(Number.isFinite(a.p_limit) ? a.p_limit : 50, 1), 100);
+  const todos = (Array.isArray(lista) ? lista : []).map((e) => ({ ...e, state: estadoDe(e) })).sort((x, y) => (y.created_at > x.created_at ? 1 : y.created_at < x.created_at ? -1 : y.id > x.id ? 1 : -1));
+  const q = normQ(a.p_q).slice(0, 100);
+  const casa = (e) => !q || normQ(e.name).includes(q) || (e.signers || []).some((s) => normQ((s && s.name) + ' ' + (s && s.email)).includes(q));
+  let r = todos.filter((e) => (!a.p_status || e.state === a.p_status) && casa(e));
+  if (a.p_after_created) r = r.filter((e) => e.created_at < a.p_after_created || (e.created_at === a.p_after_created && e.id < a.p_after_id));
+  const items = r.slice(0, lim);
+  const mais = r.length > lim;
+  const primeira = !a.p_after_created;
+  const counts = {}; for (const s of ESTADOS) counts[s] = todos.filter((e) => e.state === s).length;
+  return { items, next: mais ? { created_at: items[items.length - 1].created_at, id: items[items.length - 1].id } : null, total: primeira ? r.length : null, counts: primeira ? counts : null };
+}
+
+function create(opts = {}) {
+  const pgdb = opts.pg || null;
+  let pool = null;
+  if (pgdb) {
+    if (!Pool) throw new Error('modo repasse precisa do pacote pg: rode "npm i" em scripts/sign-local/testes');
+    pool = new Pool({ host: '127.0.0.1', port: Number(process.env.PGPORT) || 54350, user: 'postgres', database: pgdb, max: 12 });
+    pool.on('error', () => {});
+  }
+  const state = {
+    users: new Map(),
+    rpcMs: [],
+    mode: {},
+    log: [],
+  };
+  const seed = () => {
+    state.users.clear();
+    state.users.set('ok@teste.example', { id: 'u-1', email: 'ok@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: false });
+    state.users.set('pronto@teste.example', { id: 'u-2', email: 'pronto@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true });
+    state.users.set('pendente@teste.example', { id: 'u-3', email: 'pendente@teste.example', password: 'senha-correta-1', confirmed: false, onboarding_done: false });
+    state.mode = {}; state.log.length = 0;
+    state.calls = { recover: [], update: 0, logout: [], user: 0, n: {}, factors: { enroll: [], verify: [], delete: [] } };
+    state.totp = '123456'; state.facN = 0; state.chN = 0; state.signedIn = 0;
+    state.users.set('mfa@teste.example', { id: 'u-4', email: 'mfa@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true, factors: [{ id: 'f-seed', friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status: 'verified', created_at: new Date().toISOString(), updated_at: '2026-10-05T14:30:00.000Z', secret: 'JBSWY3DPEHPK3PXP' }] });
+    state.recUsed = new Set(); state.recN = 0;
+  };
+  seed();
+
+  const userObj = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, email_confirmed_at: u.confirmed ? new Date().toISOString() : null, phone: '', app_metadata: { provider: 'email' }, user_metadata: u.meta || {}, identities: [{}], created_at: new Date().toISOString(), last_sign_in_at: u.last_sign_in_at || null, factors: (u.factors || []).map((f) => ({ id: f.id, friendly_name: f.friendly_name, factor_type: f.factor_type, status: f.status, created_at: f.created_at, updated_at: f.updated_at })) });
+  const session = (u, aal = 'aal1') => {
+    const now = Math.floor(Date.now() / 1000);
+    const amr = aal === 'aal2' ? [{ method: 'totp', timestamp: now }, { method: 'password', timestamp: now - 5 }] : [{ method: 'password', timestamp: now }];
+    const claims = { sub: u.id, email: u.email, role: 'authenticated', aud: 'authenticated', aal, amr, exp: now + 3600, iat: now, session_id: 'local' };
+    return { access_token: jwt(claims), token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: Buffer.from(JSON.stringify({ id: u.id, aal })).toString('base64url'), user: userObj(u) };
+  };
+  const hasVerified = (u) => !!(u && (u.factors || []).some((f) => f.status === 'verified'));
+  const send = (res, status, body, extra = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*', ...extra }); res.end(body === undefined ? '' : JSON.stringify(body)); };
+  const authErr = (res, msg, code, error_code) => send(res, code, { code, error_code, msg, message: msg, error: error_code, error_description: msg });
+  const byId = (id) => [...state.users.values()].find((u) => u.id === id);
+  const rl = (res) => authErr(res, 'Rate limit exceeded', 429, 'over_request_rate_limit');
+
+  /* ---- repasse ao Postgres local (só com pool) ---- */
+  const fnTypes = new Map();
+  async function fnInfo(name, keys) {
+    const k = name + '|' + [...keys].sort().join(',');
+    if (fnTypes.has(k)) return fnTypes.get(k);
+    const r = await pool.query(`select p.proargnames, array(select format_type(t, null) from unnest(p.proargtypes) t) as types, p.pronargs, p.pronargdefaults, p.proretset
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1`, [name]);
+    const cand = r.rows.find((f) => { const names = (f.proargnames || []).slice(0, f.pronargs); return keys.every((x) => names.includes(x)) && f.pronargs - f.pronargdefaults <= keys.length; });
+    fnTypes.set(k, cand || null);
+    return cand || null;
+  }
+  const lit = (v, type) => (v === null || v === undefined ? null : type === 'jsonb' || type === 'json' || typeof v === 'object' ? JSON.stringify(v) : String(v));
+  async function rpcPg(req, res, name, body, tok) {
+    const claims = parse(tok);
+    const user = claims && claims.sub && byId(claims.sub);
+    const m = state.mode;
+    if (m.rpcDrop && m.rpcDrop[name]) return req.socket.destroy();
+    if (m.rpcDelay && m.rpcDelay[name]) await new Promise((r) => setTimeout(r, m.rpcDelay[name]));
+    if (m.rpcFail && m.rpcFail[name]) return send(res, m.rpcFail[name].status, m.rpcFail[name].body);
+    if (m.expired && claims) return send(res, 401, { code: 'PGRST303', message: 'JWT expired', details: null, hint: null });
+    const role = user ? 'authenticated' : 'anon';
+    const keys = Object.keys(body || {});
+    const f = await fnInfo(name, keys);
+    if (!f) return send(res, 404, { code: 'PGRST202', message: `Could not find the function public.${name}(${keys.join(', ')}) in the schema cache`, details: null, hint: null });
+    const names = (f.proargnames || []).slice(0, f.pronargs);
+    const args = keys.map((k, i) => `${k} => $${i + 1}::${f.types[names.indexOf(k)]}`);
+    const vals = keys.map((k) => lit(body[k], f.types[names.indexOf(k)]));
+    const call = `public.${name}(${args.join(', ')})`;
+    const sql = f.proretset ? `select coalesce(jsonb_agg(to_jsonb(x)), '[]') as r from ${call} x` : `select to_jsonb(${call}) as r`;
+    const jwtClaims = role === 'anon' ? { role: 'anon' } : { sub: user.id, email: user.email, role: 'authenticated', aud: 'authenticated', aal: claims.aal || 'aal1' };
+    const c = await pool.connect();
+    const t0 = process.hrtime.bigint();
+    try {
+      await c.query('begin');
+      await c.query('select set_config($1, $2, true)', ['request.jwt.claims', JSON.stringify(jwtClaims)]);
+      await c.query('set local role ' + role);
+      const r = await c.query(sql, vals);
+      await c.query('commit');
+      state.rpcMs.push({ fn: name, ms: Number(process.hrtime.bigint() - t0) / 1e6 });
+      send(res, 200, r.rows[0].r);
+    } catch (e) {
+      await c.query('rollback').catch(() => {});
+      const status = e.code === '42501' ? (role === 'anon' ? 401 : 403) : 400;
+      send(res, status, { code: e.code || 'P0001', message: e.message, details: e.detail || null, hint: e.hint || null });
+    } finally { c.release(); }
+  }
+
+  const server = http.createServer(async (req, res) => {
+    if (req.method === 'OPTIONS') return send(res, 204);
+    const url = new URL(req.url, 'http://x');
+    let raw = ''; for await (const ch of req) raw += ch;
+    const body = raw ? (() => { try { return JSON.parse(raw); } catch { return {}; } })() : {};
+    const p = url.pathname;
+    if (p.startsWith('/__')) {
+      if (p === '/__log') return send(res, 200, state.log.splice(0));
+      return send(res, 404, {});
+    }
+    state.log.push({ method: req.method, path: p, query: url.search, body, auth: !!req.headers.authorization });
+    { const k = req.method + ' ' + p.replace(/\/factors\/[^/]+/, '/factors/:id') + (p === '/auth/v1/logout' ? '?scope=' + (url.searchParams.get('scope') || 'global') : ''); state.calls.n[k] = (state.calls.n[k] || 0) + 1; }
+    if (state.mode.down) return req.socket.destroy();
+    if (state.mode.delay) await new Promise((r) => setTimeout(r, state.mode.delay));
+    const tok = (req.headers.authorization || '').replace(/^Bearer /, '');
+    try {
+      if (p === '/auth/v1/token') {
+        const gt = url.searchParams.get('grant_type');
+        if (gt === 'password') {
+          if (state.mode.rl429 && state.mode.rl429.token) return rl(res);
+          const u = state.users.get(String(body.email || '').toLowerCase());
+          let okPw = !!u && u.password === body.password;
+          if (u && pool) okPw = (await pool.query('select encrypted_password = extensions.crypt($2, encrypted_password) as ok from auth.users where id = $1', [u.id, String(body.password || '')])).rows[0].ok;
+          if (!u || !okPw) return authErr(res, 'Invalid login credentials', 400, 'invalid_credentials');
+          if (!u.confirmed) return authErr(res, 'Email not confirmed', 400, 'email_not_confirmed');
+          u.last_sign_in_at = new Date().toISOString(); state.signedIn += 1;
+          return send(res, 200, session(u));
+        }
+        if (gt === 'refresh_token') {
+          let rt; try { rt = JSON.parse(Buffer.from(body.refresh_token, 'base64url').toString()); } catch { return authErr(res, 'Invalid Refresh Token', 400, 'refresh_token_not_found'); }
+          const u = byId(rt.id);
+          return u ? send(res, 200, session(u, rt.aal || 'aal1')) : authErr(res, 'Invalid Refresh Token', 400, 'refresh_token_not_found');
+        }
+      }
+      if (p === '/auth/v1/signup') {
+        if (state.mode.rl429 && state.mode.rl429.signup) return rl(res);
+        if (!body.password || body.password.length < 6) return authErr(res, 'Password should be at least 6 characters.', 422, 'weak_password');
+        const email = String(body.email || '').toLowerCase();
+        const ex = state.users.get(email);
+        if (ex) {
+          if (state.mode.revealExisting) return authErr(res, 'User already registered', 422, 'user_already_exists');
+          return send(res, 200, userObj({ ...ex, id: 'u-fake', confirmed: false }));
+        }
+        const u = { id: 'u-' + (state.users.size + 1), email, password: body.password, confirmed: !!state.mode.autoConfirm, onboarding_done: false, meta: body.data || {} };
+        state.users.set(email, u);
+        return send(res, 200, state.mode.autoConfirm ? session(u) : userObj(u));
+      }
+      if (p === '/auth/v1/resend') {
+        if (state.mode.rl429 && state.mode.rl429.resend) return rl(res);
+        return send(res, 200, { message_id: 'x' });
+      }
+      if (p === '/auth/v1/recover') {
+        if (state.mode.rl429 && state.mode.rl429.recover) return rl(res);
+        const email = String(body.email || '').toLowerCase();
+        state.calls.recover.push({ email, redirect_to: url.searchParams.get('redirect_to') });
+        if (state.mode.revealExisting && !state.users.get(email)) return authErr(res, 'User not found', 400, 'user_not_found');
+        return send(res, 200, {});
+      }
+      if (p === '/auth/v1/user' && req.method === 'PUT') {
+        if (state.mode.rl429 && state.mode.rl429.update) return rl(res);
+        if (state.mode.updateDown) return req.socket.destroy();
+        const c = parse(tok);
+        const u = c && byId(c.sub);
+        if (state.mode.expired || !u) return authErr(res, 'invalid JWT', 401, 'bad_jwt');
+        if (hasVerified(u) && c.aal !== 'aal2') return authErr(res, 'AAL2 session is required to update email or password when MFA is enabled.', 400, 'insufficient_aal');
+        if (state.mode.weak) return send(res, 422, { code: 422, error_code: 'weak_password', msg: 'Password is known to be weak and easy to guess, please choose a different one.', weak_password: { reasons: ['pwned'] } });
+        const pw = String(body.password || '');
+        if (state.mode.same || (u.password && pw === u.password)) return authErr(res, 'New password should be different from the old password.', 422, 'same_password');
+        if (pw.length < 6) return authErr(res, 'Password should be at least 6 characters.', 422, 'weak_password');
+        state.calls.update += 1;
+        u.password = pw;
+        if (pool) await pool.query(`update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf')) where id = $1`, [u.id, pw]);
+        return send(res, 200, userObj(u));
+      }
+      if (p === '/auth/v1/factors' && req.method === 'POST') {
+        const c = parse(tok); const u = c && byId(c.sub);
+        if (!u) return authErr(res, 'invalid JWT', 401, 'bad_jwt');
+        if (state.mode.enrollDown) return req.socket.destroy();
+        if (state.mode.rl429 && state.mode.rl429.enroll) return rl(res);
+        if (state.mode.mfa500 && state.mode.mfa500.enroll) return send(res, 500, { message: 'boom' });
+        const id = 'f-' + (++state.facN); const secret = 'JBSWY3DPEHPK3P' + String(10 + state.facN);
+        u.factors = u.factors || [];
+        u.factors.push({ id, friendly_name: body.friendly_name, factor_type: body.factor_type, status: 'unverified', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), secret });
+        state.calls.factors.enroll.push({ id, friendly_name: body.friendly_name, factor_type: body.factor_type, issuer: body.issuer });
+        const svg = '<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192"><rect width="192" height="192" fill="#fff"/><path d="M16 16h48v48H16zM128 16h48v48h-48zM16 128h48v48H16zM88 88h16v16H88zM120 120h40v16h-40z" fill="#000"/></svg>';
+        return send(res, 200, { id, type: 'totp', friendly_name: body.friendly_name, totp: { qr_code: svg, secret, uri: 'otpauth://totp/Lottus:' + u.email + '?secret=' + secret } });
+      }
+      const mf = p.match(/^\/auth\/v1\/factors\/([^/]+)(\/challenge|\/verify)?$/);
+      if (mf) {
+        const c = parse(tok); const u = c && byId(c.sub);
+        if (!u) return authErr(res, 'invalid JWT', 401, 'bad_jwt');
+        const f = (u.factors || []).find((x) => x.id === mf[1]);
+        const kind = mf[2] ? mf[2].slice(1) : 'unenroll';
+        if (state.mode.rl429 && state.mode.rl429[kind]) return rl(res);
+        if (state.mode.mfa500 && state.mode.mfa500[kind]) return send(res, 500, { message: 'boom' });
+        if (!f) return authErr(res, 'MFA factor not found', 404, 'mfa_factor_not_found');
+        if (kind === 'challenge' && req.method === 'POST') return send(res, 200, { id: 'ch-' + (++state.chN), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 });
+        if (kind === 'verify' && req.method === 'POST') {
+          state.calls.factors.verify.push({ id: f.id, challenge_id: body.challenge_id });
+          if (String(body.code || '') !== state.totp) return authErr(res, 'Invalid TOTP code entered', 400, 'mfa_verification_failed');
+          if (f.status !== 'verified') { f.status = 'verified'; f.updated_at = new Date().toISOString(); }
+          return send(res, 200, session(u, 'aal2'));
+        }
+        if (kind === 'unenroll' && req.method === 'DELETE') {
+          if (f.status === 'verified' && c.aal !== 'aal2') return authErr(res, 'AAL2 session is required to unenroll a verified factor', 403, 'insufficient_aal');
+          u.factors = u.factors.filter((x) => x.id !== f.id);
+          state.calls.factors.delete.push({ id: f.id, was: f.status });
+          return send(res, 200, { id: f.id });
+        }
+      }
+      if (p === '/auth/v1/user') {
+        state.calls.user += 1;
+        if (state.mode.userFail) return authErr(res, 'boom', state.mode.userFail, 'unexpected_failure');
+        const c = parse(tok);
+        const u = c && byId(c.sub);
+        /* link de recuperação: o token (claim rec) vale uma vez; a 1ª leitura o consome e a 2ª já é "link usado" */
+        if (u && c.rec && !state.mode.recReuse) { if (state.recUsed.has('rec:' + c.rec)) return authErr(res, 'invalid JWT', 401, 'bad_jwt'); state.recUsed.add('rec:' + c.rec); }
+        return u ? send(res, 200, userObj(u)) : authErr(res, 'invalid JWT', 401, 'bad_jwt');
+      }
+      if (p === '/auth/v1/logout') {
+        const scope = url.searchParams.get('scope') || 'global';
+        state.calls.logout.push(scope);
+        if (state.mode.others500 && scope === 'others') return send(res, 500, { message: 'boom' });
+        const lm = state.mode.logout && state.mode.logout[scope];
+        if (lm === 'abort') return req.socket.destroy();
+        if (lm && lm !== 204) { if (lm === 200) return send(res, 200, {}); if (lm === 429) return rl(res); return authErr(res, 'logout ' + lm, lm, 'session_not_found'); }
+        return send(res, 204);
+      }
+      if (p === '/functions/v1/sign-cert-validate') {
+        const m = state.mode.certEdge;
+        if (m === 'down') return req.socket.destroy();
+        if (m === 'timeout') return; /* nunca responde: o cliente desiste pelo próprio limite de tempo */
+        if (m === '404') return send(res, 404, { message: 'Function not found' });
+        if (m === '500') return send(res, 500, { message: 'boom' });
+        if (req.method === 'GET') return send(res, 200, { ok: true });
+        const claims = parse(tok); const u = claims && byId(claims.sub);
+        if (!u || !pool) return send(res, 401, { ok: false, error: 'unauthorized' });
+        let cert; try { cert = JSON.parse(Buffer.from(String(body.signed_b64 || ''), 'base64').toString('utf8')); } catch { return send(res, 200, { ok: false, error: 'cert_chain_invalid' }); }
+        try { await pool.query('select public._sign_cert_save($1::uuid, $2::jsonb)', [u.id, JSON.stringify({ ...cert, nonce: body.nonce })]); return send(res, 200, { ok: true }); } catch (e) { return send(res, 200, { ok: false, error: String(e.message) }); }
+      }
+      if (pool && p.startsWith('/rest/v1/rpc/')) return await rpcPg(req, res, p.slice('/rest/v1/rpc/'.length), body, tok);
+      if (p === '/rest/v1/rpc/sign_env_list' || p === '/rest/v1/rpc/sign_env_page' || p === '/rest/v1/rpc/sign_env_signer_cpf') {
+        const fn = p.split('/').pop();
+        const m = state.mode; const c = parse(tok); const u = c && byId(c.sub);
+        if (m.envDelay) await new Promise((r) => setTimeout(r, m.envDelay));
+        if (m.envFail === 'abort') return req.socket.destroy();
+        if (m.envFail === 401 || !u) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+        if (m.envFail === 403) return send(res, 403, { code: '42501', message: 'permission denied for function ' + fn, details: null, hint: null });
+        if (m.envFail === 'not_authenticated') return send(res, 400, { code: 'P0001', message: 'not_authenticated', details: null, hint: null });
+        if (m.envFail === 429) return send(res, 429, { message: 'Too Many Requests' });
+        if (m.envFail === 500) return send(res, 500, { message: 'boom' });
+        if (m.envFail === 'email_not_confirmed' || !u.confirmed) return send(res, 400, { code: 'P0001', message: 'email_not_confirmed', details: null, hint: null });
+        if (m.envFail === 'aal2_required' || (hasVerified(u) && c.aal !== 'aal2')) return send(res, 400, { code: 'P0001', message: 'aal2_required', details: null, hint: null });
+        if (m.envRaw !== undefined) return send(res, 200, m.envRaw);
+        if (fn === 'sign_env_page') {
+          const a = body || {};
+          if ((a.p_after_created == null) !== (a.p_after_id == null)) return send(res, 400, { code: 'P0001', message: 'invalid_cursor', details: null, hint: null });
+          if (a.p_status && !ESTADOS.includes(String(a.p_status).trim())) return send(res, 400, { code: 'P0001', message: 'invalid_status', details: null, hint: null });
+          return send(res, 200, paginaEnvs(listaEnvs(m.env), a));
+        }
+        if (fn === 'sign_env_signer_cpf') {
+          const achou = listaEnvs(m.env).flatMap((e) => (Array.isArray(e.signers) ? e.signers : [])).find((s) => s && s.id === (body || {}).p_signer);
+          if (!achou) return send(res, 400, { code: 'P0001', message: 'not_found', details: null, hint: null });
+          return send(res, 200, achou.cpf || '52998224725');
+        }
+        return send(res, 200, listaEnvs(m.env));
+      }
+      if (p === '/rest/v1/rpc/sign_me') {
+        const c = parse(tok);
+        const u = c && byId(c.sub);
+        if (!u) return send(res, 401, { code: 'PGRST301', message: 'JWT invalid' });
+        if (state.mode.meFail) return send(res, state.mode.meFail, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+        if (!u.confirmed) return send(res, 400, { code: 'P0001', message: 'email_not_confirmed', details: null, hint: null });
+        if (hasVerified(u) && c.aal !== 'aal2') return send(res, 400, { code: 'P0001', message: 'aal2_required', details: null, hint: null });
+        if (state.mode.meDown) return req.socket.destroy();
+        /* Campos reais de sign_me usados pelo shell 1.0: name, cert{not_after...}|null e verified. Modos: meName (nome de 60 letras sem espaço), meNoName, meVerified, meCert, meCertVencido */
+        const name = state.mode.meNoName ? '' : state.mode.meName ? 'N'.repeat(60) : 'Ana Exemplo da Silva';
+        const future = new Date(Date.now() + 365 * 864e5).toISOString(), past = new Date(Date.now() - 864e5).toISOString();
+        const cert = state.mode.meCert ? { subject: 'CN=Ana', issuer: 'AC Teste', not_after: future } : state.mode.meCertVencido ? { subject: 'CN=Ana', issuer: 'AC Teste', not_after: past } : null;
+        const verified = !!(state.mode.meVerified || state.mode.meCert || state.mode.meCertVencido);
+        return send(res, 200, { email: u.email, name, cert, verified, onboarding_done: !!u.onboarding_done, channels: { email: true } });
+      }
+      send(res, 404, { message: 'não simulado: ' + req.method + ' ' + p });
+    } catch (e) { send(res, 500, { message: e.message }); }
+  });
+
+  /* token de sessão para simular o link do e-mail (#access_token=...&refresh_token=...) */
+  const mint = (email, aal) => { const s = session(state.users.get(email), aal || 'aal1'); return { access_token: s.access_token, refresh_token: s.refresh_token }; };
+  const addFactor = (email, status = 'verified') => { const u = state.users.get(email); u.factors = u.factors || []; const id = 'f-add' + (++state.facN); u.factors.push({ id, friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), secret: 'JBSWY3DPEHPK3PXX' }); return id; };
+  /* link do e-mail de recuperação: hash '#access_token=...&refresh_token=...&type=recovery' (vale uma vez). opts: { expired: link vencido (#error_code=otp_expired),
+     used: já consumido (setSession falha), bad: token ilegível } */
+  const recovery = { n: 0 };
+  const recoveryHash = (email, opts = {}) => {
+    if (opts.expired) return '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+    if (opts.bad) return '#access_token=lixo&refresh_token=lixo&type=recovery';
+    const u = state.users.get(email);
+    const n = ++recovery.n;
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { sub: u.id, email: u.email, role: 'authenticated', aud: 'authenticated', aal: 'aal1', exp: now + 3600, iat: now, session_id: 'rec-' + n, rec: 'r' + n, amr: [{ method: 'otp', timestamp: now }] };
+    if (opts.used) state.recUsed.add('rec:r' + n);
+    const rt = Buffer.from(JSON.stringify({ id: u.id })).toString('base64url');
+    return `#access_token=${jwt(claims)}&expires_in=3600&refresh_token=${rt}&token_type=bearer&type=recovery`;
+  };
+  /* repasse: usuários vêm de auth.users do banco local (senha conferida com crypt no login) */
+  async function loadUsers() {
+    state.users.clear();
+    const r = await pool.query(`select u.id, lower(u.email) as email, u.email_confirmed_at is not null as confirmed, u.raw_user_meta_data as meta,
+      coalesce((select i.onboarding_done from public.sign_identity i where i.user_id = u.id), false) as onboarding_done from auth.users u`);
+    for (const u of r.rows) state.users.set(u.email, { id: u.id, email: u.email, password: null, confirmed: u.confirmed, onboarding_done: u.onboarding_done, meta: u.meta || {} });
+  }
+  const start = async () => { if (pool) await loadUsers(); return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server.address().port))); };
+  const query = (sql, params) => pool.query(sql, params);
+  /* o código mais recente que o banco gravou para o usuário (só enquanto o envio está 'queued', R2) */
+  const codeOf = async (email) => ((await pool.query(`select o.params ->> 'code' as c from public.sign_outbox o join auth.users u on u.id = o.user_id where lower(u.email) = lower($1) order by o.id desc limit 1`, [email])).rows[0] || {}).c;
+  return { state, server, start, seed, mint, addFactor, recoveryHash, query, codeOf, loadUsers, stop: () => { server.close(); if (pool) pool.end().catch(() => {}); } };
+}
+module.exports = { create, rpcCount, geraEnvs, envsEstranhos, CPF_INDEVIDO, EID };

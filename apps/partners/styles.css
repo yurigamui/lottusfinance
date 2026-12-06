@@ -412,7 +412,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 .tabs button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(43, 35, 33, 0.14); }
 
 
-/* ---------- Login e autenticador ---------- */
+/* ---------- Login ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 0.9fr) minmax(0, 1.1fr); padding: 14px; gap: 14px; }
 
 .auth-side {
@@ -470,35 +470,11 @@ textarea.input { min-height: 88px; resize: vertical; }
 .btn.loading::after { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
-/* código do autenticador: um quadradinho por dígito */
-.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-
-.otp-box {
-  width: 100%; aspect-ratio: 1 / 1.15; border-radius: 16px; border: 1.5px solid var(--line); background: var(--field); color: var(--ink);
-  text-align: center; font-family: inherit; font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; caret-color: var(--rosa); transition: border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
-}
-
-
-.otp-box:focus { outline: none; border-color: var(--rosa); background: var(--surface); box-shadow: 0 0 0 4px var(--rosa-tint); }
-
-.otp-box.filled { border-color: var(--ink); background: var(--surface); }
-
-.otp.shake { animation: shake 0.35s ease; }
-
-@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-.enroll { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-
-.enroll li { display: flex; gap: 12px; font-size: 14px; color: var(--muted); }
-
-.enroll span { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 700; display: grid; place-items: center; flex-shrink: 0; }
-
 .qr { background: #fff; padding: 12px; border-radius: 18px; width: 188px; height: 188px; margin: 4px auto; border: 1px solid var(--line); }
 
 .qr img { width: 100%; height: 100%; }
 
-.secret { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 
-.secret code { background: var(--field); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
 
 .brand:not(.tag) { display: flex; align-items: center; gap: 10px; }
 
@@ -512,7 +488,6 @@ textarea.input { min-height: 88px; resize: vertical; }
   .auth-main { min-height: 100vh; justify-content: flex-start; padding-top: 48px; }
 
 }
-@media (prefers-reduced-motion: reduce) { .otp.shake { animation: none; } }
 .error-box { padding: 10px 14px; border-radius: 12px; background: var(--danger-tint); color: var(--danger); font-weight: 600; }
 
 .note-box { padding: 10px 14px; border-radius: 12px; background: var(--warning-tint); color: var(--warning); font-weight: 600; }
@@ -1557,3 +1532,84 @@ th[aria-sort="descending"]::after { content: " ▼"; font-size: 9px; color: var(
 .cmp-n.ok { color: var(--success); font-weight: 700; } .cmp-n.bad { color: var(--danger); font-weight: 700; }
 .c-ink { background: var(--line-strong); } .c-ok { background: var(--success); } .c-warn { background: var(--warning); } .c-rosa { background: var(--rosa); } .c-bad { background: var(--danger); }
 .note-box:has(.cmp) { background: var(--soft); color: var(--ink); font-weight: 500; border: 1px solid var(--line); }
+
+/* Debêntures: tabelas largas rolam só dentro do cartão, com células compactas */
+.card.flush > .table-wrap { overflow-x: auto; max-width: 100%; }
+table.deb { min-width: 760px; }
+table.deb th { padding: 12px 12px 10px; }
+table.deb td { padding: 12px; }
+table.deb th:first-child, table.deb td:first-child { padding-left: 20px; }
+table.deb th:last-child, table.deb td:last-child { padding-right: 20px; }
+table.deb td:nth-child(3) { min-width: 150px; overflow-wrap: anywhere; }
+table.deb td b { overflow-wrap: anywhere; }
+table.deb .num { font-variant-numeric: tabular-nums; }
+.card.flush > .pager, .card.flush > .pg { padding: 12px 20px; }
+
+/* indicação de rolagem horizontal dentro do cartão (sombra nas bordas) */
+.card.flush > .table-wrap { background: linear-gradient(to right, var(--card) 30%, transparent), linear-gradient(to right, transparent, var(--card) 70%) 100% 0, radial-gradient(farthest-side at 0 50%, rgba(43, 35, 33, .16), transparent), radial-gradient(farthest-side at 100% 50%, rgba(43, 35, 33, .16), transparent) 100% 0; background-repeat: no-repeat; background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%; background-attachment: local, local, scroll, scroll; }
+table.deb td:nth-child(2) { min-width: 180px; }
+table.mov td:nth-child(3), table.mov td:nth-child(4), table.mov td:nth-child(5) { min-width: 140px; overflow-wrap: anywhere; }
+
+/* ---------- Tabelas: uma linha por célula, colunas ajustáveis, sem rolagem horizontal (js/tables.js) ---------- */
+.table-wrap, .card.flush > .table-wrap { overflow-x: hidden; background: none; }
+table.rz-measure { table-layout: auto; width: max-content; }
+table.rz, table.rz-measure { min-width: 0 !important; }
+table.rz-measure th, table.rz-measure td { white-space: nowrap; }
+table.rz { table-layout: fixed; width: 100%; }
+table.rz th, table.rz td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; padding-right: 12px; }
+table.rz th:first-child, table.rz td:first-child { padding-left: 20px; }
+table.rz th:last-child, table.rz td:last-child { padding-right: 20px; }
+table.rz-measure td > div, table.rz td > div { display: inline; margin-left: 8px; }
+table.rz-measure td > div:first-child, table.rz td > div:first-child { margin-left: 0; }
+table.rz-measure td br, table.rz td br { display: none; }
+table.rz th { position: relative; }
+table.rz td input, table.rz td select { max-width: 100%; }
+.rz-h { position: absolute; top: 0; right: -5px; width: 11px; height: 100%; cursor: col-resize; z-index: 2; touch-action: none; }
+.rz-h::after { content: ''; position: absolute; left: 5px; top: 25%; height: 50%; width: 1px; background: var(--line); }
+.rz-h:hover::after, .rz-h.on::after { background: var(--ink); width: 2px; left: 4px; }
+/* colunas de ação: botões podem quebrar linha em vez de ficarem cortados */
+table.rz th.rz-fix, table.rz td.rz-fix { white-space: normal; overflow: visible; text-overflow: clip; padding-left: 8px; padding-right: 8px; }
+table.rz td.rz-fix .btn, table.rz td.rz-fix button { margin: 2px 2px 2px 0; }
+table.rz th:first-child.rz-fix, table.rz td:first-child.rz-fix { padding-left: 12px; }
+table.rz th:last-child.rz-fix, table.rz td:last-child.rz-fix { padding-right: 20px; }
+.rz-h:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (pointer: coarse) { .rz-h { width: 24px; right: -12px; } .rz-h::after { left: 12px; } }
+/* a medição da largura natural usa o mesmo respiro das células finais e ignora os totais do rodapé */
+table.rz-measure th, table.rz-measure td { padding-left: 12px; padding-right: 12px; }
+table.rz-measure th:first-child, table.rz-measure td:first-child { padding-left: 20px; }
+table.rz-measure th:last-child, table.rz-measure td:last-child { padding-right: 20px; }
+table.rz-measure tfoot td[colspan] { font-size: 0; padding: 0; }
+/* o min-width legado vale por posição da célula e inflava colunas da linha de total (colspan): fora da medição e das tabelas ajustáveis */
+table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 0 !important; }
+
+/* Campos lado a lado (fgrid/grid-2) dentro de seções: sem margem extra no segundo campo, colunas sempre do mesmo tamanho */
+.modal .fsec .fgrid > .field, .modal .fsec .fgrid > .field + .field, .modal .fsec .grid-2 > .field, .modal .fsec .grid-2 > .field + .field { margin-top: 0; }
+.fgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.fgrid .field { min-width: 0; }
+@media (max-width: 560px) { .fgrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Indicador global de carregamento */
+#gload { position: fixed; inset: 0 0 auto 0; z-index: 2000; pointer-events: none; height: 3px; }
+#gload[hidden] { display: none; }
+#gload .gload-bar { position: absolute; left: 0; top: 0; height: 3px; width: 40%; background: var(--rosa); animation: gload-slide 1.1s ease-in-out infinite; }
+#gload .spinner { position: fixed; top: 12px; right: 16px; width: 22px; height: 22px; background: var(--card, #fff); box-shadow: 0 1px 6px rgba(43, 35, 33, 0.2); }
+@keyframes gload-slide { 0% { left: -40%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { #gload .gload-bar { animation: none; width: 100%; opacity: .5; } }
+
+/* Documentos com formatação (docmark.js): mesma aparência na prévia, no visualizador e na página de assinatura */
+.dm-p { margin: 0 0 .55em; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dm-p:empty { min-height: 1em; }
+.dm-c { text-align: center; } .dm-r { text-align: right; } .dm-j { text-align: justify; } .dm-l { text-align: left; }
+.dm-h1 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin: .3em 0 .7em; }
+.dm-h2 { font-size: 1.08em; font-weight: 700; margin: .9em 0 .4em; }
+.dm-li { padding-left: 1.8em; text-indent: -1.4em; margin-bottom: .3em; }
+.dm-mk { display: inline-block; width: 1.4em; text-indent: 0; }
+.dm-b { font-weight: 700; } .dm-i { font-style: italic; } .dm-u { text-decoration: underline; }
+.dm-pb { border: 0; border-top: 1px dashed var(--line, #d9d3cb); margin: 1em 0; }
+.dm-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.dm-bar .btn { min-height: 44px; min-width: 44px; }
+.dm-bar .dm-sep { width: 1px; background: var(--line); margin: 4px 2px; }
+.dm-bar .btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.drawer .modal-foot { flex-wrap: wrap; }
+@media (max-width: 560px) { .drawer .modal-foot { padding: 12px 16px; gap: 8px; } .drawer .modal-foot .btn { padding: 0 14px; flex: 1 1 auto; } .drawer .modal-head { padding: 20px 16px 14px; } .drawer .modal-body { padding: 0 16px 12px; } .dm-bar .dm-sep { display: none; } }
+.list-row .tpl-btn { min-height: 44px; min-width: 64px; }

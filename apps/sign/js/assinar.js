@@ -40,7 +40,7 @@
       pdfUrl = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
       data.title = data.name; data.company = data.message || '';
       docHtml = `<article class="card sign-doc"><iframe class="pdf-frame" src="${pdfUrl}" title="${esc(data.name)}"></iframe><p class="small muted">Não consegue ver o documento? <a href="${pdfUrl}" download="documento.pdf">Baixe o PDF</a>.</p></article>`;
-    } else docHtml = `<article class="card sign-doc">${render(data.text)}</article>`;
+    } else docHtml = window.DocMark && window.DocMark.isFmt(data.text) ? '<article class="card sign-doc" id="sdoc"></article>' : `<article class="card sign-doc">${render(data.text)}</article>`;
     shell(`<div class="sign-intro"><div class="small muted">${esc(data.fund)} enviou para ${esc(data.signer)}</div><h1>${esc(data.title)}</h1><div class="small muted">${esc(data.company)}</div></div>
       ${docHtml}
       <form class="card sign-card" id="sf" novalidate>
@@ -51,6 +51,7 @@
         <button class="btn lg block" id="go" type="button">Assinar documento</button>
         <p class="small muted" style="margin:0">Registramos data, hora, endereço de IP e aparelho para comprovar a assinatura.</p>
       </form>`);
+    const sdoc = document.getElementById('sdoc'); if (sdoc) window.DocMark.render(sdoc, data.text);
     const cpf = document.getElementById('cpf'), err = document.getElementById('err'), ok = document.getElementById('ok'), go = document.getElementById('go');
     cpf.addEventListener('input', () => { cpf.value = cpfMask(cpf.value); err.hidden = true; cpf.classList.remove('bad'); });
     const show = (m) => { err.hidden = false; err.textContent = m; cpf.classList.add('bad'); };

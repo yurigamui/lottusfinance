@@ -4,7 +4,7 @@
   const B = window.BO;
   const { rpc, esc, brl, date, run, closeModal } = B;
   const { head, tabs, onTabs, empty } = B.ui;
-  const TABS = [['all', 'Tudo'], ['open', 'Em aberto'], ['overdue', 'Vencidas'], ['next7', 'Próximos 7 dias'], ['paid', 'Pagas']];
+  const TABS = [['open', 'Em aberto'], ['overdue', 'Vencidas'], ['next7', 'Próximos 7 dias'], ['paid', 'Pagas'], ['all', 'Tudo']];
   const INSTR = { cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida' };
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const { today } = B;
@@ -159,7 +159,7 @@
   const cf = { cedente: '', sacado: '', instrument: '', series: '', from: '', to: '' };
 
   B.views.cobranca = async (el, [rawTab], me) => {
-    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'all';
+    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'open';
     const canBaixa = me.can_sign !== false;
     const d = await rpc('partner_receivables', { p_view: tab });
     const t = d.totals || {};

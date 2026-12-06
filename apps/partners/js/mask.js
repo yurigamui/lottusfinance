@@ -155,10 +155,11 @@
     // Ao focar, seleciona a data atual: o que for digitado substitui em vez de ser ignorado.
     el.addEventListener('focus', () => { setTimeout(() => { try { el.select(); } catch { /* campo já saiu */ } }, 0); });
     el.addEventListener('keydown', (e) => { if (/^\d$/.test(e.key) && el.value.replace(/\D/g, '').length >= 8 && el.selectionStart === el.selectionEnd) el.value = ''; if (e.key === 'Tab' || e.key === 'Enter') { if (pop && pop.__input === el) closePop(); } if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); openCalendar(el); } });
-    // O calendário abre só pelo ícone à direita do campo (ou Alt+↓); clicar no texto é para digitar.
-    // Assim ele nunca fica aberto por acaso por cima do botão Salvar.
-    el.addEventListener('click', (e) => { const r = el.getBoundingClientRect(); if (e.clientX >= r.right - 44 && (!pop || pop.__input !== el)) openCalendar(el); });
-    el.title = el.title || 'Digite a data ou clique no ícone para escolher no calendário';
+    // O calendário abre sempre que o campo recebe foco ou clique (também dá para digitar; digitar fecha o calendário).
+    const show = () => { if (!el.readOnly && !el.disabled && (!pop || pop.__input !== el)) openCalendar(el); };
+    el.addEventListener('focus', () => setTimeout(show, 0));
+    el.addEventListener('click', show);
+    el.title = el.title || 'Digite a data ou escolha no calendário';
     el.addEventListener('mouseup', () => { if (el.getAttribute('aria-invalid') === 'true' && el.selectionStart === el.selectionEnd) el.select(); });
   }
 
@@ -179,5 +180,7 @@
       return list;
     };
   }
+  // campos de data nativos (type="date") também abrem o calendário ao clicar em qualquer ponto do campo
+  document.addEventListener('click', (e) => { const el = e.target; if (el && el.tagName === 'INPUT' && el.type === 'date' && !el.readOnly && !el.disabled && el.showPicker) { try { el.showPicker(); } catch (_) { /* navegador sem suporte */ } } });
   B.mask = { attach, rangePicker, presetsStd, parse, fmtMoney, iso: (el) => toIso(el.value), toIso, toBr, closeCalendar: closePop };
 })();

@@ -230,7 +230,7 @@
     const tot = list.filter((s) => s.status === 'open').reduce((a, s) => ({ t: a.t + Number(s.total_amount), u: a.u + Number(s.allocated) }), { t: 0, u: 0 });
     const adm = me.is_admin !== false;
     host.innerHTML = (list.length ? `
-      <div class="card"><table>
+      <div class="card flush"><div class="table-wrap"><table class="deb">
       <thead><tr><th>Série</th><th>Remuneração</th><th>Vencimento</th><th class="num">P.U. atual</th><th class="num">Emitido</th><th class="num">Alocado</th><th></th></tr></thead><tbody>
       ${list.map((s) => { return `<tr><td><b>${esc(serie(s.emission, s.series))}</b>${s.description ? `<div class="small">${esc(s.description)}</div>` : ''}<div class="small muted">${s.kind === 'fidc_quota' ? 'Cota de FIDC' : 'Debênture'} · ${esc(s.operations)} operações${s.status === 'closed' ? ' · encerrada' : ''}</div></td>
         <td>${esc(rateLabel(s))}</td><td>${s.maturity ? date(s.maturity) : '—'}</td>
@@ -238,7 +238,7 @@
         <td class="num">${brl(s.total_amount)}</td>
         <td class="num">${brl(s.allocated)}</td>
         <td class="num">${adm ? `${s.indexer !== 'period' ? `<button class="btn ghost sm" data-val="${esc(s.id)}">Valorizar</button> ` : ''}<button class="btn ghost sm" data-edit="${esc(s.id)}">Editar</button> <button class="btn ghost sm" data-close="${esc(s.id)}" data-to="${s.status === 'open' ? 1 : 0}">${s.status === 'open' ? 'Encerrar' : 'Reabrir'}</button>` : ''}</td></tr>`; }).join('')}
-      </tbody><tfoot><tr><td colspan="4">Total (séries abertas)</td><td class="num">${brl(tot.t)}</td><td class="num">${brl(tot.u)}</td><td></td></tr></tfoot></table></div>` : `<div class="card">${empty('Nenhuma série cadastrada. Crie a primeira para vincular as operações ao lastro.')}</div>`);
+      </tbody><tfoot><tr><td colspan="4">Total (séries abertas)</td><td class="num">${brl(tot.t)}</td><td class="num">${brl(tot.u)}</td><td></td></tr></tfoot></table></div></div>` : `<div class="card">${empty('Nenhuma série cadastrada. Crie a primeira para vincular as operações ao lastro.')}</div>`);
     const draw = () => seriesTab(el, me, host);
     const n = el.querySelector('#new'); if (n) n.onclick = () => edit(null, draw);
     host.querySelectorAll('[data-val]').forEach((b) => (b.onclick = () => valuate(list.find((x) => x.id === b.dataset.val), draw)));
@@ -409,7 +409,7 @@
   }
 
   /* ---------------- Posições (uma linha por integralização) ---------------- */
-  let posView = 'all', posF = { q: '', series: '', from: '', to: '' };
+  let posView = 'open', posF = { q: '', series: '', from: '', to: '' };
   async function positionsTab(el, me, host) {
     const [subsAll, series, reds, cols] = await Promise.all([rpc('partner_subs_list'), rpc('partner_series_list'), rpc('partner_redemptions_list'), rpc('partner_collections_list').catch(() => [])]);
     const puOf = {}; series.forEach((z) => { puOf[z.id] = Number(z.current_pu); });
@@ -444,12 +444,12 @@
     const draw = () => {
       const base = filtered(), open = base.filter((x) => !x.closed), closed = base.filter((x) => x.closed);
       shown = posView === 'closed' ? closed : posView === 'open' ? open : base;
-      host.querySelector('#pp-pills').innerHTML = pill('all', 'Tudo', base.length) + pill('open', 'Abertas', open.length) + pill('closed', 'Fechadas', closed.length);
+      host.querySelector('#pp-pills').innerHTML = pill('open', 'Abertas', open.length) + pill('closed', 'Fechadas', closed.length) + pill('all', 'Tudo', base.length);
       const bd = host.querySelector('#pp-badge'); bd.hidden = !nAct(); bd.textContent = nAct();
       const pg = B.ui.pager('pos', shown, { unit: shown.length === 1 ? 'integralização' : 'integralizações', sig: posView + JSON.stringify(posF), cols: [dayOf, (x) => x.investor, (x) => x.series, (x) => Number(x.status === 'paid' ? x.remaining : x.quantity), (x) => Number(x.amount), (x) => Number(x.status === 'cancelled' ? 0 : x.value), gainOf, (x) => tagOf(x)[0]] });
-      host.querySelector('#pp-list').innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Integralização</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">Valor inicial</th><th class="num">Valor atual</th><th class="num">Rendimento</th><th>Situação</th><th></th></tr></thead><tbody>
+      host.querySelector('#pp-list').innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb"><thead><tr><th>Integralização</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">Valor inicial</th><th class="num">Valor atual</th><th class="num">Rendimento</th><th>Situação</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => { const t = tagOf(x), g = gainOf(x); return `<tr><td>${esc(date(x.pay_date || x.created_at))}</td><td><b>${esc(x.investor)}</b></td><td>${esc(serie(x.series))}</td><td class="num">${esc(x.status === 'paid' ? x.remaining : x.quantity)}</td><td class="num">${brl(x.amount)}</td><td class="num"><b>${brl(x.status === 'cancelled' ? x.amount : x.value)}</b></td><td class="num" style="color:var(--${g < 0 ? 'danger' : 'success'}, inherit)">${x.status === 'paid' ? brl(g) : '—'}</td><td><span class="tag ${t[1]}">${t[0]}</span></td><td class="num"><button class="btn ghost sm" data-lot="${esc(x.id)}">Ver mais</button></td></tr>`; }).join('')}</tbody>
-        <tfoot><tr><td colspan="3">Total${filtering() ? ' (filtrado)' : ''}</td><td class="num">${sumOf(shown, (x) => (x.status === 'paid' ? x.remaining : x.quantity))}</td><td class="num">${brl(sumOf(shown, (x) => Number(x.amount)))}</td><td class="num">${brl(sumOf(shown, (x) => (x.status === 'cancelled' ? 0 : x.value)))}</td><td class="num">${brl(sumOf(shown, gainOf))}</td><td colspan="2"></td></tr></tfoot></table>${pg.bar}</div>`
+        <tfoot><tr><td colspan="3">Total${filtering() ? ' (filtrado)' : ''}</td><td class="num">${sumOf(shown, (x) => (x.status === 'paid' ? x.remaining : x.quantity))}</td><td class="num">${brl(sumOf(shown, (x) => Number(x.amount)))}</td><td class="num">${brl(sumOf(shown, (x) => (x.status === 'cancelled' ? 0 : x.value)))}</td><td class="num">${brl(sumOf(shown, gainOf))}</td><td colspan="2"></td></tr></tfoot></table></div>${pg.bar}</div>`
         : `<div class="card">${empty(filtering() ? 'Nenhuma integralização com esses filtros.' : posView === 'closed' ? 'Nenhuma integralização fechada.' : posView === 'open' ? 'Nenhuma integralização aberta. Use "Adicionar posição" para registrar uma.' : 'Nenhuma integralização ainda. Use "Adicionar posição" para registrar uma.')}</div>`;
       B.ui.pagerBind(host, 'pos', draw);
       host.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { posView = b.dataset.view; draw(); }));
@@ -577,9 +577,9 @@
       const bd = host.querySelector('#rr-badge'); bd.hidden = !nAct(); bd.textContent = nAct();
       const pg = B.ui.pager('red', shown, { unit: shown.length === 1 ? 'resgate' : 'resgates', sig: JSON.stringify(redF),
         cols: [dayOf, (x) => x.investor, (x) => x.series, (x) => Number(x.quantity), (x) => Number(x.unit_price || 0), (x) => Number(x.gross), (x) => Number(x.iof), (x) => Number(x.ir), (x) => Number(x.net), (x) => (RST[x.status] || [x.status])[0]] });
-      host.querySelector('#rr-list').innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">P.U.</th><th class="num">Bruto</th><th class="num">IOF</th><th class="num">IR</th><th class="num">Líquido</th><th>Situação</th><th></th></tr></thead><tbody>
+      host.querySelector('#rr-list').innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb"><thead><tr><th>Data</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">P.U.</th><th class="num">Bruto</th><th class="num">IOF</th><th class="num">IR</th><th class="num">Líquido</th><th>Situação</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => { const st = RST[x.status] || [x.status, '']; return `<tr><td>${esc(date(x.pay_date || x.created_at))}</td><td><b>${esc(x.investor)}</b></td><td>${esc(serie(x.series))}</td><td class="num">${qty(x.quantity)}</td><td class="num">${x.unit_price ? 'R$ ' + pu(x.unit_price) : '—'}</td><td class="num">${brl(x.gross)}</td><td class="num">${brl(x.iof)}</td><td class="num">${brl(x.ir)}</td><td class="num"><b>${brl(x.net)}</b></td><td><span class="tag ${st[1]}">${st[0]}</span></td><td class="num"><button class="btn ghost sm" data-rv="${esc(x.id)}">Ver mais</button></td></tr>`; }).join('')}</tbody>
-        <tfoot><tr><td colspan="3">Total${nAct() ? ' (filtrado)' : ''}</td><td class="num">${qty(sm('quantity'))}</td><td></td><td class="num">${brl(sm('gross'))}</td><td class="num">${brl(sm('iof'))}</td><td class="num">${brl(sm('ir'))}</td><td class="num">${brl(sm('net'))}</td><td colspan="2"></td></tr></tfoot></table>${pg.bar}</div>`
+        <tfoot><tr><td colspan="3">Total${nAct() ? ' (filtrado)' : ''}</td><td class="num">${qty(sm('quantity'))}</td><td></td><td class="num">${brl(sm('gross'))}</td><td class="num">${brl(sm('iof'))}</td><td class="num">${brl(sm('ir'))}</td><td class="num">${brl(sm('net'))}</td><td colspan="2"></td></tr></tfoot></table></div>${pg.bar}</div>`
         : `<div class="card">${empty(nAct() ? 'Nenhum resgate com esses filtros.' : 'Nenhum resgate ainda. Crie o primeiro em "Novo resgate".')}</div>`;
       B.ui.pagerBind(host, 'red', draw);
       host.querySelectorAll('[data-rv]').forEach((b) => (b.onclick = () => redemptionDrawer(list.find((x) => x.id === b.dataset.rv), again)));
@@ -622,22 +622,21 @@
     }));
   }
 
-  const TABS = [['solicitacoes', 'Solicitações'], ['posicoes', 'Posições'], ['resgates', 'Resgates'], ['series', 'Séries']];
-  const ALIAS = { integralizacoes: 'posicoes', interessados: 'solicitacoes' };
+  const TABS = [['posicoes', 'Posições'], ['resgates', 'Resgates'], ['series', 'Séries']];
+  const ALIAS = { integralizacoes: 'posicoes', interessados: 'posicoes', solicitacoes: 'posicoes' };
   B.views.debentures = async (el, [rawTab0], me) => {
     let rawTab = rawTab0;
     rawTab = ALIAS[rawTab] || rawTab;
-    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'solicitacoes';
+    const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'posicoes';
+    if (rawTab0 !== tab) { location.replace(`#/debentures/${tab}`); return; }
     const adm = me.is_admin !== false;
     const NEW = { posicoes: 'Adicionar posição', resgates: 'Novo resgate' };
     const action = `<div class="u-g8 row"><button class="btn secondary" id="exp">Exportar CSV</button>${tab === 'posicoes' && adm ? '<button class="btn secondary" id="imp">Importar CSV</button>' : ''}${tab === 'series' ? (adm ? '<button class="btn" id="new">Nova série</button>' : '') : NEW[tab] ? `<button class="btn" id="new">${NEW[tab]}</button>` : ''}</div>`;
-    el.innerHTML = head('Debêntures', 'Solicitações, posições, resgates e séries', action) + B.ui.tabs(TABS, tab) + '<div id="tab"></div>';
+    el.innerHTML = head('Debêntures', 'Posições, resgates e séries', action) + B.ui.tabs(TABS, tab) + '<div id="tab"></div>';
     B.ui.onTabs(el, (k) => { location.hash = `#/debentures/${k}`; });
     const host = el.querySelector('#tab');
     el.querySelector('#exp').onclick = () => (el._export ? el._export() : toast('Nada para exportar.'));
-    if (tab === 'series') await seriesTab(el, me, host); else if (tab === 'resgates') await redemptionsTab(el, me, host); else if (tab === 'posicoes') await positionsTab(el, me, host); else {
-      await interestsTab(el, me, host, () => B.views.debentures(el, ['solicitacoes'], me));
-    }
+    if (tab === 'series') await seriesTab(el, me, host); else if (tab === 'resgates') await redemptionsTab(el, me, host); else await positionsTab(el, me, host);
   };
   B.views.series = (el) => { location.hash = '#/debentures/series'; };
 })();

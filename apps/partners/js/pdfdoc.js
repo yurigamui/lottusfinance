@@ -25,6 +25,10 @@
     let LG = null; try { LG = await pdf.embedPng(o.logo || logoBytes()); } catch (_) { LG = null; }
     pdf.setTitle(o.title || 'Documento'); pdf.setCreator('Lottus Partners'); pdf.setProducer('Lottus Partners');
     const F = await pdf.embedFont(StandardFonts.Helvetica), FB = await pdf.embedFont(StandardFonts.HelveticaBold), FI = await pdf.embedFont(StandardFonts.HelveticaOblique);
+    const DM = (typeof window !== 'undefined' && window.DocMark) || null;
+    const bodyText = String(o.text || '').replace(/,\s*CEP\s*[\d.\-]+(?=,)/gi, '');
+    const useFmt = !!(DM && DM.isFmt(bodyText));
+    const FBI = useFmt ? await pdf.embedFont(StandardFonts.HelveticaBoldOblique) : null;
     const [PW, PH] = PageSizes.A4, ML = 62, MR = 62, MT = 84, MB = 64, CW = PW - ML - MR;
     const pages = []; let page, y;
     const newPage = () => { page = pdf.addPage([PW, PH]); pages.push(page); y = PH - MT; };
@@ -131,7 +135,82 @@
     /* ---------- corpo ---------- */
     newPage();
     let sigDone = false, lastCells = null;
-    String(o.text || '').replace(/,\s*CEP\s*[\d.\-]+(?=,)/gi, '').split('\n').forEach((raw) => {
+    /* Texto com formatação (começa com %%fmt1%%): runs em Helvetica regular/negrito/itálico, sublinhado, alinhamento, títulos e listas */
+    function fmtBody(blocks) {
+      const pick = (r, force) => { const b = force || r.b; return b && r.i ? FBI : b ? FB : r.i ? FI : F; };
+      const words = (runs, size, force) => {
+        const out = []; let cur = null;
+        const endWord = (sp) => { if (cur) { cur.sp = sp; out.push(cur); cur = null; } else if (out.length) out[out.length - 1].sp += sp; };
+        runs.forEach((r) => {
+          const f = pick(r, force), t = clean(r.t);
+          let buf = '';
+          const flush = () => { if (!buf) return; if (!cur) cur = { pieces: [], w: 0, sp: 0 }; const w = wid(buf, f, size); cur.pieces.push({ t: buf, f, u: r.u, w }); cur.w += w; buf = ''; };
+          for (const ch of t) { if (ch === ' ') { flush(); endWord(wid(' ', f, size)); } else buf += ch; }
+          flush();
+        });
+        if (cur) { cur.sp = 0; out.push(cur); }
+        return out;
+      };
+      const splitWord = (wd, size, avail) => {
+        if (wd.w <= avail) return [wd];
+        const parts = []; let cur = { pieces: [], w: 0, sp: 0 };
+        wd.pieces.forEach((pc) => {
+          let buf = '';
+          const flush = () => { if (!buf) return; const w = wid(buf, pc.f, size); cur.pieces.push({ t: buf, f: pc.f, u: pc.u, w }); cur.w += w; buf = ''; };
+          for (const ch of pc.t) {
+            if (cur.w + wid(buf + ch, pc.f, size) > avail && (buf || cur.pieces.length)) { flush(); parts.push(cur); cur = { pieces: [], w: 0, sp: 0 }; }
+            buf += ch;
+          }
+          flush();
+        });
+        if (cur.pieces.length) { cur.sp = wd.sp; parts.push(cur); }
+        return parts;
+      };
+      function fpara(runs, { size = 10, force = false, indent = 0, align = 'left', gapAfter = 5, lh = 1.42, marker = '' } = {}) {
+        const avail = CW - indent, step = size * lh, lines = []; let line = [], lw = 0;
+        words(runs, size, force).flatMap((wd) => splitWord(wd, size, avail)).forEach((wd) => {
+          const add = line.length ? line[line.length - 1].sp + wd.w : wd.w;
+          if (line.length && lw + add > avail) { lines.push(line); line = [wd]; lw = wd.w; } else { line.push(wd); lw += add; }
+        });
+        if (line.length) lines.push(line);
+        if (!lines.length) lines.push([]);
+        lines.forEach((ln, li) => {
+          ensure(step); y -= step;
+          if (li === 0 && marker) txt(marker, ML + indent - (marker === '•' ? 14 : 20), y, F, size);
+          const nat = ln.reduce((a, wd, k) => a + wd.w + (k < ln.length - 1 ? wd.sp : 0), 0);
+          let x = ML + indent, extra = 0;
+          if (align === 'center') x += (avail - nat) / 2;
+          else if (align === 'right') x += avail - nat;
+          else if (align === 'justify' && li < lines.length - 1 && ln.length > 1) { const g = (avail - nat) / (ln.length - 1); if (g <= size) extra = g; }
+          ln.forEach((wd, k) => {
+            wd.pieces.forEach((pc) => {
+              txt(pc.t, x, y, pc.f, size);
+              if (pc.u) page.drawLine({ start: { x, y: y - size * 0.14 }, end: { x: x + pc.w, y: y - size * 0.14 }, thickness: Math.max(0.4, size * 0.05), color: C.ink });
+              x += pc.w;
+            });
+            if (k < ln.length - 1) {
+              const gap = wd.sp + extra, nx = ln[k + 1], lastP = wd.pieces[wd.pieces.length - 1], firstP = nx.pieces[0];
+              if (lastP.u && firstP.u) page.drawLine({ start: { x, y: y - size * 0.14 }, end: { x: x + gap, y: y - size * 0.14 }, thickness: Math.max(0.4, size * 0.05), color: C.ink });
+              x += gap;
+            }
+          });
+        });
+        y -= gapAfter;
+      }
+      blocks.forEach((b) => {
+        if (b.type === 'pb') { newPage(); return; }
+        if (b.type === 'sig') { sigPage(o.inlineSign !== false && pages.length > 0 && y < PH - MT - 40); sigDone = true; return; }
+        if (!b.runs.length) { y -= 5; return; }
+        const al = b.align || 'left';
+        if (b.type === 'h1') fpara(b.runs, { size: 13, force: true, align: al, gapAfter: 8, lh: 1.3 });
+        else if (b.type === 'h2') { y -= 5; fpara(b.runs, { size: 10.5, force: true, align: al, gapAfter: 4 }); }
+        else if (b.type === 'li') fpara(b.runs, { indent: 22, align: al, gapAfter: 3, marker: '•' });
+        else if (b.type === 'ol') fpara(b.runs, { indent: 22, align: al, gapAfter: 3, marker: b.n + '.' });
+        else fpara(b.runs, { align: al });
+      });
+    }
+    if (useFmt) fmtBody(DM.parse(bodyText)); else
+    bodyText.split('\n').forEach((raw) => {
       const ln = raw.replace(/\s+$/, '');
       if (!ln.trim()) { y -= 5; return; }
       if (ln.trim() === '---') { newPage(); return; }

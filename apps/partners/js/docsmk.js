@@ -213,7 +213,7 @@
       const bytes = await P().build({ title: doc.title, shortTitle: doc.short, fund: doc.fund, text: doc.text, inlineSign: doc.inline !== false, signers: sigRows(signers.map((s) => ({ id: s.name, role: s.role, name: s.auto ? 'Fundo' : s.name, cpf: s.cpf, status: 'pending' }))) });
       B.pdfPopup(title, bytes, filename);
     };
-    const finish = (r, draft) => { closeModal(); onDone && onDone(r, draft); if (!onDone) location.hash = draft ? '#/contratos/rascunho' : '#/contratos/enviados'; };
+    const finish = (r, draft) => { closeModal(); onDone && onDone(r, draft); if (!onDone) location.hash = '#/assinar'; };
     const go = (draft) => async (ev) => {
       const r = await B.sendCollection({ kind, ref_id, name, filename, doc, signers, draft, btn: ev.currentTarget });
       if (r) finish(r, draft);
@@ -236,7 +236,7 @@
   B.boletimDoc = async function (kind, id, item, onDone) {
     const x = await boletimPrep(kind, id, item);
     B.reviewDoc({ title: x.label, subtitle: `${esc(item.investor)} · série ${esc(item.series)}`, kind: 'boletim_' + kind, ref_id: id, name: x.name, filename: x.filename, doc: x.doc, signers: x.signers,
-      onDone: onDone || ((r, draft) => { location.hash = draft ? '#/contratos/rascunho' : '#/contratos/enviados'; }) });
+      onDone: onDone || ((r, draft) => { location.hash = '#/assinar'; }) });
   };
 
   /* Popup do boletim: ver/baixar e enviar para assinatura (uma única vez; para reenviar, exclua o envio) */

@@ -1,0 +1,20 @@
+# Partners — status (04/12/2026)
+
+## Em produção (aplicado com OK do Yuri)
+- Código da conta editável (migração `20261203120000`).
+- Rotinas de envio com gatilho "Data" e "Vencimento do título" (`partners_rotinas_gatilho`): lembretes de parcela do sacado migrados para rotinas; cron `lottus-fund-reminders` de hora em hora (:30).
+- Anexos de relatório em CSV nos modelos de e-mail (`partners_anexos_relatorios`), só para o usuário do fundo; CHECK do anexo ampliado.
+- Reversão: `supabase/rollback/20261204_rotinas_anexos_reverter.sql` e `release-evento-contabil.md`.
+
+- Formatação de modelos de contrato (`_render` com `%%fmt1%%`, migração `20261203150000`), aplicada em 04/12/2026 após 4 rodadas de verificação (aprovada com ressalvas). Nenhum modelo usa o marcador ainda; sem marcador a função é idêntica à anterior (conferido em produção).
+
+## Pronto no repositório, não aplicado
+Nada pendente de aplicação.
+
+## Front (branch `claude/admiring-bohr-hxk60l`)
+Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o Yuri** (`apps/partners/README.md`).
+
+## Próximo passo exato
+1. Decidir as pendências P-LOT2-08 a 11 (contratos) antes de usar a formatação em modelos reais.
+2. Consultar os alertas de segurança e desempenho do Supabase (advisors) depois das migrações.
+3. Decisões do Yuri: CNPJ completo nos anexos (P-LOT2-03); anexos em PDF exigem edge function (P-LOT2-01).
