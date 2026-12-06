@@ -18,3 +18,8 @@
 - D-LOT2-02 — Catálogo único de relatórios (`B.REPORT_CATALOG`): alimenta a janela Relatórios, a aba Modelos › Relatórios e o anexo do modelo de e-mail. Relatórios de gestão em anexo só vão para o público "usuário do fundo" (trava no salvar e no envio). O CHECK de `fund_notification_templates.attachment` foi ampliado para aceitar `relatorio[:período]`.
 - D-LOT2-03 — Formatação de contrato por marcador `%%fmt1%%` na primeira linha (sem mudar o esquema, sem alterar o hash de documentos antigos). O marcador só entra quando o usuário usa a barra de formatação.
 - Reversão: `supabase/rollback/20261204_rotinas_anexos_reverter.sql` (definições de produção salvas antes da aplicação).
+
+## Lote 3 — 06/12/2026 (decisões do Yuri)
+- D-LOT3-01 — Cadastro aberto no Partners é para FUNDOS e SECURITIZADORAS (o cedente usa o Lottus Business, não o Partners). O backend já existe em produção (`partner_signup`, `partner_signup_state`: FIDC/securitizadora, aceite dos termos, `routing=false` até aprovação da equipe Lottus). Falta a tela de cadastro no front (seção C).
+- D-LOT3-02 — Autenticador removido do Partners: sem tela de código ou cadastro, e a exigência no banco (`_sign_aal_ok`) passa a sempre liberar. Fatores existentes (2 usuários) não são apagados. Admin não muda. Seção A. Reversão em `release-aal2.md`.
+- D-LOT3-03 — Contratos saem do Partners agora (menu "Contratos" e Configurações › Modelos › Contratos); dentro de cada operação o contrato vinculado continua. Lista geral de contratos e edição de modelos passam a viver no Lottus Sign, a construir depois (hoje o Sign só tem assinatura, verificação, login e perfil). Nada apagado do banco. Seção B.

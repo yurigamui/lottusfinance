@@ -35,3 +35,7 @@
 - P-LOT2-09 — Contratos: valor VAZIO (não nulo) com marcador vira U+200B (invisível), não "[a preencher]"; um campo obrigatório vazio pode ser assinado sem aviso. Decidir: virar "[a preencher]" ou validar antes de gerar. O texto guardado e o hash de documentos NOVOS com marcador incluem o U+200B e os valores aparados.
 - P-LOT2-10 — Contratos: valor que contém `{{outra_chave}}` puxa o valor de outra variável (igual à produção antiga); valor numérico terminado em ponto colado a texto (`3.` + ` e`) vira lista numerada; PDF de documento formatado alinha o parágrafo à esquerda (o antigo é justificado).
 - P-LOT2-11 — Contratos: C5 (documento já gerado não muda quando o modelo muda) não foi verificado (RPCs de modelo/documento não estão no repositório). Conferir antes de ligar a formatação em modelos de uso real. Nenhum modelo de produção usa o marcador ainda.
+
+## Lote 3 — 06/12/2026
+- P-LOT3-01 — Sign precisa de telas para lista de contratos e edição de modelos (com a formatação `%%fmt1%%` já pronta em `docmark.js`); enquanto não existe, modelos não podem ser editados em lugar nenhum.
+- P-LOT3-02 — Cadastro aberto: confirmar no Supabase (Authentication › Providers › Email) se "Allow new users to sign up" está ligado e se a confirmação de e-mail é obrigatória; sem isso a tela de cadastro não funciona. Plano/preço inicial e termos usados vêm de `billing_settings` (decisão do Yuri).
