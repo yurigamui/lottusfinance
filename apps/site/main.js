@@ -56,7 +56,7 @@
 
   /* ---------------------------------------------------------- simulador */
   const sim = $('#simulador');
-  if (sim) {
+  if (sim && $('#sim-valor', sim)) {
     const range = $('#sim-valor', sim);
     let dias = 60;
     const render = () => {

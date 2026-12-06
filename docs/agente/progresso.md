@@ -29,3 +29,6 @@ Atualizado em 23/11/2026. Branch git: `agentes-autonomo` (enviada ao GitHub; có
 1. Se o branch do Supabase existir (D-01): aplicar `supabase/migrations/*.sql` no branch, nesta ordem, rodar `supabase/tests/*.sql` e os testes de `scripts/wealth-local/testes/` contra ele; ler os advisors.
 2. Se o código do Invest e das funções de borda chegar (D-02): Fase 0 do Invest e leitura das 19 funções de borda restantes (API-02). O mesmo ambiente local (`scripts/wealth-local`) serve de modelo para testar outras plataformas.
 3. Com usuários de teste no branch (2e): auditar as telas logadas do Partners (10 áreas) e do Admin, seção por seção.
+
+## Site, 06/12/2026
+Divisão em duas frentes construída (Business em `/business/`, Fundos em `/fundos/`, home com duas portas, menu novo em todas as páginas, `lead.js` com `business`). Falta verificação independente. Próximo passo exato: chamar o `verificador` na seção "Duas frentes" do site; depois resolver S-027 a S-031 em `site/pendencias.md`.
