@@ -201,7 +201,7 @@
       </div>`);
     const root = document.getElementById('signup-a2');
     const btn = root.querySelector('#su-resend'), cnt = root.querySelector('#su-count'), status = root.querySelector('#su-status'), slot = root.querySelector('.error-slot');
-    root.querySelector('#su-back').onclick = goLogin;
+    root.querySelector('#su-back').onclick = (() => A().signOut());
     root.querySelector('#su-other').onclick = () => { if (location.hash === '#/criar-conta') renderCreate(); else location.hash = '#/criar-conta'; };
     let timer = null;
     const start = () => {

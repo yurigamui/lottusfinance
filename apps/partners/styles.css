@@ -1618,7 +1618,7 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .auth-card .input[aria-invalid="true"] { border-color: var(--danger); }
 .auth-card .link-btn { min-height: 44px; }
-.auth-card .link-btn.inline { min-height: 0; padding: 2px 4px; display: inline; }
+.auth-card .link-btn.inline { min-height: 44px; min-width: 44px; padding: 10px 8px; display: inline-flex; align-items: center; justify-content: center; }
 .auth-card .su-email { overflow-wrap: anywhere; }
 .auth-card.wide { max-width: 560px; }
 .auth-card .field .opt { font-weight: 400; }
