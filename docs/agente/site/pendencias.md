@@ -47,3 +47,7 @@
 - S-038: não testados em Safari/Firefox, leitor de tela, nem em 2560 px com monitor real; contraste do topo medido só no Chromium. Média, Agente.
 - S-039: `build.py`/`dev.py`/`legal.py` seguem fora de uso (S-009) e ainda geram o menu e a home antigos. Não rodar.
 
+
+## Verificação "Menu, hero e estilo" (08/12/2026): aprovada com ressalvas
+- Corrigidos em 09/12: M1 (rosa #a3203f em eyebrows e links das faixas bege), M2 (lead.js só aplica ?produto= se a opção existir; ?produto=wealth cai no padrão), B2 (alvo de 44 px nos rótulos do menu mobile). ?v=20261209.
+- Abertos: B1 (submenus sem JS só abrem por hover; `:focus-within` foi evitado porque quebra o Esc), B3 (logo 34 px e links de rodapé abaixo de 44 px), B4 (status.md ainda cita Wealth na home), B5 (cabeçalho simples de precos/termos/privacidade difere da home), M3 (`[preencher]` em termos e privacidade = S-001). Medir de novo o contraste do botão fantasma com recorte interno.
