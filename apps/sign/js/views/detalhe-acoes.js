@@ -1,9 +1,9 @@
 /* Seção 2.6: lembrar, cancelar e copiar o link (lazy; carregado pelo Detalhe no 1º clique ou ocioso). Só escreve por RPC existente e SEMPRE relê o envelope no fim.
    Uma ação por vez (trava de módulo). Nunca reexecuta sozinha. O token do link só existe em variável local e no campo da cópia manual; nada vai a storage, URL, data-*, aria-* nem console.
    Todo texto entra por DOM (h/textContent), nunca por HTML em texto. */
-import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203c';
-import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203c';
-import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203c';
+import { h, modal, toast, setKids } from '../lib/ui.js?v=20261203d';
+import { statusDe, acoesDoEnvelope, lembreteDe, quandoBR, INTERVALO_LEMBRETE_H } from '../lib/detalhe.js?v=20261203d';
+import { tipoErroAcao, MSG_ACAO, CURTO, TXT, tokenOk, linkDe, conflitoMsg } from '../lib/detalhe-acoes.js?v=20261203d';
 
 let emVoo = false; let geracao = 0; let dlg = null; let campo = null;
 /* A-04: um diálogo de ação não abre por cima de avisos pendentes (cobririam o rodapé a 320 px); o aviso da própria ação é mostrado DEPOIS de fechar */

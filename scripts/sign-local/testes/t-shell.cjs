@@ -61,10 +61,10 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
 
   await t('AC2 menu', open, { width: 1280 }, async (d) => {
     const p = d.page; await logged(d);
-    check('AC2 2 itens', (await p.locator('nav.sidenav-items .nav-sec').count()) === 2);
+    check('AC2 3 itens (2.8: Para assinar entra logo abaixo de Documentos)', (await p.locator('nav.sidenav-items .nav-sec').count()) === 3);
     const nav = await p.evaluate(() => document.querySelector('nav.sidenav-items').textContent);
     check('AC2 sem "Em breve", "Novo envio", "Verificar", "Plano"', !/Em breve|Novo envio|Verificar|Plano/.test(nav), nav);
-    check('AC2 rótulos Documentos e Conta', JSON.stringify(await p.$$eval('.nav-btn', (a) => a.map((x) => x.getAttribute('aria-label')))) === '["Documentos","Conta"]');
+    check('AC2 rótulos Documentos, Para assinar e Conta', JSON.stringify(await p.$$eval('.nav-btn', (a) => a.map((x) => x.getAttribute('aria-label')))) === '["Documentos","Para assinar","Conta"]');
     check('AC2 Documentos tem aria-current=page', (await p.getAttribute('.nav-btn[aria-label=Documentos]', 'aria-current')) === 'page' && (await p.getAttribute('.nav-btn[aria-label=Conta]', 'aria-current')) === null);
     await p.evaluate(() => { location.hash = '#/conta/seguranca'; });
     await wait(p, () => document.querySelector('#view h1') && document.querySelector('#view h1').textContent === 'Conta');
@@ -184,7 +184,7 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
       seq.push(await p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.trim(); }));
       shadows.push(await p.evaluate(() => getComputedStyle(document.activeElement).boxShadow));
     }
-    check('AC8 ordem: skip link, marca, menu, avatar, conteúdo', JSON.stringify(seq) === JSON.stringify(['Ir para o conteúdo', 'Lottus, início', 'Documentos', 'Conta', 'Perfil', 'Novo envio']), seq);
+    check('AC8 ordem: skip link, marca, menu, avatar, conteúdo', JSON.stringify(seq) === JSON.stringify(['Ir para o conteúdo', 'Lottus, início', 'Documentos', 'Para assinar', 'Conta', 'Perfil']), seq);
     check('AC8 foco sempre visível (box-shadow do :focus-visible)', shadows.every((s) => s && s !== 'none'), shadows);
     check('AC8 o skip link fica visível ao receber foco', await (async () => { await p.focus('.skip-link'); const b = await box(p, '.skip-link'); return b.w > 40 && b.h >= 44 && b.l >= 0 && b.t >= 0; })());
     await p.keyboard.press('Enter');
@@ -320,7 +320,7 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     check('AC25 rota nova: foco no h1', (await p.evaluate(() => document.activeElement.tagName)) === 'H1');
     await p.evaluate(() => { location.hash = '#/plano'; }); await wait(p, () => location.hash === '#/plano');
     check('AC25 título de Plano e uso', (await p.title()) === 'Plano e uso · Lottus Sign');
-    check('AC25 flyouts ocultos do leitor (nome vem do aria-label)', (await p.locator('.flyout[aria-hidden=true]').count()) === 2);
+    check('AC25 flyouts ocultos do leitor (nome vem do aria-label)', (await p.locator('.flyout[aria-hidden=true]').count()) === 3);
   });
 
   await t('AC28 links percorridos e F5', open, { width: 1280 }, async (d) => {
@@ -362,7 +362,7 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     await p.reload(); await p.waitForSelector('.shell .banner.danger', { timeout: 8000 });
     check('estado erro: .banner.danger com o texto exato', (await text(p, '.shell-notice .banner.danger')).startsWith('Não foi possível carregar seus dados. Verifique sua conexão.'));
     check('estado erro: botão Tentar de novo', await p.getByRole('button', { name: 'Tentar de novo' }).isVisible());
-    check('estado erro: menu e Sair seguem usáveis', (await p.locator('.nav-btn').count()) === 2 && (await p.locator('#avatar').isVisible()));
+    check('estado erro: menu e Sair seguem usáveis', (await p.locator('.nav-btn').count()) === 3 && (await p.locator('#avatar').isVisible()));
     d.fake.state.mode.meDown = false;
     await p.getByRole('button', { name: 'Tentar de novo' }).click();
     await p.waitForFunction(() => !document.querySelector('.shell .banner') && document.querySelector('.org-sub') && !document.querySelector('.org-sub').hidden, null, { timeout: 8000 });

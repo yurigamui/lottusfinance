@@ -304,7 +304,7 @@ const L = [320, 360, 375, 768, 1024, 1280, 1920, 2560];
     await d.go('#/documentos/' + ID(6).toUpperCase());
     await wait(p, () => location.hash === '#/entrar');
     check('AC11g UUID em maiúsculas é guardado em minúsculas', (await p.evaluate(() => sessionStorage.getItem('lottus.sign.de'))) === DET(6), await p.evaluate(() => sessionStorage.getItem('lottus.sign.de')));
-    for (const ruim of ['#/documentos/../x', 'https://evil.example/', '//evil.example', DET(7) + 'x', DET(7) + '/mais', '#/documentos/' + ID(7).slice(0, 35), 'javascript:alert(1)', '#/entrar', '#/documentos/para-assinar', '']) {
+    for (const ruim of ['#/documentos/../x', 'https://evil.example/', '//evil.example', DET(7) + 'x', DET(7) + '/mais', '#/documentos/' + ID(7).slice(0, 35), 'javascript:alert(1)', '#/entrar', '']) {
       await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
       await p.goto(d.origin + '/#/entrar'); await p.reload(); await wait(p, () => document.querySelector('#email'));
       await p.evaluate((v) => sessionStorage.setItem('lottus.sign.de', v), ruim);

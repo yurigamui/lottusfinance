@@ -1,8 +1,8 @@
 /* Seção 1.1: Entrar e criar conta (e-mail e senha), confirmação de e-mail e reenvio. */
-import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261203c';
-import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261203c';
-import { classify } from '../lib/api.js?v=20261203c';
-import { setErr, pwField, textField } from './campo-senha.js?v=20261203c';
+import { h, mount, setKids, setTitle, focusEl, safeUrl, brandLogo, safeStore } from '../lib/ui.js?v=20261203d';
+import { normEmail, isEmail, normName, nameOk, passwordMissing, LIMITS } from '../lib/fmt.js?v=20261203d';
+import { classify } from '../lib/api.js?v=20261203d';
+import { setErr, pwField, textField } from './campo-senha.js?v=20261203d';
 
 const T = {
   login: 'E-mail ou senha incorretos.',
@@ -105,7 +105,7 @@ async function drawCodigo(card) {
   setTitle('Código de verificação');
   setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
   let mod;
-  try { mod = await import('./codigo.js?v=20261203c'); } catch (e) { setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), alertBox('err', T.geral), h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => drawCodigo(card) }, 'Tentar de novo')); return; }
+  try { mod = await import('./codigo.js?v=20261203d'); } catch (e) { setKids(card, h('h1', { tabindex: '-1' }, 'Código de verificação'), alertBox('err', T.geral), h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => drawCodigo(card) }, 'Tentar de novo')); return; }
   if (st.screen !== 'codigo' || !cardEl) return;
   st.stop = mod.etapaCodigo(card, ctx, {
     title: 'Código de verificação',

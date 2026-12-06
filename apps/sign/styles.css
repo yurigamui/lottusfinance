@@ -1977,3 +1977,46 @@ a.doc-card:hover { background: var(--hover); }
 .det-convite .det-convite-ac { margin-top: 8px; }
 .det-convite .btn { max-width: 100%; }
 @media (max-width: 480px) { .det-convite .det-convite-ac .btn { width: 100%; } }
+
+/* ===== 2.8 inbox: Documentos para assinar (só seletores .ins-*; nenhuma regra existente foi editada) ===== */
+.ins { min-width: 0; }
+.ins-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.ins-avisos, .ins-res { display: grid; gap: 8px; }
+.ins-avisos:empty, .ins-res:empty { display: none; }
+.ins-avisos .banner, .ins-res .banner { margin-bottom: 0; flex-wrap: wrap; gap: 8px 12px; }
+.ins-avisos .banner .grow, .ins-res .banner .grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.ins-res { margin-bottom: 16px; }
+.ins-avisos { margin-bottom: 16px; }
+.ins-corpo { min-width: 0; }
+.ins-faixa { margin-top: 28px; min-width: 0; }
+.ins-faixa:first-child { margin-top: 0; }
+.ins-h { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+.ins-faixa > .help { margin: 0 0 10px; overflow-wrap: anywhere; }
+.ins-lista { list-style: none; margin: 0; padding: 0; }
+.ins-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px; border-top: 1px solid var(--line); min-width: 0; }
+.ins-item:first-child { border-top: none; }
+.ins-main { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.ins-nome, .ins-origem, .ins-cod { overflow-wrap: anywhere; min-width: 0; }
+.ins-nome { font-weight: 700; }
+.ins-origem { font-size: 13px; color: var(--muted); }
+.ins-cod { font-size: 12.5px; color: var(--muted); }
+.ins-sit { display: grid; gap: 4px; justify-items: start; align-content: start; min-width: 0; }
+.ins-sit .tag { max-width: 100%; white-space: normal; text-align: left; }
+.ins-expl { margin: 0; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ins-data { font-size: 13px; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.ins-acao { display: grid; gap: 6px; min-width: 0; }
+.ins-acao .btn { min-height: 44px; width: 100%; }
+.ins-mais { display: flex; justify-content: center; margin-top: 14px; }
+.ins-mais .btn { min-height: 44px; }
+.ins-item:focus { outline: 2px solid var(--rosa); outline-offset: -2px; }
+@media (min-width: 641px) {
+  .ins-item { grid-template-columns: minmax(0, 1fr) minmax(180px, 240px); align-items: start; }
+  .ins-acao { grid-column: 2; }
+}
+@media (min-width: 1024px) {
+  .ins-item { grid-template-columns: minmax(0, 1fr) 230px 168px 180px; gap: 16px; padding: 14px 20px; align-items: center; }
+  .ins-acao { grid-column: auto; }
+}
+@media (max-width: 240px) { .ins-item { padding: 12px 8px; } }
+.ins .page-head .btn, .ins-avisos .btn, .ins-res .btn, .ins-corpo .btn { min-height: 44px; }
+@media (max-width: 640px) { .ins .page-head .row, .ins .page-head .row .btn { width: 100%; } }

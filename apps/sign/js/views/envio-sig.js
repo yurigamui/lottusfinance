@@ -1,9 +1,9 @@
 /* Seção 2.4: passo 2 do Novo envio (signatários, ordem e validade). Chamado por views/envio.js, que guarda o estado (S) em memória do módulo.
    A lista de campos só é redesenhada ao ADICIONAR, REMOVER ou MOVER uma linha (nunca a cada tecla): o foco e o cursor ficam no campo durante a digitação.
    Dados de terceiros (nome, e-mail, CPF) entram só por DOM (value/textContent), nunca por HTML. */
-import { h, setKids, focusEl } from '../lib/ui.js?v=20261203c';
-import { normName, normEmail, fmtCpf, onlyDigits, cpfOk } from '../lib/fmt.js?v=20261203c';
-import { V, MSG, dupEmails, cp } from '../lib/envio.js?v=20261203c';
+import { h, setKids, focusEl } from '../lib/ui.js?v=20261203d';
+import { normName, normEmail, fmtCpf, onlyDigits, cpfOk } from '../lib/fmt.js?v=20261203d';
+import { V, MSG, dupEmails, cp } from '../lib/envio.js?v=20261203d';
 
 const T = {
   add: 'Adicionar signatário', eu: 'Incluir a mim como signatário', lim: 'Limite de 10 signatários.', ja: 'Você já está na lista.', perfil: 'Complete seu perfil (nome e CPF) para se incluir.', irPerfil: 'Ir para Perfil',

@@ -53,6 +53,11 @@
 //      state.mode.actFail = 401 | 403 | 429 | 500 | 'abort' | 'too_soon' | 'not_open' | 'not_your_turn' | 'not_found' | 'aal2_required' | 'email_not_confirmed' | 'email_limit_dest' | 'email_limit_owner' | 'badBody' (my_link: {}, {token:123}, {token:'x'});
 //      state.mode.actFailOnly = 'sign_env_remind' | 'sign_env_cancel' | 'sign_env_my_link' (só essa); actFailN = quantas vezes; actFailAt = só a n-ésima chamada de remind (1-based); actDelay = ms (lento); actBad = 'vazio'|'num'|'curto' (badBody do my_link).
 //      state.act.calls = [{ fn, arg, t0, t1 }] (início e fim, para provar que o lote é sequencial); state.act.clipboard não existe (o navegador é quem copia).
+// 2.8 (Inbox), só no modo memória: POST /rest/v1/rpc/sign_env_inbox, sign_my_documents, sign_env_my_link e sign_my_link COM state.inbox = { reads: [{fn, n, t0, t1}], links: [{fn, body, tok}], tokens: [] }.
+//      state.mode.inboxSign / inboxFundos = nome de fixture ('vazio', 'faixas', 'todos', 'estranho', 'longos', 'n5', 'n200', 'n1000', 'so_agora') | array literal | função (n) => array (n = nº da chamada, 1-based).
+//      state.mode.inboxFail = { sign, fundos } = 401 | 403 | 429 | 500 | 'abort' | 'not_authenticated' | 'email_not_confirmed' | 'aal2_required' | 'badBody' (objeto em vez de array); inboxFailN = { sign, fundos } (quantas vezes; padrão sempre);
+//      inboxDelay = { sign, fundos } ms; inboxLink = { sign, fundos } = 'ok' | 'not_open' | 'not_found' | 'not_your_turn' | 'email_not_confirmed' | 'aal2_required' | 401 | 429 | 500 | 'abort' | 'badBody' | 'prefixo' | 'curto' | 'maiuscula';
+//      inboxLinkN = quantas vezes a falha vale; inboxLinkDelay = ms. Um link 'ok' devolve env_/col_ + 64 hex NOVO a cada chamada. O modo só vale com state.mode.inbox = true.
 // Dados fictícios: contas @teste.example.
 const http = require('http');
 
@@ -63,6 +68,42 @@ const parse = (t) => { try { return JSON.parse(Buffer.from(String(t).split('.')[
 let Pool = null;
 try { ({ Pool } = require('pg')); } catch { /* sem o pacote pg: só o modo memória funciona */ }
 const rpcCount = (state, fn) => state.log.filter((l) => l.path === '/rest/v1/rpc/' + fn).length;
+
+
+/* ---- 2.8: fixtures da Inbox (formato das RPCs reais; os campos indevidos servem para provar a lista branca) ---- */
+const SID = (i) => 'a0000000-0000-4000-8000-' + String(i).padStart(12, '0');
+const FID = (i) => 'b0000000-0000-4000-8000-' + String(i).padStart(12, '0');
+const CPF_INBOX = '39053344705';
+const dia = (d) => new Date(Date.UTC(2026, 10, 30, 12, 0, 0) - d * 864e5).toISOString();
+const itemS = (i, o = {}) => ({ id: SID(i), name: 'Contrato ' + i, from: 'Remetente ' + i, status: 'pending', waiting: false, sent_at: dia(i), signed_at: null, expires_at: dia(-10 - i), code: ('c0de' + i + 'abcdef0123456789abcdef').slice(0, 24), ...o });
+const itemF = (i, o = {}) => ({ id: FID(i), name: 'Termo ' + i, fund: 'Fundo ' + i, status: 'sent', sent_at: dia(i), signed_at: null, code: ('f' + i + 'abcdef0123456789').slice(0, 16), ...o });
+function inboxFx(origem, nome) {
+  const S = origem === 'sign'; const mk = S ? itemS : itemF;
+  const pend = S ? 'pending' : 'sent';
+  if (Array.isArray(nome)) return nome;
+  if (nome === 'vazio') return [];
+  if (nome === 'so_agora') return [mk(1, { status: pend })];
+  if (nome === 'faixas') return S ? [itemS(1), itemS(2, { waiting: true }), itemS(3, { status: 'signed', signed_at: dia(1), expires_at: null })]
+    : [itemF(1), itemF(2, { status: 'draft' }), itemF(3, { status: 'signed', signed_at: dia(1) })];
+  if (nome === 'todos') return S ? [itemS(1), itemS(2, { waiting: true }), itemS(3, { status: 'signed', signed_at: dia(1) }), itemS(4, { status: 'declined' }), itemS(5, { status: 'weird' }), (() => { const x = itemS(6); delete x.status; return x; })()]
+    : [itemF(1), itemF(2, { status: 'draft' }), itemF(3, { status: 'signed', signed_at: dia(1) }), itemF(4, { status: 'declined' }), itemF(5, { status: 'weird' })];
+  if (nome === 'longos') return [mk(1, { name: 'D'.repeat(140), ...(S ? { from: 'R'.repeat(160) } : { fund: 'F'.repeat(120) }), code: 'x'.repeat(24) }), mk(2, { status: pend })];
+  if (nome === 'estranho') {
+    const base = [mk(1, { name: '<script>window.__xss=1</script> "aspas" \'simples\' 😀', ...(S ? { from: '<img src=x onerror=window.__xss=2>' } : { fund: '<img src=x onerror=window.__xss=3>' }), code: '<b>x</b>', cpf: CPF_INBOX, cpf_fmt: '390.533.447-05', email: 'vazado@teste.example', token: 'env_' + 'a'.repeat(64), pdf_b64: 'JVBERi0xLjQ=' }),
+      mk(2, { name: 'مستند للتوقيع \u202Eabc', ...(S ? { from: null } : { fund: null }), code: undefined, sent_at: undefined }),
+      mk(3, { name: '', sent_at: 'lixo' }), mk(4, { id: 'nao-e-uuid' }), mk(5, { id: undefined }), null, 'texto', mk(6, { status: 'signed', signed_at: undefined })];
+    return base;
+  }
+  const gera = (n) => Array.from({ length: n }, (_, i) => {
+    const k = i % 3;
+    return S ? (k === 0 ? itemS(i + 1) : k === 1 ? itemS(i + 1, { waiting: true }) : itemS(i + 1, { status: 'signed', signed_at: dia(i % 20) }))
+      : (k === 0 ? itemF(i + 1) : k === 1 ? itemF(i + 1, { status: 'draft' }) : itemF(i + 1, { status: 'signed', signed_at: dia(i % 20) }));
+  });
+  if (nome === 'n5') return gera(5);
+  if (nome === 'n200') return gera(200);
+  if (nome === 'n1000') return gera(1000);
+  return [];
+}
 
 /* ---- 2.1: envelopes fictícios para sign_env_list (formato do RPC real: id, name, status, created_at, completed_at, expires_at, sequential, code, signers) ---- */
 const EID = (i) => 'e0000000-0000-4000-8000-' + String(i).padStart(12, '0');
@@ -199,6 +240,7 @@ function create(opts = {}) {
     state.users.set('mfa@teste.example', { id: 'u-4', email: 'mfa@teste.example', password: 'senha-correta-1', confirmed: true, onboarding_done: true, factors: [{ id: 'f-seed', friendly_name: 'Aplicativo autenticador', factor_type: 'totp', status: 'verified', created_at: new Date().toISOString(), updated_at: '2026-10-05T14:30:00.000Z', secret: 'JBSWY3DPEHPK3PXP' }] });
     state.recUsed = new Set(); state.recN = 0;
     state.envCreated = []; state.idemMap = new Map(); state.createN = 0;
+    state.inbox = { reads: [], links: [], tokens: [] };
     state.act = { remind: {}, cancelled: {}, tokens: [], calls: [], signerEnv: {}, signerLast: {}, signerName: {}, ev: {}, semConvite: {}, convidado: {} };
   };
   seed();
@@ -490,6 +532,44 @@ function create(opts = {}) {
           signers: (li.signers || []).map((x, i) => ({ ...detFx('enviado', pid).signers[0], id: x.id, name: x.name, email: x.email, status: x.status, signed_at: x.signed_at, notified_at: li.created_at, role: '' })) });
         return send(res, 400, { code: 'P0001', message: 'not_found', details: null, hint: null });
       }
+      if (state.mode.inbox && (p === '/rest/v1/rpc/sign_env_inbox' || p === '/rest/v1/rpc/sign_my_documents' || p === '/rest/v1/rpc/sign_env_my_link' || p === '/rest/v1/rpc/sign_my_link')) { /* 2.8 */
+        const fn = p.split('/').pop(); const m = state.mode; const I = state.inbox; const c = parse(tok); const u = c && byId(c.sub);
+        const origem = fn === 'sign_env_inbox' || fn === 'sign_env_my_link' ? 'sign' : 'fundos';
+        const err = (msg) => send(res, 400, { code: 'P0001', message: msg, details: null, hint: null });
+        const falha = (modo) => {
+          if (modo === 'abort') return req.socket.destroy();
+          if (modo === 401) return send(res, 401, { code: 'PGRST301', message: 'JWT expired', details: null, hint: null });
+          if (modo === 403) return send(res, 403, { code: '42501', message: 'permission denied for function ' + fn, details: null, hint: null });
+          if (modo === 429) return send(res, 429, { message: 'Too Many Requests' });
+          if (modo === 500) return send(res, 500, { message: 'boom' });
+          return err(String(modo));
+        };
+        if (fn === 'sign_env_inbox' || fn === 'sign_my_documents') {
+          const rd = { fn, n: I.reads.filter((x) => x.fn === fn).length + 1, t0: Date.now(), t1: 0 }; I.reads.push(rd);
+          const d = (m.inboxDelay || {})[origem]; if (d) await new Promise((r) => setTimeout(r, d));
+          rd.t1 = Date.now();
+          let modo = (m.inboxFail || {})[origem];
+          if (modo !== undefined && m.inboxFailN && m.inboxFailN[origem] !== undefined) { if (m.inboxFailN[origem] <= 0) modo = undefined; else m.inboxFailN[origem] -= 1; }
+          if (modo !== undefined && modo !== 'badBody') return falha(modo);
+          if (!u) return falha(401);
+          if (!u.confirmed) return err('email_not_confirmed');
+          if (hasVerified(u) && c.aal !== 'aal2') return err('aal2_required');
+          if (modo === 'badBody') return send(res, 200, { nao: 'lista' });
+          const src = origem === 'sign' ? m.inboxSign : m.inboxFundos;
+          return send(res, 200, typeof src === 'function' ? src(rd.n) : inboxFx(origem, src === undefined ? 'vazio' : src));
+        }
+        const arg = String((body || {}).p_signer || '');
+        I.links.push({ fn, body: JSON.parse(JSON.stringify(body || {})), t: Date.now() });
+        if (m.inboxLinkDelay) await new Promise((r) => setTimeout(r, m.inboxLinkDelay));
+        let modo = (m.inboxLink || {})[origem] || 'ok';
+        if (modo !== 'ok' && m.inboxLinkN !== undefined) { if (m.inboxLinkN <= 0) modo = 'ok'; else m.inboxLinkN -= 1; }
+        if (modo !== 'ok' && !['badBody', 'prefixo', 'curto', 'maiuscula'].includes(modo)) return falha(modo);
+        if (!u) return falha(401);
+        const pre = origem === 'sign' ? 'env_' : 'col_'; const hex = require('crypto').randomBytes(32).toString('hex');
+        const tk = modo === 'badBody' ? undefined : modo === 'prefixo' ? (origem === 'sign' ? 'col_' : 'env_') + hex : modo === 'curto' ? pre + hex.slice(0, 63) : modo === 'maiuscula' ? pre + hex.toUpperCase() : pre + hex;
+        if (tk) I.tokens.push(tk);
+        return send(res, 200, tk === undefined ? {} : { token: tk });
+      }
       if (p === '/rest/v1/rpc/sign_env_remind' || p === '/rest/v1/rpc/sign_env_cancel' || p === '/rest/v1/rpc/sign_env_my_link') { /* 2.6 */
         const fn = p.split('/').pop(); const m = state.mode; const A = state.act; const c = parse(tok); const u = c && byId(c.sub);
         const arg = String((body || {}).p_signer || (body || {}).p_id || '');
@@ -612,4 +692,4 @@ function create(opts = {}) {
   const codeOf = async (email) => ((await pool.query(`select o.params ->> 'code' as c from public.sign_outbox o join auth.users u on u.id = o.user_id where lower(u.email) = lower($1) order by o.id desc limit 1`, [email])).rows[0] || {}).c;
   return { state, server, start, seed, mint, addFactor, recoveryHash, query, codeOf, loadUsers, stop: () => { server.close(); if (pool) pool.end().catch(() => {}); } };
 }
-module.exports = { create, rpcCount, geraEnvs, envsEstranhos, CPF_INDEVIDO, EID, detFx, CPF_CHEIO };
+module.exports = { create, rpcCount, inboxFx, SID, FID, CPF_INBOX, geraEnvs, envsEstranhos, CPF_INDEVIDO, EID, detFx, CPF_CHEIO };

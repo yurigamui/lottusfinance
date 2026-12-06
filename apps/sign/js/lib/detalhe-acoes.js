@@ -1,7 +1,7 @@
 /* Lottus Sign 2.6 (lembrar, cancelar e copiar link): lógica e textos sem DOM. Funções puras: nunca lançam. Carregado sob demanda junto de views/detalhe-acoes.js.
    O código cru do servidor nunca vai à tela: tudo passa por tipoErroAcao e MSG_ACAO. O token do link só existe em variável local (RN-C1). */
-import { classify } from './api.js?v=20261203c';
-import { INTERVALO_LEMBRETE_H } from './detalhe.js?v=20261203c';
+import { classify } from './api.js?v=20261203d';
+import { INTERVALO_LEMBRETE_H } from './detalhe.js?v=20261203d';
 
 /* RN-G8: sessao | mfa | naoconfirmado | naoencontrado | naoaberto | intervalo | vez | negado | limite | emailDest | emailDono | suspensa | identidade | rede | indeterminado | resposta | geral */
 export function tipoErroAcao(e) {

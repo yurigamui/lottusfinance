@@ -247,3 +247,13 @@
 - P2.8-13: `sign_my_documents`/`sign_my_link` (Fundos) não verificáveis sem as tabelas do Partners (T-06).
 - P2.8-14: sem arquivar/dispensar item; inundação da Inbox por terceiros.
 - Com o Yuri: P2.8-01 (fundos do Partners no Sign; recomendo sim), P2.8-08 (mostrar remetente; recomendo manter), P2.8-09 (produção só após 3.1).
+
+## 2.8 Inbox, construção (03/12/2026)
+- DEP-3.1 (alta, bloqueia G7): "Assinar" de item do Sign emite `env_`, mas `assinar.js` não tem página para ele (P2.3-A1). Nada foi inventado; a seção NÃO vai a produção antes da 3.1. Junto com P2.6-03.
+- P2.8-15: o payload de `sign_env_inbox` com 1.000 itens mede 255,4 kB bruto (limite do gatilho P2.8-07: 256 kB): está no limite; p95 18,8 ms. Reavaliar paginação no servidor se um e-mail passar de ~1.000 itens.
+- P2.8-16: "Mostrar mais" é só do cliente e a quantidade mostrada por faixa persiste na releitura ("Atualizar"); com 1.000 itens a faixa "agora" pode ficar com mais de 50 visíveis depois de "Atualizar". Aceito na v1.
+- P2.8-17: as duas fontes são concatenadas por faixa (Sign primeiro, Fundos depois): o cliente não reordena (RN11), então não há ordem cronológica entre origens. Designer decide se quer intercalar por data.
+- P2.8-18: `expires_at` aparece como "Vence em" só nos itens pendentes e só com a M8 aplicada (sem ela, a linha some, sem erro).
+- P2.8-19: o gate de onboarding foi mantido (P2.8-03); a conclusão do onboarding até a Inbox no retorno não foi percorrida de ponta a ponta (só o destino guardado).
+- Fechada pela construção (aguarda verificação): P2.2-05 (`NAV` por igualdade exata). Abertas: P2-R8 (Fundos não verificado), P2.3-A1, P2.6-03.
+

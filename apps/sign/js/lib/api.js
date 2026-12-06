@@ -261,6 +261,14 @@ export async function envMyLink(signerId) {
   return d.token;
 }
 
+/* 2.8: Inbox. Sem argumentos (a identidade vem do token); devolvem o array bruto (a lista branca é de lib/inbox.js). Abrir devolve o token cru: quem chama valida e descarta. */
+export const inboxSign = () => callRpc('sign_env_inbox', {});
+export const inboxFundos = () => callRpc('sign_my_documents', {});
+export async function fundoMyLink(signerId) {
+  const d = await callRpc('sign_my_link', { p_signer: signerId });
+  return d.token;
+}
+
 /* 1.3: conclui o onboarding. O servidor decide (perfil completo e identidade verificada); sem isso lança Error com code 'onboarding_incomplete'.
    Devolve sign_me e o põe no cache. */
 export async function onboardingDone() {

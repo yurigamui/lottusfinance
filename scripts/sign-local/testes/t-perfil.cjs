@@ -120,7 +120,7 @@ const q = async (d, sql, args) => (await d.fake.query(sql, args)).rows;
     await p.evaluate(() => { location.hash = '#/plano'; }); await p.waitForTimeout(5500); await p.evaluate(() => { location.hash = '#/conta/perfil'; });
     await p.waitForSelector('.pf-card .banner.danger', { timeout: 9000 });
     check('AC7 erro ao carregar: texto exato e "Tentar de novo" com foco', (await text(p, '.pf-card .banner.danger')).startsWith('Não foi possível carregar seus dados. Verifique sua conexão.') && (await p.evaluate(() => document.activeElement.textContent)) === 'Tentar de novo');
-    check('AC7 só um "Tentar de novo" na tela e o menu segue usável', (await p.getByRole('button', { name: 'Tentar de novo' }).count()) === 1 && (await p.locator('.nav-btn').count()) === 2);
+    check('AC7 só um "Tentar de novo" na tela e o menu segue usável', (await p.getByRole('button', { name: 'Tentar de novo' }).count()) === 1 && (await p.locator('.nav-btn').count()) === 3);
     d.fake.state.mode.rpcDrop = {}; await p.getByRole('button', { name: 'Tentar de novo' }).click(); await ready(p);
     check('AC7 Tentar de novo funciona e o cabeçalho é preenchido', (await p.inputValue('#pf-nome')) === U.U1.name && (await text(p, '.org-name')) === U.U1.name);
     await p.fill('#pf-nome', 'Ana Digitada Rede'); d.fake.state.mode.rpcDrop = { sign_profile_save: true }; await p.click('.pf-save');

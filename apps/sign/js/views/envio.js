@@ -1,12 +1,12 @@
 /* Seções 2.3 a 2.5: Novo envio em 3 passos (#/envio/novo/1, /2 e /3): 1 Documento, 2 Signatários, 3 Revisão e envio.
    Carregada sob demanda pelo app (import()). O estado do assistente vive em variável do MÓDULO, por usuário (nunca em storage, URL ou console; o PDF jamais sai da memória).
    A tela só monta o pedido e traduz as respostas; quem decide é o servidor (sign_env_create). Todo texto entra por DOM (h/setKids), nunca por HTML. */
-import { h, setKids, icon, ICON, bannerIcon, safeHashHref, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261203c';
-import { onForget } from '../lib/api.js?v=20261203c';
-import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261203c';
-import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261203c';
-import { marcarNovo } from './documentos.js?v=20261203c';
-import { passo2 } from './envio-sig.js?v=20261203c';
+import { h, setKids, icon, ICON, bannerIcon, safeHashHref, pageHead, emptyState, loading, setTitle, toast, focusEl, focusH1 } from '../lib/ui.js?v=20261203d';
+import { onForget } from '../lib/api.js?v=20261203d';
+import { normName, normEmail, maskCpf, fmtDataBR, fmtTamanho } from '../lib/fmt.js?v=20261203d';
+import { V, cp, dupEmails, lerPdf, enviarPdf, impressao, chaveIdem, soltarIdem, classifyEnvio, localizarEnvio } from '../lib/envio.js?v=20261203d';
+import { marcarNovo } from './documentos.js?v=20261203d';
+import { passo2 } from './envio-sig.js?v=20261203d';
 
 const T = {
   rot: ['Documento', 'Signatários', 'Revisão e envio'],

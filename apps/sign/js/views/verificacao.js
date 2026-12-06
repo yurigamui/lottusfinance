@@ -2,12 +2,12 @@
    Tudo por DOM e textContent (setKids, sem HTML em texto). O nível vem de levelOf (shell.js), a única derivação. Nada de código, e-mail ou certificado em storage.
    A validação criptográfica do certificado é feita por uma função de borda que NÃO está no repositório (T-07): a tela chama o endereço
    configurável cfg.certEndpoint (desligado por padrão). Sem ele, ou se ele não responder, aparece o indicador de indisponível. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, safeUrl } from '../lib/ui.js?v=20261203c';
-import { maskCpf, maskSubject } from '../lib/fmt.js?v=20261203c';
-import { classify } from '../lib/api.js?v=20261203c';
-import { levelOf, updateMe } from './shell.js?v=20261203c';
-import { suporte } from './perfil-form.js?v=20261203c';
-import { T, MSG, textoErro, fmtData, NIVEIS, tag, contatoCard } from './verificacao-contato.js?v=20261203c';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl, safeUrl } from '../lib/ui.js?v=20261203d';
+import { maskCpf, maskSubject } from '../lib/fmt.js?v=20261203d';
+import { classify } from '../lib/api.js?v=20261203d';
+import { levelOf, updateMe } from './shell.js?v=20261203d';
+import { suporte } from './perfil-form.js?v=20261203d';
+import { T, MSG, textoErro, fmtData, NIVEIS, tag, contatoCard } from './verificacao-contato.js?v=20261203d';
 
 const SAIDA_PERFIL = () => h('a', { class: 'btn secondary', href: '#/conta/perfil' }, 'Voltar ao perfil');
 

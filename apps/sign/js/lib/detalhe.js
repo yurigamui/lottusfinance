@@ -1,7 +1,7 @@
 /* Lottus Sign 2.2 (Detalhe do documento): lógica sem DOM. Lista branca de campos, situação por signatário, texto dos eventos, CPF só mascarado,
    encaixes das ações e classificação de erro. Funções puras: nunca lançam, sem relógio escondido, sem storage. Carregado sob demanda pelo app. */
-import { statusDe } from './status.js?v=20261203c';
-import { classify } from './api.js?v=20261203c';
+import { statusDe } from './status.js?v=20261203d';
+import { classify } from './api.js?v=20261203d';
 
 const str = (v) => (typeof v === 'string' ? v : '');
 /* nome, e-mail e papel: sem caracteres invisíveis (mesma regra do shell e da lista); mensagem, motivo, IP e navegador ficam literais */

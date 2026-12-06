@@ -1,9 +1,9 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261203c';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261203c';
-import { classify } from './api.js?v=20261203c';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261203d';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261203d';
+import { classify } from './api.js?v=20261203d';
 
-export const WHITELIST = ['#/documentos', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
+export const WHITELIST = ['#/documentos', '#/documentos/para-assinar', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
 export const DEFAULT_AFTER = '#/documentos';
 export const ONBOARDING = '#/onboarding/1';
@@ -23,6 +23,7 @@ const ROUTES = {
   '#/onboarding/2': { view: 'onboarding', gate: false },
   '#/onboarding/3': { view: 'onboarding', gate: false },
   '#/documentos': { view: 'documentos' },
+  '#/documentos/para-assinar': { view: 'paraAssinar' },
   '#/envio/novo': { view: 'envio' },
   '#/envio/novo/1': { view: 'envio' },
   '#/envio/novo/2': { view: 'envio' },
@@ -164,7 +165,7 @@ export function createRouter({ root, api, views, cfg }) {
     }
     if (r && !r.pub && !sess) {
       guardarDe(hash);
-      flash = current === null && DOC_RE.test(hash) ? 'entrarDoc' : 'sessao'; /* 2.2 (RN14): quem chega pelo link do e-mail sem sessão não "perdeu a sessão" */
+      flash = current === null && (DOC_RE.test(hash) || hash === '#/documentos/para-assinar') ? 'entrarDoc' : 'sessao'; /* 2.2 (RN14): quem chega pelo link do e-mail sem sessão não "perdeu a sessão" */
       go('#/entrar', true);
       return;
     }
