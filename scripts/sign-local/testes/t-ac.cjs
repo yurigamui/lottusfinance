@@ -4,7 +4,7 @@ const { check, t, done, hash, text, active, authCalls, login, PW } = require('./
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '../../..');
 const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 6000 });
-const NEUTRO = (e) => `Se este e-mail puder ser usado, enviamos um link de confirmação para ${e}. Abra o e-mail e volte para entrar. Se você já tem conta, entre ou use Esqueci a senha.`;
+const NEUTRO = (e) => `Se este e-mail puder ser usado, enviamos um link de confirmação para ${e}. Abra o e-mail e volte para entrar. Se você já tem conta, entre ou use Esqueci minha senha.`;
 async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', aceite = true }) {
   await p.fill('#email', email); await p.fill('#nome', nome); await p.fill('#senha', pw);
   if (aceite) await p.check('#aceite');
@@ -17,7 +17,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     check('aba Entrar ativa', (await p.getAttribute('#tab-entrar', 'aria-selected')) === 'true');
     check('foco no E-mail', (await active(p)) === 'email');
     check('1 h1 "Entrar"', (await p.locator('h1').count()) === 1 && (await text(p, 'h1')) === 'Entrar');
-    check('Esqueci a senha visível', await p.getByRole('link', { name: 'Esqueci a senha' }).isVisible());
+    check('Esqueci minha senha visível', await p.getByRole('link', { name: 'Esqueci minha senha' }).isVisible());
     check('Verificar um documento visível', await p.getByRole('link', { name: 'Verificar um documento' }).isVisible());
     check('logo PNG', (await p.locator('#sign img').first().getAttribute('src')) === 'img/logo-rosa.png');
     check('título da aba', (await p.title()) === 'Entrar · Lottus Sign', await p.title());
@@ -226,7 +226,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     check('ordem de Tab: e-mail, senha, mostrar, entrar, esqueci, verificar', await (async () => {
       const seq = [await active(p)];
       for (let i = 0; i < 5; i++) { await p.keyboard.press('Tab'); seq.push(await active(p)); }
-      check('  ordem real', true); d.seq = seq; return JSON.stringify(seq) === JSON.stringify(['email', 'senha', 'button:Mostrar', 'button:Entrar', 'a:Esqueci a senha', 'a:Verificar um documento']);
+      check('  ordem real', true); d.seq = seq; return JSON.stringify(seq) === JSON.stringify(['email', 'senha', 'button:Mostrar', 'button:Entrar', 'a:Esqueci minha senha', 'a:Verificar um documento']);
     })(), d.seq);
     await p.focus('#email'); await p.keyboard.press('Shift+Tab');
     check('Shift+Tab chega à aba selecionada', (await active(p)) === 'tab-entrar', await active(p));
@@ -274,7 +274,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
   await t('AC17 429 no login', open, {}, async (d) => {
     const p = d.page; await d.go('#/entrar'); d.fake.state.mode.rl429 = { token: true };
     await login(p, 'ok@teste.example', PW);
-    await p.waitForSelector('text=Muitas tentativas. Aguarde alguns minutos e tente de novo, ou use Esqueci a senha.');
+    await p.waitForSelector('text=Muitas tentativas. Aguarde alguns minutos e tente de novo, ou use Esqueci minha senha.');
     check('texto de Muitas tentativas', true);
   });
 

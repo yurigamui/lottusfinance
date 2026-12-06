@@ -78,7 +78,6 @@ export const ICON = {
   sair: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',
   enviar: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
   plano: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  lapis: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   relogio: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',
   relogioRiscado: ['M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2', 'M4 4l16 16'],
   check: 'M5 13l4 4L19 7',
@@ -237,7 +236,6 @@ export function loading(rotulo = 'Carregando') {
 
 /* ---------- selos de status: ícone mais texto, nunca só cor ---------- */
 export const STATUS = {
-  rascunho: { label: 'Rascunho', cls: 'tag', icon: 'lapis' },
   enviado: { label: 'Enviado', cls: 'tag brand', icon: 'enviar' },
   aguardando: { label: 'Aguardando', cls: 'tag warning', icon: 'relogio' },
   assinado: { label: 'Assinado', cls: 'tag success', icon: 'check' },

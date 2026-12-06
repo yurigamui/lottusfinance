@@ -37,3 +37,4 @@ Versão reformulada (upload do Yuri) adotada como base; auditada (B1), corrigida
 
 ## Partners — lotes 1 e 2 de ajustes (03–04/12/2026)
 16 ajustes + rotinas com gatilho + catálogo de relatórios e anexos CSV + modelos de contrato com formatação. Verificados por subagente (rotinas/anexos: aprovada com ressalvas, corrigidas; contratos: 1 reprovação corrigida, reverificação em curso). Aplicado em produção com OK do Yuri: código da conta, rotinas, anexos. Pendentes: contratos (migração), PDFs em anexo, publicação do front. Ver `partners/status.md`, `decisoes.md`, `pendencias.md`.
+- **Sign (01/12):** Parte 1 (conta e identidade, seções 1.0–1.6) fechada com ressalvas; migrações não aplicadas. Próximo: Ficha da Parte 2. `sign/status.md`.

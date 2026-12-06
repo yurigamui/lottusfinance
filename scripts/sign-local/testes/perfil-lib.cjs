@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 const DB = process.env.SIGN_DB || 'sign';            // DEPOIS: esquema atual + migração da 1.4
 const DB_ANTES = process.env.SIGN_DB_ANTES || 'sign_antes'; // ANTES: só o esquema atual
 const PORT = process.env.PGPORT || '54350';
-const MIGRACAO = path.join(ROOT, 'supabase/migrations/20261126120000_sign_perfil_fonte_unica.sql');
+const MIGRACAO = path.join(ROOT, 'supabase/migrations/20261126130000_sign_perfil_fonte_unica.sql');
 
 const U = {
   U1: { email: 'pronto@teste.example', id: 'f1000000-0000-4000-8000-000000000001', name: 'Ana Exemplo da Silva', cpf: '33698027089' },

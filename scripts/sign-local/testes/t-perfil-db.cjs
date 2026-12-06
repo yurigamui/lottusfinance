@@ -1,5 +1,5 @@
 // Seção 1.4 (Perfil e conta), BANCO: AC-B1 a AC-B14 contra o Postgres LOCAL real, chamando as RPCs como o PostgREST faz (pelo Supabase falso em modo repasse).
-// Bancos: "sign" (DEPOIS: esquema + migração 20261126120000) e "sign_antes" (ANTES: só o esquema atual, para provar a regressão corrigida).
+// Bancos: "sign" (DEPOIS: esquema + migração 20261126130000) e "sign_antes" (ANTES: só o esquema atual, para provar a regressão corrigida).
 // Uso: [SIGN_SCHEMA=/root/sign-schema.sql] [EVID=<pasta>] node t-perfil-db.cjs   (recria os bancos com reset.sh no início e no fim)
 // Medições: EXPLAIN (ANALYZE, BUFFERS) e p95 em 10 mil perfis semeados ficam em EVID (padrão docs/agente/sign/evidencias-1-4).
 const { check, done, res } = require('./lib.cjs');
@@ -198,15 +198,16 @@ const p95 = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s
     for (const [rotulo, B, esperaDepois] of [['DEPOIS', D, true], ['ANTES', A, false]]) {
       await restaurar(B.q);
       await B.q(`update public.sign_identity set phone = '5511900000009', phone_verified_at = now() where user_id = $1`, [U.U3.id]);
-      await B.q(`update public.profiles set full_name = 'Ana Silva' where id = $1`, [U.U3.id]);
+      await B.q(`update public.profiles set full_name = 'Ana Silva', cpf = $2 where id = $1`, [U.U3.id, U.U3.cpfLivre]); /* Parte 2 (ON-1): o envio exige perfil completo (nome e CPF); restaurar() devolve o CPF a null */
       const r = await B.rpc('sign_env_create', env('Contrato R3 com nome'), U.U3.email);
       const on = r.status === 200 ? (await B.q(`select owner_name from public.sign_envelopes where id = $1`, [r.body.id]))[0].owner_name : r.msg;
       if (esperaDepois) check('AC-B10 DEPOIS: owner_name = "Ana Silva" (profiles) apesar do metadado "Banco Falso S.A."', on === 'Ana Silva', on);
       else check('AC-B10 ANTES: owner_name = metadado (a falha que a migração corrige)', on === 'Banco Falso S.A.', on);
       await B.q(`update public.profiles set full_name = null where id = $1`, [U.U3.id]);
       const r2 = await B.rpc('sign_env_create', env('Contrato R3 sem nome'), U.U3.email);
-      const on2 = r2.status === 200 ? (await B.q(`select owner_name from public.sign_envelopes where id = $1`, [r2.body.id]))[0].owner_name : r2.msg;
-      if (esperaDepois) check('AC-B10 DEPOIS: sem full_name usa a parte local do e-mail (vazio), nunca o metadado', on2 === 'vazio', on2);
+      /* Parte 2 (ON-1): sem full_name o perfil é incompleto e o envio é recusado (profile_incomplete); a regra de nome da evidência é provada direto em _senv_owner_name */
+      const on2 = esperaDepois ? (await B.q(`select public._senv_owner_name($1) as n`, [U.U3.id]))[0].n : (r2.status === 200 ? (await B.q(`select owner_name from public.sign_envelopes where id = $1`, [r2.body.id]))[0].owner_name : r2.msg);
+      if (esperaDepois) check('AC-B10 DEPOIS: sem full_name usa a parte local do e-mail (vazio), nunca o metadado (_senv_owner_name); o envio em si é recusado com profile_incomplete (ON-1, Parte 2)', on2 === 'vazio' && r2.status === 400 && /profile_incomplete/.test(r2.msg), [on2, r2.msg]);
       else check('AC-B10 ANTES: sem full_name também usa o metadado', on2 === 'Banco Falso S.A.', on2);
       if (esperaDepois) {
         const antigo = await q(`select owner_name from public.sign_envelopes where owner = $1 and name = 'Contrato do U5'`, [U.U5.id]);

@@ -1,7 +1,7 @@
 -- 20261127120000_sign_verificacao_identidade.sql
 -- Plataforma: Lottus Sign, seção 1.5 (Verificação de identidade) · Origem: docs/agente/sign/secao-1-5-verificacao-de-identidade.md
 -- Estado: PRONTA, NÃO APLICADA. Testada só no Postgres local do Sign (scripts/sign-local). Nada foi aplicado em produção.
--- Depende de: 20261126120000_sign_perfil_fonte_unica.sql (sign_me, sign_profile_save, sign_account_save, _sign_profile_apply) já aplicada.
+-- Depende de: 20261126130000_sign_perfil_fonte_unica.sql (sign_me, sign_profile_save, sign_account_save, _sign_profile_apply) já aplicada.
 --
 -- O que faz
 --   1. S-05: sign_phone_verify persiste a tentativa errada. Código errado NÃO levanta exceção (a exceção desfazia o attempts+1):
@@ -36,7 +36,7 @@
 --   * profiles é compartilhada com Partners e Wealth: o trigger de RN7 só atua em quem tem sign_identity verificada por telefone.
 --
 -- Verificação 0, antes de aplicar em QUALQUER ambiente (só leitura):
---   -- (a) a migração 20261126120000 já está aplicada (esperado: 1 linha):
+--   -- (a) a migração 20261126130000 já está aplicada (esperado: 1 linha):
 --   select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = '_sign_profile_apply';
 --   -- (b) restrições de canal do outbox (esperado: só sms/whatsapp; o arquivo recria incluindo email):
 --   select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.sign_outbox'::regclass and contype = 'c';
