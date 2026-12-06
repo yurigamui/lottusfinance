@@ -39,3 +39,6 @@
 ## Lote 3 — 06/12/2026
 - P-LOT3-01 — Sign precisa das telas de central de documentos (lista de contratos de todas as origens) e cadastro de documentos manuais; enquanto não existem, documentos manuais não podem ser cadastrados em lugar nenhum. Os modelos de contrato continuam sendo editados no Partners.
 - P-LOT3-02 — Cadastro aberto: confirmar no Supabase (Authentication › Providers › Email) se "Allow new users to sign up" está ligado e se a confirmação de e-mail é obrigatória; sem isso a tela de cadastro não funciona. Plano/preço inicial e termos usados vêm de `billing_settings` (decisão do Yuri).
+- P-LOT3-03 — Depois de enviar ou rascunhar boletim/documento sem callback, o usuário vai para #/assinar (Operações) em vez da antiga lista de contratos. Yuri confirmar se é o destino desejado.
+- P-LOT3-04 — Sem o botão "Nova coleta", o Partners não envia PDF próprio para assinatura (só documentos do sistema e anexos). Depende de a tela existir no Lottus Sign (P-LOT3-01).
+- P-LOT3-05 — Não testado na seção B: envio, reenvio, assinatura e download dentro do popup da coleta; papel de equipe Lottus na superfície admin; telas com dados reais.
