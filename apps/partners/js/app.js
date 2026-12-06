@@ -274,11 +274,11 @@
     startShell();
   }
 
-  async function signOut() {
+  async function signOut(note) {
     await sb.auth.signOut();
     me = null;
     location.hash = '';
-    renderLogin();
+    renderLogin(note);
   }
 
   /* ------------------------------------------------------------ estrutura */
@@ -369,7 +369,7 @@
           </div>
         </main>
       </div>`;
-    document.getElementById('logout').onclick = signOut;
+    document.getElementById('logout').onclick = () => signOut();
     if (me.partner) {
       const view = document.getElementById('view');
       window.BO.emailBanner = (on) => {
@@ -438,7 +438,7 @@
       await fn(el, params.map(decodeURIComponent), me);
     } catch (e) {
       const msg = message(e);
-      if (/mfa_required|forbidden|JWT|session/i.test(e.message || '')) { signOut(); return; }
+      if (/mfa_required|aal2_required|forbidden|JWT|session/i.test(e.message || '')) { signOut(/mfa_required|aal2_required/.test(e.message || '') ? msg : undefined); return; }
       el.innerHTML = `<div class="card"><div class="error-box">${esc(msg)}</div>
         <div class="u-mt12"><button class="btn secondary" data-reload>Tentar de novo</button></div></div>`;
     }
