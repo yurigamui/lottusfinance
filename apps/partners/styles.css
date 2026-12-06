@@ -1613,3 +1613,27 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 .drawer .modal-foot { flex-wrap: wrap; }
 @media (max-width: 560px) { .drawer .modal-foot { padding: 12px 16px; gap: 8px; } .drawer .modal-foot .btn { padding: 0 14px; flex: 1 1 auto; } .drawer .modal-head { padding: 20px 16px 14px; } .drawer .modal-body { padding: 0 16px 12px; } .dm-bar .dm-sep { display: none; } }
 .list-row .tpl-btn { min-height: 44px; min-width: 64px; }
+
+/* ---------- Cadastro aberto (js/signup.js) ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.auth-card .input[aria-invalid="true"] { border-color: var(--danger); }
+.auth-card .link-btn { min-height: 44px; }
+.auth-card .link-btn.inline { min-height: 0; padding: 2px 4px; display: inline; }
+.auth-card .su-email { overflow-wrap: anywhere; }
+.auth-card.wide { max-width: 560px; }
+.auth-card .field .opt { font-weight: 400; }
+.auth-card .fgrid[hidden] { display: none; }
+.su-group { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.su-group legend { font-weight: 700; font-size: 12px; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.su-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); cursor: pointer; font-weight: 500; }
+.su-opt input { accent-color: var(--rosa); width: 18px; height: 18px; flex: none; margin: 0; }
+.su-opt:focus-within { border-color: var(--rosa); box-shadow: var(--focus); }
+.su-sec { font-size: 15px; font-weight: 800; margin: 6px 0 -4px; }
+.su-terms { display: flex; flex-direction: column; gap: 6px; }
+.su-plan { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--soft); }
+.su-plan h2 { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+.su-plan ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.routing-banner { display: flex; align-items: flex-start; gap: 10px; padding: 10px 16px; background: var(--warning-tint); color: var(--warning); font-size: 13.5px; font-weight: 600; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+.routing-banner .ico { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.routing-banner span { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .auth-card.wide { max-width: 720px; } }
