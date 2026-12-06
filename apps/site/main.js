@@ -27,6 +27,12 @@
       toggle.setAttribute('aria-expanded', String(open));
     });
     $$('.nav-links a', header).forEach((a) => a.addEventListener('click', () => header.classList.remove('open')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && header.classList.contains('open')) {
+        header.classList.remove('open');
+        if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
+      }
+    });
   }
 
   /* ------------------------------------------------ rolagem suave */
@@ -56,7 +62,7 @@
 
   /* ---------------------------------------------------------- simulador */
   const sim = $('#simulador');
-  if (sim) {
+  if (sim && $('#sim-valor', sim)) {
     const range = $('#sim-valor', sim);
     let dias = 60;
     const render = () => {

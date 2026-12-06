@@ -145,3 +145,60 @@
 .about-list li b { display: block; }
 .about-list li span { display: block; }
 .hub-grid:has(.about-list) { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
+
+/* Hero das páginas de solução: alinhado à esquerda, na mesma margem das seções */
+.hero-inner.prod-hero { max-width: var(--wrap); padding-block: clamp(36px, 6vw, 72px) clamp(40px, 6vw, 80px); }
+.prod-hero > * { max-width: 760px; }
+.prod-hero h1 { font-size: clamp(34px, 5vw, 58px); letter-spacing: -0.035em; margin: 10px 0 14px; line-height: 1.05; }
+.prod-hero .hero-actions { margin-top: 24px; }
+
+/* Duas frentes (06/12/2026): portas da home, blocos de fundos, prints do app, breadcrumbs */
+.doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 28px; max-width: 720px; }
+.door { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 88px; padding: 18px 22px; border-radius: 22px; background: #fffdf9; color: var(--tinta); text-decoration: none; border: 1px solid #ddd2c4; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18); transition: transform 0.15s, box-shadow 0.15s; }
+.door:hover { transform: translateY(-2px); box-shadow: 0 22px 44px rgba(0, 0, 0, 0.24); }
+.door:focus-visible { outline: 3px solid var(--rosa); outline-offset: 3px; }
+.door small { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a3203f; }
+.door b { display: block; margin-top: 4px; font-size: 19px; line-height: 1.25; letter-spacing: -0.01em; }
+.door svg { width: 22px; height: 22px; flex-shrink: 0; color: var(--rosa); }
+@media (max-width: 640px) { .doors { grid-template-columns: minmax(0, 1fr); } }
+
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: clamp(24px, 3vw, 36px); }
+.duo-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 26px 24px; border-radius: 24px; background: var(--surface, #fffdf9); border: 1px solid var(--line, #ddd2c4); }
+.duo-card h3 { margin: 0; font-size: 21px; line-height: 1.25; letter-spacing: -0.015em; }
+.duo-card p { margin: 0; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+.duo-card .row-cta { margin-top: auto; padding-top: 8px; }
+.intro > .wrap > .row-cta { margin-top: 24px; }
+@media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+
+.phones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 2vw, 22px); align-items: start; max-width: 520px; margin-inline: auto; }
+.phones .shot { border-radius: 22px; }
+.phones .shot:nth-child(2) { margin-top: clamp(20px, 4vw, 48px); }
+.hub-grid:has(.phones) { grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
+.hub-art:has(.phones) { padding: clamp(18px, 2.5vw, 32px); }
+@media (max-width: 1040px) { .hub-grid:has(.phones) { grid-template-columns: minmax(0, 1fr); } }
+
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 4px; padding: 0; list-style: none; font-size: 14px; color: var(--tinta-2); }
+.crumbs li + li::before { content: "/"; margin: 0 8px; color: var(--muted); }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--tinta-2); text-decoration: underline; text-underline-offset: 3px; }
+.crumbs a:hover { color: var(--tinta); }
+.prod-hero .hero-note { margin-top: 16px; max-width: 60ch; font-size: 14.5px; line-height: 1.5; color: var(--tinta-2); }
+
+/* Menu principal com 5 itens: em telas médias o rótulo longo encurta e o espaçamento aperta */
+@media (min-width: 821px) and (max-width: 1180px) {
+  .lbl-more { display: none; }
+  .nav { gap: 12px; }
+  .nav-links { gap: 0; }
+  .hero-card .nav-links a, .hero-card .nav-links .sub-toggle { padding-inline: 10px; font-size: 14.5px; }
+  .hero-card .nav-links { padding-inline: 4px; }
+  .nav-cta { padding: 0 16px; font-size: 14.5px; }
+}
+.site-header .logo { flex-shrink: 0; }
+.hero-card:not(:has(.hero-inner)) { min-height: 0; padding-bottom: 0; }
+@media (min-width: 821px) and (max-width: 1000px) {
+  .nav-links, .hero-card.home .nav-links { margin-left: 0; margin-right: auto; }
+  .hero-card .nav-links a, .hero-card .nav-links .sub-toggle { padding-inline: 7px; font-size: 14px; }
+  .hero-card .nav-links { padding-inline: 2px; }
+  .nav-cta { padding: 0 12px; font-size: 14px; }
+  .nav { gap: 8px; }
+}
+@media (max-width: 820px) { .sub-toggle { justify-content: flex-start; } }
