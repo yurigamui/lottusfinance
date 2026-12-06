@@ -11,7 +11,7 @@
   /* ---------------------------------------------------------------- erros */
   const ERRORS = {
     forbidden: 'Este login não faz parte da equipe Lottus.',
-    mfa_required: 'Confirme o código do autenticador para continuar.',
+    mfa_required: 'Não foi possível confirmar o seu acesso. Entre de novo.',
     insufficient_level: 'Seu nível de acesso não permite esta ação.',
     attachment_internal_only: 'Este modelo de e-mail leva um relatório de gestão em anexo, que só pode ir para o usuário do fundo. Troque o público da rotina ou o anexo do modelo.',
     moved_to_routines: 'Os lembretes de parcela agora ficam em Notificações › Rotinas de envio.',
