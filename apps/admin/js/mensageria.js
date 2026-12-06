@@ -74,7 +74,7 @@
       const err = el.querySelector('#re'); err.hidden = true;
       if (!rf.name.value.trim() || !/BEGIN CERTIFICATE/.test(rf.pem.value)) { err.hidden = false; err.textContent = 'Informe o nome e cole o certificado em PEM.'; return; }
       try { await run(rf.querySelector('[type=submit]'), () => rpc('sign_root_add', { p_name: rf.name.value.trim(), p_pem: rf.pem.value }), 'Raiz adicionada'); reload(); }
-      catch (x) { err.hidden = false; err.textContent = 'Certificado inválido. Cole o PEM completo.'; }
+      catch (x) { err.hidden = false; err.textContent = /aal2_required|insufficient_level|mfa_required|forbidden|not_authenticated|JWT|session|Failed to fetch|NetworkError/i.test(String((x && x.message) || '')) ? B.message(x) : 'Certificado inválido. Cole o PEM completo.'; } /* ciclo 4 (M1 da auditoria): erro de permissão/MFA/rede não vira "certificado inválido" */
     });
     rl.onclick = async (e) => {
       const b = e.target.closest('[data-tg]');

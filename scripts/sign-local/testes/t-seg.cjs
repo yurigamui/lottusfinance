@@ -185,7 +185,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await p.fill('#seg-codigo', ''); await p.keyboard.insertText('1234567890123');
     check('B2: 13 dígitos por insertText são cortados em 6', (await p.inputValue('#seg-codigo')) === '123456');
     check('M1 (ciclo 2): colar "123 456" no campo da ativação vira 123456', (await p.evaluate(() => { const i = document.querySelector('#seg-codigo'); const dt = new DataTransfer(); dt.setData('text', '123 456'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); return i.value; })) === '123456');
-    await p.fill('#seg-codigo', '12ab34'); check('só dígitos (12ab34 vira 1234); maxlength=6 limita o resto', (await p.inputValue('#seg-codigo')) === '1234'); await p.fill('#seg-codigo', '123456');
+    await p.fill('#seg-codigo', '12ab34'); check('só dígitos (12ab34 vira 1234); o filtro corta em 6 (maxlength=14, ciclo 3)', (await p.inputValue('#seg-codigo')) === '1234'); await p.fill('#seg-codigo', '123456');
     await SHOT(p, 'ativar-qr-1280');
     await p.click('form[aria-label="Confirmar o código"] button[type=submit]');
     await p.waitForSelector('#view .tag:text("Ativa")'); await p.waitForTimeout(200);
@@ -453,14 +453,15 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
   await t('AC-R1 / A12-M1: e-mail da conta na Nova senha; link de outro usuário avisa "Você entrou como…"', open, { width: 390 }, async (d) => {
     const p = d.page;
     await p.goto(d.origin + '/' + d.fake.recoveryHash('pronto@teste.example')); await p.waitForSelector('#nova');
-    check('AC-R1 "Conta: pronto@teste.example" na tela de Nova senha e, desde o ciclo 2 (auditoria M1), o banner "Você entrou como…" aparece MESMO sem sessão anterior', /Conta: pronto@teste\.example/.test(await text(p, '#sign')) && /Você entrou como pronto@teste\.example\. Não é você\?/.test(await text(p, '#sign')));
+    check('AC-R1 "Conta: pronto@teste.example" na tela de Nova senha e, mesmo sem sessão anterior (auditoria M1), o aviso discreto e neutro (F9, ciclo 4) "Este link abriu a conta acima neste navegador. Não reconhece? Sair" (sem o tom de alarme "Você entrou como… Não é você?")', /Conta: pronto@teste\.example/.test(await text(p, '#sign')) && /Este link abriu a conta acima neste navegador\. Não reconhece\? ?Sair/.test(await text(p, '#sign')) && !/Você entrou como|Não é você/.test(await text(p, '#sign')) && (await p.locator('#sign .sg-alert').count()) === 0);
     // outra pessoa com sessão local neste navegador; depois chega o link de outro usuário
     await d.go('#/entrar'); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await d.go('#/entrar'); await login(p, 'ok@teste.example', PW); await wait(p, () => /^#\/onboarding/.test(location.hash));
     await p.evaluate((h) => { location.hash = h; }, d.fake.recoveryHash('pronto@teste.example').slice(1));
     await p.waitForSelector('#nova');
-    const banner = await text(p, '#sign .sg-alert.warn');
-    check('AC-R1 havia sessão de OUTRO usuário e o link trouxe tokens: banner de atenção "Você entrou como pronto@teste.example. Não é você?" com o botão "Sair"', /^Você entrou como pronto@teste\.example\. Não é você\? ?Sair$/.test(banner) && (await p.getByRole('button', { name: 'Sair' }).count()) === 1, banner);
+    /* (F9) o banner .sg-alert.warn deu lugar ao aviso neutro .sg-troca */
+    const banner = await text(p, '#sign .sg-troca');
+    check('AC-R1 havia sessão de OUTRO usuário e o link trouxe tokens: aviso neutro com a conta e o botão "Sair" (F9: sem tom de alarme)', /^Este link abriu a conta acima neste navegador\. Não reconhece\? ?Sair$/.test(banner) && /Conta: pronto@teste\.example/.test(await text(p, '#sign')) && (await p.getByRole('button', { name: 'Sair' }).count()) === 1, banner);
     const antes = nLocal(d);
     await p.getByRole('button', { name: 'Sair' }).click(); await wait(p, () => location.hash === '#/entrar' && document.querySelector('#senha'));
     check('AC-R1 "Sair": signOut LOCAL (scope=local) e volta ao Entrar, sem confirmar nada em silêncio', nLocal(d) === antes + 1 && calls(d, 'POST /auth/v1/logout?scope=global') === 0 && nPut(d) === 0);
@@ -500,7 +501,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
       d.fake.state.mode = {};
       await p.getByRole('link', { name: 'Voltar ao Entrar' }).click(); await p.waitForSelector('#senha');
       const f2 = await p.evaluate(() => Math.round(document.querySelector('.sg-brand img').getBoundingClientRect().top));
-      await p.getByRole('link', { name: 'Esqueci a senha' }).click(); await wait(p, () => location.hash === '#/recuperar' && document.querySelector('#sign h1').textContent === 'Recuperar senha');
+      await p.getByRole('link', { name: 'Esqueci minha senha' }).click(); await wait(p, () => location.hash === '#/recuperar' && document.querySelector('#sign h1').textContent === 'Recuperar senha');
       const g = await pos();
       await p.fill('#email', 'a@b.co'); await p.click('form button[type=submit]'); await p.waitForSelector('text=Verifique seu e-mail'); const h2 = await pos();
       check(`AC-R4 ${w}: Recuperar -> "Verifique seu e-mail" também não desloca o logo (${g.logo} -> ${h2.logo})`, g.logo === h2.logo && g.logo === a.logo, [a, g, h2]);
@@ -560,7 +561,8 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     const eager = soma(agora, /^views\/(seguranca|codigo)\.js$/) - soma(base, /^$/);
     const total = soma(agora, /^$/) - soma(base, /^$/);
     res_lines(`  (medido) JS gzip -9 contra b95f901: caminho de entrada (tudo menos seguranca.js e codigo.js) ${eager >= 0 ? '+' : ''}${eager} B; seguranca.js + codigo.js (lazy) ${lazy} B; total ${total >= 0 ? '+' : ''}${total} B`);
-    check('JS do caminho de entrada (o que o Entrar baixa) cresce ≤ 6 kB gzip (teto da spec; o resto é lazy)', eager <= 6144, eager);
+    /* AFROUXADO NA 2.1 (decisoes.md, 01/12/2026): 6 kB (teto da 1.6) + ~6,3 kB da 2.1 (status.js, documentos.js, router, api, fmt) = 12,5 kB. O teto próprio da 2.1 é conferido em medir-2-1.cjs. */
+    check('JS do caminho de entrada (o que o Entrar baixa) cresce ≤ 12,5 kB gzip em relação à base da 1.6 (6 kB da 1.6 + 6,3 kB da 2.1; o resto é lazy)', eager <= 12.5 * 1024, eager);
     check('o JS lazy (rota de segurança + etapa do código) fica ≤ 8 kB gzip (informativo: a spec previa ≤ 6 kB no total, ver decisoes.md)', lazy <= 8192, lazy);
     const index = fs.readFileSync(path.join(ROOT, 'apps/sign/index.html'), 'utf8');
     check('seguranca.js e codigo.js NÃO estão no modulepreload nem importados estaticamente pelo app (lazy por import())', !/seguranca\.js|codigo\.js/.test(index) && !/from '\.\/views\/(seguranca|codigo)\.js/.test(fs.readFileSync(path.join(dir, 'app.js'), 'utf8')) && !/from '\.\/codigo\.js/.test(fs.readFileSync(path.join(dir, 'views/entrar.js'), 'utf8')) && !/from '\.\/codigo\.js/.test(fs.readFileSync(path.join(dir, 'views/senha.js'), 'utf8')));

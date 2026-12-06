@@ -42,7 +42,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
   // ================================================================================================ Recuperar
   await t('AC1 AC2 AC3 enviar link: chamada, tela neutra idêntica, e-mail do Entrar', open, { width: 390 }, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    await p.fill('#email', 'Pronto@Teste.Example '); await p.getByRole('link', { name: 'Esqueci a senha' }).click();
+    await p.fill('#email', 'Pronto@Teste.Example '); await p.getByRole('link', { name: 'Esqueci minha senha' }).click();
     await wait(p, () => location.hash === '#/recuperar' && document.querySelector('h1') && document.querySelector('h1').textContent === 'Recuperar senha');
     check('AC3 o campo vem preenchido (normalizado), a URL não contém o e-mail e rec_email já foi apagado', (await p.inputValue('#email')) === 'pronto@teste.example' && !/pronto|teste\.example/i.test(p.url()) && (await p.evaluate(() => sessionStorage.getItem('lottus.sign.rec_email'))) === null, [await p.inputValue('#email'), p.url()]);
     check('título da tela "Recuperar senha", apoio exato e botão "Enviar link"', (await h1(p)) === 'Recuperar senha' && (await text(p, '.sg-lead')) === 'Informe o e-mail da sua conta. Se ele puder ser usado, enviamos um link para criar uma nova senha.' && (await p.getByRole('button', { name: 'Enviar link' }).count()) === 1);
@@ -252,7 +252,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
 
   await t('AC17 percurso completo Entrar > Esqueci > e-mail > link > senha > destino, sem beco', open, { width: 390 }, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    await p.fill('#email', 'pronto@teste.example'); await p.getByRole('link', { name: 'Esqueci a senha' }).click(); await wait(p, () => location.hash === '#/recuperar' && document.querySelector('h1').textContent === 'Recuperar senha');
+    await p.fill('#email', 'pronto@teste.example'); await p.getByRole('link', { name: 'Esqueci minha senha' }).click(); await wait(p, () => location.hash === '#/recuperar' && document.querySelector('h1').textContent === 'Recuperar senha');
     check('AC17 Recuperar tem "Voltar ao Entrar"', (await p.getByRole('link', { name: 'Voltar ao Entrar' }).count()) === 1);
     await p.click('form button[type=submit]'); await p.waitForSelector('text=Verifique seu e-mail');
     check('AC17 a tela neutra tem "Voltar ao Entrar" e "Usar outro e-mail"', (await p.getByRole('link', { name: 'Voltar ao Entrar' }).count()) === 1 && (await p.getByRole('button', { name: 'Usar outro e-mail' }).count()) === 1);

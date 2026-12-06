@@ -1,5 +1,5 @@
 /* Seção 1.0: esqueleto da área logada (menu, barra superior, aviso e #view). Montado por DOM; texto do usuário só por textContent. */
-import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261201a';
+import { h, mount, setKids, icon, ICON, focusH1 } from '../lib/ui.js?v=20261201c';
 
 /* Itens do menu. Só entra quem tem built:true; as seções futuras ligam o seu item sem mudar a estrutura. */
 export const NAV = [
@@ -120,6 +120,7 @@ async function loadMe(st) {
     if (st.dead) return;
     st.meOk = false;
     if (st.ownMe) return; /* a tela mostra o próprio aviso (evita dois "Tentar de novo") */
+    if (st.ctx.api.classify && st.ctx.api.classify(e) === 'sessao') { st.ctx.sessionEnded('sessao'); return; } /* 2.1 (A10-B3): sessão morta não é falha de conexão */
     const btn = showNotice(st, async () => {
       btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
       await loadMe(st);
