@@ -64,7 +64,6 @@
     { id: 'cobrancas', label: 'Cobranças', items: [{ id: 'cobrancas', label: 'Cobranças', count: 'billing' }] },
     { id: 'juridico', label: 'Jurídico', items: [
       { id: 'juridico', label: 'Documentos assinados', count: 'legal' },
-      { id: 'contratos', label: 'Modelos de contrato' },
     ] },
     { id: 'partes', label: 'Partes', items: [
       { id: 'empresas', label: 'Cedentes' },
@@ -87,12 +86,11 @@
     { id: 'cobranca', label: 'Cobrança', items: [{ id: 'cobranca', label: 'Cobrança' }] },
     { id: 'debentures', label: 'Debêntures', items: [{ id: 'debentures', label: 'Debêntures' }] },
     { id: 'tesouraria', label: 'Tesouraria', items: [{ id: 'tesouraria', label: 'Tesouraria' }] },
-    { id: 'contratos', label: 'Contratos', items: [{ id: 'contratos', label: 'Contratos' }] },
     { id: 'cadastros', label: 'Cadastros', items: [{ id: 'cadastros', label: 'Cadastros' }] },
     { id: 'config', label: 'Configurações', items: [{ id: 'config', label: 'Configurações' }] },
   ];
-  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'contratos', 'debentures', 'series', 'tesouraria', 'config'];
-  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['contratos', 'Contratos'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações']]));
+  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'debentures', 'series', 'tesouraria', 'config'];
+  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações']]));
   const navGroups = () => (me && me.partner ? PARTNER_GROUPS : NAV_GROUPS);
 
   /** Equipe Lottus ou representante de parceiro */
@@ -427,6 +425,8 @@
   async function route() {
     if (!me) return;
     const [view, ...params] = location.hash.replace(/^#\//, '').split('/');
+    /* A central de contratos passou para o Lottus Sign: endereços antigos levam ao painel */
+    if (me.partner && view === 'contratos') { location.hash = '#/painel'; return; }
     paintNav(view);
     const crumb = document.getElementById('crumb');
     if (crumb) crumb.textContent = (me.partner ? 'Lottus Partners · ' : 'Admin · ') + (SECTION_TITLE[view] || 'Painel');
