@@ -64,7 +64,6 @@
     { id: 'cobrancas', label: 'Cobranças', items: [{ id: 'cobrancas', label: 'Cobranças', count: 'billing' }] },
     { id: 'juridico', label: 'Jurídico', items: [
       { id: 'juridico', label: 'Documentos assinados', count: 'legal' },
-      { id: 'contratos', label: 'Modelos de contrato' },
     ] },
     { id: 'partes', label: 'Partes', items: [
       { id: 'empresas', label: 'Cedentes' },
@@ -87,12 +86,11 @@
     { id: 'cobranca', label: 'Cobrança', items: [{ id: 'cobranca', label: 'Cobrança' }] },
     { id: 'debentures', label: 'Debêntures', items: [{ id: 'debentures', label: 'Debêntures' }] },
     { id: 'tesouraria', label: 'Tesouraria', items: [{ id: 'tesouraria', label: 'Tesouraria' }] },
-    { id: 'contratos', label: 'Contratos', items: [{ id: 'contratos', label: 'Contratos' }] },
     { id: 'cadastros', label: 'Cadastros', items: [{ id: 'cadastros', label: 'Cadastros' }] },
     { id: 'config', label: 'Configurações', items: [{ id: 'config', label: 'Configurações' }] },
   ];
-  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'contratos', 'debentures', 'series', 'tesouraria', 'config'];
-  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['contratos', 'Contratos'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações']]));
+  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'debentures', 'series', 'tesouraria', 'config'];
+  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações']]));
   const navGroups = () => (me && me.partner ? PARTNER_GROUPS : NAV_GROUPS);
 
   /** Equipe Lottus ou representante de parceiro */
@@ -205,7 +203,7 @@
         <form class="auth-card" id="setpw" novalidate>
           <div class="auth-head"><span class="auth-badge">${icon('lock')}</span>
             <h1 class="auth-title">${kind === 'invite' ? 'Crie sua senha' : 'Crie uma nova senha'}</h1>
-            <p class="muted">${kind === 'invite' ? 'Bem-vindo à Lottus. Crie a senha do seu acesso. No próximo passo, você ativa o autenticador.' : 'Escolha uma senha nova para o seu acesso.'}</p></div>
+            <p class="muted">${kind === 'invite' ? 'Bem-vindo à Lottus. Crie a senha do seu acesso.' : 'Escolha uma senha nova para o seu acesso.'}</p></div>
           <div class="field"><label for="pw1">Senha</label>
             <div class="input-ico">${icon('lock')}<input id="pw1" class="input" type="password" autocomplete="new-password" minlength="10" required /></div>
             <div class="help">Pelo menos 10 caracteres, com letras e números.</div></div>
@@ -265,131 +263,15 @@
     return { type: purpose || q.get('type') || 'magiclink' };
   }
 
-  /** Seis quadradinhos para o código; o valor fica em #code. */
-  function otpHtml() {
-    return `<div class="otp" role="group" aria-label="Código de 6 dígitos">
-      ${[0, 1, 2, 3, 4, 5].map((i) => `<input class="otp-box" inputmode="numeric" autocomplete="${i === 0 ? 'one-time-code' : 'off'}" maxlength="1" aria-label="Dígito ${i + 1}" data-i="${i}" />`).join('')}
-      <input type="hidden" id="code" name="code" />
-    </div>`;
-  }
-  function wireOtp(form, onFull) {
-    const boxes = [...form.querySelectorAll('.otp-box')];
-    const sync = () => {
-      const v = boxes.map((b) => b.value).join('');
-      form.code.value = v;
-      boxes.forEach((b) => b.classList.toggle('filled', !!b.value));
-      if (v.length === 6) onFull();
-    };
-    const fill = (start, text) => {
-      const digits = text.replace(/\D/g, '').slice(0, 6 - start).split('');
-      digits.forEach((d, k) => (boxes[start + k].value = d));
-      const next = Math.min(start + digits.length, 5);
-      boxes[next].focus();
-      sync();
-    };
-    boxes.forEach((b, i) => {
-      b.addEventListener('input', () => {
-        const v = b.value.replace(/\D/g, '');
-        if (v.length > 1) return fill(i, v);   // preenchimento automático do celular
-        b.value = v;
-        if (v && i < 5) boxes[i + 1].focus();
-        sync();
-      });
-      b.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].value = ''; boxes[i - 1].focus(); sync(); e.preventDefault(); }
-        if (e.key === 'ArrowLeft' && i > 0) { boxes[i - 1].focus(); e.preventDefault(); }
-        if (e.key === 'ArrowRight' && i < 5) { boxes[i + 1].focus(); e.preventDefault(); }
-      });
-      b.addEventListener('focus', () => b.select());
-      b.addEventListener('paste', (e) => { e.preventDefault(); fill(i, (e.clipboardData || window.clipboardData).getData('text')); });
-    });
-    return {
-      focus: () => boxes[0].focus(),
-      clear: () => { boxes.forEach((b) => (b.value = '')); sync(); boxes[0].focus(); },
-      shake: () => { const g = form.querySelector('.otp'); g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); },
-    };
-  }
-
   async function afterPassword() {
     try {
       me = await whoami();
     } catch (e) {
-      if (/mfa_required/.test(e.message || '')) return renderMfa();
       await sb.auth.signOut();
       renderLogin(message(e));
       return;
     }
-    const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (me.require_mfa && aal.currentLevel !== 'aal2') return renderMfa();
-    me = await whoami();
     startShell();
-  }
-
-  /* ------------------------------------------------- segundo fator (TOTP) */
-  async function renderMfa(error) {
-    const { data, error: err } = await sb.auth.mfa.listFactors();
-    if (err) { renderLogin(message(err)); return; }
-    const verified = (data.totp || []).find((f) => f.status === 'verified');
-    let factorId = verified && verified.id;
-    let enrollHtml = '';
-
-    if (!verified) {
-      // Remove cadastros de autenticador que não foram concluídos
-      for (const f of data.all || []) if (f.status === 'unverified') await sb.auth.mfa.unenroll({ factorId: f.id });
-      const { data: en, error: enErr } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: PARTNERS ? 'Lottus Partners' : 'Lottus Admin' });
-      if (enErr) {
-        renderLogin('Não foi possível ativar o segundo fator: ' + message(enErr) + ' (confira se o MFA TOTP está ligado no Supabase).');
-        return;
-      }
-      factorId = en.id;
-      enrollHtml = `
-        <ol class="enroll">
-          <li><span>1</span><div>Abra o app autenticador (Google Authenticator, Microsoft Authenticator ou outro) e leia o QR code.</div></li>
-          <li><span>2</span><div>Digite abaixo o código de 6 dígitos que aparecer no app.</div></li>
-        </ol>
-        <div class="qr"><img src="${esc(en.totp.qr_code)}" alt="QR code do autenticador" /></div>
-        <div class="secret"><span class="muted small">Sem câmera? Use a chave</span><code class="mono">${esc(en.totp.secret)}</code>
-          <button class="btn ghost sm" type="button" data-copy-secret="${esc(en.totp.secret)}">Copiar</button></div>`;
-    }
-
-    app.innerHTML = authShell(`
-        <form class="auth-card" id="mfa" novalidate>
-          <div class="auth-head">
-            <span class="auth-badge">${icon('auditoria')}</span>
-            <h1 class="auth-title">${verified ? 'Confirme que é você' : 'Ative o autenticador'}</h1>
-            <p class="muted">${verified ? 'Digite o código de 6 dígitos do seu app autenticador.' : 'O backoffice pede um segundo fator em todo acesso.'}</p>
-          </div>
-          ${enrollHtml}
-          ${otpHtml()}
-          <div class="error-slot">${error ? `<div class="error-box" role="alert">${esc(error)}</div>` : ''}</div>
-          <button class="btn block lg" type="submit">Confirmar</button>
-          <button class="btn ghost block" type="button" id="cancel">Entrar com outra conta</button>
-        </form>`);
-    const form = document.getElementById('mfa');
-    const cs = form.querySelector('[data-copy-secret]');
-    if (cs) cs.onclick = () => (window.BO.copy ? window.BO.copy(cs.dataset.copySecret) : navigator.clipboard.writeText(cs.dataset.copySecret));
-    const otp = wireOtp(form, () => form.requestSubmit());
-    otp.focus();
-    document.getElementById('cancel').onclick = signOut;
-    let busy = false;
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const code = form.code.value.replace(/\D/g, '');
-      if (code.length !== 6 || busy) return;
-      busy = true;
-      const btn = form.querySelector('[type=submit]');
-      btn.disabled = true; btn.classList.add('loading');
-      const { error: vErr } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
-      if (vErr) {
-        // Mantém o mesmo QR na tela se ainda for o primeiro cadastro
-        form.querySelector('.error-slot').innerHTML = '<div class="error-box" role="alert">Código inválido. Confira no app e digite o código atual.</div>';
-        btn.disabled = false; btn.classList.remove('loading'); busy = false;
-        otp.shake(); otp.clear();
-        return;
-      }
-      me = await whoami();
-      startShell();
-    });
   }
 
   async function signOut() {
@@ -543,6 +425,8 @@
   async function route() {
     if (!me) return;
     const [view, ...params] = location.hash.replace(/^#\//, '').split('/');
+    /* A central de contratos passou para o Lottus Sign: endereços antigos levam ao painel */
+    if (me.partner && view === 'contratos') { location.hash = '#/painel'; return; }
     paintNav(view);
     const crumb = document.getElementById('crumb');
     if (crumb) crumb.textContent = (me.partner ? 'Lottus Partners · ' : 'Admin · ') + (SECTION_TITLE[view] || 'Painel');

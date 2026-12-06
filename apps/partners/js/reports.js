@@ -317,6 +317,19 @@
   }
   B.fullReport = fullReport;
 
+  /* Catálogo único dos relatórios: a janela Relatórios, a aba Modelos › Relatórios e o anexo do modelo de e-mail leem daqui.
+     attach = chave do anexo CSV gerado no servidor (null = ainda sem anexo: PDFs); internal = só vai para a equipe do fundo. */
+  B.REPORT_CATALOG = [
+    { group: 'Gerencial', title: 'Relatório gerencial', desc: 'Carteira, resultado, vencimentos, concentração e operações do período.', formats: ['PDF'], attach: null },
+    { group: 'Contabilidade', title: 'Balancete de verificação', desc: 'Saldos e movimento de todas as contas contábeis no período.', formats: ['PDF', 'CSV'], attach: null },
+    { group: 'Contabilidade', title: 'Lançamentos contábeis', desc: 'Cada lançamento do período, com código e nome da conta, débito, crédito e contraparte.', formats: ['CSV'], attach: 'lancamentos', internal: true },
+    { group: 'Carteira e operações', title: 'Operações do período', desc: 'Cada operação pedida: cedente, valores, taxa, parcelas e situação.', formats: ['CSV'], attach: 'operacoes', internal: true },
+    { group: 'Carteira e operações', title: 'Carteira a receber', desc: 'Parcelas em aberto com vencimento no período.', formats: ['CSV'], attach: 'carteira', internal: false },
+    { group: 'Carteira e operações', title: 'Extrato de duplicatas', desc: 'Cada duplicata paga ou recebida, para conciliar com o banco.', formats: ['CSV'], attach: 'extrato_duplicatas', internal: true },
+    { group: 'Tesouraria', title: 'Movimentações da Tesouraria', desc: 'Pagamentos e recebimentos já realizados no período, com a conta bancária.', formats: ['CSV'], attach: 'tesouraria', internal: true },
+    { group: 'Tesouraria', title: 'Agenda de pagamentos e recebimentos', desc: 'O que está a pagar e a receber no período, com a conta do fundo e a tarifa.', formats: ['CSV'], attach: 'agenda', internal: true },
+  ];
+
   /** Janela "Relatórios": escolhe o período e baixa o modelo desejado */
   B.openReports = (me) => {
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -371,8 +384,7 @@
       download(`agenda-${f}-a-${t}.csv`, [['Vencimento', 'Tipo', 'Favorecido ou origem', 'Descrição', 'Conta do fundo', 'Tarifa', 'Valor'],
         ...rows.map((x) => [brDate(x.date || x.due_date), x.direction === 'in' ? 'Recebimento' : 'Pagamento', x.who, x.label, x.account || '', Number(x.fee) ? num(x.fee) : '', num((x.direction === 'in' ? 1 : -1) * Number(x.amount))])]);
     }]]]);
-    const GROUPS = [['Gerencial', ['Relatório gerencial']], ['Contabilidade', ['Balancete de verificação', 'Lançamentos contábeis']],
-      ['Carteira e operações', ['Operações do período', 'Carteira a receber', 'Extrato de duplicatas']], ['Tesouraria', ['Movimentações da Tesouraria', 'Agenda de pagamentos e recebimentos']]];
+    const GROUPS = [...new Set(B.REPORT_CATALOG.map((c) => c.group))].map((g) => [g, B.REPORT_CATALOG.filter((c) => c.group === g).map((c) => c.title)]);
     let from = PRESETS[0][2], to = PRESETS[0][3];
     const box = modal({
       title: 'Relatórios',

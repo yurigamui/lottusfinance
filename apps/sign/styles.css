@@ -1784,6 +1784,17 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 /* ciclo 2 da 1.6 (verificador B2): no modal o foco do campo não pode parecer estado de erro (borda rosa/vermelha): anel neutro; o erro continua vermelho por aria-invalid */
 .modal .input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }
 .modal .input[aria-invalid='true']:focus { border-color: var(--danger); }
+
+/* Documentos com formatação (docmark.js): mesma aparência na prévia, no visualizador e na página de assinatura */
+.dm-p { margin: 0 0 .55em; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dm-p:empty { min-height: 1em; }
+.dm-c { text-align: center; } .dm-r { text-align: right; } .dm-j { text-align: justify; } .dm-l { text-align: left; }
+.dm-h1 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin: .3em 0 .7em; }
+.dm-h2 { font-size: 1.08em; font-weight: 700; margin: .9em 0 .4em; }
+.dm-li { padding-left: 1.8em; text-indent: -1.4em; margin-bottom: .3em; }
+.dm-mk { display: inline-block; width: 1.4em; text-indent: 0; }
+.dm-b { font-weight: 700; } .dm-i { font-style: italic; } .dm-u { text-decoration: underline; }
+.dm-pb { border: 0; border-top: 1px dashed var(--line, #d9d3cb); margin: 1em 0; }
 /* ciclo 4 (F10): o h1 focado por programa (tabindex -1) mostra um contorno fino em vez do anel largo de 3 px; segue visível (rosa sobre claro/escuro >= 3:1) */
 h1[tabindex='-1']:focus-visible, .page-head h1:focus-visible { box-shadow: none; outline: 2px solid var(--rosa); outline-offset: 4px; border-radius: 6px; }
 .sg-troca { margin: -6px 0 0; }

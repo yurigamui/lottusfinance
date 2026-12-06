@@ -22,3 +22,23 @@
 - P-LOT1-02: números com 3 decimais em quantidades/taxas (ex.: 0,001 vira 0,00) seguem a regra "2 decimais"; Yuri confirmar para colunas de quantidade.
 - P-LOT1-03: tabelas só são cortadas na criação; se uma tela passar a atualizar o tbody no lugar, chamar `BO.tables.refresh` (hoje nenhuma faz).
 - P-LOT1-04: telas logadas (Cobrança, Contratos, Posições, Pagamentos), filtro por conta e paginação de Movimentações, `showPicker` nativo e 320 px de Regras/Movimentações não testados.
+
+## Lote 2 (rotinas com gatilho, anexos, contratos) — 2026-12-04
+- P-LOT2-01 — Anexos em PDF (relatório gerencial, balancete) por e-mail: precisam de uma edge function nova (hoje o PDF é gerado no navegador). Na tela aparecem desabilitados. Só CSV sai por e-mail.
+- P-LOT2-02 — `funders.reminders_on` ficou sem efeito (os lembretes agora seguem as rotinas de vencimento), mas `partner_save_policy` ainda grava o campo (settings.js). Limpar o campo e a chamada numa seção própria.
+- P-LOT2-03 — CNPJ completo nos anexos CSV de gestão (só equipe do fundo). Decisão do Yuri: manter ou mascarar.
+- P-LOT2-04 — Lembrete de parcela não faz recuperação de dia perdido: se o cron parar um dia inteiro, aquele passo não é enviado depois (passo exato = hoje − vencimento).
+- P-LOT2-05 — `_notif_attachment_base` (anexos antigos: vencimentos, vencidos, carteira, rep:) também não neutraliza células que começam com `=`, `+`, `-`, `@`; corrigir junto da próxima mexida em anexos.
+- P-LOT2-06 — Alertas de segurança e desempenho do Supabase (advisors) não consultados nesta rodada; consultar após aplicar.
+- P-LOT2-07 — Não testado: envio real de e-mail com anexo, tela de rotinas dentro do app logado (testado com RPC simulado), CSV aberto no Excel, 29/02 e virada de ano com relógio simulado.
+- P-LOT2-08 — Contratos, formatação: valor de variável com QUEBRA DE LINHA dentro de uma marca (`**{{a}}**` com valor multilinha) deixa os asteriscos visíveis (o parser fecha marca por linha). Yuri: endereço ou parcelas_tabela chegam com quebra de linha? Se sim, o `_render` deve trocar `\n` por espaço nos valores de modelos formatados.
+- P-LOT2-09 — Contratos: valor VAZIO (não nulo) com marcador vira U+200B (invisível), não "[a preencher]"; um campo obrigatório vazio pode ser assinado sem aviso. Decidir: virar "[a preencher]" ou validar antes de gerar. O texto guardado e o hash de documentos NOVOS com marcador incluem o U+200B e os valores aparados.
+- P-LOT2-10 — Contratos: valor que contém `{{outra_chave}}` puxa o valor de outra variável (igual à produção antiga); valor numérico terminado em ponto colado a texto (`3.` + ` e`) vira lista numerada; PDF de documento formatado alinha o parágrafo à esquerda (o antigo é justificado).
+- P-LOT2-11 — Contratos: C5 (documento já gerado não muda quando o modelo muda) não foi verificado (RPCs de modelo/documento não estão no repositório). Conferir antes de ligar a formatação em modelos de uso real. Nenhum modelo de produção usa o marcador ainda.
+
+## Lote 3 — 06/12/2026
+- P-LOT3-01 — Sign precisa das telas de central de documentos (lista de contratos de todas as origens) e cadastro de documentos manuais; enquanto não existem, documentos manuais não podem ser cadastrados em lugar nenhum. Os modelos de contrato continuam sendo editados no Partners.
+- P-LOT3-02 — Cadastro aberto: confirmar no Supabase (Authentication › Providers › Email) se "Allow new users to sign up" está ligado e se a confirmação de e-mail é obrigatória; sem isso a tela de cadastro não funciona. Plano/preço inicial e termos usados vêm de `billing_settings` (decisão do Yuri).
+- P-LOT3-03 — Depois de enviar ou rascunhar boletim/documento sem callback, o usuário vai para #/assinar (Operações) em vez da antiga lista de contratos. Yuri confirmar se é o destino desejado.
+- P-LOT3-04 — Sem o botão "Nova coleta", o Partners não envia PDF próprio para assinatura (só documentos do sistema e anexos). Depende de a tela existir no Lottus Sign (P-LOT3-01).
+- P-LOT3-05 — Não testado na seção B: envio, reenvio, assinatura e download dentro do popup da coleta; papel de equipe Lottus na superfície admin; telas com dados reais.
