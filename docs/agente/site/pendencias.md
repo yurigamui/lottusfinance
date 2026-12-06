@@ -40,3 +40,10 @@
 - S-034 (B3): páginas legais sem og:url e twitter:title/description.
 - S-035 (B4): tabela e blocos de código passando da borda em desenvolvedores e privacidade; conferir contêiner com rolagem.
 - Corrigidos em 06/12: M2 ("sem burocracia" trocado por texto lastreado em /business/) e B1 (Esc fecha o menu mobile).
+
+## Rodada de 08/12/2026 (menu Empresas/Fundos, hero, Wealth fora, estilo único)
+- S-036: reativar o Wealth depois (Yuri decide quando). Passos: remover `noindex` e o `Disallow: /wealth/`, recolocar no `sitemap.xml`, na home (seção "Outras soluções", JSON-LD SoftwareApplication, FAQ, opção do formulário), no menu/rodapé se for o caso. Texto antigo recuperável no histórico do git (commit anterior a esta rodada). Média, Yuri.
+- S-037: no plano "Grátis" do Sign (nome real do plano, vindo da Política de Preços) a palavra continua na página; o pedido proíbe "grátis" em texto novo. Ver S-021. Baixa, Yuri.
+- S-038: não testados em Safari/Firefox, leitor de tela, nem em 2560 px com monitor real; contraste do topo medido só no Chromium. Média, Agente.
+- S-039: `build.py`/`dev.py`/`legal.py` seguem fora de uso (S-009) e ainda geram o menu e a home antigos. Não rodar.
+

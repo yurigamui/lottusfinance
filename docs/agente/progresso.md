@@ -32,3 +32,7 @@ Atualizado em 23/11/2026. Branch git: `agentes-autonomo` (enviada ao GitHub; có
 
 ## Site, 06/12/2026
 Divisão em duas frentes construída (Business em `/business/`, Fundos em `/fundos/`, home com duas portas, menu novo em todas as páginas, `lead.js` com `business`). Falta verificação independente. Próximo passo exato: chamar o `verificador` na seção "Duas frentes" do site; depois resolver S-027 a S-031 em `site/pendencias.md`.
+
+## Site, 08/12/2026
+Rodada de ajustes do Yuri construída: menus suspensos Empresas e Fundos em todas as páginas, hero da home só com as duas portas, Wealth fora do ar (arquivo mantido, noindex, sem links), home e páginas de solução no mesmo estilo (faixas, cartões, topo com foto). Falta verificação independente. Próximo passo exato: chamar o `verificador` na seção; registro em `site/status.md` e `site/decisoes.md`.
+
