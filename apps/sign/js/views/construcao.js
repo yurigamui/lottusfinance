@@ -1,0 +1,49 @@
+/* Telas provisórias: destinos que ainda não existem (Partes 2 a 5) e rota desconhecida. Sempre com saída.
+   Pública (rota desconhecida sem sessão): .sg-single. Privadas: dentro do shell (1.0). A 1.2 tirou daqui #/recuperar e #/nova-senha (views/senha.js). */
+import { h, mount, setKids, brandLogo, pageHead, emptyState, abasConta } from '../lib/ui.js?v=20261201c';
+
+function pagina(ctx, title, text, actions) {
+  mount(ctx.root, h('div', { class: 'sg-page sg-single' },
+    h('div', { class: 'sg-brand' }, brandLogo()),
+    h('div', { class: 'sg-main' }, h('section', { class: 'card sg-card' },
+      h('h1', null, title), h('p', { class: 'sg-lead' }, text), h('div', { class: 'sg-actions' }, actions)))));
+}
+
+/* A10-B4: entrar em rota pública nunca empilha histórico: link com href (abre em nova aba, copia) e clique com replace */
+function linkEntrar(ctx, texto) {
+  return h('a', { class: 'btn lg block', href: '#/entrar', onclick: (e) => { if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); ctx.go('#/entrar', true); } }, texto);
+}
+
+export const naoencontrada = {
+  title: 'Página não encontrada',
+  render(ctx) {
+    pagina(ctx, 'Página não encontrada', 'Não encontramos esta página.', [linkEntrar(ctx, 'Ir para o início')]);
+  },
+};
+
+/* ---------- telas privadas (dentro do shell) ---------- */
+/* def: { title, h1, sub, vazio, saida: [rótulo, href] | null, abas, minimal } */
+function privada(def) {
+  return {
+    shell: true,
+    minimal: !!def.minimal,
+    sessaoKind: 'sessao', /* C2-1: telas sem rascunho não prometem "seus dados continuam aqui" */
+    title: def.title || def.h1,
+    render(ctx) {
+      const acao = def.saida ? h('a', { class: 'btn', href: def.saida[1] }, def.saida[0]) : null;
+      setKids(ctx.view, ...[
+        pageHead(def.h1, def.sub),
+        def.abas ? abasConta(ctx.route) : null,
+        emptyState(def.vazio || 'Esta área está em construção.', null, acao),
+      ].filter(Boolean));
+    },
+  };
+}
+
+const PARA_DOC = ['Ir para Documentos', '#/documentos'];
+
+export const privadas = {
+  documentoDetalhe: privada({ h1: 'Detalhe do documento', vazio: 'Esta área está em construção.', saida: ['Voltar para Documentos', '#/documentos'] }), /* 2.1 (D2.1-b): provisório; a 2.2 troca por sign_env_get */
+  plano: privada({ h1: 'Plano e uso', sub: 'Acompanhe o uso do seu plano.', saida: PARA_DOC }),
+  naoencontradaApp: privada({ h1: 'Página não encontrada', sub: 'Não encontramos esta página.', vazio: 'Esta página não existe.', saida: PARA_DOC }),
+};

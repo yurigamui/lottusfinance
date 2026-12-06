@@ -139,7 +139,7 @@ b { font-weight: 600; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 
 /* ---------- Estrutura: trilho de seções + painel ---------- */
-.shell { display: flex; height: 100vh; overflow: hidden; }
+.shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 
 .sidenav { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 26px 0 22px; position: relative; z-index: 40; }
 
@@ -413,7 +413,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 
 
 /* ---------- Login e autenticador ---------- */
-.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(380px, 0.9fr) minmax(0, 1.1fr); padding: 14px; gap: 14px; }
+.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 0.9fr) minmax(0, 1.1fr); padding: 14px; gap: 14px; }
 
 .auth-side {
   position: relative; overflow: hidden; border-radius: 32px; padding: 44px; display: flex; flex-direction: column; gap: 28px;
@@ -509,7 +509,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 
   .auth-logo-sm { display: block; }
 
-  .auth-main { min-height: 100vh; justify-content: flex-start; padding-top: 48px; }
+  .auth-main { min-height: 100vh; min-height: 100dvh; justify-content: flex-start; padding-top: 48px; }
 
 }
 @media (prefers-reduced-motion: reduce) { .otp.shake { animation: none; } }
@@ -521,7 +521,7 @@ textarea.input { min-height: 88px; resize: vertical; }
 /* ---------- Modal ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(23, 18, 16, 0.45); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 24px; z-index: 50; }
 
-.modal { background: var(--card); border-radius: 24px; width: 100%; max-width: 520px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 26px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25); animation: modal-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.modal { background: var(--card); border-radius: 24px; width: 100%; max-width: 520px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 26px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25); animation: modal-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
 
 .modal.wide { max-width: 1080px; }
 
@@ -1201,7 +1201,7 @@ textarea.input.mono { font-size: 12px; resize: vertical; min-height: 72px; }
 
 
 /* Página pública de assinatura */
-.sign-body { background: var(--bg); min-height: 100vh; }
+.sign-body { background: var(--bg); min-height: 100vh; min-height: 100dvh; }
 
 .sign-wrap { max-width: 760px; margin: 0 auto; padding: 28px 16px 64px; display: grid; gap: 18px; }
 
@@ -1387,3 +1387,460 @@ table tr.clk:hover td { background: var(--field); }
 /* Aba Assinatura de Operações: documentos dentro da tabela */
 .docs-cell .docs { margin: 0; padding: 0; border: 0; background: none; gap: 6px; min-width: 300px; }
 .rep-list { margin-top: 4px; }
+
+
+/* ---------- Sign 1.1: Entrar e criar conta (mobile-first; breakpoints com min-width) ---------- */
+.sg-root { min-height: 100vh; min-height: 100dvh; }
+.sg-root:focus { outline: none; }
+.sg-page { width: 100%; max-width: 480px; margin: 0 auto; padding: 20px 16px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 16px; align-content: start; }
+.sg-page, .sg-page * { min-width: 0; overflow-wrap: anywhere; }
+.sg-side, .sg-main { display: grid; gap: 16px; align-content: start; }
+.sg-brand { display: flex; align-items: center; }
+.sg-brand img { height: 28px; width: auto; max-width: 100%; }
+:root[data-theme='dark'] .sg-brand img { background: #f5f2eb; padding: 6px 10px; border-radius: 10px; }
+.sg-card { padding: 20px 16px; display: grid; gap: 16px; }
+.sg-card h1 { font-size: clamp(22px, 6vw, 28px); }
+.sg-card h1:focus { outline: none; }
+.sg-lead { margin: 0; color: var(--muted); font-size: 14.5px; }
+.sg-tabs { display: grid; grid-template-columns: repeat(2, minmax(44px, 1fr)); gap: 4px; padding: 4px; background: var(--field); border-radius: 14px; }
+.sg-tabs [role='tab'] { min-height: 44px; min-width: 44px; padding: 0 4px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 700; font-size: 14px; cursor: pointer; }
+.sg-tabs [role='tab']:hover { color: var(--ink); }
+.sg-tabs [role='tab'][aria-selected='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(43, 35, 33, 0.14); }
+.sg-form { display: grid; gap: 14px; }
+.sg-form .input { min-height: 48px; font-size: 16px; }
+.sg-form .input[aria-invalid='true'] { border-color: var(--danger); }
+.sg-form .field label { font-size: 13px; }
+.sg-form :is(.input, .btn, .sg-toggle) { scroll-margin-block: 24px; }
+.sg-pw { position: relative; }
+.sg-pw .input { padding-right: 96px; }
+.sg-toggle { position: absolute; right: 0; top: 0; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 12px; }
+.sg-toggle:hover { color: var(--ink); }
+.sg-count { font-size: 12.5px; color: var(--danger); font-weight: 600; }
+.sg-count:empty { display: none; }
+.sg-check { display: flex; gap: 12px; align-items: flex-start; }
+.sg-check input { width: 24px; height: 24px; margin: 10px 0 0; flex: none; accent-color: var(--rosa); }
+.sg-check label { flex: 1; min-height: 44px; display: block; padding: 10px 0; font-size: 13.5px; color: var(--ink); font-weight: 400; }
+.sg-check a, .sg-nolink { overflow-wrap: normal; display: inline-block; padding: 12px 2px; margin: -12px 0; }
+.sg-nolink { text-decoration: underline; text-decoration-style: dotted; }
+.sg-msg:empty { display: none; }
+.sg-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; font-weight: 600; }
+.sg-alert.err { background: var(--danger-tint); color: var(--danger); }
+.sg-alert.ok { background: var(--success-tint); color: var(--success); }
+.sg-alert.warn { background: var(--warning-tint); color: var(--warning); }
+.sg-retry { min-height: 44px; }
+.sg-alert .btn { min-height: 44px; }
+.sg-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.sg-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sg-actions { display: grid; gap: 10px; }
+.sg-actions .btn { min-height: 52px; }
+.sg-card .btn.lg { min-height: 52px; height: auto; }
+.btn[aria-busy='true']::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+.btn[aria-busy='true'] { opacity: 0.7; }
+@media (min-width: 768px) {
+  .sg-page { padding-top: 48px; }
+  .sg-card { padding: 28px; }
+}
+@media (min-width: 1100px) {
+  .sg-page { max-width: 1040px; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: center; min-height: 100vh; min-height: 100dvh; align-content: center; padding-top: 32px; }
+  .sg-side { align-self: stretch; align-content: center; justify-items: center; background: var(--rosa-tint); border-radius: 24px; min-height: 420px; }
+  .sg-brand img { height: 44px; }
+  .sg-single { grid-template-columns: minmax(0, 480px); justify-content: center; }
+  .sg-single .sg-brand { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .btn[aria-busy='true']::after, .spinner { animation-duration: 2s; } }
+/* zoom de 200% em 320 px (≈160 px de largura útil): menos margem e aceite em coluna */
+@media (max-width: 240px) {
+  .sg-page { padding-left: 8px; padding-right: 8px; }
+  .sg-card { padding: 12px 8px; }
+  .sg-check { flex-direction: column; gap: 0; }
+  .sg-check input { margin: 0; }
+}
+
+/* ---------- importado do Wealth (seção 1.0): copiado literalmente; abaixo dele, só regras novas com tokens existentes ---------- */
+.banner { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-radius: 16px; margin-bottom: 16px; font-weight: 600; }
+.banner.warn { background: var(--warning-tint); color: var(--warning); }
+.banner.danger { background: var(--danger-tint); color: var(--danger); }
+.banner.info { background: var(--rosa-tint); color: var(--rosa); }
+.banner .grow { font-weight: 500; }
+.ob-steps { list-style: none; padding: 0; margin: 0 0 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+.ob-steps li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--soft, rgba(0,0,0,.04)); }
+.ob-steps li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--line); color: var(--ink); }
+.ob-steps li.on { color: var(--rosa); background: var(--rosa-tint); }
+.ob-steps li.on span, .ob-steps li.done span { background: var(--rosa); color: #fff; }
+.tabs .tab-link { padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: 12.5px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.tabs .tab-link:hover { color: var(--ink); }
+.tabs .tab-link.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(43, 35, 33, 0.14); }
+nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.show-sm { display: none; }
+@media (max-width: 640px) { .hide-sm { display: none; } .show-sm { display: block; } }
+@media (max-width: 420px) {
+  .sidenav-mark { display: none; }
+  /* M-2: com mais itens do que cabem, o menu rola dentro dele (a página nunca rola na horizontal) */
+  .sidenav { padding: 8px; gap: 0; justify-content: center; overflow-x: auto; max-width: 100%; box-sizing: border-box; }
+  .sidenav-items { gap: 2px; justify-content: safe center; width: 100%; }
+  .nav-sec { flex: none; }
+  .nav-btn { width: 44px; height: 44px; border-radius: 14px; }
+}
+
+/* ---------- Sign 1.0: regras novas do shell, avisos e selos ---------- */
+.tag.muted { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.tag .ico { width: 12px; height: 12px; margin-right: 4px; flex: none; }
+.skip-link:focus { position: fixed; top: 8px; left: 8px; width: auto; height: auto; clip: auto; overflow: visible; padding: 12px 16px; border-radius: 12px; background: var(--action); color: var(--on-action); font-weight: 700; z-index: 100; border: 0; cursor: pointer; }
+.org { min-width: 0; flex: 1; }
+.org > div { min-width: 0; }
+.org-link { display: block; flex: none; line-height: 0; border-radius: 10px; }
+.org-name, .menu-name, .menu-sub, .page-sub, .page-head h1, .toast-title, .toast-msg { overflow-wrap: anywhere; }
+.topbar-right { flex-shrink: 0; }
+.avatar, .menu-item, .btn.sm, .tabs button, .tab-link { min-height: 44px; min-width: 44px; }
+.avatar { display: grid; place-items: center; }
+.shell-notice:empty { display: none; }
+.shell-notice { padding: 16px 40px 0; flex-shrink: 0; }
+.shell-notice .banner { flex-wrap: wrap; margin-bottom: 0; }
+.content .btn, .modal .btn, .shell-notice .btn { min-height: 44px; }
+.page-head > div { min-width: 0; }
+.empty strong { display: block; font-size: 15px; color: var(--ink); margin-bottom: 4px; }
+.empty p { margin: 0 0 12px; }
+.empty .btn { margin-top: 12px; }
+.sidenav.minimal { display: none; }
+@media (min-width: 761px) { .sidenav.minimal { display: flex; } .sidenav.minimal .sidenav-items { display: none; } }
+.toast-close { flex: none; min-width: 44px; min-height: 44px; margin: -10px -10px 0 0; display: grid; place-items: center; border-radius: 12px; }
+.toast-close svg { width: 16px; height: 16px; }
+.modal { display: flex; flex-direction: column; overflow: hidden; }
+.modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+.modal-head, .modal-foot { flex: none; }
+.modal-head h2 { overflow-wrap: anywhere; }
+@media (min-width: 761px) { .content { padding-inline: max(40px, calc((100% - 1200px) / 2)); } }
+@media (max-width: 760px) { .shell-notice { padding: 12px 16px 0; } }
+.nav-sec:focus-within .nav-btn.active:focus-visible { box-shadow: var(--focus), 0 6px 14px rgba(43, 35, 33, 0.22); }
+#toast-root { top: auto; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.menu { width: min(230px, calc(100vw - 32px)); }
+/* zoom de 200% em 320 px (largura útil de 160 px): botões e abas quebram linha em vez de passar da borda */
+@media (max-width: 240px) {
+  .btn { white-space: normal; text-align: center; padding-left: 12px; padding-right: 12px; }
+  .empty { padding: 24px 4px; }
+  nav.tabs { flex-wrap: wrap; border-radius: 18px; overflow-x: visible; }
+  .tabs .tab-link { white-space: normal; }
+  .topbar { padding: 10px 8px; gap: 8px; }
+  .content { padding-left: 8px; padding-right: 8px; }
+}
+.tabs .tab-link { display: inline-flex; align-items: center; }
+/* AC13: contraste mínimo de 4,5:1 no tema claro (rosa e verde puros davam 4,25 e 4,47); só o texto escurece, com tokens existentes */
+.tag.brand, .banner.info { color: color-mix(in srgb, var(--rosa) 85%, var(--ink)); }
+.tag.success { color: color-mix(in srgb, var(--success) 88%, var(--ink)); }
+
+/* ---------- Sign 1.4: Conta > Perfil (mobile-first; breakpoints com min-width) ---------- */
+.skel { background: linear-gradient(90deg, var(--field) 25%, var(--hover, var(--line)) 50%, var(--field) 75%); background-size: 200% 100%; border-radius: 12px; animation: skel 1.4s ease-in-out infinite; }
+@keyframes skel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+.pf { display: grid; gap: 16px; align-items: start; }
+.pf > *, .pf-side > *, .pf-fields > *, .pf-card > *, .pf-form > *, .pf-top > *, .pf-side .card > * { min-width: 0; }
+.pf-card, .pf-side { overflow-wrap: anywhere; }
+.pf-card { display: grid; gap: 16px; padding: 16px; }
+.pf-card h2, .pf-side h2 { font-size: 16px; margin: 0; }
+.pf-side { display: grid; gap: 16px; }
+.pf-side .card { display: grid; gap: 12px; padding: 16px; }
+.pf-side p { margin: 0; color: var(--muted); font-size: 14px; }
+.pf-skel { height: 20px; width: 60%; }
+.pf-skel.tall { height: 48px; width: 100%; }
+.pf-top { display: grid; gap: 10px; }
+.pf-level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-label { font-weight: 700; font-size: 12px; color: var(--muted); }
+.pf-form { display: grid; gap: 16px; }
+.pf-fields { display: grid; gap: 16px; }
+.pf-form .input { min-height: 48px; font-size: 16px; overflow-wrap: anywhere; }
+.pf-form .input[aria-invalid='true'] { border-color: var(--danger); }
+.pf-form .input:disabled { color: var(--muted); cursor: not-allowed; }
+.pf-form .field label { font-size: 13px; }
+.pf-value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; overflow-wrap: anywhere; font-weight: 500; }
+.pf-value .help { flex: 1 0 100%; }
+.pf-mail { overflow-wrap: anywhere; }
+.pf-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.help .pf-link { min-height: 44px; font-weight: 600; }
+.pf-msg:empty { display: none; }
+.pf-msg:focus { outline: none; }
+.pf-msg .banner { margin: 0; flex-wrap: wrap; }
+.pf-actions { display: grid; }
+.pf-save { width: 100%; min-height: 48px; }
+.pf-card .banner { margin: 0; padding: 10px 14px; }
+@media (min-width: 480px) { .pf { max-width: 560px; margin-inline: auto; width: 100%; } }
+@media (min-width: 768px) {
+  .pf { max-width: none; margin-inline: 0; }
+  .pf-card { padding: 24px; }
+  .pf-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-fields > :first-child, .pf-fields > :last-child { grid-column: 1 / -1; }
+  .pf-actions { justify-items: end; }
+  .pf-save { width: auto; min-width: 220px; }
+}
+@media (min-width: 1024px) { .pf { grid-template-columns: minmax(0, 640px) minmax(240px, 1fr); gap: 24px; } }
+/* B-2: no celular o toast cobre pouco: ocupa a largura útil, no máximo 40% da altura, e a mensagem longa é cortada na vista (o texto inteiro continua no DOM para o leitor de tela) */
+@media (max-width: 480px) {
+  #toast-root { left: 8px; right: 8px; width: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: 40vh; max-height: 40dvh; overflow: hidden; justify-content: flex-end; }
+  .toast-msg { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .toast-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+}
+/* CLS: a margem do spinner inicial não pode vazar para o body (o body "pulava" 64 px quando o shell entrava) */
+.sg-root { display: flow-root; }
+/* 1.4: o cartão reserva a altura do formulário enquanto carrega (evita empurrar a coluna lateral) */
+.pf-card[aria-busy='true'] { min-height: 560px; align-content: start; }
+@media (min-width: 768px) { .pf-card[aria-busy='true'] { min-height: 420px; } }
+/* 1.0 (AC13): a marca da faixa é um link; alvo de 44 px */
+.sidenav-mark { width: 44px; height: 44px; }
+/* ---------- Ciclo 2 da 1.4 ---------- */
+/* V-01: o ícone dentro de aviso, toast, estado vazio e alerta tem tamanho próprio (sem regra, o SVG ocupava o banner inteiro) */
+.banner .ico, .sg-alert .ico, .empty .ico { width: 20px; height: 20px; flex: none; align-self: center; }
+.banner svg, .sg-alert svg, .empty svg, .toast svg { max-width: 32px; max-height: 32px; }
+.btn .ico, .tag .ico { flex: none; }
+/* V-05: a marca da topbar é um link com alvo de 44 px */
+.org-link { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+/* V-07: nome longo no cabeçalho ocupa no máximo 2 linhas (o nome inteiro fica no title e no DOM); o avatar nunca é cortado */
+.org-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-height: 2.5em; }
+.org { min-width: 0; }
+.avatar { flex: none; }
+/* V-01: em tela estreita o botão do aviso desce para a linha de baixo; o texto nunca fica espremido numa coluna fina */
+.banner { flex-wrap: wrap; }
+.banner .grow { flex: 1 1 160px; }
+/* ---------- Ciclo 3 da 1.4 ---------- */
+/* B-04: o link de suporte e o ponto final ficam juntos (sem espaço antes do ponto e sem ponto sozinho na linha) */
+.nw { white-space: nowrap; }
+.help .pf-link { padding: 0; }
+/* B-02: iniciais do avatar com contraste mínimo de 4,5:1 nos dois temas (rosa puro dava 4,25 e 3,86) */
+.avatar { color: color-mix(in srgb, var(--rosa) 70%, var(--ink)); }
+/* B-05: botão dentro de aviso tem fundo e borda (afordância de botão) mantendo o contraste */
+.banner .btn, .sg-alert .btn, .shell-notice .btn { background: var(--card); color: var(--ink); border: 1px solid color-mix(in srgb, var(--ink) 60%, var(--card)); }
+/* ---------- Seção 1.5: Verificação de identidade (#/conta/verificacao) ---------- */
+.vf-title { font-size: 18px; margin: 0 0 12px; }
+.vf { display: grid; gap: 16px; align-items: start; }
+.vf > *, .vf-col > *, .vf-card > * { min-width: 0; }
+.vf-col { display: grid; gap: 16px; align-content: start; }
+.vf-card { display: grid; gap: 14px; padding: 16px; overflow-wrap: anywhere; }
+.vf-card h2 { font-size: 16px; margin: 0; }
+.vf-wide { grid-column: 1 / -1; }
+.vf-skel { height: 20px; width: 60%; }
+.vf-skel.tall { height: 48px; width: 100%; }
+.vf-level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vf-rule, .vf-empty { margin: 0; color: var(--muted); font-size: 14px; }
+.vf-actions { display: grid; gap: 10px; }
+.vf-actions .btn { width: 100%; min-height: 48px; }
+.vf-actions .pf-link { justify-content: center; width: 100%; }
+.vf-row { display: grid; gap: 6px; }
+.vf-value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; font-weight: 500; }
+.vf-canais { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; min-width: 0; }
+.vf-canais legend { font-weight: 700; font-size: 12px; color: var(--muted); padding: 0; margin-bottom: 4px; }
+.vf-radio { display: flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; font-size: 14px; cursor: pointer; }
+.vf-canais:disabled .vf-radio { cursor: not-allowed; opacity: 0.6; }
+.vf-code { font-size: 24px; letter-spacing: 0.4em; text-align: center; min-height: 56px; font-variant-numeric: tabular-nums; padding-inline: 8px; }
+.vf-msg { margin: 0; font-weight: 600; font-size: 14px; color: var(--danger); }
+.vf-msg:empty { display: none; }
+.vf-msg:focus { outline: none; }
+.vf-limit { margin: 0; }
+.vf-limit:empty { display: none; }
+.vf-ok { margin: 0; font-weight: 700; color: color-mix(in srgb, var(--success) 88%, var(--ink)); }
+.vf-ok:focus { outline: none; }
+.vf-challenge { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); overflow-wrap: anywhere; }
+.vf-challenge:focus-visible { outline: none; border-color: var(--rosa); box-shadow: var(--focus); }
+.vf-file { min-height: 48px; padding: 10px 12px; font-size: 14px; }
+.vf-cert { display: grid; gap: 8px; margin: 0; }
+.vf-kv { display: grid; grid-template-columns: minmax(72px, max-content) minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
+.vf-kv dt { font-weight: 700; font-size: 12px; color: var(--muted); }
+.vf-kv dd { margin: 0; min-width: 0; }
+.vf-trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vf-card .banner { margin: 0; padding: 10px 14px; }
+.vf-card .field { gap: 8px; }
+.vf[aria-busy='true'] { min-height: 420px; }
+@media (min-width: 480px) {
+  .vf { max-width: 640px; margin-inline: auto; width: 100%; }
+  .vf-actions { display: flex; flex-wrap: wrap; }
+  .vf-actions .btn { width: auto; min-width: 180px; }
+  .vf-actions .pf-link { width: auto; }
+}
+@media (min-width: 768px) { .vf-card { padding: 24px; } }
+@media (min-width: 1024px) { .vf { max-width: 1120px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 24px; } }
+/* campos de marcar (aceite e canal): a área clicável é de 44 x 44 px; o desenho continua pequeno (P-03) */
+.sg-check input, .vf-radio input { -webkit-appearance: none; appearance: none; width: 44px; height: 44px; margin: 0; flex: none; background: none; border: 0; cursor: pointer; position: relative; }
+.sg-check input::before, .vf-radio input::before { content: ''; position: absolute; inset: 10px; border: 2px solid var(--line-strong); border-radius: 6px; background: var(--card); }
+.vf-radio input::before { border-radius: 50%; }
+.sg-check input:checked::before, .vf-radio input:checked::before { background: var(--rosa); border-color: var(--rosa); }
+.sg-check input:checked::after { content: ''; position: absolute; left: 17px; top: 12px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.vf-radio input:checked::after { content: ''; position: absolute; inset: 17px; border-radius: 50%; background: #fff; }
+.sg-check input:focus-visible, .vf-radio input:focus-visible { outline: 2px solid var(--rosa); outline-offset: -2px; border-radius: 10px; }
+.sg-check input[aria-invalid='true']::before { border-color: var(--danger); }
+.sg-check input { margin: 0; }
+@media (max-width: 240px) { .sg-check input { margin: 0; } }
+/* P-04: janela de confirmação em celular: botões empilhados, largura total e 44 px de altura */
+@media (max-width: 480px) {
+  .modal-foot { flex-direction: column; align-items: stretch; }
+  .modal-foot .btn { width: 100%; min-height: 44px; flex: none; }
+}
+/* a grade da Verificação alinha com o título e as abas (sem centralizar de novo) a partir de 1024 px */
+@media (min-width: 1024px) { .vf { max-width: none; margin-inline: 0; } }
+/* ---------- Seção 1.3: Onboarding (#/onboarding/1 a 3). Mobile-first; o .ob-steps é o do Wealth, só se acrescenta o que faltava ---------- */
+.ob { display: grid; gap: 16px; align-content: start; width: 100%; max-width: 640px; margin-inline: auto; }
+.ob > *, .ob-grid > *, .ob-card > * { min-width: 0; }
+.ob .page-head { padding: 24px 0 0; }
+.ob-steps { margin: 0; gap: 8px; }
+/* estado atual sem depender só de cor: negrito e contorno; concluído com ✓ visível; contraste do texto >= 4,5:1 */
+.ob-steps li { min-height: 32px; font-size: 13px; line-height: 1.3; }
+.ob-steps li.on { color: color-mix(in srgb, var(--rosa) 85%, var(--ink)); font-weight: 700; box-shadow: inset 0 0 0 2px currentColor; }
+.ob-steps li.done { color: var(--ink); }
+.ob-steps li span:not(.sr-only) { flex: none; }
+.ob-card { display: grid; gap: 16px; padding: 16px; overflow-wrap: anywhere; align-content: start; }
+.ob-card h2 { font-size: 16px; margin: 0; }
+.ob-skel { height: 20px; width: 60%; }
+.ob-skel.tall { height: 240px; width: 100%; }
+.ob[aria-busy='true'] { min-height: 420px; }
+.ob-grid { display: grid; gap: 16px; align-items: start; }
+.ob-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ob-sum li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
+.ob-sum a, .ob-sum .ob-lbl { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--ink); }
+.ob-sum a { text-decoration: underline; text-underline-offset: 3px; }
+.ob-level, .ob-note, .ob-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.ob-level strong { color: var(--ink); }
+.ob-msg:empty { display: none; }
+.ob-msg:focus { outline: none; }
+.ob-msg .banner, .ob-off .banner, .ob .ob-aviso { margin: 0; }
+.ob-actions { display: flex; flex-direction: column-reverse; gap: 10px; }
+.ob-actions .btn { width: 100%; min-height: 48px; }
+.ob-actions a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (min-width: 480px) {
+  .ob-actions { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+  .ob-actions .btn { width: auto; min-width: 160px; }
+  .ob-actions .ob-back { margin-right: auto; }
+}
+@media (min-width: 768px) { .ob-card { padding: 24px; } }
+@media (min-width: 1024px) {
+  .ob.wide { max-width: 960px; }
+  .ob-grid { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
+}
+/* 1.3: zoom de 200% em 320 px (largura útil de 160 px): selos e linhas do onboarding quebram em vez de passar da borda */
+@media (max-width: 240px) {
+  .ob .tag, .ob .vf-value { white-space: normal; max-width: 100%; }
+  .ob-steps li, .ob-sum li { max-width: 100%; }
+  .ob-actions .btn { min-width: 0; }
+}
+/* ---------- Seção 1.2: Recuperar senha e Nova senha (#/recuperar, #/nova-senha) ---------- */
+/* cartão de até 420 px em qualquer largura (a página tem 16 px de margem de cada lado) */
+.sg-page.sg-narrow { max-width: 452px; }
+@media (min-width: 1100px) { .sg-single.sg-narrow { max-width: 1040px; grid-template-columns: minmax(0, 420px); } }
+/* "Mostrar senha" é mais longo que "Mostrar": mais espaço à direita do campo */
+.sg-pw.long .input { padding-right: 132px; }
+.sg-pw.long .sg-toggle { padding: 0 12px; }
+.sg-msg[aria-live]:empty { display: none; }
+.sg-meter { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.sg-meter[hidden] { display: none; }
+.sg-meter .bars { display: inline-flex; gap: 3px; flex: none; }
+.sg-meter i { width: 26px; height: 6px; border-radius: 3px; background: var(--field); }
+.sg-meter[data-n='1'] i:nth-child(-n+1) { background: var(--danger); }
+.sg-meter[data-n='2'] i:nth-child(-n+2) { background: var(--warning); }
+.sg-meter[data-n='3'] i { background: var(--success); }
+.sg-card .spinner { justify-self: center; }
+/* ---------- Ciclo 2 da 1.3 (C2-13) ---------- */
+/* B-2: e-mail longo no topo não quebra no meio da palavra: uma linha com reticências (o e-mail inteiro fica no title) */
+.org > div { min-width: 0; }
+.org-name.is-email { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; max-height: none; }
+/* B-4: os selos do resumo do passo 3 ficam na mesma coluna (subgrade), com o mesmo recuo à esquerda */
+.ob-sum { grid-template-columns: minmax(0, 1fr) max-content; column-gap: 12px; }
+.ob-sum li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+.ob-sum li > :last-child { justify-self: start; }
+
+/* ====================== Seção 1.6: Segurança da conta + pacote C2-12 ====================== */
+/* AC-R4 (V-02): a página de um cartão só fica alinhada ao topo; logo e cartão não se deslocam ao trocar de estado ou digitar em >= 1100 px */
+@media (min-width: 1100px) { .sg-single { align-content: start; align-items: start; min-height: 0; padding-top: 64px; } }
+/* AC-R6 (V-04): mostrar/ocultar senha só com ícone (44 x 44): o campo ganha o espaço do texto */
+.sg-pw.ico .input { padding-right: 52px; }
+.sg-toggle.ico { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0; }
+.sg-toggle.ico svg { width: 20px; height: 20px; }
+.sg-conta { margin: 0; overflow-wrap: anywhere; }
+.sg-alert .btn.sm { min-height: 44px; }
+/* AC-R10 (V-08): o nome no menu não quebra no meio da palavra; palavras longas viram reticências (o inteiro fica no title) */
+.menu-name { overflow-wrap: normal; word-break: normal; overflow: hidden; text-overflow: ellipsis; }
+.banner.success { background: var(--success-tint); color: var(--success); }
+.shell-aviso .banner { margin-bottom: 0; }
+
+.sx { display: grid; gap: 16px; align-items: start; }
+.sx-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.sx-card { display: grid; gap: 14px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+.sx-card h2 { font-size: 16px; margin: 0; }
+.sx-card > *, .sx-body > * { min-width: 0; }
+.sx-body { display: grid; gap: 12px; }
+.sx-linha { margin: 0; }
+.sx-estado { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.sx-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.sx-card .banner { margin: 0; padding: 10px 14px; flex-wrap: wrap; }
+.sx-card .btn, .modal .sx-acoes .btn { min-height: 44px; height: auto; white-space: normal; text-align: center; line-height: 1.25; padding: 10px 14px; }
+.btn.danger-outline { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.btn.danger-outline:hover { background: var(--danger-tint); opacity: 1; }
+/* QR do TOTP: contêiner PRÓPRIO de 192 px com fundo branco nos dois temas (leitores de QR precisam de contraste).
+   Fica FORA do teto de 32 px dos svg de ícone (.banner svg, .toast svg, .empty svg): é uma <img> de dado, não um ícone. */
+.sx-qrbox { box-sizing: content-box; width: 192px; max-width: calc(100% - 2px); aspect-ratio: 1; background: #fff; border-radius: 12px; padding: 0; overflow: hidden; border: 1px solid var(--line); }
+.sx-qr { display: block; width: 192px; height: 192px; max-width: 100%; object-fit: contain; background: #fff; }
+.sx-secline { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sx-secret { display: block; flex: 1 1 200px; padding: 10px 12px; border-radius: 12px; background: var(--field); font-size: 14px; letter-spacing: 0.04em; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+@media (max-width: 599px) { .btn.block-sm { width: 100%; justify-content: center; } .sx-acoes .btn { flex: 1 1 100%; } }
+@media (min-width: 600px) { .sx { max-width: 640px; margin-inline: auto; width: 100%; } .sx-card { padding: 20px; } }
+@media (min-width: 1024px) { .sx { max-width: 1100px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; } .sx-card { padding: 24px; } }
+/* botões de texto longo nos cartões de acesso (ex.: "Reenviar e-mail de confirmação" em 320 px): quebram em 2 linhas em vez de encostar nas bordas */
+.sg-card .btn.wrap { white-space: normal; text-align: center; line-height: 1.25; padding-inline: 14px; }
+/* ciclo 2 da 1.6 (verificador B2): no modal o foco do campo não pode parecer estado de erro (borda rosa/vermelha): anel neutro; o erro continua vermelho por aria-invalid */
+.modal .input:focus { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 22%, transparent); }
+.modal .input[aria-invalid='true']:focus { border-color: var(--danger); }
+
+/* Documentos com formatação (docmark.js): mesma aparência na prévia, no visualizador e na página de assinatura */
+.dm-p { margin: 0 0 .55em; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dm-p:empty { min-height: 1em; }
+.dm-c { text-align: center; } .dm-r { text-align: right; } .dm-j { text-align: justify; } .dm-l { text-align: left; }
+.dm-h1 { font-size: 1.3em; font-weight: 700; line-height: 1.3; margin: .3em 0 .7em; }
+.dm-h2 { font-size: 1.08em; font-weight: 700; margin: .9em 0 .4em; }
+.dm-li { padding-left: 1.8em; text-indent: -1.4em; margin-bottom: .3em; }
+.dm-mk { display: inline-block; width: 1.4em; text-indent: 0; }
+.dm-b { font-weight: 700; } .dm-i { font-style: italic; } .dm-u { text-decoration: underline; }
+.dm-pb { border: 0; border-top: 1px dashed var(--line, #d9d3cb); margin: 1em 0; }
+/* ciclo 4 (F10): o h1 focado por programa (tabindex -1) mostra um contorno fino em vez do anel largo de 3 px; segue visível (rosa sobre claro/escuro >= 3:1) */
+h1[tabindex='-1']:focus-visible, .page-head h1:focus-visible { box-shadow: none; outline: 2px solid var(--rosa); outline-offset: 4px; border-radius: 6px; }
+.sg-troca { margin: -6px 0 0; }
+.sg-troca .sg-link { display: inline-flex; }
+.sg-troca .sg-link { min-width: 44px; justify-content: center; }
+
+/* ====================== Seção 2.1: lista de documentos (.doc-*) ====================== */
+.doc { width: 100%; max-width: 1160px; margin-inline: auto; min-width: 0; }
+.doc-filtros { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; margin-bottom: 12px; }
+.doc-filtros .field { min-width: 0; }
+.doc-f-busca { flex: 1 1 280px; }
+.doc-f-status { flex: 0 1 240px; }
+.doc-filtros .input, .doc-filtros select.input { min-height: 44px; }
+.doc-contador { margin: 0 0 12px; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+.doc-corpo > .banner { flex-wrap: wrap; }
+.doc-tabela td { padding: 14px 16px; }
+.doc-tabela th { padding-inline: 16px; }
+.doc-nome { font-weight: 700; overflow-wrap: anywhere; }
+.doc-sigs, .doc-c-data, .doc-card-main { min-width: 0; }
+.doc-sig1 { font-size: 13px; }
+.doc-sig2, .doc-data2, .doc-card-data { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.doc-data2 { margin-top: 2px; }
+.doc-c-nome { width: 34%; }
+.doc-c-sig { width: 24%; overflow-wrap: anywhere; }
+.doc-c-st, .doc-c-data, .doc-c-acao { white-space: nowrap; width: 1%; }
+.doc-c-acao { text-align: right; }
+.doc-row.link:hover td { background: var(--hover); }
+.doc-mais { display: flex; justify-content: center; margin-top: 16px; }
+.doc-lista { margin-top: 0; }
+.list-row.dup.doc-card { grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 12px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.doc-lista-sm > .doc-card:first-child { border-top: 0; padding-top: 14px; }
+a.doc-card:hover { background: var(--hover); }
+.doc-card-main { display: grid; gap: 4px; }
+.doc-nome-sm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.doc-card-st { justify-self: end; }
+@media (max-width: 1023px) { .doc-tabela .doc-sig2 { display: none; } .doc-tabela td { padding-inline: 12px; } .doc-tabela th { padding-inline: 12px; } }
+@media (max-width: 640px) { .doc-f-busca, .doc-f-status { flex: 1 1 100%; } .doc-filtros .input, .doc-filtros select.input { font-size: 16px; } .doc .page-head .btn { width: 100%; } }
+@media (max-width: 260px) { .list-row.dup.doc-card { grid-template-columns: minmax(0, 1fr); } .doc-card-st { justify-self: start; } .doc-card-st .tag { white-space: normal; } }
+@media (min-width: 641px) and (max-width: 1023px) {
+  .doc-tabela { table-layout: fixed; }
+  .doc-tabela th:nth-child(2) { width: 17%; }
+  .doc-tabela th:nth-child(3) { width: 112px; }
+  .doc-tabela th:nth-child(4) { width: 118px; }
+  .doc-tabela th:nth-child(5) { width: 76px; }
+  .doc-c-nome, .doc-c-sig, .doc-c-st, .doc-c-data, .doc-c-acao { width: auto; white-space: normal; }
+  .doc-tabela .tag { white-space: normal; }
+  .doc-tabela td, .doc-tabela th { padding-inline: 10px; }
+  .doc-c-acao { text-align: center; }
+}

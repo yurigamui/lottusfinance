@@ -1,0 +1,118 @@
+-- 20261201120000_sign_p2_helpers.sql   (M1 da Parte 2 do Lottus Sign)
+-- ARQUIVO GERADO por scripts/sign-local/gerar-m1.cjs a partir de scripts/sign-local/modelos/20261201120000_sign_p2_helpers.sql.modelo.
+-- NAO edite a classe de caracteres a mao: ela vem de _sign_name_ok (20261130120000). Para conferir: node scripts/sign-local/gerar-m1.cjs --check
+-- Plataforma: Lottus Sign, Parte 2 (Envio e acompanhamento), etapa 2.0 (banco). Desenho: docs/agente/sign/parte-2-arquitetura-migracao.md
+-- Estado: PRONTA, NAO APLICADA. Testada so no Postgres local do Sign (scripts/sign-local). NADA foi aplicado em producao (e nao deve ser sem OK do Yuri).
+--
+-- O que faz: cria 7 funcoes INTERNAS (prefixo _), sem nenhuma mudanca de comportamento das RPCs existentes:
+--   _sign_env_state(text, timestamptz, boolean, boolean)  estado exibido do envelope (mesma precedencia de apps/sign/js/lib/status.js)
+--   _sign_norm_q(text)                                    texto de busca: NFC, espacos colapsados, minusculas, sem acento
+--   _sign_text_safe(text)                                 PD-10: recusa so os caracteres proibidos (classe IDENTICA a de _sign_name_ok, @@FAIXAS@@ faixas)
+--   _sign_signer_name_ok(text)                            PD-10: nome de signatario (3 a 140 caracteres, ao menos uma letra, nao exige 2 palavras)
+--   _sign_profile_complete(uuid)                          ON-1: a mesma regra de sign_me.profile_complete
+--   _senv_detail_url(uuid)                                R1: link do detalhe do documento nos e-mails
+--   _sign_env_item(uuid)                                  item da lista/pagina: UMA definicao para sign_env_list e sign_env_page (recebe o id, nunca a linha)
+-- Todas: search_path vazio, revoke de public/anon/authenticated e grant so a service_role. Funcoes DEFINER chamam internas sem grant ao chamador.
+--
+-- ORDEM DE APLICACAO: depois de 20261130130000 e 20261130140000 (e das migracoes 1.x). Esta e a PRIMEIRA da Parte 2 (M1); depois M2 a M6, nesta ordem.
+-- Aplicar com:  psql -v ON_ERROR_STOP=1 --single-transaction -f <arquivo>   (com backup antes; as migracoes NAO levam \set, begin nem commit: o executor
+--   de migracoes do Supabase ja usa transacao e meta-comandos do psql nao sao SQL valido nele).
+-- Como reverter: ANTES de aplicar a Parte 2, rode  scripts/sign-local/gerar-reversao-p2.sh <banco> <diretorio FORA do repositorio>.  Ele gera um arquivo por
+--   migracao (reversao-p2-m6.sql ... reversao-p2-m1.sql) e um arquivo "tudo". ORDEM DE REVERSAO: M6, M5, M4, M3, M2 e, POR ULTIMO, M1 (as demais usam os helpers).
+--   O arquivo de reversao da M1 RECUSA rodar (nada e alterado) se qualquer outra funcao ainda citar estes helpers.
+-- O que NAO reverte: nada e gravado em tabela por esta migracao (so funcoes). A reversao apenas remove as 7 funcoes.
+--
+-- Idempotente: create or replace e revoke/grant repetidos nao mudam nada na 2a execucao.
+
+do $pre$
+begin
+  if to_regprocedure('public._sign_aal_ok()') is null or to_regprocedure('public._sign_name_ok(text)') is null
+     or to_regprocedure('public._sign_name_norm(text)') is null or to_regprocedure('public._senv_mask(text)') is null
+     or to_regprocedure('public._cpf_ok(text)') is null or to_regprocedure('public._sign_me()') is null
+  then
+    raise exception 'pre-condicao: aplique 20261130130000, 20261130140000 e as migracoes 1.x (20261130120000 cria _sign_name_ok) antes da 20261201120000';
+  end if;
+end $pre$;
+
+-- Estado exibido (RN4 da 2.1; mesma precedencia de lib/status.js). Depende so de now().
+create or replace function public._sign_env_state(p_status text, p_expires timestamptz, p_declined boolean, p_signed boolean)
+returns text language sql stable set search_path = ''
+as $$
+  select case
+    when coalesce(p_declined, false) then 'recusado'
+    when p_status = 'completed' then 'assinado'
+    when p_status = 'cancelled' then 'cancelado'
+    when p_status = 'expired' or (p_status = 'open' and p_expires is not null and p_expires < now()) then 'expirado'
+    when p_status = 'open' and coalesce(p_signed, false) then 'aguardando'
+    when p_status = 'open' then 'enviado'
+  end
+$$;
+
+-- Texto de busca: NFC, espacos colapsados, minusculas, sem acento (Latin-1 e comuns). Escapes \u para nao haver letra acentuada literal.
+create or replace function public._sign_norm_q(p text)
+returns text language sql immutable set search_path = ''
+as $$
+  select lower(translate(public._sign_name_norm(normalize(coalesce(p, ''), nfc)),
+    E'\u00C1\u00C0\u00C2\u00C3\u00C4\u00E1\u00E0\u00E2\u00E3\u00E4\u00C9\u00C8\u00CA\u00CB\u00E9\u00E8\u00EA\u00EB\u00CD\u00CC\u00CE\u00CF\u00ED\u00EC\u00EE\u00EF\u00D3\u00D2\u00D4\u00D5\u00D6\u00F3\u00F2\u00F4\u00F5\u00F6\u00DA\u00D9\u00DB\u00DC\u00FA\u00F9\u00FB\u00FC\u00C7\u00E7\u00D1\u00F1',
+    'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn'))
+$$;
+
+-- PD-10: so as categorias proibidas (Cc, Cf, Cs, Co, Cn, Zs exceto U+0020, Zl, Zp, Mn, Mc, Me, U+00AA, U+00BA e as 4 letras invisiveis).
+-- A classe e a MESMA de _sign_name_ok (gerada, em escapes; nenhum invisivel literal neste arquivo).
+create or replace function public._sign_text_safe(p text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select p is not null and normalize(p, nfc) !~ '@@CLASSE_PROIBIDA@@'
+$$;
+
+-- PD-10: nome de signatario: 3 a 140 caracteres (apos colapsar espacos), ao menos uma letra, sem caractere proibido. Nao exige 2 palavras (razao social, nome unico).
+create or replace function public._sign_signer_name_ok(p text)
+returns boolean language sql immutable set search_path = ''
+as $$
+  select coalesce(
+    public._sign_text_safe(p)
+    and char_length(public._sign_name_norm(normalize(p, nfc))) between 3 and 140
+    and public._sign_name_norm(normalize(p, nfc)) ~ '[[:alpha:]]', false)
+$$;
+
+-- ON-1: a mesma regra de sign_me.profile_complete. sign_me e sign_onboarding_done seguem com a regra inline (divida P2-16).
+create or replace function public._sign_profile_complete(p_uid uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select public._sign_name_ok(p.full_name) and public._cpf_ok(p.cpf) from public.profiles p where p.id = p_uid), false)
+$$;
+
+-- R1: link do detalhe do documento nos e-mails (a rota #/documentos/<id> existe no app; app.html#/doc/ nao existe mais).
+create or replace function public._senv_detail_url(p_id uuid)
+returns text language sql immutable set search_path = ''
+as $$
+  select 'https://sign.lottusfinance.com.br/#/documentos/' || p_id::text
+$$;
+
+-- Item da lista/pagina. Recebe o ID (nunca a linha de sign_envelopes: passar a linha detoastaria pdf_b64, ate 14,5 MB por linha).
+-- Nao filtra por dono: so e chamada por funcoes DEFINER que ja filtraram (por isso sem grant ao cliente).
+create or replace function public._sign_env_item(p_id uuid)
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select jsonb_build_object('id', e.id, 'name', e.name,
+    'status', case when e.status = 'open' and e.expires_at < now() then 'expired' else e.status end,
+    'state', public._sign_env_state(e.status, e.expires_at, g.dec, g.sig),
+    'created_at', e.created_at,
+    'updated_at', coalesce((select v.at from public.sign_env_events v where v.envelope_id = e.id and v.kind <> 'cpf_mismatch' order by v.id desc limit 1), e.created_at),
+    'completed_at', e.completed_at, 'cancelled_at', e.cancelled_at,
+    'declined_at', case when g.dec then (select min(v.at) from public.sign_env_events v where v.envelope_id = e.id and v.kind = 'declined') end,
+    'expires_at', e.expires_at, 'sequential', e.sequential, 'code', left(e.sha256, 24),
+    'signers', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'email', s.email, 'status', s.status, 'signed_at', s.signed_at,
+        'last_remind_at', s.last_remind_at,
+        'declined_at', case when s.status = 'declined' then (select v.at from public.sign_env_events v where v.envelope_id = e.id and v.signer_id = s.id and v.kind = 'declined' order by v.id desc limit 1) end)
+        order by s.sort), '[]'::jsonb) from public.sign_env_signers s where s.envelope_id = e.id))
+  from public.sign_envelopes e,
+       lateral (select coalesce(bool_or(s.status = 'declined'), false) as dec, coalesce(bool_or(s.status = 'signed'), false) as sig
+                  from public.sign_env_signers s where s.envelope_id = e.id) g
+  where e.id = p_id
+$$;
+
+revoke all on function public._sign_env_state(text, timestamptz, boolean, boolean), public._sign_norm_q(text), public._sign_text_safe(text),
+  public._sign_signer_name_ok(text), public._sign_profile_complete(uuid), public._senv_detail_url(uuid), public._sign_env_item(uuid) from public, anon, authenticated;
+grant execute on function public._sign_env_state(text, timestamptz, boolean, boolean), public._sign_norm_q(text), public._sign_text_safe(text),
+  public._sign_signer_name_ok(text), public._sign_profile_complete(uuid), public._senv_detail_url(uuid), public._sign_env_item(uuid) to service_role;

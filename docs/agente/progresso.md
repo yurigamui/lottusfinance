@@ -23,7 +23,7 @@ Atualizado em 23/11/2026. Branch git: `agentes-autonomo` (enviada ao GitHub; có
 - **Partners:** injeção de HTML corrigida (**aprovada com ressalvas**, 2 ciclos); 192 RPCs conferidas. `partners/relatorio.md`.
 
 ## Em andamento
-- Nada. Todo o restante está bloqueado por itens de `depende-de-mim.md` (ver `resumo-final.md`).
+- Nada. **Wealth v2 e v3 concluídas (24/11); migrações aplicadas em produção com OK do Yuri; funções de borda novas aguardam OK para publicar**: ver `wealth/status.md`. Todo o restante está bloqueado por itens de `depende-de-mim.md` (ver `resumo-final.md`).
 
 ## Próximo passo exato (para "retome")
 1. Se o branch do Supabase existir (D-01): aplicar `supabase/migrations/*.sql` no branch, nesta ordem, rodar `supabase/tests/*.sql` e os testes de `scripts/wealth-local/testes/` contra ele; ler os advisors.
@@ -36,3 +36,10 @@ Divisão em duas frentes construída (Business em `/business/`, Fundos em `/fund
 ## Site, 08/12/2026
 Rodada de ajustes do Yuri construída: menus suspensos Empresas e Fundos em todas as páginas, hero da home só com as duas portas, Wealth fora do ar (arquivo mantido, noindex, sem links), home e páginas de solução no mesmo estilo (faixas, cartões, topo com foto). Falta verificação independente. Próximo passo exato: chamar o `verificador` na seção; registro em `site/status.md` e `site/decisoes.md`.
 
+## Admin v2 (27/11/2026)
+Versão reformulada (upload do Yuri) adotada como base; auditada (B1), corrigida em 3 pacotes e verificada na Fase 6 (aprovada com ressalvas). Entregue: menu/gaveta, bloqueio por nível, telas divididas, aba Plano e preço (trocar plano, preço personalizado com validade, motivo e alçada de 20%), catálogo, em atraso, régua; 2 migrações novas (preços/cobrança automática e segurança do Sign) testadas só em Postgres local. **Nada em produção.** Ver `docs/agente/admin/status.md` e `release.md`.
+
+
+## Partners — lotes 1 e 2 de ajustes (03–04/12/2026)
+16 ajustes + rotinas com gatilho + catálogo de relatórios e anexos CSV + modelos de contrato com formatação. Verificados por subagente (rotinas/anexos: aprovada com ressalvas, corrigidas; contratos: 1 reprovação corrigida, reverificação em curso). Aplicado em produção com OK do Yuri: código da conta, rotinas, anexos. Pendentes: contratos (migração), PDFs em anexo, publicação do front. Ver `partners/status.md`, `decisoes.md`, `pendencias.md`.
+- **Sign (01/12):** Parte 1 (conta e identidade, seções 1.0–1.6) fechada com ressalvas; migrações não aplicadas. Próximo: Ficha da Parte 2. `sign/status.md`.
