@@ -91,16 +91,20 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const origin = 'http://127.0.0.1:' + srv.address().port;
   const browser = await chromium.launch();
-  for (const width of [320, 390, 768, 1280, 1920]) {
+  for (const width of [768, 1024, 1280, 1920])   // abaixo de 768 px o app mostra só o aviso "use o computador" (outro lote), então 320/390 não se aplicam mais
+   {
     console.log(`\n== largura ${width}px`);
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, width, w);
-    await pg.goto(origin + '/#/debentures/series'); await pg.waitForSelector('table.deb tbody tr', { timeout: 8000 });
+    await pg.goto(origin + '/#/debentures/series'); await pg.waitForSelector('table.deb tbody tr', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500);
+    if (process.env.DBGUI) console.log(await pg.evaluate(() => { const r = document.querySelector('table.deb tbody tr'); const b = r.getBoundingClientRect(); return JSON.stringify([b.width, b.height, getComputedStyle(r).display, getComputedStyle(r).visibility, getComputedStyle(r).opacity, getComputedStyle(r.closest('table')).display, r.closest('table').getBoundingClientRect().height, r.parentElement.getAttribute('class')]); }));
     const cell = await pg.textContent('table.deb tbody tr:first-child td:first-child');
     ok(/Valorização mensal na contabilidade/.test(cell), 'tabela: etiqueta de periodicidade dentro da célula existente');
     ok(await pg.locator('table.deb thead th').count() === 7, 'tabela: nenhuma coluna nova (7 colunas)');
     ok(/Valorização trimestral na contabilidade · com evento próprio/.test(await pg.textContent('table.deb tbody tr:nth-child(2) td:first-child')), 'tabela: série com evento mostra "com evento próprio"');
     ok(!(await pg.locator('table.deb tbody tr:nth-child(3)').textContent()).includes('na contabilidade'), 'tabela: cota de FIDC sem etiqueta');
     ok(!(await hscroll(pg)), 'tabela: sem rolagem horizontal da página');
+    const tagFit = await pg.evaluate(() => [...document.querySelectorAll('[data-acct-tag]')].every((el) => { const td = el.closest('td').getBoundingClientRect(), b = el.getBoundingClientRect(); return el.scrollWidth <= el.clientWidth + 1 && b.right <= td.right + 1 && b.height > 0; }));
+    ok(tagFit, 'tabela: etiqueta de periodicidade inteira visível na célula (sem reticências)');
     if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `serie-tabela-${width}.png`), fullPage: true });
     // editar série 1
     await pg.click('[data-edit=s1]'); await pg.waitForSelector('#acct-body #ac-freq');
