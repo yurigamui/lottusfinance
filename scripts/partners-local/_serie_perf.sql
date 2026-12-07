@@ -35,17 +35,5 @@ select 'novo, DIÁRIA de novo (recomeça de trimestral)' as caso, * from t.timei
 do $$ declare t0 timestamptz := clock_timestamp(); begin perform public._acct_sync(t.id('f4')); raise notice '  novo, DIÁRIA, 2ª execução seguida (nada a gravar): % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
 do $$ declare t0 timestamptz := clock_timestamp(); begin perform public._acct_series_sync(t.id('f4'), (select id from public.debenture_series where funder_id = t.id('f4') limit 1)); raise notice '  sync incremental de UMA série diária: % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
 do $$ declare t0 timestamptz; s uuid := (select id from public.debenture_series where funder_id = t.id('f4') limit 1); begin delete from public.acct_entries where source like 'val:' || s || ':%'; t0 := clock_timestamp(); perform public._acct_series_sync(t.id('f4'), s); raise notice '  sync incremental de UMA série diária, do zero (~1.000 lançamentos): % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
--- plano de execução da consulta de valorização diária (cópia da consulta do _acct_sync; o stub de _lot_pu entra como função)
-select t.id('f4') as f4 \gset
-begin;
-create temp table _al on commit drop as select * from public._acct_alloc(:'f4');
-explain (analyze, buffers, timing off, summary on)
-with lots as (select b.id, b.series_id, b.quantity q, b.unit_price up, b.amount, coalesce(b.pay_date, b.created_at::date) d from public.debenture_subscriptions b where b.funder_id = :'f4' and b.status = 'paid' and coalesce(b.pay_date, b.created_at::date) <= date '2026-12-07'),
-ser as (select s.id, s.valuation_freq fq, s.maturity from public.debenture_series s where s.id in (select l.series_id from lots l)),
-sched as materialized (select s.id sid, p.e from ser s cross join lateral public._series_points(s.id, s.fq, (select min(l.d) from lots l where l.series_id = s.id), date '2026-12-07', s.maturity) p(e)),
-pts as (select l.*, sc.e from lots l join sched sc on sc.sid = l.series_id and sc.e >= l.d),
-acc as (select p.id, p.e, sum(al.qty) q, sum(al.val) v from pts p join pg_temp._al al on al.sub_id = p.id and al.red_date <= p.e group by p.id, p.e),
-cc as (select p.id, p.series_id, p.e, round(greatest(p.q - coalesce(a.q, 0), 0) * coalesce(public._lot_pu(p.series_id, p.d, p.up, p.e), p.up), 2) - p.amount + coalesce(a.v, 0) c
-         from pts p left join acc a on a.id = p.id and a.e = p.e)
-select count(*), sum(x) from (select cc.id, cc.e, cc.c - coalesce(lag(cc.c) over (partition by cc.id order by cc.e), 0) x from cc) q;
-rollback;
+-- Onde o tempo vai (diária, nada a gravar): rode com  LOAD 'auto_explain'; SET auto_explain.log_min_duration = 50; SET auto_explain.log_nested_statements = on; SET auto_explain.log_analyze = on;
+-- Em 08/12 (ciclo 2): ~90% da consulta é a chamada de _lot_pu (stub: 2 buscas indexadas, ~13 us x 148 mil chamadas); o resto (agregação por hash, comparação com o já lançado) fica em ~0,3 s.
