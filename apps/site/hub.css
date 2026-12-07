@@ -337,3 +337,7 @@
 
 /* 10/12: sem JavaScript (nav.js não marcou html.js), o submenu abre pelo foco do teclado. Com JS esta regra não vale, então o Esc continua fechando. */
 html:not(.js) .has-sub:focus-within .sub { opacity: 1; visibility: visible; transform: none; }
+
+/* v6: alvos de 44 px no rodapé das páginas legais e no "Veja também"; foco sem atraso sem JS */
+.legal-top a, .legal-meta a { display: inline-flex; align-items: center; min-height: 44px; }
+html:not(.js) .has-sub:focus-within .sub { transition-delay: 0s; transition-duration: 0s; }

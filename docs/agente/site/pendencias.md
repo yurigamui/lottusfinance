@@ -59,3 +59,8 @@
 - B4 resolvida: `status.md` sem Wealth na home e com tabela coerente.
 - Achado e corrigido de passagem: em `desenvolvedores.html` havia dois `id="inicio"` e o item 3 do índice rolava ao topo (o `main.js` trata `#inicio` como topo). O título virou `#integracao-rapida`.
 - Abertas: M3 = S-001; S-036 a S-039; medir Safari/Firefox e leitor de tela (S-038).
+
+## Verificação "Pendências técnicas" (07/12/2026): 1ª reprovação, corrigida
+- Reprovada por R2 (links do rodapé das páginas legais com 16 px). Corrigido com `.legal-top a, .legal-meta a { min-height: 44px }`, e o submenu sem JS sem atraso de transição (Tab rápido). `hub.css` em `?v=20261211`.
+- Datas: as versões `?v=20261209` a `20261211` são rótulos de cache sequenciais, não datas de calendário; a rodada é de 07/12/2026.
+- Aberto: breadcrumb "Início" de `/business/` com 35×44 px (anterior). Contraste do botão fantasma sobre a foto: a medição automática foi inconclusiva em duas tentativas (cantos arredondados); conferir com ferramenta externa.
