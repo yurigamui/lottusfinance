@@ -82,3 +82,4 @@
 - P-LOT5-04 encerrada: contrato-mãe opcional aprovado com ressalvas (rollback não comparado com corpos reais; fluxo real de assinatura não testado) e aplicado em 07/12.
 - P-LOT4-16: o app mostra só o aviso "use o computador" abaixo de 768 px (outro lote); a seção de série foi testada em 768/1024/1280/1920 px. Capturas de 320/390 do ciclo anterior não valem mais.
 - P-LOT4-17: excluir/desativar evento usado por série é recusado (`event_in_use_by_series`); evento usado só por pagamento continua sendo desativado (como produção). A tela de evento mostra a mensagem pelo `core.js`.
+- P-LOT5-07: migração `20261209140000` (escrituração só aparece na Conciliação depois de paga na Tesouraria) pronta, NÃO aplicada; aguarda OK do Yuri. Comissões, resgates e avulsos pendentes continuam aparecendo como "A pagar" na Conciliação: perguntar se o mesmo vale para eles.
