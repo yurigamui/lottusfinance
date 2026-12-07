@@ -43,3 +43,6 @@ Versão reformulada (upload do Yuri) adotada como base; auditada (B1), corrigida
 ## Partners — lotes 1 e 2 de ajustes (03–04/12/2026)
 16 ajustes + rotinas com gatilho + catálogo de relatórios e anexos CSV + modelos de contrato com formatação. Verificados por subagente (rotinas/anexos: aprovada com ressalvas, corrigidas; contratos: 1 reprovação corrigida, reverificação em curso). Aplicado em produção com OK do Yuri: código da conta, rotinas, anexos. Pendentes: contratos (migração), PDFs em anexo, publicação do front. Ver `partners/status.md`, `decisoes.md`, `pendencias.md`.
 - **Sign (01/12):** Parte 1 (conta e identidade, seções 1.0–1.6) fechada com ressalvas; migrações não aplicadas. Próximo: Ficha da Parte 2. `sign/status.md`.
+
+## Site, 07/12/2026
+Rodada construída: cabeçalho único nas páginas legais e de API, alvos de 44 px, menu por teclado sem JS, metas sociais, rolagem de tabelas e código, contraste medido, S-031 confirmado. Falta verificação independente. Próximo passo exato: chamar o `verificador` na rodada de 07/12 (ver `site/status.md`); depois, S-027, S-028, S-001 e S-029 com o Yuri.

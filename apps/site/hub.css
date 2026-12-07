@@ -65,8 +65,6 @@
 @media (max-width: 640px) { .plans { grid-template-columns: minmax(0, 1fr); } }
 
 /* Página de política */
-.policy-hero { padding-block: clamp(36px, 6vw, 72px); max-width: 760px; }
-.policy-hero h1 { font-size: clamp(36px, 5vw, 58px); letter-spacing: -0.035em; margin: 10px 0 12px; }
 .policy { padding: clamp(40px, 6vw, 72px) 0; }
 .policy .legal-doc { max-width: 820px; }
 .policy .legal-doc h2 { font-size: 22px; margin: 32px 0 10px; letter-spacing: -0.02em; }
@@ -319,3 +317,23 @@
 
 /* v5: contraste AA do rosa nas faixas bege */
 .band .eyebrow, .band a:not(.btn) { color: #a3203f; }
+
+/* 10/12: cabeçalho único nas páginas legais e de documentação (mesmo hero escuro das demais internas) */
+.hero-card.home.sol .legal-meta { color: rgba(255, 255, 255, 0.92); margin-top: 20px; }
+.hero-card.home.sol .legal-meta b { color: #fff; }
+.hero-card.home.sol .legal-meta a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.hero-card.home.sol .prod-hero h1 { max-width: 20ch; }
+.legal-wrap { margin-top: clamp(8px, 2vw, 24px); }
+
+/* 10/12: alvos de toque de 44 px (área clicável sem mudar o visual) */
+.site-header .logo { min-height: 44px; min-width: 44px; }
+.legal-toc a { display: flex; align-items: center; min-height: 44px; }
+.lead-form .lf-check { min-height: 44px; align-items: center; padding-block: 4px; cursor: pointer; }
+.lead-form .lf-check input[type="checkbox"] { width: 22px; height: 22px; min-width: 22px; padding: 0; margin: 0; flex-shrink: 0; accent-color: var(--rosa); }
+
+/* 10/12: contêineres com rolagem horizontal (tabelas e código) */
+.legal-doc .table-wrap, .dev-doc pre.code { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.legal-doc .table-wrap:focus-visible, .dev-doc pre.code:focus-visible { outline: 3px solid var(--rosa); outline-offset: 2px; }
+
+/* 10/12: sem JavaScript (nav.js não marcou html.js), o submenu abre pelo foco do teclado. Com JS esta regra não vale, então o Esc continua fechando. */
+html:not(.js) .has-sub:focus-within .sub { opacity: 1; visibility: visible; transform: none; }

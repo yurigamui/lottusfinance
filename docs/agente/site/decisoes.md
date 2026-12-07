@@ -31,4 +31,8 @@
 | 2026-12-08 | Páginas `/business/`, `/fundos/`, `/partners/` e `/sign/` passam a usar o mesmo topo da home (classe `hero-card home sol`: foto, título claro, botões) e a mesma linguagem de seção (faixas alternadas `.band`, cartões de recursos e passos, planos). Conteúdo e fatos intactos | Pedido do Yuri | Yuri |
 | 2026-12-08 | Legibilidade do topo medida (pixels atrás de cada linha de texto, percentil 98, 320 a 2560 px): mínimo 5,3:1 (o pior caso é o botão rosa com texto branco). Gradiente do topo escurecido e "em um só lugar." em #f6b8c7 | Cumpre S-032 | Time |
 | 2026-12-08 | Entrada suave das seções (`.rv`, IntersectionObserver no fim do `main.js`): sem JS ou com `prefers-reduced-motion`, tudo aparece de início | Microinteração sutil pedida | Time |
-
+| 2026-12-07 | S-031 confirmado pelo Yuri na forma recomendada: `/fundos/`, Wealth fora do menu, "Visão geral" no submenu, botões de loja levando ao formulário até haver links | Resposta do Yuri | Yuri |
+| 2026-12-07 | `precos`, `termos`, `privacidade` e `desenvolvedores` passam a usar o mesmo cabeçalho das demais internas (`hero-card home sol`, foto, título claro dentro do cartão). Título, subtítulo e versão movidos para dentro do cartão sem alterar texto | Coerência de estilo (B5) | Time (reversível) |
+| 2026-12-07 | Menu por teclado sem JavaScript: regra `html:not(.js) .has-sub:focus-within .sub`; `nav.js` marca `html.js` na primeira linha. `:focus-within` fica de fora quando há JS (quebrava o Esc) | B1 | Time |
+| 2026-12-07 | Rolagem horizontal de tabelas e `<pre>` com `tabindex="0"` e `aria-label` (foco visível rosa) | S-035 | Time |
+| 2026-12-07 | Contraste do botão fantasma, eyebrow e links rosa medido por pixel com texto transparente (percentil 2 do pior caso, 320 a 2560 px): sem alteração de cor necessária | S-013 e B1 de contraste | Time |

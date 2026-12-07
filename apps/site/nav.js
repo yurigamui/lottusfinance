@@ -1,5 +1,6 @@
 /* Menu "Soluções": abre ao passar o mouse (CSS), ao clicar ou pelo teclado (Enter/Espaço); Esc, clique fora e sair do foco fecham */
 (function () {
+  document.documentElement.classList.add('js'); /* marca que há JavaScript: desliga a abertura do submenu por :focus-within (hub.css) */
   var items = document.querySelectorAll('.has-sub');
   if (!items.length) return;
   var mobile = window.matchMedia('(max-width: 820px)');
