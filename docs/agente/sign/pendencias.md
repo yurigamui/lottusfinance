@@ -257,3 +257,14 @@
 - P2.8-19: o gate de onboarding foi mantido (P2.8-03); a conclusão do onboarding até a Inbox no retorno não foi percorrida de ponta a ponta (só o destino guardado).
 - Fechada pela construção (aguarda verificação): P2.2-05 (`NAV` por igualdade exata). Abertas: P2-R8 (Fundos não verificado), P2.3-A1, P2.6-03.
 
+
+## 2.8 ciclo 1 — fechamento (07/12)
+- P2.8-15 reaberta (M-1 auditoria, médio): com `expires_at` o payload de 1.000 itens mede ~254–304 kB (gatilho 256 kB atingido por volta de 840–900 itens; pior caso 524 kB). Decidir paginação no servidor (sobrecarga `p_limit/p_before`) ou teto; volume real improvável, medir em produção antes.
+- P2.8-12 (M-2 auditoria, médio; Yuri/DPO): `sign_env_my_link` grava 1 evento `link_issued` por chamada, sem teto (300 manuais, 23.502 em 20 s com concorrência): engorda a linha do tempo e dilui evidência. Propor teto/dedup por janela por signatário.
+- V-M1 (médio): `t-envio` AC19 passo 3 intermitente (contagem de `[preencher]`), 1 falha em 3 rodadas, causa não localizada.
+- V-M2 (médio): Fundos sem prova no banco; `sign_my_documents` sem desempate por id.
+- V-M3 (médio): subtítulo da Inbox diz "Nenhum documento aguardando…" quando uma fonte falha e a outra vem vazia; contagem subestimada com itens. Corrigir num próximo toque da 2.8.
+- A-B1 (baixo): `reversao-p2-m8.sql` deve ser gerado de banco no estado da M7 (`reset.sh antes28`), senão devolve `sign_env_inbox` STABLE.
+- A-B2 (baixo): `fund_collection_signers` sem índice `lower(email)`. A-B3: `sign_my_link` zera `attempts` sem teto/evento (pré-existente).
+- Parte 3 (auditoria): `sign_collection_get` (anon, por token) devolve o CPF completo de todos os signatários da coleta.
+- Baixos: ícone `check` repetido (Verificar), aviso do token por faixa (decisão), `from` com nome livre do remetente (LGPD, P2.8-08).
