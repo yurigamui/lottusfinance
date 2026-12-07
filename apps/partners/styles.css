@@ -1743,4 +1743,8 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
   .desktop-only-box p{margin:0;line-height:1.5}
 }
 /* etiqueta de periodicidade na tabela de séries: quebra de linha em vez de reticências */
-table.rz td .wrapok { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+td .wrapok { display: block; white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+td .acct-cap { max-width: 15em; margin: 0 0 6px auto; }
+
+.mv-line{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.mv-line:first-child{border-top:0;padding-top:0}

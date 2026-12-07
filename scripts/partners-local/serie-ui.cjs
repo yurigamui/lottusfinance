@@ -97,15 +97,32 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, width, w);
     await pg.goto(origin + '/#/debentures/series'); await pg.waitForSelector('table.deb tbody tr', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500);
     if (process.env.DBGUI) console.log(await pg.evaluate(() => { const r = document.querySelector('table.deb tbody tr'); const b = r.getBoundingClientRect(); return JSON.stringify([b.width, b.height, getComputedStyle(r).display, getComputedStyle(r).visibility, getComputedStyle(r).opacity, getComputedStyle(r.closest('table')).display, r.closest('table').getBoundingClientRect().height, r.parentElement.getAttribute('class')]); }));
-    const cell = await pg.textContent('table.deb tbody tr:first-child td:nth-child(2)');
-    ok(/Valorização mensal/.test(cell), 'tabela: etiqueta de periodicidade dentro da célula existente');
+    const cellOf = (r) => pg.textContent(`table.deb tbody tr:nth-child(${r}) td:nth-child(7)`);
+    ok(/^Valorização mensal\s*Valorizar/.test((await cellOf(1)).trim()), 'tabela: legenda "Valorização mensal" na coluna de ações, ao lado do botão Valorizar');
     ok(await pg.locator('table.deb thead th').count() === 7, 'tabela: nenhuma coluna nova (7 colunas)');
-    ok(/Valorização trimestral · com evento próprio/.test(await pg.textContent('table.deb tbody tr:nth-child(2) td:nth-child(2)')), 'tabela: série com evento mostra "com evento próprio"');
-    ok(!(await pg.locator('table.deb tbody tr:nth-child(3)').textContent()).includes('Valorização'), 'tabela: cota de FIDC sem etiqueta');
+    ok(/Valorização trimestral · evento próprio/.test(await cellOf(2)), 'tabela: série com evento mostra "evento próprio"');
+    ok(!/Valorização/.test(await cellOf(3)), 'tabela: cota de FIDC sem legenda');
     ok(!(await hscroll(pg)), 'tabela: sem rolagem horizontal da página');
+    // legenda: nenhuma palavra quebrada no meio, no máximo 3 linhas, linha da tabela sem altura excessiva
+    const cellFit = await pg.evaluate(() => {
+      const bad = [];
+      document.querySelectorAll('[data-acct-tag]').forEach((el) => {
+        const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.35, w = el.clientWidth;
+        const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + cs.font; document.body.appendChild(probe);
+        el.textContent.split(/\s+/).filter(Boolean).forEach((wd) => { probe.textContent = wd; if (probe.getBoundingClientRect().width > w + 1) bad.push(`palavra "${wd}" ${Math.round(probe.getBoundingClientRect().width)}>${w}`); });
+        probe.remove();
+        const lines = Math.round(el.getBoundingClientRect().height / lh); if (lines > 3) bad.push(`${lines} linhas`);
+        const rh = el.closest('tr').getBoundingClientRect().height; if (rh > 110) bad.push(`linha com ${Math.round(rh)} px`);
+        if (el.scrollWidth > el.clientWidth + 1) bad.push('texto cortado');
+      });
+      return bad;
+    });
+    ok(cellFit.length === 0, 'tabela: legenda sem palavra quebrada no meio, até 3 linhas e linha de até 110 px' + (cellFit.length ? ' ' + cellFit.join('; ') : ''));
     const tagFit = await pg.evaluate(() => [...document.querySelectorAll('[data-acct-tag]')].every((el) => { const td = el.closest('td').getBoundingClientRect(), b = el.getBoundingClientRect(); return el.scrollWidth <= el.clientWidth + 1 && b.right <= td.right + 1 && b.height > 0; }));
-    if (process.env.DBGUI) console.log(await pg.evaluate(() => [...document.querySelectorAll('[data-acct-tag]')].map((el) => { const td = el.closest('td').getBoundingClientRect(), b = el.getBoundingClientRect(); const tdel = el.closest('td'); return JSON.stringify([el.scrollWidth, el.clientWidth, b.left, b.right, td.left, td.right, b.height, getComputedStyle(el).display, tdel.cellIndex, tdel.clientWidth, el.textContent.slice(0, 30)]); }).join(' | ')));
-    ok(tagFit, 'tabela: etiqueta de periodicidade inteira visível na célula (sem reticências)');
+    const cols = await pg.evaluate(() => [...document.querySelectorAll('table.deb thead th')].map((th) => Math.round(th.getBoundingClientRect().width)));
+    console.log('   larguras das colunas:', cols.join(' / '));
+    const BASE = { 768: [39, 50, 50], 1024: [106, 137, 137], 1280: [108, 139, 139], 1920: [108, 139, 139] }[width];   // largura de P.U./Emitido/Alocado antes da legenda
+    ok(BASE.every((b, i) => cols[3 + i] >= b - 1), `tabela: colunas de valor não ficaram mais estreitas que antes (${cols.slice(3, 6).join('/')} >= ${BASE.join('/')})`);
     if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `serie-tabela-${width}.png`), fullPage: true });
     // editar série 1
     await pg.click('[data-edit=s1]'); await pg.waitForSelector('#acct-body #ac-freq');
