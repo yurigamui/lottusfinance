@@ -55,3 +55,15 @@ Estado: construído, NÃO verificado.
 | Modal | Salvar | `partner_notif_routine_save`; sucesso fecha e recarrega a lista; erro fica no modal |
 | Modal | Excluir (com confirmação) | `partner_notif_routine_delete`, volta à lista |
 Seções compartilhadas afetadas: Modelos (anexo define a regra "só equipe do fundo"), qualquer tela com `select.input` (combo.js).
+
+## Debêntures › Séries › Contabilidade (D-LOT4-02, 08/12/2026)
+Estado: construído, NÃO verificado.
+
+| De | Ação | Para |
+| --- | --- | --- |
+| Debêntures › Séries (tabela) | Etiqueta "Valorização <periodicidade> na contabilidade" na célula da série (sem coluna nova) | `partner_series_acct_list` (se falhar, a etiqueta some e a tabela segue) |
+| Série (Nova/Editar) › Contabilidade | Evento de integralização / de valorização / Periodicidade | `partner_series_acct_get` (edição) ou `partner_acct_events` (nova); salvar chama `partner_series_acct_save` depois de `partner_series_save` |
+| Contabilidade › sem evento do tipo | Link "Criar em Configurações › Contabilidade" | `#/config/contabilidade/eventos` (fecha o formulário) |
+| Periodicidade Manual | Adicionar / Remover data | `partner_series_acct_point_add` / `_remove` (salvam na hora e recalculam) |
+| Configurações › Contabilidade › Eventos | Novo evento › Tipo Apropriação | `partner_acct_event_save` com `kind='apropriacao'` (sem linha Banco) |
+Seções compartilhadas afetadas: Contabilidade (lançamentos `sub:` e `val:`, Eventos, Movimentações), Debêntures › Posições/Resgates (leem a mesma `_acct_sync`), Tesouraria (usa `_acct_post`). Reverificar todas depois de aplicar.

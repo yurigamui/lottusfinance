@@ -16,3 +16,6 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Partners (7/12/2026)
 - `20261207120000_partners_rotinas_destinatarios.sql`: rotinas de vencimento para cedente e usuário do fundo, modelo de e-mail opcional, pessoas escolhidas (`fund_routine_recipients`) e controle de reenvio (`fund_routine_sends`). Aplicar depois de `20261204120000` e `20261204140000`. Teste local: `bash scripts/partners-rotinas-local/run.sh`. Reversão: `supabase/rollback/20261207_rotinas_destinatarios_reverter.sql`. Não aplicada.
+
+## Partners (8/12/2026)
+- `20261208120000_partners_serie_evento_periodicidade.sql`: evento contábil de integralização e de valorização e periodicidade da valorização por série de debêntures (`_acct_sync`, `_acct_post` de 7 argumentos, `_period_fits`, 5 RPCs `partner_series_acct_*`). Aplicar depois de `20261202120000`. Teste local: `bash scripts/partners-local/serie-run.sh` (com `perf`, mede o desempenho). Reversão: `supabase/rollback/20261208_serie_evento_periodicidade_reverter.sql`. Não aplicada; antes de aplicar, conferir os itens "ANTES DE APLICAR" do cabeçalho.

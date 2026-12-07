@@ -19,7 +19,13 @@ Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o 
 - Depende de: `run_fund_reminders`, `partner_notif_routines`, `partner_notif_routine_save`, `partner_notif_routine_run`, `run_notification_routines`, `_fund_due_rules`, CHECK da rotina, `combo.js` (compartilhado: só ganhou opt-in), `core.js` (só mensagens de erro). Reverificar: Configurações › Notificações (Rotinas e Modelos), qualquer tela com `select.input` (combo).
 - Pendências P-LOT4-01 a 09 em `pendencias.md`. Fila para o verificador: ver nota de construção.
 
+## Lote 4 · séries: evento contábil e periodicidade (D-LOT4-02) — construído em 08/12/2026, NÃO verificado, NÃO aplicado
+- Migração `20261208120000_partners_serie_evento_periodicidade.sql` (reversão `supabase/rollback/20261208_serie_evento_periodicidade_reverter.sql`), front em `series.js` (?v=20261208a), `contabilidade.js`, `core.js`, `styles.css`, `index.html` (e `styles.css?v=` nas outras páginas). Testes: `bash scripts/partners-local/serie-run.sh [perf]` (Postgres local, 171 verificações) e `NODE_PATH=$(npm root -g) node scripts/partners-local/serie-ui.cjs [--shots pasta]` (Playwright, Supabase simulado, 320/390/768/1280/1920).
+- Depende de / afeta: `_acct_sync`, `_acct_post`, `acct_events` (novo tipo), `debenture_series`. Reverificar: Contabilidade (Eventos, Regras, lançamentos), Debêntures (Séries, Posições, Resgates), Tesouraria (usa `_acct_post`).
+- Pendências P-LOT4-10 a 15 (a principal: desempenho da periodicidade diária).
+
 ## Próximo passo exato
 1. Decidir as pendências P-LOT2-08 a 11 (contratos) antes de usar a formatação em modelos reais.
 2. Consultar os alertas de segurança e desempenho do Supabase (advisors) depois das migrações.
 3. Decisões do Yuri: CNPJ completo nos anexos (P-LOT2-03); anexos em PDF exigem edge function (P-LOT2-01).
+4. Série (D-LOT4-02): Maestro decide P-LOT4-10 (diária) e P-LOT4-11 (corpos de `partner_acct_event_save`/`partner_acct_events`); depois `verificador` e `auditor-dados`; só então pedir OK do Yuri para aplicar.

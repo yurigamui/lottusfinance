@@ -1,0 +1,414 @@
+-- Partners · Debêntures: evento contábil de integralização, evento de valorização e periodicidade da valorização, por série (D-LOT4-02).
+-- NÃO APLICADA. Aplicar primeiro em branch/banco local, conferir os corpos de produção citados abaixo e só então produção, com OK do Yuri.
+-- Reversão: supabase/rollback/20261208_serie_evento_periodicidade_reverter.sql.
+--
+-- O que muda
+--  1) acct_events.kind aceita também 'apropriacao' (evento de valorização: sem linha "Banco").
+--  2) debenture_series ganha integralization_event_id, valuation_event_id (FK acct_events, on delete set null) e valuation_freq (padrão 'monthly').
+--     Nova tabela debenture_series_acct_points (datas do modo Manual), RLS ligado, sem política, escrita só por RPC.
+--  3) Funções internas: _period_min_days, _period_fits (única regra de "cabe no prazo", reutilizável), _series_points (datas de fechamento).
+--  4) _acct_post ganha uma versão de 7 argumentos (p_event, p_bank) com a lógica de antes + evento da série; a de 5 argumentos vira apenas
+--     um atalho para ela (sem argumentos opcionais: não há ambiguidade de chamada).
+--  5) _acct_sync recriada IDÊNTICA à de produção (lida em 07/12/2026, docs/agente/partners/ref-producao-acct-sync.md), exceto os blocos de
+--     integralização (evento da série) e de valorização (periodicidade e evento da série). Com os padrões (sem evento, 'monthly') o resultado é idêntico.
+--  6) RPCs: partner_series_acct_get, partner_series_acct_save, partner_series_acct_point_add, partner_series_acct_point_remove, partner_series_acct_list.
+--
+-- Precedência do evento: evento da série > regra acct_rules do fundo > contas padrão. A contabilidade é DERIVADA: trocar o evento ou a periodicidade
+-- reescreve os lançamentos recalculados da série (integralização e valorização), não os editados à mão.
+--
+-- ATENÇÃO desempenho: a periodicidade 'daily' gera ~365 lançamentos/ano/série; em 20 séries x 3 anos a _acct_sync levou ~9 s no teste local (meta 2 s). Ver P-LOT4-10 em docs/agente/partners/pendencias.md.
+-- Depende de: 20261202120000 (acct_entries.event_id e _acct_post de 5 argumentos), _acct_event_jsonb, _acct_alloc, _acct_sub, _lot_pu, _partner, _partner_admin, _today_br (todas já em produção).
+-- ANTES DE APLICAR (conferir em produção, só leitura):
+--  a) o CHECK de acct_events.kind (nome e definição): este script derruba qualquer CHECK que cite a coluna kind e cria acct_events_kind_check;
+--  b) o corpo de partner_acct_event_save e de partner_acct_events: não estão no repositório; precisam aceitar kind = 'apropriacao' e devolvê-lo na lista;
+--  c) _acct_post de produção = a da migração 20261202120000 (a versão de 7 argumentos parte dela);
+--  d) _acct_bank(funder, null) devolve a conta bancária padrão (usada quando o fundo não tem conta bancária cadastrada).
+
+-- 1) tipo de evento "apropriacao" ----------------------------------------------------------------------------------------------------------
+do $$ declare c text;
+begin
+  for c in select conname from pg_constraint where conrelid = 'public.acct_events'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~ '\mkind\M' loop
+    execute format('alter table public.acct_events drop constraint %I', c);
+  end loop;
+  alter table public.acct_events add constraint acct_events_kind_check check (kind in ('pagamento', 'recebimento', 'apropriacao'));
+end $$;
+
+-- 2) colunas da série e pontos manuais -----------------------------------------------------------------------------------------------------
+alter table public.debenture_series add column if not exists integralization_event_id uuid references public.acct_events(id) on delete set null;
+alter table public.debenture_series add column if not exists valuation_event_id uuid references public.acct_events(id) on delete set null;
+alter table public.debenture_series add column if not exists valuation_freq text not null default 'monthly';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conrelid = 'public.debenture_series'::regclass and conname = 'debenture_series_valuation_freq_check') then
+    alter table public.debenture_series add constraint debenture_series_valuation_freq_check
+      check (valuation_freq in ('daily', 'biweekly', 'monthly', 'quarterly', 'semiannual', 'annual', 'maturity', 'manual'));
+  end if;
+end $$;
+create index if not exists debenture_series_integ_event_idx on public.debenture_series (integralization_event_id) where integralization_event_id is not null;
+create index if not exists debenture_series_val_event_idx on public.debenture_series (valuation_event_id) where valuation_event_id is not null;
+
+create table if not exists public.debenture_series_acct_points (
+  series_id uuid not null references public.debenture_series(id) on delete cascade,
+  point_date date not null,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  unique (series_id, point_date)
+);
+alter table public.debenture_series_acct_points enable row level security;   -- sem política: só as RPCs (SECURITY DEFINER) leem e escrevem
+revoke all on public.debenture_series_acct_points from public, anon, authenticated;
+
+-- 3) regra única de periodicidade ------------------------------------------------------------------------------------------------------------
+create or replace function public._period_min_days(p_freq text)
+ returns int language sql immutable set search_path to ''
+as $$ select case p_freq when 'daily' then 1 when 'biweekly' then 15 when 'monthly' then 28 when 'quarterly' then 90 when 'semiannual' then 180 when 'annual' then 365 else null end $$;
+
+-- A periodicidade cabe no prazo (emissão -> vencimento)? 'maturity' exige vencimento; 'manual' sempre; sem vencimento tudo, menos 'maturity'.
+create or replace function public._period_fits(p_freq text, p_start date, p_end date)
+ returns boolean language sql immutable set search_path to ''
+as $$ select case
+  when p_freq = 'manual' then true
+  when p_freq = 'maturity' then p_end is not null
+  when public._period_min_days(p_freq) is null then false
+  when p_end is null or p_start is null then true
+  else (p_end - p_start) >= public._period_min_days(p_freq) end $$;
+
+-- Datas de fechamento da valorização de uma série entre p_from e p_to (inclusive).
+create or replace function public._series_points(p_series uuid, p_freq text, p_from date, p_to date, p_maturity date)
+ returns setof date language sql stable set search_path to ''
+as $$
+  select d from (
+    select g::date d from generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') g where p_freq = 'daily'
+    union
+    select (g + interval '1 month - 1 day')::date from generate_series(date_trunc('month', p_from::timestamp), date_trunc('month', p_to::timestamp), interval '1 month') g
+     where p_freq in ('biweekly', 'monthly')
+        or (p_freq = 'quarterly' and extract(month from g) in (3, 6, 9, 12))
+        or (p_freq = 'semiannual' and extract(month from g) in (6, 12))
+        or (p_freq = 'annual' and extract(month from g) = 12)
+    union
+    select (g + interval '14 days')::date from generate_series(date_trunc('month', p_from::timestamp), date_trunc('month', p_to::timestamp), interval '1 month') g where p_freq = 'biweekly'
+    union
+    select p_maturity where p_freq = 'maturity' and p_maturity is not null
+    union
+    select a.point_date from public.debenture_series_acct_points a where p_freq = 'manual' and a.series_id = p_series
+  ) q where d between p_from and p_to order by d $$;
+
+-- 3b) travas no banco (a RPC é a porta normal; estas barram escrita direta) ------------------------------------------------------------------
+create or replace function public._trg_series_acct_guard()
+ returns trigger language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if new.integralization_event_id is not null and not exists (select 1 from public.acct_events ev where ev.id = new.integralization_event_id and ev.funder_id = new.funder_id and ev.kind = 'recebimento') then
+    raise exception 'event_not_found';
+  end if;
+  if new.valuation_event_id is not null and not exists (select 1 from public.acct_events ev where ev.id = new.valuation_event_id and ev.funder_id = new.funder_id and ev.kind = 'apropriacao') then
+    raise exception 'event_not_found';
+  end if;
+  if new.kind is distinct from 'debenture' and (new.integralization_event_id is not null or new.valuation_event_id is not null or new.valuation_freq <> 'monthly') then
+    raise exception 'series_not_debenture';
+  end if;
+  return new;
+end $function$;
+drop trigger if exists series_acct_guard on public.debenture_series;
+create trigger series_acct_guard before insert or update of integralization_event_id, valuation_event_id, valuation_freq on public.debenture_series
+  for each row execute function public._trg_series_acct_guard();
+
+create or replace function public._trg_event_lines_apropriacao()
+ returns trigger language plpgsql security definer set search_path to ''
+as $function$
+begin
+  if new.account_id is null and exists (select 1 from public.acct_events ev where ev.id = new.event_id and ev.kind = 'apropriacao') then raise exception 'event_no_bank'; end if;
+  return new;
+end $function$;
+drop trigger if exists event_lines_apropriacao on public.acct_event_lines;
+create trigger event_lines_apropriacao before insert or update on public.acct_event_lines for each row execute function public._trg_event_lines_apropriacao();
+
+-- 4) _acct_post: versão com evento da série ---------------------------------------------------------------------------------------------------
+create or replace function public._acct_post(p_funder uuid, p_date date, p_hist text, p_source text, p_lines jsonb, p_event uuid, p_bank uuid)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare v_sig text; e public.acct_entries; l jsonb; v_id uuid; v_sum numeric := 0; v_lines jsonb := p_lines; v_key text; v_ev uuid := p_event; v_base numeric; v_pay public.fund_payments; v_pref text := split_part(p_source, ':', 1);
+begin
+  v_key := case v_pref when 'sub' then 'integralizacao' when 'comsub' then 'comissao_integralizacao' when 'comop' then 'comissao_operacao' when 'escr' then 'escrituracao'
+                       when 'val' then 'valorizacao' when 'red' then 'resgate' when 'op' then 'operacao' else null end;
+  if v_pref = 'pay' then
+    select * into v_pay from public.fund_payments where id = nullif(split_part(p_source, ':', 2), '')::uuid;
+    if found then
+      if v_pay.kind <> 'avulso' and v_pay.event_id is not null then v_ev := v_pay.event_id;  -- evento escolhido no pagamento
+      elsif not (v_pay.kind = 'avulso' and v_pay.event_id is not null) then v_key := 'pg_' || v_pay.kind; end if;
+    end if;
+  end if;
+  if v_ev is null and v_key is not null then
+    select r.event_id into v_ev from public.acct_rules r join public.acct_events ev on ev.id = r.event_id and ev.active where r.funder_id = p_funder and r.scope = 'lottus' and r.tx_type = v_key;
+  end if;
+  -- evento da série (p_event) vale para valor negativo também (desvalorização: mesmas linhas com débito e crédito invertidos)
+  if v_ev is not null and (p_event is not null or v_key is distinct from 'valorizacao' or (p_lines->0->>'s')::numeric > 0) then
+    select coalesce(sum(greatest((x->>'s')::numeric, 0)), 0) into v_base from jsonb_array_elements(p_lines) x;
+    if v_base > 0 then
+      v_lines := public._acct_event_jsonb(p_funder, v_ev, v_base, case when v_pref = 'pay' then v_pay.account_id when p_event is not null then p_bank else null end);
+      if p_event is not null and v_pref = 'val' and (p_lines->0->>'s')::numeric < 0 then
+        select jsonb_agg(jsonb_build_object('a', x.v->>'a', 's', -((x.v->>'s')::numeric)) order by x.n) into v_lines from jsonb_array_elements(v_lines) with ordinality x(v, n);
+      end if;
+    end if;
+  end if;
+  select string_agg(a || ':' || s, ',' order by a, s) into v_sig from (select x->>'a' a, to_char(round((x->>'s')::numeric, 2), 'FM999999999990.00') s from jsonb_array_elements(v_lines) x where round((x->>'s')::numeric, 2) <> 0) q;
+  if v_sig is null then return; end if;
+  select * into e from public.acct_entries where funder_id = p_funder and source = p_source;
+  if found then
+    if e.entry_date = p_date and e.sig = v_sig and e.history = p_hist then
+      update public.acct_entries set event_id = coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end) where id = e.id and event_id is distinct from coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end);
+      return;
+    end if;
+    delete from public.acct_entries where id = e.id;
+  end if;
+  for l in select * from jsonb_array_elements(v_lines) loop v_sum := v_sum + round((l->>'s')::numeric, 2); end loop;
+  if abs(v_sum) > 0.005 then raise exception 'unbalanced %', p_source; end if;
+  insert into public.acct_entries (funder_id, entry_date, history, source, sig, event_id) values (p_funder, p_date, p_hist, p_source, v_sig, coalesce(v_ev, case when v_pref = 'pay' then v_pay.event_id end)) returning id into v_id;
+  insert into public.acct_lines (entry_id, account_id, debit, credit)
+  select v_id, (x->>'a')::uuid, greatest(round((x->>'s')::numeric, 2), 0), greatest(-round((x->>'s')::numeric, 2), 0) from jsonb_array_elements(v_lines) x where round((x->>'s')::numeric, 2) <> 0;
+end $function$;
+
+-- versão de 5 argumentos: atalho para a de 7 (os chamadores antigos continuam como estão)
+create or replace function public._acct_post(p_funder uuid, p_date date, p_hist text, p_source text, p_lines jsonb)
+ returns void language plpgsql security definer set search_path to ''
+as $function$ begin perform public._acct_post(p_funder, p_date, p_hist, p_source, p_lines, null::uuid, null::uuid); end $function$;
+
+-- 5) _acct_sync ---------------------------------------------------------------------------------------------------------------------------------
+create or replace function public._acct_sync(p_funder uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare f uuid := p_funder; v_start date; v_today date := public._today_br(); r record; v_valid text[] := '{}'; v_src text; n int := 0; x record; v_lines jsonb; v_sum numeric; v_bankid uuid;
+  a_bank uuid; a_dc uuid; a_rend uuid; a_deb uuid; a_ir uuid; a_iof uuid; a_com uuid; a_forn uuid; a_resg uuid; d_com uuid; d_esc uuid; d_rend uuid; d_div uuid;
+begin
+  perform public._acct_seed(f); perform public._acct_seed_tipos(f);
+  select coalesce(acct_start, treasury_since::date) into v_start from public.funders where id = f;
+  a_bank := public._acct_key(f, 'banco_default'); a_dc := public._acct_key(f, 'dc_vencer'); a_rend := public._acct_key(f, 'rend_apropriar'); a_deb := public._acct_key(f, 'deb_pagar');
+  a_ir := public._acct_key(f, 'ir_retido'); a_iof := public._acct_key(f, 'iof_retido'); a_com := public._acct_key(f, 'comissoes_pagar'); a_forn := public._acct_key(f, 'fornecedores'); a_resg := public._acct_key(f, 'resgates_pagar');
+  d_com := public._acct_key(f, 'desp_comissao'); d_esc := public._acct_key(f, 'desp_escrit'); d_rend := public._acct_key(f, 'desp_rend_deb'); d_div := public._acct_key(f, 'desp_diversa');
+  select id, public._acct_bank(f, id) into v_bankid, a_bank from public.funder_bank_accounts where funder_id = f order by created_at limit 1;
+  a_bank := coalesce(a_bank, public._acct_key(f, 'banco_default'));
+
+  drop table if exists pg_temp._al;
+  create temp table _al on commit drop as select * from public._acct_alloc(f);
+
+  -- integralizações pagas: D Banco / C Debêntures da integralização; comissão do originador
+  for r in select b.id, b.amount, b.commission_amount, coalesce(b.pay_date, b.created_at::date) d, i.legal_name,
+                   (select ds.integralization_event_id from public.debenture_series ds join public.acct_events ev on ev.id = ds.integralization_event_id and ev.active and ev.kind = 'recebimento' where ds.id = b.series_id and ds.kind = 'debenture') iev
+              from public.debenture_subscriptions b join public.funder_parties i on i.id = b.investor_id
+            where b.funder_id = f and b.status = 'paid' and coalesce(b.pay_date, b.created_at::date) >= v_start loop
+    select s.deb into x from public._acct_sub(f, r.id) s;
+    v_src := 'sub:' || r.id; v_valid := v_valid || v_src;
+    perform public._acct_post(f, r.d, 'Integralização de debêntures · ' || r.legal_name, v_src, jsonb_build_array(jsonb_build_object('a', a_bank, 's', r.amount), jsonb_build_object('a', x.deb, 's', -r.amount)), r.iev, v_bankid);
+    if coalesce(r.commission_amount, 0) > 0 then
+      v_src := 'comsub:' || r.id; v_valid := v_valid || v_src;
+      perform public._acct_post(f, r.d, 'Comissão de originação · integralização', v_src, jsonb_build_array(jsonb_build_object('a', d_com, 's', r.commission_amount), jsonb_build_object('a', a_com, 's', -r.commission_amount)));
+    end if;
+  end loop;
+
+  -- valorização: por integralização, nos pontos de fechamento da periodicidade da série (padrão mensal, igual ao de antes) e até hoje.
+  -- Só pontos já fechados (<= hoje) são lançados; D Despesa de valorização / C Debêntures (ou as linhas do evento de valorização da série).
+  for r in
+    with lots as (select b.id, b.series_id, b.quantity q, b.unit_price up, b.amount, coalesce(b.pay_date, b.created_at::date) d from public.debenture_subscriptions b
+                   where b.funder_id = f and b.status = 'paid' and coalesce(b.pay_date, b.created_at::date) <= v_today),
+    ser as (select s.id, case when s.kind = 'debenture' then s.valuation_freq else 'monthly' end fq, s.maturity,
+                   (select ev.id from public.acct_events ev where ev.id = s.valuation_event_id and ev.active and ev.kind = 'apropriacao' and s.kind = 'debenture') vev
+              from public.debenture_series s where s.id in (select l.series_id from lots l)),
+    sched as materialized (select s.id sid, p.e from ser s cross join lateral public._series_points(s.id, s.fq, (select min(l.d) from lots l where l.series_id = s.id), v_today, s.maturity) p(e)),
+    pts as (select l.*, sc.e from lots l join sched sc on sc.sid = l.series_id and sc.e >= l.d),
+    acc as (select p.id, p.e, sum(al.qty) q, sum(al.val) v from pts p join pg_temp._al al on al.sub_id = p.id and al.red_date <= p.e group by p.id, p.e),
+    cc as (select p.id, p.series_id, p.e, round(greatest(p.q - coalesce(a.q, 0), 0) * coalesce(public._lot_pu(p.series_id, p.d, p.up, p.e), p.up), 2) - p.amount + coalesce(a.v, 0) c
+             from pts p left join acc a on a.id = p.id and a.e = p.e),
+    ag as (select q.series_id sid, q.e, coalesce(sr.fq, 'monthly') fq, sr.vev, sum(q.x) xs, sum(q.c) cs, (array_agg(q.id))[1] id
+             from (select cc.id, cc.series_id, cc.e, cc.c, cc.c - coalesce(lag(cc.c) over (partition by cc.id order by cc.e), 0) x from cc) q
+             left join ser sr on sr.id = q.series_id
+            group by q.series_id, q.e, sr.fq, sr.vev)
+    -- mensal: soma das variações de cada integralização (idêntico ao de antes); demais periodicidades: diferença do acumulado arredondado (a soma dos lançamentos fecha com o acumulado, sem perder centavos)
+    select ag.sid, ag.e, ag.fq, ag.vev, ag.id,
+           case when ag.fq = 'monthly' then ag.xs else round(ag.cs, 2) - coalesce(lag(round(ag.cs, 2)) over (partition by ag.sid order by ag.e), 0) end x
+      from ag
+  loop
+    continue when round(r.x, 2) = 0 or r.e < v_start;
+    select s.deb, s.val into x from public._acct_sub(f, r.id) s;
+    v_src := 'val:' || r.sid || ':' || case when r.fq = 'monthly' then to_char(r.e, 'YYYY-MM') else to_char(r.e, 'YYYY-MM-DD') end; v_valid := v_valid || v_src;
+    perform public._acct_post(f, r.e, 'Valorização de debêntures · ' || case when r.fq = 'monthly' then to_char(r.e, 'YYYY-MM') else to_char(r.e, 'DD/MM/YYYY') end, v_src,
+      jsonb_build_array(jsonb_build_object('a', x.val, 's', round(r.x, 2)), jsonb_build_object('a', x.deb, 's', -round(r.x, 2))), r.vev, v_bankid);
+  end loop;
+
+  -- resgates: baixa das integralizações (FIFO), tributos retidos e valor líquido a pagar ao investidor
+  for r in select x2.id, x2.cost, x2.gain, x2.gross, x2.iof, x2.ir, x2.pay_date d, i.legal_name from public.debenture_redemptions x2 join public.funder_parties i on i.id = x2.investor_id
+            where x2.funder_id = f and x2.status = 'paid' and x2.pay_date >= v_start loop
+    v_src := 'red:' || r.id; v_valid := v_valid || v_src;
+    select coalesce(jsonb_agg(jsonb_build_object('a', (select s.deb from public._acct_sub(f, al.sub_id) s), 's', al.val)), '[]'::jsonb), coalesce(sum(al.val), 0) into v_lines, v_sum
+      from pg_temp._al al where al.red_id = r.id and al.val <> 0;
+    if jsonb_array_length(v_lines) = 0 then
+      v_lines := jsonb_build_array(jsonb_build_object('a', a_deb, 's', r.cost)); v_sum := r.cost;
+    end if;
+    perform public._acct_post(f, r.d, 'Resgate de debêntures · ' || r.legal_name, v_src, v_lines || (select coalesce(jsonb_agg(jsonb_build_object('a', q.va, 's', q.dd) order by q.rn), jsonb_build_array(jsonb_build_object('a', d_rend, 's', r.gross - v_sum))) from (select z.va, z.rn, round(r.gross * z.cv / nullif(v_sum, 0) - z.cv, 2) - coalesce(round(r.gross * lag(z.cv) over (order by z.rn) / nullif(v_sum, 0) - lag(z.cv) over (order by z.rn), 2), 0) dd from (select s2.va, row_number() over (order by s2.va) rn, sum(s2.sv) over (order by s2.va) cv from (select (select s.val from public._acct_sub(f, al.sub_id) s) va, sum(al.val) sv from pg_temp._al al where al.red_id = r.id and al.val <> 0 group by 1) s2) z) q where q.dd is not null) || jsonb_build_array(
+      jsonb_build_object('a', a_ir, 's', -r.ir), jsonb_build_object('a', a_iof, 's', -r.iof), jsonb_build_object('a', a_resg, 's', -(r.gross - r.ir - r.iof))));
+  end loop;
+
+  -- operações pagas ao cedente
+  for r in select o.id, o.gross_amount, o.net_amount, coalesce(o.paid_at, o.approved_at, o.created_at)::date d, c.legal_name
+             from public.operations o join public.companies c on c.id = o.company_id
+            where o.funder_id = f and o.status::text in ('paid','settled') and coalesce(o.paid_at, o.approved_at, o.created_at)::date >= v_start loop
+    v_src := 'op:' || r.id; v_valid := v_valid || v_src;
+    perform public._acct_post(f, r.d, 'Operação paga · ' || r.legal_name, v_src, jsonb_build_array(jsonb_build_object('a', public._acct_ikey(f, 'dc_vencer', (select o3.instrument::text from public.operations o3 where o3.id = r.id)), 's', r.gross_amount), jsonb_build_object('a', a_bank, 's', -r.net_amount), jsonb_build_object('a', public._acct_ikey(f, 'rend_apropriar', (select o3.instrument::text from public.operations o3 where o3.id = r.id)), 's', -(r.gross_amount - r.net_amount))));
+  end loop;
+  for r in select o.id, o.commission_amount, o.escrituracao_amount, coalesce(o.approved_at, o.created_at)::date d, c.legal_name, o.originator_id, o.escriturador_id
+             from public.operations o join public.companies c on c.id = o.company_id
+            where o.funder_id = f and o.status::text in ('approved','paid','settled') and coalesce(o.approved_at, o.created_at)::date >= v_start loop
+    if coalesce(r.commission_amount, 0) > 0 and r.originator_id is not null then
+      v_src := 'comop:' || r.id; v_valid := v_valid || v_src;
+      perform public._acct_post(f, r.d, 'Comissão de originação · operação ' || r.legal_name, v_src, jsonb_build_array(jsonb_build_object('a', d_com, 's', r.commission_amount), jsonb_build_object('a', a_com, 's', -r.commission_amount)));
+    end if;
+    if coalesce(r.escrituracao_amount, 0) > 0 and r.escriturador_id is not null then
+      v_src := 'escr:' || r.id; v_valid := v_valid || v_src;
+      perform public._acct_post(f, r.d, 'Custo de escrituração · ' || r.legal_name, v_src, jsonb_build_array(jsonb_build_object('a', d_esc, 's', r.escrituracao_amount), jsonb_build_object('a', a_forn, 's', -r.escrituracao_amount)));
+    end if;
+  end loop;
+
+  -- pagamentos da Tesouraria
+  for r in select p.id, p.kind, p.amount, p.account_id, coalesce(p.paid_at, p.created_at)::date d, p.who, p.label, p.expense_account_id, p.direction, p.event_id from public.fund_payments p
+            where p.funder_id = f and p.status = 'paid' and coalesce(p.paid_at, p.created_at)::date >= v_start loop
+    v_src := 'pay:' || r.id; v_valid := v_valid || v_src;
+    if r.kind = 'avulso' and r.event_id is not null then
+      perform public._acct_post(f, r.d, coalesce(r.label, 'Movimentação') || ' · ' || coalesce(r.who, ''), v_src, public._acct_event_jsonb(f, r.event_id, r.amount, r.account_id));
+    else
+      perform public._acct_post(f, r.d, case when r.kind = 'avulso' then coalesce(r.label, 'Movimentação') || ' · ' || coalesce(r.who, '') else 'Pagamento · ' || coalesce(r.who, r.kind) end, v_src, jsonb_build_array(
+        jsonb_build_object('a', case r.kind when 'avulso' then coalesce(r.expense_account_id, case when r.direction = 'in' then public._acct_key(f, 'a_classificar') else d_div end) when 'resgate' then a_resg when 'escrituracao' then a_forn else a_com end, 's', case when r.direction = 'in' then -r.amount else r.amount end),
+        jsonb_build_object('a', public._acct_bank(f, r.account_id), 's', case when r.direction = 'in' then r.amount else -r.amount end)));
+    end if;
+  end loop;
+
+  delete from public.acct_entries where funder_id = f and source is not null and source !~ '^(bank|manual):' and not (source = any(v_valid));
+  get diagnostics n = row_count;
+  return jsonb_build_object('ok', true, 'removed', n, 'since', v_start);
+end $function$;
+
+-- 6) RPCs ------------------------------------------------------------------------------------------------------------------------------------------
+create or replace function public.partner_series_acct_get(p_series uuid)
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner(); s public.debenture_series; v_start date; v_today date := public._today_br();
+begin
+  select * into s from public.debenture_series where id = p_series and funder_id = m.funder_id;
+  if not found then raise exception 'not_found'; end if;
+  v_start := coalesce(s.issue_date, s.created_at::date);
+  return jsonb_build_object(
+    'series_id', s.id, 'kind', s.kind, 'supported', s.kind = 'debenture',
+    'valuation_freq', s.valuation_freq, 'integralization_event_id', s.integralization_event_id, 'valuation_event_id', s.valuation_event_id,
+    'start', v_start, 'maturity', s.maturity, 'today', v_today,
+    'integralization_events', coalesce((select jsonb_agg(jsonb_build_object('id', ev.id, 'name', ev.name, 'inactive', not ev.active) order by ev.name) from public.acct_events ev
+        where ev.funder_id = m.funder_id and ev.kind = 'recebimento' and ((ev.active and exists (select 1 from public.acct_event_lines li where li.event_id = ev.id and li.account_id is null)) or ev.id = s.integralization_event_id)), '[]'::jsonb),
+    'valuation_events', coalesce((select jsonb_agg(jsonb_build_object('id', ev.id, 'name', ev.name, 'inactive', not ev.active) order by ev.name) from public.acct_events ev
+        where ev.funder_id = m.funder_id and ev.kind = 'apropriacao' and ((ev.active and exists (select 1 from public.acct_event_lines li where li.event_id = ev.id) and not exists (select 1 from public.acct_event_lines li where li.event_id = ev.id and li.account_id is null)) or ev.id = s.valuation_event_id)), '[]'::jsonb),
+    'points', coalesce((select jsonb_agg(a.point_date order by a.point_date) from public.debenture_series_acct_points a where a.series_id = s.id), '[]'::jsonb),
+    'options', (select jsonb_agg(jsonb_build_object('freq', o.f, 'enabled', public._period_fits(o.f, v_start, s.maturity),
+        'reason', case when public._period_fits(o.f, v_start, s.maturity) then null
+                       when o.f = 'maturity' then 'Informe o vencimento da série.'
+                       else 'O prazo da série (emissão até o vencimento) é menor que ' || public._period_min_days(o.f) || case when public._period_min_days(o.f) = 1 then ' dia.' else ' dias.' end end) order by o.n)
+        from unnest(array['daily', 'biweekly', 'monthly', 'quarterly', 'semiannual', 'annual', 'maturity', 'manual']) with ordinality o(f, n)));
+end $function$;
+
+create or replace function public.partner_series_acct_save(p_series uuid, p jsonb)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner_admin(); s public.debenture_series; v_freq text; v_int uuid; v_val uuid; ev public.acct_events; v_synced boolean := true;
+begin
+  select * into s from public.debenture_series where id = p_series and funder_id = m.funder_id for update;
+  if not found then raise exception 'not_found'; end if;
+  if s.kind <> 'debenture' then raise exception 'series_not_debenture'; end if;
+  v_freq := case when p ? 'valuation_freq' then p->>'valuation_freq' else s.valuation_freq end;
+  v_int := case when p ? 'integralization_event_id' then nullif(p->>'integralization_event_id', '')::uuid else s.integralization_event_id end;
+  v_val := case when p ? 'valuation_event_id' then nullif(p->>'valuation_event_id', '')::uuid else s.valuation_event_id end;
+  if v_freq is null or v_freq not in ('daily', 'biweekly', 'monthly', 'quarterly', 'semiannual', 'annual', 'maturity', 'manual') then raise exception 'invalid_freq'; end if;
+  if v_freq = 'maturity' and s.maturity is null then raise exception 'maturity_required'; end if;
+  if not public._period_fits(v_freq, coalesce(s.issue_date, s.created_at::date), s.maturity) then raise exception 'freq_out_of_term'; end if;
+  if v_int is not null then
+    select * into ev from public.acct_events where id = v_int and funder_id = m.funder_id;
+    if not found or (not ev.active and v_int is distinct from s.integralization_event_id) then raise exception 'event_not_found'; end if;
+    if ev.kind <> 'recebimento' then raise exception 'event_wrong_kind'; end if;
+    if not exists (select 1 from public.acct_event_lines li where li.event_id = ev.id and li.account_id is null) then raise exception 'event_needs_bank'; end if;
+  end if;
+  if v_val is not null then
+    select * into ev from public.acct_events where id = v_val and funder_id = m.funder_id;
+    if not found or (not ev.active and v_val is distinct from s.valuation_event_id) then raise exception 'event_not_found'; end if;
+    if ev.kind <> 'apropriacao' then raise exception 'event_wrong_kind'; end if;
+    if exists (select 1 from public.acct_event_lines li where li.event_id = ev.id and li.account_id is null) or not exists (select 1 from public.acct_event_lines li where li.event_id = ev.id) then raise exception 'event_has_bank'; end if;
+  end if;
+  update public.debenture_series set integralization_event_id = v_int, valuation_event_id = v_val, valuation_freq = v_freq where id = s.id;
+  insert into public.funder_changes (funder_id, member_id, action, details) values (m.funder_id, m.id, 'series_acct_saved',
+    jsonb_build_object('series_id', s.id, 'valuation_freq', v_freq, 'integralization_event_id', v_int, 'valuation_event_id', v_val, 'before', jsonb_build_object('valuation_freq', s.valuation_freq, 'integralization_event_id', s.integralization_event_id, 'valuation_event_id', s.valuation_event_id)));
+  begin perform public._acct_sync(m.funder_id); exception when others then v_synced := false; end;  -- derivada: se falhar, será refeita ao abrir a Contabilidade
+  return jsonb_build_object('ok', true, 'synced', v_synced);
+end $function$;
+
+create or replace function public.partner_series_acct_point_add(p_series uuid, p_date date)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner_admin(); s public.debenture_series; v_synced boolean := true;
+begin
+  select * into s from public.debenture_series where id = p_series and funder_id = m.funder_id for update;
+  if not found then raise exception 'not_found'; end if;
+  if s.kind <> 'debenture' then raise exception 'series_not_debenture'; end if;
+  if p_date is null or p_date < date '2000-01-01' then raise exception 'invalid_date'; end if;
+  if p_date > public._today_br() then raise exception 'date_in_future'; end if;
+  if (select count(*) from public.debenture_series_acct_points a where a.series_id = s.id) >= 500 then raise exception 'too_many_points'; end if;
+  insert into public.debenture_series_acct_points (series_id, point_date, created_by) values (s.id, p_date, auth.uid()) on conflict (series_id, point_date) do nothing;
+  insert into public.funder_changes (funder_id, member_id, action, details) values (m.funder_id, m.id, 'series_acct_point_added', jsonb_build_object('series_id', s.id, 'date', p_date));
+  begin perform public._acct_sync(m.funder_id); exception when others then v_synced := false; end;
+  return jsonb_build_object('ok', true, 'synced', v_synced, 'points', coalesce((select jsonb_agg(a.point_date order by a.point_date) from public.debenture_series_acct_points a where a.series_id = s.id), '[]'::jsonb));
+end $function$;
+
+create or replace function public.partner_series_acct_point_remove(p_series uuid, p_date date)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner_admin(); s public.debenture_series; v_synced boolean := true;
+begin
+  select * into s from public.debenture_series where id = p_series and funder_id = m.funder_id for update;
+  if not found then raise exception 'not_found'; end if;
+  delete from public.debenture_series_acct_points where series_id = s.id and point_date = p_date;
+  insert into public.funder_changes (funder_id, member_id, action, details) values (m.funder_id, m.id, 'series_acct_point_removed', jsonb_build_object('series_id', s.id, 'date', p_date));
+  begin perform public._acct_sync(m.funder_id); exception when others then v_synced := false; end;
+  return jsonb_build_object('ok', true, 'synced', v_synced, 'points', coalesce((select jsonb_agg(a.point_date order by a.point_date) from public.debenture_series_acct_points a where a.series_id = s.id), '[]'::jsonb));
+end $function$;
+
+-- resumo para a etiqueta da tabela de séries (partner_series_list não é alterada)
+create or replace function public.partner_series_acct_list()
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner();
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('series_id', s.id, 'valuation_freq', s.valuation_freq,
+      'integralization_event', ei.name, 'valuation_event', ev.name)) from public.debenture_series s
+      left join public.acct_events ei on ei.id = s.integralization_event_id left join public.acct_events ev on ev.id = s.valuation_event_id
+     where s.funder_id = m.funder_id and s.kind = 'debenture'), '[]'::jsonb);
+end $function$;
+
+-- 7) permissões ---------------------------------------------------------------------------------------------------------------------------------------
+revoke execute on function public._period_min_days(text), public._period_fits(text, date, date), public._series_points(uuid, text, date, date, date),
+  public._trg_series_acct_guard(), public._trg_event_lines_apropriacao(), public._acct_post(uuid, date, text, text, jsonb, uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.partner_series_acct_get(uuid), public.partner_series_acct_save(uuid, jsonb), public.partner_series_acct_point_add(uuid, date),
+  public.partner_series_acct_point_remove(uuid, date), public.partner_series_acct_list() from public, anon;
+grant execute on function public.partner_series_acct_get(uuid), public.partner_series_acct_save(uuid, jsonb), public.partner_series_acct_point_add(uuid, date),
+  public.partner_series_acct_point_remove(uuid, date), public.partner_series_acct_list() to authenticated;
+-- _acct_post (5 argumentos) e _acct_sync mantêm o ACL que já têm (create or replace não o altera); conferir com \df+ antes de aplicar.
