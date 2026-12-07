@@ -455,12 +455,11 @@
     const head = (title, text, btn) => `<div class="row between" style="gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 class="u-m0">${title}</h2><p class="u-m4t small muted">${text}</p></div>${btn}</div>`;
     if (sub === 'eventos') {
       const codeOf = (l) => (l.account_id ? (chart.accounts.find((x) => x.id === l.account_id) || {}).code : '') || (l.code || '—');
-      const sideCell = (e, side) => { const ls = e.lines.filter((l) => (l.side === 'D' ? 'D' : 'C') === side); return ls.length ? ls.map((l) => `<div>${esc(l.account || codeOf(l))}${num(l.pct) < 100 ? ` <span class="muted">(${num(l.pct)}%)</span>` : ''}</div>`).join('') : '<span class="muted">—</span>'; };
-      const sum = (e) => e.lines.map((l) => `${l.side === 'D' ? 'D' : 'C'} ${esc(l.account)}${num(l.pct) < 100 ? ` (${num(l.pct)}%)` : ''}`).join(' · ');
+      const sideCell = (e, side) => { const ls = e.lines.filter((l) => (l.side === 'D' ? 'D' : 'C') === side); return ls.length ? ls.map((l) => `<div>${esc(l.account || codeOf(l))}${num(l.pct) < 100 ? ` <span class="muted">(${String(num(l.pct)).replace('.', ',')}%)</span>` : ''}</div>`).join('') : '<span class="muted">—</span>'; };
       const list = events.filter((e) => e.active);
       pane.innerHTML = `${pills}<div class="card">${head('Eventos contábeis', 'Cada movimentação avulsa escolhe um evento, que decide quais contas são movimentadas. “Banco” usa a conta bancária escolhida na movimentação.', adm ? '<button class="btn" id="newev">Novo evento</button>' : '')}
         <table><thead><tr><th>Evento</th><th>Tipo</th><th>Débito</th><th>Crédito</th><th></th></tr></thead><tbody>
-        ${list.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${e.kind === 'pagamento' ? 'Pagamento' : 'Recebimento'}</td><td class="small">${sideCell(e, 'D')}</td><td class="small">${sideCell(e, 'C')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+        ${list.length ? list.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${e.kind === 'pagamento' ? 'Pagamento' : 'Recebimento'}</td><td class="small">${sideCell(e, 'D')}</td><td class="small">${sideCell(e, 'C')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">Nenhum evento cadastrado ainda.</td></tr>'}</tbody></table></div>`;
     } else {
       pane.innerHTML = `${pills}<div class="card">${head('Plano de contas', `${chart.accounts.length} contas · ${chart.accounts.filter((a) => a.active).length} ativas`, adm ? '<span class="u-g8 row"><button class="btn" id="newacc">Nova conta</button></span>' : '')}
         <table><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th><th></th></tr></thead><tbody>
