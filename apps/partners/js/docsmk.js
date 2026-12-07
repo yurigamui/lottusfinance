@@ -466,6 +466,7 @@
         if (file.size > 5 * 1024 * 1024) return showErr(`O PDF do ${label} passa de 5 MB.`);
         if (!iso) return showErr(`Informe a data da assinatura do ${label}.`);
         if (iso > today) return showErr(`A data da assinatura do ${label} não pode ser no futuro.`);
+        if (iso < '2000-01-01') return showErr(`A data da assinatura do ${label} é anterior a 2000.`);
         data[k] = { file, signed_on: iso };
       }
       if (before && (await before()) === false) return;
@@ -583,7 +584,7 @@
       const bytes = (n) => (n == null ? '' : n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
       host.innerHTML = `<div class="docs${mode === 'op' ? ' docs-flat' : ''}">${mode === 'op' ? '' : empty && mode === 'cedente' ? '' : '<h3>Documentos</h3>'}${rows.map(([k, label, legacy, c], i) => {
         const done = c && c.signers.length && c.signers.every((s) => s.status === 'signed');
-        let st = legacy.signed || done ? ['Assinado', 'success'] : c ? (c.status === 'draft' ? ['Rascunho', ''] : [`${c.signers.filter((s) => s.status === 'signed').length} de ${c.signers.length} assinaram`, 'warning']) : legacy.doc ? ['Documento antigo', 'warning'] : ['Gerado ao aprovar', ''];
+        let st = legacy.signed || done ? ['Assinado', 'success'] : c ? (c.status === 'draft' ? ['Rascunho', ''] : [`${c.signers.filter((s) => s.status === 'signed').length} de ${c.signers.length} assinaram`, 'warning']) : legacy.doc ? ['Documento antigo', 'warning'] : [k === 'contrato_mae' ? 'Opcional, não anexado' : 'Gerado ao aprovar', ''];
         const xd = extOf(k);
         if (xd) st = [`Assinado externamente · ${B.mask.toBr(xd.signed_on)}`, 'success'];
         const act = xd ? `<button class="linkbtn" data-ext="${esc(xd.path)}">Ver PDF</button>` : c ? `<button class="linkbtn" data-see="${esc(c.id)}">Ver</button>`
