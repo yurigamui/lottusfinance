@@ -94,3 +94,4 @@
 - P-LOT6-04: confirmar destino de `confissao_divida` e `fluxo_futuro` (hoje usam o texto da cessão).
 - P-LOT6-05: texto jurídico dos modelos novos: `[preencher]` pelo fundo.
 - P-LOT6-06 (P3): campo obrigatório vazio na geração: bloquear (recomendado) ou "[a preencher]". Aguarda o Yuri.
+- P-LOT6-07: `fund_custom_templates` e `partner_ctemplate*` existem em produção (0 linhas) sem migração no repositório. Reaproveitar no desenho (modelos criados pelo fundo) e trazer para migração idempotente. Ver `ref-producao-modelos-contrato.md`.
