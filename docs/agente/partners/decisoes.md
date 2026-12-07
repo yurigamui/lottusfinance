@@ -37,3 +37,4 @@
 - Cadastro público para FIDC e securitizadora (cedente fica no Lottus Business). Spec: `spec-cadastro-aberto.md`. Verificação 4A/4B/4C: aprovadas com ressalvas; achados 1, 5 e 6 corrigidos (alvos de toque ≥44 px nos links em linha, "Voltar" da A2 faz signOut, capturas movidas para `capturas-cadastro/`).
 - Migração `20261206150000_partner_me_routing.sql` (partner_me + funder.routing, igual à produção lida em 06/12) NÃO aplicada: aguarda OK do Yuri. Sem ela, o aviso "em análise" não aparece.
 - Termos, canal de contato e URL do Lottus Business em `[preencher]` bloqueiam o release. Plano lido de `billing_settings` (rate_aa assumido como fração; Yuri confere na tela).
+- (07/12/2026) Migração `partner_me_routing` APLICADA em produção com OK do Yuri. Conferido: SECURITY DEFINER, STABLE, search_path vazio, ACL postgres+authenticated (sem anon), chave `routing` presente. Falta: publicar o front (Yuri).
