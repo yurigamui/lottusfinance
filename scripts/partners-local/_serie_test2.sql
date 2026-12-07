@@ -165,3 +165,38 @@ begin
   perform t.as_user('u1'); set local role authenticated; r := t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_event_id":"%s"}')$q$, t.id('s1'), ev)); reset role;
   perform t.ok(r = 'event_has_bank', 'Z apropriação com linha Banco: recusada pela RPC (' || r || ')');
 end $$;
+-- 9) RPCs de eventos (recriadas): apropriação, 'used' por série, delete em uso
+do $$ declare r jsonb; id1 uuid; id2 uuid; ln text; s2 uuid := t.id('s2');
+begin
+  perform t.clock('2026-12-07'); perform t.as_user('u1'); set local role authenticated;
+  ln := format('[{"account_id":"%s","side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]', t.id('f1_a'), t.id('f1_b'));
+  r := public.partner_acct_event_save(jsonb_build_object('name', 'Apropriação via save', 'kind', 'apropriacao', 'lines', ln::jsonb)); id1 := (r->>'id')::uuid;
+  perform t.ok(id1 is not null, 'EV1 event_save aceita kind apropriacao');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"name":"Com banco","kind":"apropriacao","lines":[{"account_id":null,"side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, t.id('f1_b'))) = 'event_no_bank', 'EV2 apropriação com linha Banco: event_no_bank');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"name":"Banco ok","kind":"recebimento","lines":[{"account_id":null,"side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, t.id('f1_b'))) = 'sem erro', 'EV3 recebimento com Banco continua aceito');
+  perform t.ok(t.err('select public.partner_acct_event_save(''{"name":"x","kind":"outro","lines":[]}'')') = 'invalid_input', 'EV4 kind desconhecido: invalid_input');
+  r := public.partner_acct_event_save(jsonb_build_object('id', id1, 'name', 'Apropriação via save', 'kind', 'pagamento', 'lines', ln::jsonb));
+  perform t.ok((select x->>'kind' from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text) = 'apropriacao', 'EV5 na edição o kind NÃO é trocado (como em produção)');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"id":"%s","name":"x","kind":"apropriacao","lines":[{"account_id":null,"side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, id1, t.id('f1_b'))) = 'event_no_bank', 'EV6 editar apropriação para ter Banco: event_no_bank');
+  perform t.ok(not (select (x->>'used')::boolean from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text), 'EV7 used = false sem uso');
+  reset role;
+  update public.debenture_series set valuation_event_id = id1 where id = s2;
+  perform t.as_user('u1'); set local role authenticated;
+  perform t.ok((select (x->>'used')::boolean from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text), 'EV8 used = true quando uma série usa o evento');
+  r := public.partner_acct_event_delete(id1);
+  perform t.ok((r->>'deactivated')::boolean and (r->>'in_use_by_series')::boolean, 'EV9 delete de evento em uso por série: desativa e avisa');
+  perform t.ok((select (x->>'active')::boolean from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text) is false, 'EV10 evento continua existindo, inativo');
+  reset role;
+  perform t.ok((select valuation_event_id from public.debenture_series where id = s2) = id1, 'EV11 a série mantém a referência');
+  perform public._acct_sync(t.id('f1'));
+  perform t.ok(not exists (select 1 from public.acct_entries where funder_id = t.id('f1') and source like 'val:' || s2 || ':%' and event_id = id1), 'EV12 o cálculo ignora o evento inativo');
+  update public.debenture_series set valuation_event_id = null where id = s2;
+  perform t.as_user('u1'); set local role authenticated;
+  r := public.partner_acct_event_delete(id1);
+  perform t.ok(not (r->>'deactivated')::boolean, 'EV13 sem uso: apaga de verdade');
+  perform t.ok(not exists (select 1 from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text), 'EV14 evento apagado some da lista');
+  perform t.as_user('u2');
+  r := public.partner_acct_event_delete(t.id('f1_ev_apr')); reset role;
+  perform t.ok(exists (select 1 from public.acct_events where id = t.id('f1_ev_apr') and active), 'EV15 outro fundo não apaga nem desativa evento alheio');
+  perform t.ok(has_function_privilege('authenticated', 'public.partner_acct_event_save(jsonb)', 'execute') and not has_function_privilege('anon', 'public.partner_acct_events()', 'execute'), 'EV16 grants das RPCs de eventos');
+end $$;

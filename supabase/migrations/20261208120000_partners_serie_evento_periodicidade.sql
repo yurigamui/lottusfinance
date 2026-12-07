@@ -11,7 +11,7 @@
 --     um atalho para ela (sem argumentos opcionais: não há ambiguidade de chamada).
 --  5) _acct_sync recriada IDÊNTICA à de produção (lida em 07/12/2026, docs/agente/partners/ref-producao-acct-sync.md), exceto os blocos de
 --     integralização (evento da série) e de valorização (periodicidade e evento da série). Com os padrões (sem evento, 'monthly') o resultado é idêntico.
---  6) RPCs: partner_series_acct_get, partner_series_acct_save, partner_series_acct_point_add, partner_series_acct_point_remove, partner_series_acct_list.
+--  6) RPCs de eventos (save aceita 'apropriacao'; 'used' conta série; delete desativa se em uso) e as RPCs da série: partner_series_acct_get, partner_series_acct_save, partner_series_acct_point_add, partner_series_acct_point_remove, partner_series_acct_list.
 --
 -- Precedência do evento: evento da série > regra acct_rules do fundo > contas padrão. A contabilidade é DERIVADA: trocar o evento ou a periodicidade
 -- reescreve os lançamentos recalculados da série (integralização e valorização), não os editados à mão.
@@ -20,7 +20,7 @@
 -- Depende de: 20261202120000 (acct_entries.event_id e _acct_post de 5 argumentos), _acct_event_jsonb, _acct_alloc, _acct_sub, _lot_pu, _partner, _partner_admin, _today_br (todas já em produção).
 -- ANTES DE APLICAR (conferir em produção, só leitura):
 --  a) o CHECK de acct_events.kind (nome e definição): este script derruba qualquer CHECK que cite a coluna kind e cria acct_events_kind_check;
---  b) o corpo de partner_acct_event_save e de partner_acct_events: não estão no repositório; precisam aceitar kind = 'apropriacao' e devolvê-lo na lista;
+--  b) partner_acct_event_save/partner_acct_events/partner_acct_event_delete: recriadas aqui a partir da leitura de 07/12/2026 (ref-producao-eventos.md); conferir que ainda são iguais;
 --  c) _acct_post de produção = a da migração 20261202120000 (a versão de 7 argumentos parte dela);
 --  d) _acct_bank(funder, null) devolve a conta bancária padrão (usada quando o fundo não tem conta bancária cadastrada).
 
@@ -403,6 +403,81 @@ begin
       left join public.acct_events ei on ei.id = s.integralization_event_id left join public.acct_events ev on ev.id = s.valuation_event_id
      where s.funder_id = m.funder_id and s.kind = 'debenture'), '[]'::jsonb);
 end $function$;
+
+-- 6b) eventos contábeis: as três RPCs de produção (lidas em 07/12/2026, docs/agente/partners/ref-producao-eventos.md), IDÊNTICAS exceto:
+--  event_save aceita kind 'apropriacao' (exige nenhuma linha Banco: event_no_bank; na edição o kind continua não sendo atualizado);
+--  partner_acct_events: 'used' também conta uso por série; partner_acct_event_delete: evento em uso por pagamento OU série é desativado, não apagado.
+create or replace function public.partner_acct_event_save(p jsonb)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner_admin(); v_id uuid := nullif(p->>'id','')::uuid; l jsonb; n int := 0; nb int := 0; sd numeric := 0; sc numeric := 0; v_pct numeric; v_kind text;
+begin
+  if coalesce(trim(p->>'name'), '') = '' or p->>'kind' not in ('pagamento','recebimento','apropriacao') or jsonb_typeof(p->'lines') <> 'array' then raise exception 'invalid_input'; end if;
+  for l in select * from jsonb_array_elements(p->'lines') loop
+    n := n + 1; v_pct := coalesce(nullif(l->>'pct','')::numeric, 100);
+    if l->>'side' not in ('D','C') or v_pct <= 0 or v_pct > 100 then raise exception 'invalid_input'; end if;
+    if nullif(l->>'account_id','') is null then nb := nb + 1;
+    elsif not exists (select 1 from public.acct_accounts where id = (l->>'account_id')::uuid and funder_id = m.funder_id and kind = 'analitica' and active) then raise exception 'invalid_account'; end if;
+    if l->>'side' = 'D' then sd := sd + v_pct; else sc := sc + v_pct; end if;
+  end loop;
+  v_kind := case when v_id is null then p->>'kind' else (select e.kind from public.acct_events e where e.id = v_id and e.funder_id = m.funder_id) end;
+  if v_kind = 'apropriacao' and nb > 0 then raise exception 'event_no_bank'; end if;
+  if n < 2 or nb > 1 or abs(sd - sc) > 0.0001 or sd = 0 then raise exception 'unbalanced'; end if;
+  if v_id is null then
+    insert into public.acct_events (funder_id, name, kind) values (m.funder_id, trim(p->>'name'), p->>'kind') returning id into v_id;
+  else
+    update public.acct_events set name = trim(p->>'name'), account_id = null, active = coalesce((p->>'active')::boolean, active) where id = v_id and funder_id = m.funder_id;
+    if not found then raise exception 'not_found'; end if;
+    delete from public.acct_event_lines where event_id = v_id;
+  end if;
+  insert into public.acct_event_lines (event_id, account_id, side, pct, pos)
+  select v_id, nullif(x.v->>'account_id','')::uuid, x.v->>'side', coalesce(nullif(x.v->>'pct','')::numeric, 100), x.i
+  from jsonb_array_elements(p->'lines') with ordinality as x(v, i);
+  return jsonb_build_object('id', v_id);
+exception when unique_violation then raise exception 'duplicate_code';
+end
+$function$;
+
+create or replace function public.partner_acct_events()
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner();
+begin
+  perform public._acct_events_seed(m.funder_id);
+  return coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'kind', e.kind, 'active', e.active,
+      'used', exists (select 1 from public.fund_payments p where p.event_id = e.id) or exists (select 1 from public.debenture_series s where s.integralization_event_id = e.id or s.valuation_event_id = e.id),
+      'has_bank', exists (select 1 from public.acct_event_lines l where l.event_id = e.id and l.account_id is null),
+      'lines', (select jsonb_agg(jsonb_build_object('account_id', l.account_id, 'account', coalesce(a.code || ' · ' || a.name, 'Banco'), 'side', l.side, 'pct', l.pct) order by l.pos, l.id)
+                from public.acct_event_lines l left join public.acct_accounts a on a.id = l.account_id where l.event_id = e.id)) order by e.kind, e.name)
+    from public.acct_events e where e.funder_id = m.funder_id), '[]'::jsonb);
+end
+$function$;
+
+create or replace function public.partner_acct_event_delete(p_id uuid)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare m public.funder_members := public._partner_admin(); v_series boolean;
+begin
+  v_series := exists (select 1 from public.debenture_series s where s.funder_id = m.funder_id and (s.integralization_event_id = p_id or s.valuation_event_id = p_id));
+  if v_series or exists (select 1 from public.fund_payments where event_id = p_id) then
+    update public.acct_events set active = false where id = p_id and funder_id = m.funder_id;   -- em uso: desativa (a série mantém a referência; o cálculo ignora evento inativo)
+    return jsonb_build_object('ok', true, 'deactivated', true, 'in_use_by_series', v_series);
+  end if;
+  delete from public.acct_events where id = p_id and funder_id = m.funder_id;
+  return jsonb_build_object('ok', true, 'deactivated', false, 'in_use_by_series', false);
+end
+$function$;
+revoke execute on function public.partner_acct_event_save(jsonb), public.partner_acct_events(), public.partner_acct_event_delete(uuid) from public, anon;
+grant execute on function public.partner_acct_event_save(jsonb), public.partner_acct_events(), public.partner_acct_event_delete(uuid) to authenticated;
 
 -- 7) permissões ---------------------------------------------------------------------------------------------------------------------------------------
 revoke execute on function public._period_min_days(text), public._period_fits(text, date, date), public._series_points(uuid, text, date, date, date),
