@@ -1,4 +1,4 @@
-# STATUS: Site · atualizado em 06/12/2026
+# STATUS: Site · atualizado em 07/12/2026
 Modo: Beta · Fase: 3/4 (construção e verificação por seção) · Branch: `claude/funny-carson-f0lr9l`
 
 ## Painel
@@ -6,21 +6,22 @@ Modo: Beta · Fase: 3/4 (construção e verificação por seção) · Branch: `c
 | --- | --- | --- | --- | --- | --- |
 | Home | Soluções (Sign no molde do Partners) + SEO técnico | sim | sim | Aprovada com ressalvas | 1 |
 | Páginas | `/partners/` e `/sign/` | sim | sim | Aprovada com ressalvas | 2 (contraste e alvos de 44 px corrigidos) |
-| Páginas | `/wealth/` e `/invest/` (em breve) + seções na home + formulário | sim | sim | Aprovada com ressalvas (ciclo 1 reprovada: meta keywords do Invest; ciclo 2 aprovada) | 2 |
-| Revisão de 11 pontos (menu Soluções, prints, planos, páginas ampliadas, Invest fora) | sim | sim | Aprovada com ressalvas (ciclo 1 reprovada; ciclo 2 aprovada) | 2 |
-| Correções do relato do Yuri (header, em breve, formatação, cache) | sim | sim | Aprovada com ressalvas | 1 |
+| Páginas | `/wealth/` e `/invest/` (24/11) | sim | sim | Aprovada com ressalvas. Depois, Invest saiu do site (24/11) e Wealth saiu do ar em 08/12 (arquivo mantido, `noindex`, sem links; ver S-036) | 2 |
+| Revisão | 11 pontos (menu Soluções, prints, planos, páginas ampliadas, Invest fora) | sim | sim | Aprovada com ressalvas | 2 |
+| Revisão | Relato do Yuri (header, formatação, cache) | sim | sim | Aprovada com ressalvas | 1 |
 | Compartilhado | CSS de menu, rodapé e redes (44 px) | sim | sim (regressão em 7 páginas) | Aprovada com ressalvas | 1 |
-| Site | Duas frentes: `/business/`, `/fundos/`, home com portas, novo menu em todas as páginas, formulário com Business | sim (06/12) | não | aguardando verificador | 0 |
+| Site | Duas frentes (06/12): `/business/`, `/fundos/`, home com portas, formulário com Business | sim | sim | Aprovada com ressalvas | 1 |
+| Site | Rodada 08/12: menus Empresas/Fundos, hero com duas portas, Wealth fora, estilo único | sim | sim | Aprovada com ressalvas (correções de 09/12) | 1 |
+| Site | Rodada 07/12: cabeçalho único nas páginas legais e de API, alvos de 44 px, menu por teclado sem JS, metas sociais, rolagem de tabelas e código, contraste medido | sim (07/12) | não | aprovada com ressalvas (1ª reprovação por alvos do rodapé legal, corrigida e reverificada em 07/12) | 1 |
 
 ## Próximo passo exato
--1. (06/12) Verificar a divisão em duas frentes (`verificador`: business, fundos, home, menu nas 9 páginas, lead.js). Depois: Yuri fornece links das lojas (S-027) e jurídico revisa (S-028); confirmar `site_lead` (S-029).
-0. Pull request da branch para a `main` aberto; merge e publicação são do Yuri (e dependem de S-014, revisão jurídica).
-1. Decidido pelo Yuri (24/11): páginas em `lottusfinance.com.br/partners/` e `/sign/`; subdomínios seguem como app.
-2. Depois: decidir S-007 (Wealth e Invest no site), S-001 (CNPJ, endereço, encarregado nos Termos e Privacidade) e, no lançamento, S-008 (Search Console, sitemap, Teste de Resultados Ricos, medir LCP/INP/CLS).
-3. Não rodar `build.py` nem `legal.py` (S-009).
+1. (07/12) Rodada verificada (aprovada com ressalvas). Resta: Yuri fornecer links das lojas (S-027), jurídico (S-028, S-001), confirmar `site_lead` (S-029) e prints (S-030); depois trocar os botões de loja e o Yuri faz o merge. Abertos de baixo risco: contraste do botão fantasma por ferramenta externa, Tab imediato com JS (replicar `transition-delay:0s` em `.has-sub.open .sub`), breadcrumb "Início" de `/business/` com 35 px.
+2. Yuri: fornecer links das lojas (S-027), jurídico revisar (S-028, S-014) e preencher CNPJ, endereço, encarregado e comarca (S-001); confirmar `site_lead` (S-029).
+3. Merge e publicação são do Yuri, depois de S-001 e S-014. Não rodar `build.py`, `legal.py` nem `dev.py` (S-009, S-039).
+4. No lançamento: S-008 (Search Console, sitemap, Teste de Resultados Ricos, LCP/INP/CLS).
 
 ## Bloqueios que dependem do Yuri
 S-001, S-002 (links de lojas e redes), S-004 (destino do formulário), S-007, S-010.
 
 ## Últimas decisões
-Ver `decisoes.md` (24/11: molde do Partners, páginas por solução no domínio principal, CNPJ removido do rodapé, CSP restaurada).
+Ver `decisoes.md` (07/12: S-031 confirmado; 07/12: cabeçalho único, menu sem JS por `html:not(.js)`).

@@ -7,7 +7,7 @@
   ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (k) { if (q.get(k)) utm[k] = q.get(k).slice(0, 80); });
   try { if (Object.keys(utm).length) sessionStorage.setItem(KEY, JSON.stringify(utm)); else utm = JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch (e) { /* ok */ }
   var msg = document.getElementById('lead-msg');
-  var want = q.get('produto'); if (want && f.product && /^(partners|sign|ambos|wealth|business)$/.test(want)) f.product.value = want;
+  var want = q.get('produto'); if (want && f.product && /^(partners|sign|ambos|wealth|business)$/.test(want)) { var ok = false; for (var i = 0; i < f.product.options.length; i++) if (f.product.options[i].value === want) ok = true; if (ok) f.product.value = want; }
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var d = Object.fromEntries(new FormData(f).entries());
