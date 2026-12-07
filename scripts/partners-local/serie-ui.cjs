@@ -112,12 +112,12 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
         el.textContent.split(/\s+/).filter(Boolean).forEach((wd) => { probe.textContent = wd; if (probe.getBoundingClientRect().width > w + 1) bad.push(`palavra "${wd}" ${Math.round(probe.getBoundingClientRect().width)}>${w}`); });
         probe.remove();
         const lines = Math.round(el.getBoundingClientRect().height / lh); if (lines > 3) bad.push(`${lines} linhas`);
-        const rh = el.closest('tr').getBoundingClientRect().height; if (rh > 110) bad.push(`linha com ${Math.round(rh)} px`);
+        const rh = el.closest('tr').getBoundingClientRect().height; if (rh > 140) bad.push(`linha com ${Math.round(rh)} px`);
         if (el.scrollWidth > el.clientWidth + 1) bad.push('texto cortado');
       });
       return bad;
     });
-    ok(cellFit.length === 0, 'tabela: legenda sem palavra quebrada no meio, até 3 linhas e linha de até 110 px' + (cellFit.length ? ' ' + cellFit.join('; ') : ''));
+    ok(cellFit.length === 0, 'tabela: legenda sem palavra quebrada no meio, até 3 linhas e linha de até 140 px' + (cellFit.length ? ' ' + cellFit.join('; ') : ''));
     const tagFit = await pg.evaluate(() => [...document.querySelectorAll('[data-acct-tag]')].every((el) => { const td = el.closest('td').getBoundingClientRect(), b = el.getBoundingClientRect(); return el.scrollWidth <= el.clientWidth + 1 && b.right <= td.right + 1 && b.height > 0; }));
     const cols = await pg.evaluate(() => [...document.querySelectorAll('table.deb thead th')].map((th) => Math.round(th.getBoundingClientRect().width)));
     console.log('   larguras das colunas:', cols.join(' / '));

@@ -183,6 +183,7 @@ create or replace function public._acct_post_val(p_funder uuid, p_series uuid, p
  security definer
  set search_path to ''
  set jit to 'off'   -- o custo estimado alto da consulta dispara JIT (~1,2 s) sem ganho
+ set work_mem to '64MB'   -- a diária tem ~150 mil linhas intermediárias: sem isso ordena/agrega em disco
 as $function$
 declare r record; v_rule boolean;
 begin
@@ -200,10 +201,17 @@ begin
   acc as (select p.id, p.e, sum(al.qty) q, sum(al.val) v from pts p join pg_temp._al al on al.sub_id = p.id and al.red_date <= p.e group by p.id, p.e),
   cc as (select p.id, p.series_id, p.e, round(greatest(p.q - coalesce(a.q, 0), 0) * coalesce(public._lot_pu(p.series_id, p.d, p.up, p.e), p.up), 2) - p.amount + coalesce(a.v, 0) c
            from pts p left join acc a on a.id = p.id and a.e = p.e),
-  ag as (select q.series_id sid, q.e, coalesce(sr.fq, 'monthly') fq, sr.vev, sum(q.x) xs, sum(q.c) cs
-           from (select cc.id, cc.series_id, cc.e, cc.c, cc.c - coalesce(lag(cc.c) over (partition by cc.id order by cc.e), 0) x from cc) q
-           left join ser sr on sr.id = q.series_id
-          group by q.series_id, q.e, sr.fq, sr.vev),
+  -- mensal: variação de cada integralização (lag por integralização, idêntico ao de antes). Demais periodicidades não precisam do lag por integralização:
+  -- só o acumulado por série e ponto (agregação por hash, sem ordenar as ~centenas de milhares de linhas de integralização x dia)
+  ag as (select q.series_id sid, q.e, 'monthly'::text fq, sr.vev, sum(q.x) xs, sum(q.c) cs
+           from (select cc.id, cc.series_id, cc.e, cc.c, cc.c - coalesce(lag(cc.c) over (partition by cc.id order by cc.e), 0) x from cc
+                  where cc.series_id in (select id from ser where fq = 'monthly')) q
+           join ser sr on sr.id = q.series_id
+          group by q.series_id, q.e, sr.vev
+         union all
+         select cc.series_id, cc.e, sr.fq, sr.vev, null::numeric, sum(cc.c)
+           from cc join ser sr on sr.id = cc.series_id and sr.fq <> 'monthly'
+          group by cc.series_id, cc.e, sr.fq, sr.vev),
   sa as (select z.sid, a.deb, a.val from (select l.series_id sid, (array_agg(l.id order by l.id))[1] lot from lots l group by l.series_id) z cross join lateral public._acct_sub(p_funder, z.lot) a)
   -- mensal: soma das variações de cada integralização (idêntico ao de antes); demais: diferença do acumulado arredondado (a soma dos lançamentos fecha com o acumulado)
   select y.sid, y.e, y.fq, y.vev, round(y.x, 2) x, sa.deb, sa.val,

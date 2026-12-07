@@ -1,6 +1,6 @@
 -- Partners · contrato-mãe deixa de ser obrigatório e só existe em operações de cessão ou fluxo futuro.
 -- Corpos de produção lidos em 07/12/2026; mudam apenas os trechos marcados com "-- MUDA".
--- NÃO APLICADA. Reversão: supabase/rollback/20261209_contrato_mae_opcional_reverter.sql
+-- APLICADA em produção em 07/12/2026 com OK do Yuri. Reversão: supabase/rollback/20261209_contrato_mae_opcional_reverter.sql
 
 -- contrato-mãe aplicável só a estes instrumentos
 create or replace function public._master_applicable(p_instrument text) returns boolean

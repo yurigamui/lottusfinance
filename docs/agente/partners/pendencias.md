@@ -79,6 +79,6 @@
 - P-LOT5-06: a migração de rotinas `20261207120000` segue não aplicada; Yuri pediu explicação simples.
 - P-LOT5-05 encerrada: Yuri decidiu manter o aviso do Admin.
 - P-LOT5-06 encerrada: rotinas `20261207120000` aplicada em 07/12. Falta observar o primeiro ciclo do cron `lottus-fund-reminders` (:30) e conferir `fund_routine_sends`/warnings; teste real de envio com cedente/usuário não feito em produção.
-- P-LOT5-04 em andamento: contrato-mãe opcional reprovado no ciclo 1 (rollback sem corpos; `_op_sig_state` do legado). Corrigidos; teste local `scripts/partners-local/mae-run.sh` em construção; reverificar.
+- P-LOT5-04 encerrada: contrato-mãe opcional aprovado com ressalvas (rollback não comparado com corpos reais; fluxo real de assinatura não testado) e aplicado em 07/12.
 - P-LOT4-16: o app mostra só o aviso "use o computador" abaixo de 768 px (outro lote); a seção de série foi testada em 768/1024/1280/1920 px. Capturas de 320/390 do ciclo anterior não valem mais.
 - P-LOT4-17: excluir/desativar evento usado por série é recusado (`event_in_use_by_series`); evento usado só por pagamento continua sendo desativado (como produção). A tela de evento mostra a mensagem pelo `core.js`.
