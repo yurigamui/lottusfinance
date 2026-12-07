@@ -77,3 +77,6 @@
 - P-LOT5-04: verificar contrato-mãe opcional (`20261209130000`) antes de aplicar; criar rollback fiel com os corpos de produção.
 - P-LOT5-05: aviso de cessão no modal do Admin (`apps/admin/js/portal.js:384`) — Yuri perguntou qual aviso; explicar e decidir.
 - P-LOT5-06: a migração de rotinas `20261207120000` segue não aplicada; Yuri pediu explicação simples.
+- P-LOT5-05 encerrada: Yuri decidiu manter o aviso do Admin.
+- P-LOT5-06 encerrada: rotinas `20261207120000` aplicada em 07/12. Falta observar o primeiro ciclo do cron `lottus-fund-reminders` (:30) e conferir `fund_routine_sends`/warnings; teste real de envio com cedente/usuário não feito em produção.
+- P-LOT5-04 em andamento: contrato-mãe opcional reprovado no ciclo 1 (rollback sem corpos; `_op_sig_state` do legado). Corrigidos; teste local `scripts/partners-local/mae-run.sh` em construção; reverificar.

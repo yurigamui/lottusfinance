@@ -66,3 +66,4 @@
 - D-LOT5-03 (07/12): contrato-mãe nunca é obrigatório e só existe para instrumentos cessão e fluxo futuro (`_master_applicable`). Migração `20261209130000` pronta, não aplicada; falta verificação. Rollback exige os corpos de produção anteriores (ver comentários "MUDA" na migração).
 - D-LOT5-04 (07/12): "modelo de operação" = tipo de operação (instrumento) com seus contratos, escolhido pelo fundo na aprovação (confirmado pelo Yuri). Libera itens 2 e 3 do lote 4.
 - Aplicada em produção em 07/12 com OK do Yuri: `20261209120000` (data do Pix e fim da notificação automática de cessão).
+- Aplicada em produção em 07/12 com OK do Yuri: `20261207120000` (rotinas com destinatários; pré-requisitos conferidos: colunas e funções das migrações 20261204*). Yuri decidiu NÃO tirar o aviso do modal do Admin.

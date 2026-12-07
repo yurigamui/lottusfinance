@@ -16,10 +16,10 @@ language sql stable security definer set search_path = '' as $$
   from (select public._op_docs(p_op) d) x;
 $$;
 
--- estado de assinatura: o contrato-mãe conta como atendido (MUDA: 'master')
+-- estado de assinatura: o contrato-mãe conta como atendido em operações com instrumento; legado segue como antes (MUDA: 'master')
 create or replace function public._op_sig_state(p_op uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('master', true, 'term', (d->'term'->>'ok')::boolean, 'ready', (d->>'ready')::boolean,
+  select jsonb_build_object('master', (d->'master'->>'ok')::boolean or exists (select 1 from public.operations x where x.id = p_op and x.instrument is not null), 'term', (d->'term'->>'ok')::boolean, 'ready', (d->>'ready')::boolean,
     'signed', coalesce((d->'master'->>'signed')::int, 0) + coalesce((d->'term'->>'signed')::int, 0),
     'total', coalesce((d->'master'->>'total')::int, 0) + coalesce((d->'term'->>'total')::int, 0))
   from (select public._op_docs(p_op) d) x;

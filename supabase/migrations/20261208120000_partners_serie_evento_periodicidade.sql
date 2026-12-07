@@ -216,9 +216,10 @@ begin
   -- já lançado e igual (sem evento e sem regra do fundo): não chama _acct_post de novo
   select exists (select 1 from public.acct_rules rr join public.acct_events ev on ev.id = rr.event_id and ev.active where rr.funder_id = p_funder and rr.scope = 'lottus' and rr.tx_type = 'valorizacao') into v_rule;
   if not v_rule then
-    delete from pg_temp._vp v using public.acct_entries e
-     where e.funder_id = p_funder and e.source = v.src and v.vev is null and e.entry_date = v.e and e.history = v.hist and e.event_id is null
-       and e.sig = (select string_agg(q.a || ':' || q.s, ',' order by q.a, q.s) from (values (v.val::text, to_char(v.x, 'FM999999999990.00')), (v.deb::text, to_char(-v.x, 'FM999999999990.00'))) q(a, s));
+    create index on pg_temp._vp (src); analyze pg_temp._vp;
+    delete from pg_temp._vp v where v.vev is null and exists (select 1 from public.acct_entries e
+     where e.funder_id = p_funder and e.source = v.src and e.entry_date = v.e and e.history = v.hist and e.event_id is null
+       and e.sig = (select string_agg(q.a || ':' || q.s, ',' order by q.a, q.s) from (values (v.val::text, to_char(v.x, 'FM999999999990.00')), (v.deb::text, to_char(-v.x, 'FM999999999990.00'))) q(a, s)));
   end if;
   for r in select * from pg_temp._vp order by e, src loop
     perform public._acct_post(p_funder, r.e, r.hist, r.src, jsonb_build_array(jsonb_build_object('a', r.val, 's', r.x), jsonb_build_object('a', r.deb, 's', -r.x)), r.vev, p_bank);

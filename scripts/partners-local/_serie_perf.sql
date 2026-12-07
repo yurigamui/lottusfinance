@@ -30,8 +30,11 @@ select 'novo, quinzenal' as caso, * from t.timeit(true);
 update public.debenture_series set valuation_freq = 'quarterly' where funder_id = t.id('f4');
 select 'novo, trimestral' as caso, * from t.timeit(true);
 update public.debenture_series set valuation_freq = 'daily' where funder_id = t.id('f4');
--- segunda execução (tudo já lançado: só compara e não grava)
-do $$ declare t0 timestamptz := clock_timestamp(); begin perform public._acct_sync(t.id('f4')); raise notice '  novo, DIÁRIA, 2ª execução (idempotente): % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
+select 'novo, DIÁRIA de novo (recomeça de trimestral)' as caso, * from t.timeit(true);
+-- 2ª execução seguida (tudo já lançado e igual: não grava nada)
+do $$ declare t0 timestamptz := clock_timestamp(); begin perform public._acct_sync(t.id('f4')); raise notice '  novo, DIÁRIA, 2ª execução seguida (nada a gravar): % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
+do $$ declare t0 timestamptz := clock_timestamp(); begin perform public._acct_series_sync(t.id('f4'), (select id from public.debenture_series where funder_id = t.id('f4') limit 1)); raise notice '  sync incremental de UMA série diária: % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
+do $$ declare t0 timestamptz; s uuid := (select id from public.debenture_series where funder_id = t.id('f4') limit 1); begin delete from public.acct_entries where source like 'val:' || s || ':%'; t0 := clock_timestamp(); perform public._acct_series_sync(t.id('f4'), s); raise notice '  sync incremental de UMA série diária, do zero (~1.000 lançamentos): % ms', round(extract(epoch from clock_timestamp() - t0) * 1000); end $$;
 -- plano de execução da consulta de valorização diária (cópia da consulta do _acct_sync; o stub de _lot_pu entra como função)
 select t.id('f4') as f4 \gset
 begin;
