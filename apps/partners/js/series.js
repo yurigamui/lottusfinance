@@ -336,8 +336,8 @@
     host.innerHTML = (list.length ? `
       <div class="card flush"><div class="table-wrap"><table class="deb">
       <thead><tr><th>Série</th><th>Remuneração</th><th>Vencimento</th><th class="num">P.U. atual</th><th class="num">Emitido</th><th class="num">Alocado</th><th></th></tr></thead><tbody>
-      ${list.map((s) => { return `<tr><td><b>${esc(serie(s.emission, s.series))}</b>${s.description ? `<div class="small">${esc(s.description)}</div>` : ''}<div class="small muted">${s.kind === 'fidc_quota' ? 'Cota de FIDC' : 'Debênture'} · ${esc(s.operations)} operações${s.status === 'closed' ? ' · encerrada' : ''}</div>${acctOf[s.id] ? `<div class="small muted wrapok" data-acct-tag>Valorização ${esc((FREQ_L[acctOf[s.id].valuation_freq] || '').toLowerCase())} na contabilidade${acctOf[s.id].integralization_event || acctOf[s.id].valuation_event ? ' · com evento próprio' : ''}</div>` : ''}</td>
-        <td>${esc(rateLabel(s))}</td><td>${s.maturity ? date(s.maturity) : '—'}</td>
+      ${list.map((s) => { return `<tr><td><b>${esc(serie(s.emission, s.series))}</b>${s.description ? `<div class="small">${esc(s.description)}</div>` : ''}<div class="small muted">${s.kind === 'fidc_quota' ? 'Cota de FIDC' : 'Debênture'} · ${esc(s.operations)} operações${s.status === 'closed' ? ' · encerrada' : ''}</div></td>
+        <td>${esc(rateLabel(s))}${acctOf[s.id] ? `<div class="small muted wrapok" data-acct-tag title="Periodicidade do lançamento contábil da valorização">Valorização ${esc((FREQ_L[acctOf[s.id].valuation_freq] || '').toLowerCase())}${acctOf[s.id].integralization_event || acctOf[s.id].valuation_event ? ' · com evento próprio' : ''}</div>` : ''}</td><td>${s.maturity ? date(s.maturity) : '—'}</td>
         <td class="num"><b>R$ ${pu2(s.current_pu)}</b></td>
         <td class="num">${brl(s.total_amount)}</td>
         <td class="num">${brl(s.allocated)}</td>

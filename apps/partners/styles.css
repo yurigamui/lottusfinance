@@ -1743,4 +1743,4 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
   .desktop-only-box p{margin:0;line-height:1.5}
 }
 /* etiqueta de periodicidade na tabela de séries: quebra de linha em vez de reticências */
-table.rz td .wrapok { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+table.rz td .wrapok { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
