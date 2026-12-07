@@ -269,15 +269,18 @@
       && (pf.st === 'all' ? (x.status === 'pending' || isPaid(x)) : pf.st === 'paid' ? isPaid(x) : x.status === 'pending') && dayOf(x) >= pf.from && dayOf(x) <= pf.to)
       .sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
     const sumOut = shown.filter((x) => x.direction !== 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0), sumIn = shown.filter((x) => x.direction === 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0);
-    const pg = B.ui.pager('pag', shown, { unit: 'itens', sig: JSON.stringify(pf), cols: [(x) => dayOf(x), (x) => x.who, (x) => Number(x.amount)] });
+    const situ = (x) => (isPaid(x) ? (x.direction !== 'in' ? 'Pago' : 'Recebido') : (dayOf(x) < t0 ? 'Atrasado' : 'Pendente'));
+    const TIPO = { operacao: 'Operação', tranche: 'Pagamento da operação', tarifa: 'Tarifa', integralizacao: 'Integralização', parcela: 'Parcela', resgate: 'Resgate', devolucao: 'Devolução', avulso: 'Avulso' };
+    const tipo = (x) => (x.recurring_id ? 'Recorrente' : TIPO[x.kind] || (x.kind ? x.kind[0].toUpperCase() + x.kind.slice(1) : 'Outro'));
+    const pg = B.ui.pager('pag', shown, { unit: 'itens', sig: JSON.stringify(pf), cols: [(x) => dayOf(x), situ, tipo, (x) => x.who, (x) => x.account || '', (x) => Number(x.fee) || 0, (x) => Number(x.amount)] });
         const agenda = `<div class="card u-mb12"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;padding:12px">
         <input class="input" id="pf-range" style="max-width:240px" aria-label="Período">
         <div class="row" style="gap:6px">${pill('data-st', 'pending', 'A pagar', pf.st)}${pill('data-st', 'paid', 'Pagos', pf.st)}${pill('data-st', 'all', 'Tudo', pf.st)}</div>
         </div>
         <div class="small muted" style="padding:0 12px 12px">A pagar: <b class="u-danger">${brl(sumOut)}</b> · A receber: <b style="color:var(--success)">${brl(sumIn)}</b> · ${shown.length} ${shown.length === 1 ? 'item' : 'itens'}</div></div>
-      ${shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th class="num">Tarifa</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => { const out = x.direction !== 'in', paid = isPaid(x); return `<tr><td class="nowrap">${esc(date(dayOf(x)))}<div class="small ${paid ? 'muted' : (dayOf(x) < t0 ? 'u-danger' : 'muted')}">${paid ? (out ? 'Pago' : 'Recebido') : (dayOf(x) < t0 ? 'Atrasado' : 'Pendente')}</div></td>
-          <td><b>${esc(x.who)}</b><div class="small muted">${esc(x.label)}${x.note && !String(x.note).startsWith('ext:') ? ` · ${esc(x.note)}` : ''}${x.recurring_id ? ' · recorrente' : ''}${paid && x.method === 'api' ? ' · API' : ''}</div></td>
+      ${shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Situação</th><th>Tipo</th><th>Descrição</th><th>Conta</th><th class="num">Tarifa</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((x) => { const out = x.direction !== 'in', paid = isPaid(x); return `<tr><td class="nowrap">${esc(date(dayOf(x)))}</td><td class="nowrap"><span class="tag ${paid ? 'success' : (dayOf(x) < t0 ? 'danger' : 'warning')}">${esc(situ(x))}</span></td><td class="small">${esc(tipo(x))}</td>
+          <td><b>${esc(x.who)}</b><div class="small muted">${esc(x.label)}${x.note && !String(x.note).startsWith('ext:') ? ` · ${esc(x.note)}` : ''}${paid && x.method === 'api' ? ' · API' : ''}</div></td>
           <td class="small">${esc(x.account || '—')}</td><td class="num small">${Number(x.fee) ? brl(x.fee) : '—'}</td>
           <td class="num" style="color:${out ? 'var(--danger)' : 'var(--success)'}"><b>${out ? '−' : '+'} ${brl(x.amount)}</b></td>
           <td class="num nowrap">${paid ? (canPay && x.method === 'manual' ? `<button class="btn ghost sm" data-cancel="${esc(x.kind)}|${esc(x.ref_id)}">Cancelar</button>` : '')

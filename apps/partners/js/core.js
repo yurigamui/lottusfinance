@@ -117,6 +117,8 @@
     invalid_event: 'Evento contábil inválido. Atualize a página e escolha outro.',
     event_in_use_needs_bank: 'Este evento de recebimento é usado por uma série na integralização: ele precisa manter a linha “Banco”.',
     event_in_use_by_series: 'Este evento é usado por uma série de debêntures. Troque o evento da série antes de desativar ou excluir.',
+    unbalanced: 'Os débitos precisam ser iguais aos créditos, com pelo menos duas linhas.',
+    invalid_account: 'Escolha apenas contas analíticas ativas do plano de contas.',
     date_in_future: 'Use uma data até hoje.',
     invalid_date: 'Informe uma data válida.',
     too_many_points: 'Limite de 500 datas por série.',
