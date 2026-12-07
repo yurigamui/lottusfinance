@@ -12,10 +12,10 @@ Modo: Beta · Fase: 3/4 (construção e verificação por seção) · Branch: `c
 | Compartilhado | CSS de menu, rodapé e redes (44 px) | sim | sim (regressão em 7 páginas) | Aprovada com ressalvas | 1 |
 | Site | Duas frentes (06/12): `/business/`, `/fundos/`, home com portas, formulário com Business | sim | sim | Aprovada com ressalvas | 1 |
 | Site | Rodada 08/12: menus Empresas/Fundos, hero com duas portas, Wealth fora, estilo único | sim | sim | Aprovada com ressalvas (correções de 09/12) | 1 |
-| Site | Rodada 07/12: cabeçalho único nas páginas legais e de API, alvos de 44 px, menu por teclado sem JS, metas sociais, rolagem de tabelas e código, contraste medido | sim (07/12) | não | aguardando verificador | 0 |
+| Site | Rodada 07/12: cabeçalho único nas páginas legais e de API, alvos de 44 px, menu por teclado sem JS, metas sociais, rolagem de tabelas e código, contraste medido | sim (07/12) | não | aprovada com ressalvas (1ª reprovação por alvos do rodapé legal, corrigida e reverificada em 07/12) | 1 |
 
 ## Próximo passo exato
-1. (07/12) Chamar o `verificador` na rodada de 07/12 (cabeçalho de `precos`, `termos`, `privacidade` e `desenvolvedores` igual ao das demais internas; alvos de 44 px; Esc com JS e Tab sem JS; metas sociais; tabelas e `<pre>` com rolagem; contraste do botão fantasma, do eyebrow e dos links rosa). Depois, medir em Safari/Firefox e leitor de tela (S-038).
+1. (07/12) Rodada verificada (aprovada com ressalvas). Resta: Yuri fornecer links das lojas (S-027), jurídico (S-028, S-001), confirmar `site_lead` (S-029) e prints (S-030); depois trocar os botões de loja e o Yuri faz o merge. Abertos de baixo risco: contraste do botão fantasma por ferramenta externa, Tab imediato com JS (replicar `transition-delay:0s` em `.has-sub.open .sub`), breadcrumb "Início" de `/business/` com 35 px.
 2. Yuri: fornecer links das lojas (S-027), jurídico revisar (S-028, S-014) e preencher CNPJ, endereço, encarregado e comarca (S-001); confirmar `site_lead` (S-029).
 3. Merge e publicação são do Yuri, depois de S-001 e S-014. Não rodar `build.py`, `legal.py` nem `dev.py` (S-009, S-039).
 4. No lançamento: S-008 (Search Console, sitemap, Teste de Resultados Ricos, LCP/INP/CLS).
