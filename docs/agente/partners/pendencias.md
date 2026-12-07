@@ -69,3 +69,8 @@
 - P-LOT4-14: dentro do modo Manual as datas são salvas na hora (não esperam o botão Salvar série) e recalculam a contabilidade. Mudar a periodicidade para outra depois não apaga as datas (ficam guardadas).
 - P-LOT4-15 (baixa): o id D-LOT4-02 repete o das rotinas em decisoes.md (por instrução do Maestro); renumerar se preferir.
 - Não testado: migração contra o schema real de produção (só stubs); `partner_series_save` de produção com as colunas novas e a trava (`series_acct_guard`); alertas do Supabase (advisors); `EXPLAIN` com dados reais; tela dentro do app logado real (só Supabase simulado); leitor de tela; teclado completo no combo de eventos.
+
+## Lote 5 (07/12/2026)
+- P-LOT5-01: migração `20261209120000_partners_pix_data_e_sem_aviso_cessao.sql` (data do ID do Pix usa `least(approved_at, start_date)`; desliga gatilho `operation_notify_debtors` e cron `lottus-debtor-notices`) **pronta, NÃO aplicada**; aguarda OK do Yuri. Reversão em `supabase/rollback/20261209_pix_data_e_aviso_cessao_reverter.sql`.
+- P-LOT5-02: o aviso do modal "Registrar pagamento" saiu do Partners (`portal.js?v=20261209a`). O mesmo aviso segue em `apps/admin/js/portal.js:384` (decisão do Yuri se também sai). O reenvio manual `bo_send_debtor_notice` do Admin permanece.
+- P-LOT5-03: série evento/periodicidade reprovada no ciclo 1 (verificador); em correção pelo desenvolvedor (diária >2 s, evento sem Banco em uso, M1–M6). Reverificar antes de pedir OK.
