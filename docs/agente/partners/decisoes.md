@@ -38,3 +38,15 @@
 - Migração `20261206150000_partner_me_routing.sql` (partner_me + funder.routing, igual à produção lida em 06/12) NÃO aplicada: aguarda OK do Yuri. Sem ela, o aviso "em análise" não aparece.
 - Termos, canal de contato e URL do Lottus Business em `[preencher]` bloqueiam o release. Plano lido de `billing_settings` (rate_aa assumido como fração; Yuri confere na tela).
 - (07/12/2026) Migração `partner_me_routing` APLICADA em produção com OK do Yuri. Conferido: SECURITY DEFINER, STABLE, search_path vazio, ACL postgres+authenticated (sem anon), chave `routing` presente. Falta: publicar o front (Yuri).
+
+## Lote 4 — 07/12/2026 (itens 5 e 6: Notificações)
+- D-LOT4-01 — Vencimento do título aceita público sacado, cedente e usuário do fundo; modelo de e-mail opcional só para o sacado (sem modelo = texto de sempre, `_fund_remind` + `charge_reminders`, intacto e comparado com a função antiga em teste de regressão). Cedente e usuário exigem modelo (erro `template_required`; a exigência fica na RPC e no envio, não no CHECK, porque excluir um modelo põe `template_id` em nulo). Investidor e parceiro recusados (`audience_not_allowed` e CHECK).
+- D-LOT4-02 — Pessoas escolhidas: `fund_routine_recipients` (só ids; nome e e-mail ficam em `funder_parties`/`funder_members`; cascade ao apagar cadastro ou rotina; até 200; vazio = todos do grupo). Vale também para o gatilho Data (via `_notif_send`: com pessoas escolhidas usa `_notif_run_sel`, sem pessoas usa `_notif_run`). Busca no servidor (`partner_notif_recipients`, até 50, só administrador).
+- D-LOT4-03 — Reenvio do caminho novo em `fund_routine_sends` (unique rotina, destinatário, data-alvo, passo). O registro entra na mesma sub-transação do envio: se o envio falha, não fica registro e a próxima hora tenta de novo.
+- D-LOT4-04 — `run_fund_reminders` ganhou `p_now timestamptz default now()` (para testes com relógio simulado; o cron chama sem argumento) e `_fund_due_rules` só vale para sacado sem modelo; `_fund_due_rules_for` aplica a restrição por pessoa. A função sem argumento foi apagada para não haver chamada ambígua.
+- D-LOT4-05 — Layout das rotinas em 4 blocos (Quando, Quem recebe, O que enviar, Ativar), frase-resumo ao vivo e rodapé fixo (folha inferior em 560 px ou menos); lista com pílulas, interruptor Ativa e último envio. Campo Modelo com busca pelo `combo.js` (opção nova `data-combo-always`).
+- Reversão: `supabase/rollback/20261207_rotinas_destinatarios_reverter.sql` (apaga as rotinas de vencimento de cedente/usuário e as duas tabelas novas; testada em Postgres local).
+
+## D-LOT4-01 — Rotinas: vencimento com cedente/usuário e pessoas escolhidas (07/12/2026)
+- Verificação 5 e 6: aprovadas com ressalvas. Corrigidos na migração (não aplicada): M1 rotina pausada pode ficar sem modelo; M2 corte de 500 destinatários agora determinístico (order by); B1 `{{` em nome de cadastro é neutralizado. Pendente: B2 (resumo ocupa altura em 320 px), corte de 500 segue silencioso (aviso futuro), P-LOT4-02 (`_notif_run_sel` reimplementa o envio por premissas; ideal unificar com `_notif_run`).
+- Migração `20261207120000_partners_rotinas_destinatarios.sql` aguarda OK do Yuri para produção.

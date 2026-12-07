@@ -14,6 +14,11 @@ Nada pendente de aplicação.
 ## Front (branch `claude/admiring-bohr-hxk60l`)
 Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o Yuri** (`apps/partners/README.md`).
 
+## Lote 4 (itens 5 e 6) — construído em 07/12/2026, NÃO verificado, NÃO aplicado
+- Migração `20261207120000_partners_rotinas_destinatarios.sql` (reversão em `supabase/rollback/20261207_rotinas_destinatarios_reverter.sql`), front em `notificacoes.js`, `styles.css`, `combo.js`, `core.js` (?v=20261207b). Testes: `bash scripts/partners-rotinas-local/run.sh` (Postgres local) e simulação no navegador.
+- Depende de: `run_fund_reminders`, `partner_notif_routines`, `partner_notif_routine_save`, `partner_notif_routine_run`, `run_notification_routines`, `_fund_due_rules`, CHECK da rotina, `combo.js` (compartilhado: só ganhou opt-in), `core.js` (só mensagens de erro). Reverificar: Configurações › Notificações (Rotinas e Modelos), qualquer tela com `select.input` (combo).
+- Pendências P-LOT4-01 a 09 em `pendencias.md`. Fila para o verificador: ver nota de construção.
+
 ## Próximo passo exato
 1. Decidir as pendências P-LOT2-08 a 11 (contratos) antes de usar a formatação em modelos reais.
 2. Consultar os alertas de segurança e desempenho do Supabase (advisors) depois das migrações.

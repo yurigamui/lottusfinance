@@ -13,3 +13,6 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Partners (3/12/2026)
 - `20261203150000_partners_contratos_formatacao.sql`: `_render` escapa os valores quando o modelo começa com `%%fmt1%%` (teste local: `bash scripts/partners-local/render-test.sh`).
+
+## Partners (7/12/2026)
+- `20261207120000_partners_rotinas_destinatarios.sql`: rotinas de vencimento para cedente e usuário do fundo, modelo de e-mail opcional, pessoas escolhidas (`fund_routine_recipients`) e controle de reenvio (`fund_routine_sends`). Aplicar depois de `20261204120000` e `20261204140000`. Teste local: `bash scripts/partners-rotinas-local/run.sh`. Reversão: `supabase/rollback/20261207_rotinas_destinatarios_reverter.sql`. Não aplicada.
