@@ -1752,9 +1752,10 @@ td .acct-cap { max-width: 15em; margin: 0 0 6px auto; }
 /* Agenda da Tesouraria: texto quebra linha em vez de ser cortado; abaixo de 1200 px Conta e Tarifa passam para a linha de baixo da descrição */
 table.agenda { width: 100%; table-layout: auto; }
 table.agenda th, table.agenda td { white-space: normal; overflow-wrap: break-word; vertical-align: top; padding-left: 10px; padding-right: 10px; }
-table.agenda td:nth-child(4) { min-width: 110px; }
+table.agenda td:nth-child(4) { min-width: 110px; overflow-wrap: anywhere; }
+table.agenda td:nth-child(3) { overflow-wrap: anywhere; }
 table.agenda td.nowrap, table.agenda th.num, table.agenda td.num:not(:last-child), table.agenda th:nth-child(-n+2), table.agenda td:nth-child(-n+2) { white-space: nowrap; overflow-wrap: normal; }
 table.agenda td:last-child { white-space: normal; min-width: 80px; }
 table.agenda td:last-child .btn { margin: 2px 2px 2px 0; }
 table.agenda .sub-extra { display: none; }
-@media (max-width: 1199px) { table.agenda th, table.agenda td { padding-left: 6px; padding-right: 6px; } table.agenda .c-extra { display: none; } table.agenda .sub-extra { display: block; } }
+@media (max-width: 1199px) { table.agenda th:last-child, table.agenda td.c-acts { display: none; } table.agenda .sub-acts { text-align: left; margin-top: 4px; } table.agenda th, table.agenda td { padding-left: 6px; padding-right: 6px; } table.agenda .c-extra { display: none; } table.agenda .sub-extra { display: block; } }
