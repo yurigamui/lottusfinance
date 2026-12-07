@@ -46,3 +46,7 @@
 - D-LOT4-04 — `run_fund_reminders` ganhou `p_now timestamptz default now()` (para testes com relógio simulado; o cron chama sem argumento) e `_fund_due_rules` só vale para sacado sem modelo; `_fund_due_rules_for` aplica a restrição por pessoa. A função sem argumento foi apagada para não haver chamada ambígua.
 - D-LOT4-05 — Layout das rotinas em 4 blocos (Quando, Quem recebe, O que enviar, Ativar), frase-resumo ao vivo e rodapé fixo (folha inferior em 560 px ou menos); lista com pílulas, interruptor Ativa e último envio. Campo Modelo com busca pelo `combo.js` (opção nova `data-combo-always`).
 - Reversão: `supabase/rollback/20261207_rotinas_destinatarios_reverter.sql` (apaga as rotinas de vencimento de cedente/usuário e as duas tabelas novas; testada em Postgres local).
+
+## D-LOT4-01 — Rotinas: vencimento com cedente/usuário e pessoas escolhidas (07/12/2026)
+- Verificação 5 e 6: aprovadas com ressalvas. Corrigidos na migração (não aplicada): M1 rotina pausada pode ficar sem modelo; M2 corte de 500 destinatários agora determinístico (order by); B1 `{{` em nome de cadastro é neutralizado. Pendente: B2 (resumo ocupa altura em 320 px), corte de 500 segue silencioso (aviso futuro), P-LOT4-02 (`_notif_run_sel` reimplementa o envio por premissas; ideal unificar com `_notif_run`).
+- Migração `20261207120000_partners_rotinas_destinatarios.sql` aguarda OK do Yuri para produção.

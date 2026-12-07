@@ -118,7 +118,7 @@ begin
          and (not exists (select 1 from public.fund_routine_recipients rr where rr.routine_id = r.id)
               or fm.id in (select rr.member_id from public.fund_routine_recipients rr where rr.routine_id = r.id))
     ), rcp2 as (
-      select * from rcp where em ~ '^\S+@\S+\.\S+$' limit 500
+      select * from rcp where em ~ '^\S+@\S+\.\S+$' order by em, 1 limit 500
     ), par as (
       select coalesce(rc2.due_date, ii.due_date) as due, oi.amount as amt, i.number as nf, ii.number as parc, i.recipient_cnpj as scnpj,
              i.recipient_name as sname, c.cnpj as ccnpj, ii.id as iid
@@ -156,9 +156,9 @@ begin
       else
         v_period := case when r.content = 'vencidos' then 'até hoje' else 'de ' || to_char(v_today, 'DD/MM') || ' a ' || to_char(v_today + 7, 'DD/MM') end;
       end if;
-      v_subj := replace(replace(replace(coalesce(t.subject, ''), '{{fundo}}', coalesce(v_fund, '')), '{{nome}}', g.nm), '{{periodo}}', v_period);   -- {{periodo}} no assunto: acréscimo (a _notif_run só troca fundo e nome)
+      v_subj := replace(replace(replace(coalesce(t.subject, ''), '{{fundo}}', coalesce(v_fund, '')), '{{nome}}', replace(g.nm, '{{', '{ {')), '{{periodo}}', v_period);   -- {{periodo}} no assunto: acréscimo (a _notif_run só troca fundo e nome)
       v_body := public._html_escape(coalesce(t.body, ''));
-      v_body := replace(replace(replace(replace(replace(replace(v_body, '{{nome}}', public._html_escape(g.nm)), '{{fundo}}', public._html_escape(coalesce(v_fund, ''))),
+      v_body := replace(replace(replace(replace(replace(replace(v_body, '{{nome}}', public._html_escape(replace(g.nm, '{{', '{ {'))), '{{fundo}}', public._html_escape(coalesce(v_fund, ''))),
                   '{{periodo}}', v_period), '{{qtd}}', g.qtd::text), '{{total}}', public._brl(g.tot)), '{{lista}}', g.lista);
       v_paras := regexp_split_to_array(trim(both E'\n' from v_body), E'\n+');
       v_att := public._notif_attachment(r.funder_id, t.attachment, r.audience, g.doc);
@@ -253,7 +253,7 @@ begin
     v_aud := coalesce(nullif(p->>'audience',''), 'sacado'); v_content := 'lembrete_parcela'; v_freq := 'daily';
     if v_aud in ('investidor','originador') then raise exception 'audience_not_allowed'; end if;   -- ainda não há regra do que seria o "título" do investidor
     if v_aud not in ('sacado','cedente','usuario') then raise exception 'invalid_input'; end if;
-    if v_aud <> 'sacado' and v_tpl is null then raise exception 'template_required'; end if;   -- sacado sem modelo usa os textos de sempre
+    if v_aud <> 'sacado' and v_tpl is null and v_active then raise exception 'template_required'; end if;   -- rotina pausada pode ficar sem modelo (ex.: modelo excluído)   -- sacado sem modelo usa os textos de sempre
     if v_due_hour < 0 or v_due_hour > 23 then raise exception 'invalid_input'; end if;
     if coalesce(jsonb_typeof(p->'due_rules'), '') <> 'array' then raise exception 'invalid_input'; end if;
     if jsonb_array_length(p->'due_rules') not between 1 and 12 then raise exception 'invalid_input'; end if;
