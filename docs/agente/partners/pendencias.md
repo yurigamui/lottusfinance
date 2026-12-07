@@ -86,3 +86,11 @@
 - P-LOT5-08: Agenda da Tesouraria aprovada com ressalvas (ciclo 3): alvos de toque `.btn.sm` de 33 px (padrão do app); ordenação por Conta/Tarifa indisponível abaixo de 1200 px; conteúdo da janela "Cobrança" e pagamento de ponta a ponta não testados.
 - P-LOT5-09: série (evento/periodicidade) APLICADA em produção em 07/12/2026 (OK do Yuri), migrações `partners_serie_evento_periodicidade` + `partners_serie_revoga_internas` (as duas funções internas novas saíam abertas a anon/authenticated; fechadas e conferido). Conferido: condições a–d; 17 corpos = arquivo (md5, sem comentários); CHECK com 'apropriacao'; colunas; tabela de pontos com RLS e sem acesso direto; `_acct_sync` real, em transação revertida: fundo com 997 lançamentos continua com 997, 0 removidos, 639 ms (padrão mensal, sem mudança). NÃO testado em produção: salvar evento/periodicidade pela tela (precisa de usuário logado), periodicidade diária com `_lot_pu` real (P-LOT4-10). O front (series.js, contabilidade.js, core.js) precisa ser publicado pelo Yuri DEPOIS do banco (já está). Tabelas de séries em 768/1024 px com reticências (pré-existente, `table.rz`).
 - P-LOT5-10: seis funções internas `_trg_sync_sacados_item`, `_trg_sync_sacados_op`, `_acct_cut_guard`, `_trg_acct_series`, `_trg_acct_sub`, `_trg_acct_bank` estão executáveis por anon (pré-existente, não é desta migração). Gatilhos não são chamáveis por RPC, mas `_acct_cut_guard` precisa ser conferida; propor revoke ao Yuri.
+
+## Lote 4 · modelos de contrato (itens 2 e 3) — 07/12/2026
+- P-LOT6-01: ler em produção (só leitura) `partner_templates_list/save/reset/preview` e a tabela de modelos; registrar corpos.
+- P-LOT6-02: decidir P-LOT2-08/09/10 antes de liberar formatação em modelo real.
+- P-LOT6-03: desenho de `%%fmt2%%`/tabela em Partners, Sign e PDF; Sign publicado antes.
+- P-LOT6-04: confirmar destino de `confissao_divida` e `fluxo_futuro` (hoje usam o texto da cessão).
+- P-LOT6-05: texto jurídico dos modelos novos: `[preencher]` pelo fundo.
+- P-LOT6-06 (P3): campo obrigatório vazio na geração: bloquear (recomendado) ou "[a preencher]". Aguarda o Yuri.
