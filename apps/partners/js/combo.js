@@ -17,7 +17,7 @@
     wrap.innerHTML = `<input class="input combo-in" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-label="${(sel.getAttribute('aria-label') || '').replace(/"/g, '&quot;')}" placeholder="Digite para buscar">`;
     sel.insertAdjacentElement('afterend', wrap);
     const d0 = sel.style.display;
-    const many = () => [...sel.options].filter((o) => o.value !== '').length > 8;
+    const many = () => 'comboAlways' in sel.dataset || [...sel.options].filter((o) => o.value !== '').length > 8;   // data-combo-always: busca sempre ligada (lote 4)
     const inp = wrap.querySelector('input');
     let list = null, items = [], active = -1;
     const text = () => { const o = sel.options[sel.selectedIndex]; return o && (o.value !== '' || o.textContent.trim() !== '') && !/^selecione/i.test(o.textContent.trim()) ? o.textContent.trim() : ''; };

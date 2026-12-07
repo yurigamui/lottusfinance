@@ -40,3 +40,18 @@ Estado: construído, NÃO verificado.
 
 ## Pendências
 Ver relatório de construção: migração `partner_me` com `routing` bloqueada (falta o corpo de produção), chaves de `p` e formato de `tiers` a confirmar, textos `[preencher]` (termos, canal, URL Lottus Business).
+
+
+# Partners · Mapa de vínculos (lote 4: Configurações › Notificações › Rotinas)
+
+Estado: construído, NÃO verificado.
+
+| De | Ação | Para |
+| --- | --- | --- |
+| Configurações › Notificações | Lista de rotinas | Linha: interruptor Ativa (salva na hora), Enviar agora (só gatilho Data, com confirmação), Editar/Ver |
+| Lista | Nova rotina / Editar | Modal em 4 blocos (Quando, Quem recebe, O que enviar, Ativar); Cancelar, X, Esc ou clique fora voltam à lista |
+| Modal › 2 | Buscar pessoa | `partner_notif_recipients` (cedentes, sacados ou usuários do fundo); chips removíveis; máximo 200 |
+| Modal › 3 | Modelo do e-mail | combo com busca; texto de ajuda aponta Modelos › E-mails (edição do modelo) |
+| Modal | Salvar | `partner_notif_routine_save`; sucesso fecha e recarrega a lista; erro fica no modal |
+| Modal | Excluir (com confirmação) | `partner_notif_routine_delete`, volta à lista |
+Seções compartilhadas afetadas: Modelos (anexo define a regra "só equipe do fundo"), qualquer tela com `select.input` (combo.js).

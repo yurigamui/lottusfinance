@@ -14,7 +14,7 @@ update public.fund_notification_routines set send_hour = 23 where trigger_kind='
 select public.t('send_hour 23 (ainda não chegou) ou já passou: coerente com o relógio', (select count(*) from public._fund_due_rules('aaaaaaaa-0000-0000-0000-000000000001')) = case when extract(hour from now() at time zone 'America/Sao_Paulo') >= 23 then 2 else 0 end);
 update public.fund_notification_routines set active = false where trigger_kind='due' and funder_id='aaaaaaaa-0000-0000-0000-000000000002';
 select public.t('rotina pausada não gera regras', (select count(*) from public._fund_due_rules('aaaaaaaa-0000-0000-0000-000000000002')) = 0);
-update public.fund_notification_routines set active = true, ends_on = current_date - 1 where trigger_kind='due' and funder_id='aaaaaaaa-0000-0000-0000-000000000002';
+update public.fund_notification_routines set active = true, ends_on = public._today_br() - 1 where trigger_kind='due' and funder_id='aaaaaaaa-0000-0000-0000-000000000002';
 select public.t('rotina vencida (ends_on) não gera regras', (select count(*) from public._fund_due_rules('aaaaaaaa-0000-0000-0000-000000000002')) = 0);
 -- salvar pela RPC (como administrador do fundo A)
 set test.member = 'bbbbbbbb-0000-0000-0000-000000000001';
