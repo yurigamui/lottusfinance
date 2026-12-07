@@ -100,8 +100,8 @@
   /** admin.: só a equipe Lottus · partners.: só representantes dos fundos */
   async function whoami() {
     if (PARTNERS) {
-      try { return { ...(await rpc('partner_me')), partner: true, level: 'partner' }; }
-      catch (e) { if (/forbidden/.test(e.message || '')) throw new Error('wrong_surface_partners'); throw e; }
+      // 'forbidden' segue adiante: afterPassword() decide (sem fundo, e-mail por confirmar, acesso inativo ou equipe Lottus)
+      return { ...(await rpc('partner_me')), partner: true, level: 'partner' };
     }
     try { return await rpc('bo_me'); }
     catch (e) { if (/forbidden/.test(e.message || '')) throw new Error('wrong_surface_admin'); throw e; }
@@ -123,7 +123,7 @@
         <main class="auth-main">
           <span class="auth-logo-sm" role="img" aria-label="Lottus"></span>
           ${inner}
-          <p class="auth-foot">${PARTNERS ? 'Acesso restrito a representantes dos fundos parceiros.' : 'Acesso restrito à equipe Lottus.'}</p>
+          <p class="auth-foot">${PARTNERS ? 'Para fundos (FIDC) e securitizadoras.' : 'Acesso restrito à equipe Lottus.'}</p>
         </main>
       </div>`;
   }
@@ -140,9 +140,12 @@
           ${error ? `<div class="error-box" role="alert">${esc(error)}</div>` : ''}
           <button class="btn block lg" type="submit">Entrar ${icon('arrow')}</button>
           <button class="link-btn" type="button" id="forgot">Esqueci minha senha</button>
+          ${PARTNERS ? '<button class="link-btn" type="button" id="goto-create">Criar conta</button>' : ''}
         </form>`);
     const form = document.getElementById('login');
     document.getElementById('forgot').onclick = () => renderForgot(form.email.value.trim());
+    const gc = document.getElementById('goto-create');
+    if (gc) gc.onclick = () => { if (location.hash === '#/criar-conta') window.BO.signup.renderCreate(); else location.hash = '#/criar-conta'; };
     form.email.focus();
     const tg = document.getElementById('pw-toggle');
     tg.onclick = () => {
@@ -161,12 +164,18 @@
       btn.disabled = true;
       btn.classList.add('loading');
       const { error: err } = await sb.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value });
-      if (err) { renderLogin(err.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : message(err)); return; }
+      if (err) {
+        if (PARTNERS && (err.code === 'email_not_confirmed' || /email not confirmed/i.test(err.message || ''))) { window.BO.signup.renderCheckEmail(form.email.value.trim()); return; }
+        renderLogin(err.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : message(err));
+        return;
+      }
       afterPassword();
     });
   }
 
   const backofficeUrl = () => location.origin + location.pathname;
+  // Contexto das telas de acesso para js/signup.js (cadastro aberto)
+  window.BO.auth = { app, shell: authShell, icon, renderLogin, afterPassword: () => afterPassword(), signOut: (n) => signOut(n), redirectUrl: () => location.origin + location.pathname + '?cadastro=1' };
 
   /** "Esqueci minha senha": envia um link para criar outra senha (só para quem tem acesso). */
   function renderForgot(prefill, done) {
@@ -255,9 +264,11 @@
     if (!/access_token=/.test(h) && !/error_description=/.test(h)) return null;
     const q = new URLSearchParams(h);
     history.replaceState(null, '', location.pathname + location.search);
-    if (q.get('error_description')) return { error: 'Este link expirou ou já foi usado. Peça um novo em “Esqueci minha senha”.' };
+    const expired = PARTNERS && new URLSearchParams(location.search).get('cadastro') === '1'
+      ? window.BO.signup.TEXT.linkExpired : 'Este link expirou ou já foi usado. Peça um novo em “Esqueci minha senha”.';
+    if (q.get('error_description')) return { error: expired };
     const { error } = await sb.auth.setSession({ access_token: q.get('access_token'), refresh_token: q.get('refresh_token') });
-    if (error) return { error: 'Este link expirou ou já foi usado. Peça um novo em “Esqueci minha senha”.' };
+    if (error) return { error: expired };
     let purpose = null;
     try { purpose = sessionStorage.getItem('lottus.bo.purpose'); sessionStorage.removeItem('lottus.bo.purpose'); } catch { /* ok */ }
     return { type: purpose || q.get('type') || 'magiclink' };
@@ -267,6 +278,8 @@
     try {
       me = await whoami();
     } catch (e) {
+      // Partners: sem acesso a fundo não é erro de login; o roteamento diz para onde a pessoa vai (A2, B1 ou acesso inativo)
+      if (PARTNERS && /forbidden/.test(e.message || '')) { me = null; window.BO.signup.route(); return; }
       await sb.auth.signOut();
       renderLogin(message(e));
       return;
@@ -274,11 +287,11 @@
     startShell();
   }
 
-  async function signOut() {
+  async function signOut(note) {
     await sb.auth.signOut();
     me = null;
     location.hash = '';
-    renderLogin();
+    renderLogin(note);
   }
 
   /* ------------------------------------------------------------ estrutura */
@@ -369,7 +382,14 @@
           </div>
         </main>
       </div>`;
-    document.getElementById('logout').onclick = signOut;
+    document.getElementById('logout').onclick = () => signOut();
+    // Cadastro aberto: o fundo só recebe operações depois da aprovação da Lottus (ausência de routing = sem aviso)
+    if (me.partner && me.funder && me.funder.routing === false) {
+      const rb = document.createElement('div');
+      rb.id = 'routing-banner'; rb.className = 'routing-banner'; rb.setAttribute('role', 'status');
+      rb.innerHTML = `${icon('analises')}<span>${esc(window.BO.signup.TEXT.inReview)}</span>`;
+      const v = document.getElementById('view'); v.parentNode.insertBefore(rb, v);
+    }
     if (me.partner) {
       const view = document.getElementById('view');
       window.BO.emailBanner = (on) => {
@@ -438,12 +458,20 @@
       await fn(el, params.map(decodeURIComponent), me);
     } catch (e) {
       const msg = message(e);
-      if (/mfa_required|forbidden|JWT|session/i.test(e.message || '')) { signOut(); return; }
+      if (/mfa_required|aal2_required|forbidden|JWT|session/i.test(e.message || '')) { signOut(/mfa_required|aal2_required/.test(e.message || '') ? msg : undefined); return; }
       el.innerHTML = `<div class="card"><div class="error-box">${esc(msg)}</div>
         <div class="u-mt12"><button class="btn secondary" data-reload>Tentar de novo</button></div></div>`;
     }
   }
-  window.addEventListener('hashchange', () => { route(); refreshCounts(); });
+  window.addEventListener('hashchange', () => {
+    if (!me) {
+      // sem sessão: #/criar-conta abre o cadastro; voltar do cadastro leva ao login
+      if (PARTNERS && location.hash === '#/criar-conta') window.BO.signup.renderCreate();
+      else if (PARTNERS && document.getElementById('signup-a1')) renderLogin();
+      return;
+    }
+    route(); refreshCounts();
+  });
   window.BO.reload = () => { route(); refreshCounts(); };
 
   /* --------------------------------------------------- saída por inatividade */
@@ -460,11 +488,14 @@
     bump();
     const acesso = new URLSearchParams(location.search).get('acesso');
     if (acesso) { await openAccessLink(acesso); return; }
+    if (PARTNERS && /access_token=|error_description=/.test(location.hash)) window.BO.signup.renderOpening();
     const link = await sessionFromLink();
+    if (PARTNERS && new URLSearchParams(location.search).get('cadastro')) history.replaceState(null, '', location.pathname);
     if (link && link.error) { renderLogin(link.error); return; }
     if (link && (link.type === 'invite' || link.type === 'recovery')) { renderSetPassword(link.type); return; }
     const { data } = await sb.auth.getSession();
     if (data.session) afterPassword();
+    else if (PARTNERS && location.hash === '#/criar-conta') window.BO.signup.renderCreate();
     else renderLogin();
   })();
 })();

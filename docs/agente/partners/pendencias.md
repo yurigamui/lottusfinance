@@ -42,3 +42,10 @@
 - P-LOT3-03 — Depois de enviar ou rascunhar boletim/documento sem callback, o usuário vai para #/assinar (Operações) em vez da antiga lista de contratos. Yuri confirmar se é o destino desejado.
 - P-LOT3-04 — Sem o botão "Nova coleta", o Partners não envia PDF próprio para assinatura (só documentos do sistema e anexos). Depende de a tela existir no Lottus Sign (P-LOT3-01).
 - P-LOT3-05 — Não testado na seção B: envio, reenvio, assinatura e download dentro do popup da coleta; papel de equipe Lottus na superfície admin; telas com dados reais.
+
+## Lote 3 · cadastro aberto (auditoria, 06/12/2026)
+- P-LOT3-06 (alto, decisão do Yuri): fundo recém-cadastrado nasce `active=true`, `routing=false`. Em produção, `routing` só barra a distribuição de operações (`_route_funder`); as demais `partner_*` (convite de investidor com e-mail da marca, cobrança, pagamentos próprios) funcionam para fundo não aprovado. Opções: portão `_partner_routed()` nas RPCs com efeito externo, ou criar inativo até aprovar. Fazer teste de isolação com 2 fundos.
+- P-LOT3-07 (alto): cadastro em massa com e-mails descartáveis (3 fundos por conta, contas ilimitadas) polui a fila do Admin. Mitigar: CAPTCHA (muda a CSP), limite global/hora, limpeza de fundos nunca aprovados.
+- P-LOT3-08 (médio): `funder_exists` distinguível na resposta da RPC (CNPJ público; índice único `funders_cnpj_key` existe, sem corrida). Front já usa mensagem neutra.
+- P-LOT3-09 (médio): LGPD de IP/UA gravados no aceite dos termos (`funder_billing.terms_ip/terms_ua`): base legal e retenção no texto da política ([preencher]). CPF do representante em `funder_members` (conferir máscara em listagens do Admin).
+- P-LOT3-10: conferido em produção: `funders.routing` é boolean NOT NULL; RLS ligado em funders/funder_members/funder_billing/partner_prefs; partner_signup/_state/_me sem execute para anon.

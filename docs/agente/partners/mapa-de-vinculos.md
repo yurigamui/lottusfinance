@@ -1,0 +1,42 @@
+# Partners · Mapa de vínculos (cadastro aberto, seções 4A, 4B, 4C)
+
+Estado: construído, NÃO verificado.
+
+## Entradas
+| Entrada | Destino |
+| --- | --- |
+| `#/criar-conta` sem sessão | A1 Criar conta |
+| Login > "Criar conta" | A1 |
+| E-mail de confirmação (`?cadastro=1#access_token=…&type=signup/magiclink`) | spinner "Abrindo seu acesso…", sessão, roteamento (URL fica sem hash e sem `?cadastro`) |
+| Link expirado/usado (`#error_description=…`, com `?cadastro=1`) | Login com mensagem de link expirado |
+| Login com "Email not confirmed" | A2 (sem reenvio automático) |
+| Qualquer sessão (`afterPassword`) com `partner_me` = forbidden | `partner_signup_state`: staff → login (wrong_surface_partners, signOut); e-mail não confirmado → A2; sem fundo → B1; com fundo (inativo) → tela "acesso não está ativo"; erro → "Tentar de novo"/"Sair" |
+
+## Saídas
+| De | Ação | Para |
+| --- | --- | --- |
+| A1 | Já tenho conta | Login |
+| A1 | Sou cedente (Lottus Business) | Aviso com URL `[preencher]` (vira link `safeUrl` quando `BUSINESS_URL` for preenchida) |
+| A1 | Criar conta (ok, e-mail novo/existente/ofuscado) | A2 (mesma tela) |
+| A2 | Reenviar (60 s) | A2, toast neutro |
+| A2 | Voltar para entrar / Usar outro e-mail | Login / A1 |
+| B1 | Enviar (ok) | toast "Cadastro enviado" + `afterPassword()` → painel com banner |
+| B1 | Falha de rede ou funder_exists | `partner_me`; se abrir, painel; senão mensagem no formulário |
+| B1 | unauthorized / wrong_surface_partners | Login |
+| B1 | email_not_confirmed | `afterPassword()` → A2 |
+| B1, inativo, retry | Sair | Login |
+| Painel | `funder.routing === false` | banner "Cadastro em análise…" (ausência da chave = sem banner) |
+
+## RPCs e Auth
+`signUp`, `resend`, `partner_signup_state`, `partner_signup({p})`, `partner_me`. Nenhum dado paralelo no front; nada em storage (CPF e e-mail só em memória).
+
+## Seções compartilhadas afetadas (reverificar)
+- Login (`renderLogin`, `afterPassword`, `whoami`, `authShell` com rodapé novo, `boot`, `sessionFromLink`, `hashchange`).
+- Esqueci minha senha (mesmo shell; link de recuperação passa por `sessionFromLink`).
+- Convite `?acesso=` e links `type=invite/recovery` (`boot`/`sessionFromLink`).
+- Painel e menu (`startShell`: banner novo; `refreshCounts` não é mais chamado sem sessão).
+- Mensagem `forbidden` do Admin não aparece mais no Partners.
+- Admin e demais apps: nada tocado (`core.js` inalterado).
+
+## Pendências
+Ver relatório de construção: migração `partner_me` com `routing` bloqueada (falta o corpo de produção), chaves de `p` e formato de `tiers` a confirmar, textos `[preencher]` (termos, canal, URL Lottus Business).

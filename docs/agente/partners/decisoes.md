@@ -25,3 +25,16 @@
 - D-LOT3-03 (corrigida pelo Yuri em 06/12/2026) — Ficam no Partners: os MODELOS de contrato (Configurações › Modelos › Contratos, com a formatação nova) e o ENVIO dos contratos, inclusive o contrato vinculado dentro de cada operação. Saem do Partners e passam a viver só no Lottus Sign: a centralização dos documentos (menu "Contratos") e o cadastro de documentos manuais. O Sign hoje não tem essas telas (só assinatura, verificação, login e perfil): construir depois. Nada apagado do banco. Seção B.
 - D-LOT3-04 (Yuri, 06/12/2026) — "Nova coleta" (enviar PDF próprio para assinatura) fica só no Lottus Sign. B.newCollection permanece no código do Partners, sem botão e sem chamador, para reaproveitar no Sign.
 - D-LOT3-05 (Maestro, 06/12/2026) — O portão do Partners no servidor é `_partner()` com a flag `backoffice_settings.require_mfa` (hoje true em produção, compartilhada com o Admin), e não `_sign_aal_ok` (só funções sign_*). A migração da seção A foi corrigida para recriar `_partner()` sem a trava de MFA, sem tocar em `_sign_aal_ok`, na flag nem no Admin.
+
+## D-LOT3-06 — Autenticador removido do Partners (06/12/2026)
+- Yuri autorizou aplicar `20261206120000_partners_aal2_desligado.sql` em produção (aplicada como `partners_aal2_desligado`). `_partner()` não exige mais aal2.
+- Conferido após aplicar: sem `mfa_required` no corpo, SECURITY DEFINER, search_path vazio, ACL igual, anon sem execute, `require_mfa` continua true (Admin).
+- `_sign_aal_ok` NÃO existe em produção hoje (migrações do Sign 20261130130000/140000 ainda não aplicadas lá). Quando forem, o Sign passará a exigir aal2 de quem tem autenticador.
+- Risco aceito (auditor, alto): sem segundo fator, sessão/senha de membro faz pagamentos, dados bancários, exportações e convites conforme o papel. Alternativa futura: exigir reautenticação/aal2 só nas RPCs sensíveis.
+- Falta: publicar o front (Yuri) depois do banco.
+
+## D-LOT3-07 — Cadastro aberto de fundos (06/12/2026)
+- Cadastro público para FIDC e securitizadora (cedente fica no Lottus Business). Spec: `spec-cadastro-aberto.md`. Verificação 4A/4B/4C: aprovadas com ressalvas; achados 1, 5 e 6 corrigidos (alvos de toque ≥44 px nos links em linha, "Voltar" da A2 faz signOut, capturas movidas para `capturas-cadastro/`).
+- Migração `20261206150000_partner_me_routing.sql` (partner_me + funder.routing, igual à produção lida em 06/12) NÃO aplicada: aguarda OK do Yuri. Sem ela, o aviso "em análise" não aparece.
+- Termos, canal de contato e URL do Lottus Business em `[preencher]` bloqueiam o release. Plano lido de `billing_settings` (rate_aa assumido como fração; Yuri confere na tela).
+- (07/12/2026) Migração `partner_me_routing` APLICADA em produção com OK do Yuri. Conferido: SECURITY DEFINER, STABLE, search_path vazio, ACL postgres+authenticated (sem anon), chave `routing` presente. Falta: publicar o front (Yuri).
