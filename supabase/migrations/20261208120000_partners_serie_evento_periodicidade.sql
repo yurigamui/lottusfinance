@@ -1,5 +1,6 @@
 -- Partners · Debêntures: evento contábil de integralização, evento de valorização e periodicidade da valorização, por série (D-LOT4-02).
--- NÃO APLICADA. Aplicar primeiro em branch/banco local, conferir os corpos de produção citados abaixo e só então produção, com OK do Yuri.
+-- APLICADA em produção em 07/12/2026, com OK do Yuri (condições a–d conferidas; os 17 corpos conferidos depois, por md5, contra este arquivo sem comentários).
+-- Aplicada SEM os comentários e com um ajuste de permissão depois (partners_serie_revoga_internas): _acct_post_val e _acct_series_sync saíam executáveis por anon/authenticated.
 -- Reversão: supabase/rollback/20261208_serie_evento_periodicidade_reverter.sql.
 --
 -- O que muda
@@ -577,3 +578,4 @@ revoke execute on function public.partner_series_acct_get(uuid), public.partner_
 grant execute on function public.partner_series_acct_get(uuid), public.partner_series_acct_save(uuid, jsonb), public.partner_series_acct_point_add(uuid, date),
   public.partner_series_acct_point_remove(uuid, date), public.partner_series_acct_list() to authenticated;
 -- _acct_post (5 argumentos) e _acct_sync mantêm o ACL que já têm (create or replace não o altera); conferir com \df+ antes de aplicar.
+revoke execute on function public._acct_post_val(uuid, uuid, date, date, uuid), public._acct_series_sync(uuid, uuid) from public, anon, authenticated;   -- ajuste pós-aplicação (estavam abertas por padrão)
