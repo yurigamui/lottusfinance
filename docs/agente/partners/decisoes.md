@@ -62,3 +62,7 @@
 - Eventos (Maestro, 08/12): `partner_acct_event_save/events/delete` recriadas idênticas às de produção, mudando só: save aceita 'apropriacao' (sem linha Banco: `event_no_bank`; na edição o kind segue sem ser atualizado); `used` conta também uso por série; delete de evento em uso (pagamento ou série) desativa e devolve `deactivated`/`in_use_by_series`. Reversão restaura as três.
 
 - D-LOT5-01 (07/12): a cobrança Pix por duplicata continua sendo criada ao registrar o pagamento; sai apenas o aviso na tela e a notificação automática de cessão ao sacado. Comunicação ao sacado fica só nas rotinas de Configurações › Notificações. Pendente de OK para produção.
+- D-LOT5-02 (07/12): Partners não atende celular (<768 px): aviso "Acesse pelo computador" no lugar do app; páginas públicas de assinatura/verificação/investidor não mudam. Substitui a seção de layout de tabelas no celular (P-LOT4 de tabelas estreitas fica como baixa prioridade).
+- D-LOT5-03 (07/12): contrato-mãe nunca é obrigatório e só existe para instrumentos cessão e fluxo futuro (`_master_applicable`). Migração `20261209130000` pronta, não aplicada; falta verificação. Rollback exige os corpos de produção anteriores (ver comentários "MUDA" na migração).
+- D-LOT5-04 (07/12): "modelo de operação" = tipo de operação (instrumento) com seus contratos, escolhido pelo fundo na aprovação (confirmado pelo Yuri). Libera itens 2 e 3 do lote 4.
+- Aplicada em produção em 07/12 com OK do Yuri: `20261209120000` (data do Pix e fim da notificação automática de cessão).

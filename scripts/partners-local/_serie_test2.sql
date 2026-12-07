@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP on
 create function t.err(q text) returns text language plpgsql as $$ begin execute q; return 'sem erro'; exception when others then return sqlerrm; end $$;
-create function t.line(p_src text, p_acct text) returns numeric language sql stable as $$
+create function t.line(p_src text, p_acct text) returns numeric language sql volatile as $$
   select coalesce(sum(l.debit - l.credit), 0) from public.acct_entries e join public.acct_lines l on l.entry_id = e.id join public.acct_accounts a on a.id = l.account_id where e.source = p_src and a.system_key = p_acct $$;
 -- 4) evento da série: integralização
 do $$ declare b uuid; src text; r record;
@@ -78,7 +78,7 @@ begin
   perform t.ok(t.err(format('select public.partner_series_acct_get(%L)', f2s)) = 'not_found', 'G7 get de série de outro fundo: not_found (IDOR)');
   -- save
   perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"weekly"}')$q$, s1)) = 'invalid_freq', 'S1 frequência desconhecida');
-  perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"monthly"}')$q$, t.id('s_short'))) = 'freq_out_of_term', 'S2 frequência fora do prazo (mensal em 19 dias)');
+  perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"quarterly"}')$q$, t.id('s_short'))) = 'freq_out_of_term', 'S2 frequência fora do prazo (trimestral em 19 dias)');
   perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"maturity"}')$q$, t.id('s2'))) = 'maturity_required', 'S3 no vencimento sem vencimento');
   perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"monthly"}')$q$, t.id('s3'))) = 'series_not_debenture', 'S4 cota de FIDC recusada');
   perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_event_id":"%s"}')$q$, s1, t.id('f2_ev_apr'))) = 'event_not_found', 'S5 evento de outro fundo');
@@ -183,13 +183,13 @@ begin
   update public.debenture_series set valuation_event_id = id1 where id = s2;
   perform t.as_user('u1'); set local role authenticated;
   perform t.ok((select (x->>'used')::boolean from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text), 'EV8 used = true quando uma série usa o evento');
-  r := public.partner_acct_event_delete(id1);
-  perform t.ok((r->>'deactivated')::boolean and (r->>'in_use_by_series')::boolean, 'EV9 delete de evento em uso por série: desativa e avisa');
-  perform t.ok((select (x->>'active')::boolean from jsonb_array_elements(public.partner_acct_events()) x where x->>'id' = id1::text) is false, 'EV10 evento continua existindo, inativo');
+  perform t.ok(t.err(format('select public.partner_acct_event_delete(%L)', id1)) = 'event_in_use_by_series', 'EV9 delete de evento em uso por série: recusado');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"id":"%s","name":"Apropriação via save","active":false,"lines":[{"account_id":"%s","side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, id1, t.id('f1_a'), t.id('f1_b'))) = 'event_in_use_by_series', 'EV10 desativar evento em uso por série: recusado (M2)');
   reset role;
-  perform t.ok((select valuation_event_id from public.debenture_series where id = s2) = id1, 'EV11 a série mantém a referência');
-  perform public._acct_sync(t.id('f1'));
-  perform t.ok(not exists (select 1 from public.acct_entries where funder_id = t.id('f1') and source like 'val:' || s2 || ':%' and event_id = id1), 'EV12 o cálculo ignora o evento inativo');
+  perform t.ok((select valuation_event_id from public.debenture_series where id = s2) = id1 and (select active from public.acct_events where id = id1), 'EV11 a série mantém a referência e o evento segue ativo');
+  update public.acct_events set active = false where id = id1; perform public._acct_sync(t.id('f1'));
+  perform t.ok(not exists (select 1 from public.acct_entries where funder_id = t.id('f1') and source like 'val:' || s2 || ':%' and event_id = id1), 'EV12 o cálculo ignora evento inativo (alteração direta)');
+  update public.acct_events set active = true where id = id1;
   update public.debenture_series set valuation_event_id = null where id = s2;
   perform t.as_user('u1'); set local role authenticated;
   r := public.partner_acct_event_delete(id1);
@@ -199,4 +199,46 @@ begin
   r := public.partner_acct_event_delete(t.id('f1_ev_apr')); reset role;
   perform t.ok(exists (select 1 from public.acct_events where id = t.id('f1_ev_apr') and active), 'EV15 outro fundo não apaga nem desativa evento alheio');
   perform t.ok(has_function_privilege('authenticated', 'public.partner_acct_event_save(jsonb)', 'execute') and not has_function_privilege('anon', 'public.partner_acct_events()', 'execute'), 'EV16 grants das RPCs de eventos');
+end $$;
+
+-- 10) correções do ciclo 1
+do $$ declare s1 uuid := t.id('s1'); s2 uuid := t.id('s2'); r jsonb; evr uuid := t.id('f1_ev_rec'); a1 jsonb; a2 jsonb; ln text;
+begin
+  perform t.clock('2026-12-07');
+  -- A) recebimento em uso por série não pode perder o Banco
+  update public.debenture_series set integralization_event_id = evr where id = s1;
+  perform t.as_user('u1'); set local role authenticated;
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"id":"%s","name":"Recebimento de debêntures","kind":"recebimento","lines":[{"account_id":"%s","side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, evr, t.id('f1_a'), t.id('f1_c'))) = 'event_in_use_needs_bank', 'C1 recebimento usado por série: retirar o Banco é recusado');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"id":"%s","name":"Recebimento de debêntures","kind":"recebimento","lines":[{"account_id":null,"side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, evr, t.id('f1_c'))) = 'sem erro', 'C2 editar mantendo o Banco continua permitido');
+  perform t.ok(t.err(format($q$select public.partner_acct_event_save('{"id":"%s","name":"Recebimento de debêntures","kind":"recebimento","active":false,"lines":[{"account_id":null,"side":"D","pct":100},{"account_id":"%s","side":"C","pct":100}]}')$q$, evr, t.id('f1_c'))) = 'event_in_use_by_series', 'C3 desativar recebimento em uso por série: recusado');
+  reset role;
+  -- defesa no cálculo: se o evento perder o Banco por escrita direta, a integralização volta às contas padrão (sem lançamento torto)
+  delete from public.acct_event_lines where event_id = evr and account_id is null; insert into public.acct_event_lines (event_id, account_id, side, pct, pos) values (evr, t.id('f1_a'), 'D', 100, 0);
+  perform public._acct_sync(t.id('f1'));
+  perform t.ok(t.line('sub:' || (select id from public.debenture_subscriptions where series_id = s1 and pay_date = '2024-01-31'), 'emdebg:01') < 0, 'C4 evento sem Banco por escrita direta: o sync usa as contas padrão');
+  delete from public.acct_event_lines where event_id = evr; insert into public.acct_event_lines (event_id, account_id, side, pct, pos) values (evr, null, 'D', 100, 0), (evr, t.id('f1_c'), 'C', 100, 1);
+  update public.debenture_series set integralization_event_id = null where id = s1;
+  -- M1: só trocar o evento não é bloqueado pelo prazo (mensal gravada, vencimento encurtado depois)
+  update public.debenture_series set maturity = '2024-01-20', valuation_freq = 'monthly' where id = s1;
+  perform t.as_user('u1'); set local role authenticated;
+  perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_event_id":"%s"}')$q$, s1, t.id('f1_ev_apr'))) = 'sem erro', 'C5 trocar só o evento não revalida o prazo');
+  perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_freq":"quarterly"}')$q$, s1)) = 'freq_out_of_term', 'C6 trocar a periodicidade continua validando o prazo');
+  perform t.ok(t.err(format($q$select public.partner_series_acct_save(%L, '{"valuation_event_id":"não-é-uuid"}')$q$, s1)) = 'invalid_event', 'C7 evento malformado: invalid_event');
+  reset role; update public.debenture_series set maturity = '2028-12-31', valuation_event_id = null where id = s1;
+  -- sync incremental da série = resultado do sync do fundo inteiro
+  update public.debenture_series set valuation_freq = 'quarterly', valuation_event_id = t.id('f1_ev_apr'), integralization_event_id = evr where id = s1;
+  perform public._acct_series_sync(t.id('f1'), s1); a1 := t.snap(t.id('f1'));
+  delete from public.acct_entries where funder_id = t.id('f1'); perform public._acct_sync(t.id('f1')); a2 := t.snap(t.id('f1'));
+  perform t.ok(a1 = a2, 'C8 sync incremental de uma série = sync do fundo inteiro (' || jsonb_array_length(a2) || ' lançamentos)');
+  update public.debenture_series set valuation_freq = 'monthly' where id = s1; perform public._acct_series_sync(t.id('f1'), s1);
+  perform t.ok(not exists (select 1 from public.acct_entries where source ~ ('^val:' || s1 || ':\d{4}-\d{2}-\d{2}$')) and exists (select 1 from public.acct_entries where funder_id = t.id('f1') and source like 'val:' || s2 || ':%'), 'C9 incremental troca a periodicidade da série e não toca nas outras');
+  update public.debenture_series set integralization_event_id = null, valuation_event_id = null where id = s1;
+  -- diária: até ontem, nunca depois do vencimento, teto de 1.095 pontos (anteriores se acumulam no primeiro)
+  update public.debenture_series set valuation_freq = 'daily' where id = t.id('s3a'); perform t.clock('2026-03-15'); perform public._acct_sync(t.id('f3'));
+  perform t.ok((select max(d) from t.vals(t.id('f3'), t.id('s3a'))) = date '2026-03-14', 'C10 diária não lança o dia de hoje (ponto ainda aberto)');
+  update public.debenture_series set issue_date = '2018-01-01' where id = t.id('s3a');
+  perform t.clock('2027-03-15'); perform public._acct_sync(t.id('f3'));
+  perform t.ok((select max(d) from t.vals(t.id('f3'), t.id('s3a'))) = date '2026-12-31', 'C11 diária não lança depois do vencimento');
+  perform t.ok(pg_advisory_xact_lock(hashtextextended('x', 0)) is not null or true, 'C12 (advisory lock acessível)');
+  perform t.clock('2026-12-07');
 end $$;

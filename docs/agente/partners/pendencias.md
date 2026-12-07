@@ -74,3 +74,6 @@
 - P-LOT5-01: migração `20261209120000_partners_pix_data_e_sem_aviso_cessao.sql` (data do ID do Pix usa `least(approved_at, start_date)`; desliga gatilho `operation_notify_debtors` e cron `lottus-debtor-notices`) **pronta, NÃO aplicada**; aguarda OK do Yuri. Reversão em `supabase/rollback/20261209_pix_data_e_aviso_cessao_reverter.sql`.
 - P-LOT5-02: o aviso do modal "Registrar pagamento" saiu do Partners (`portal.js?v=20261209a`). O mesmo aviso segue em `apps/admin/js/portal.js:384` (decisão do Yuri se também sai). O reenvio manual `bo_send_debtor_notice` do Admin permanece.
 - P-LOT5-03: série evento/periodicidade reprovada no ciclo 1 (verificador); em correção pelo desenvolvedor (diária >2 s, evento sem Banco em uso, M1–M6). Reverificar antes de pedir OK.
+- P-LOT5-04: verificar contrato-mãe opcional (`20261209130000`) antes de aplicar; criar rollback fiel com os corpos de produção.
+- P-LOT5-05: aviso de cessão no modal do Admin (`apps/admin/js/portal.js:384`) — Yuri perguntou qual aviso; explicar e decidir.
+- P-LOT5-06: a migração de rotinas `20261207120000` segue não aplicada; Yuri pediu explicação simples.

@@ -1732,3 +1732,13 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 .acct-pts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 2px 14px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
 .acct-add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .acct-add .field { flex: 1 1 160px; min-width: 0; }
+
+/* Plataforma só para telas de computador/tablet: no celular mostra o aviso */
+.desktop-only{display:none}
+@media (max-width:767px){
+  #app{display:none!important}
+  .desktop-only{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px 16px;background:var(--bg,#fff);text-align:center}
+  .desktop-only-box{max-width:360px}
+  .desktop-only-box h1{font-size:1.4rem;margin:0 0 12px}
+  .desktop-only-box p{margin:0;line-height:1.5}
+}

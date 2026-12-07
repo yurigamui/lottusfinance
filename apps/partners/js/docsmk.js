@@ -416,13 +416,13 @@
     const ced = prep.cedente, reps = (ced.representatives || []).filter(validRep), d = prep.docs;
     const items = [{ key: 'cedente', ok: reps.length > 0, label: 'Quem assina pelo cedente',
       text: reps.length ? `${reps.map((r) => r.name).join(', ')}${ced.source === 'app' ? ' · dados do app' : ''}` : 'Falta um representante com nome, CPF e e-mail' }];
-    items.push({ key: 'master', ok: true, label: 'Contrato-mãe', text: d.master.ok ? (d.master.via_app ? 'Já assinado no app' : 'Já assinado') : d.master.collection_id ? 'Já enviado' : 'Será enviado junto' });
+    if (d.master.applicable) items.push({ key: 'master', ok: true, label: 'Contrato-mãe (opcional)', text: d.master.ok ? (d.master.via_app ? 'Já assinado no app' : 'Já assinado') : d.master.collection_id ? 'Já enviado' : 'Não é obrigatório' });
     if (kind !== 'cessao') {
       const e = data.escriturador, eReps = e ? (e.representatives || []).filter(validRep) : [];
       items.push({ key: 'esc', ok: kind === 'ccb' ? (!e || eReps.length > 0) : !!(e && eReps.length), label: 'Escriturador',
         text: e ? (eReps.length ? `${e.legal_name} · assina ${eReps.map((r) => r.name).join(', ')}` : `${e.legal_name}: falta um representante com nome, CPF e e-mail`) : kind === 'ccb' ? 'Sem escriturador' : 'Escolha o escriturador', escs, current: e });
     }
-    items.push({ key: 'tpl', ok: !!tpls.find((t) => t.kind === (kind === 'cessao' ? 'termo_cessao' : kind)) && !!tpls.find((t) => t.kind === 'contrato_mae'), label: 'Modelo do documento', text: 'Contratos › Modelos' });
+    items.push({ key: 'tpl', ok: !!tpls.find((t) => t.kind === (kind === 'cessao' ? 'termo_cessao' : kind)), label: 'Modelo do documento', text: 'Contratos › Modelos' });
     return { manual: true, kind, items, ready: items.every((i) => i.ok), docs: d, prep, data };
   };
 
@@ -430,17 +430,13 @@
   B.approveAndSend = async function (opId, ck, btn) {
     const cols = await rpc('partner_collections_list');
     const open = (kind, ref) => cols.some((c) => c.kind === kind && c.ref_id === ref && c.status !== 'cancelled');
-    if (!ck.docs.master.ok && !ck.docs.master.collection_id) {
-      const party = { ...ck.prep.cedente, id: ck.prep.party_id };
-      if (!open('contrato_mae', party.id)) { const r = await B.sendCollection({ ...(await B.buildMasterDoc(party)), draft: false, btn }); if (!r) return null; }
-    }
     if (!ck.docs.term.ok && !open('op_' + ck.kind, opId)) { const r = await B.sendCollection({ ...(await B.buildTermDoc(ck.kind, opId)), draft: false, btn }); if (!r) return null; }
     return run(btn, () => rpc('partner_approve_send', { p_id: opId }));
   };
 
   /** Operação cujos documentos já foram assinados em outra plataforma: guarda os PDFs e segue sem enviar nada para assinatura */
   B.markSigned = function (opId, ck, before, done) {
-    const needMaster = !ck.docs.master.ok;
+    const needMaster = !!ck.docs.master.applicable && !ck.docs.master.ok;
     const kindName = { cessao: 'Termo de cessão', nota_comercial: 'Termo da nota comercial', ccb: 'CCB' }[ck.kind] || 'Termo da operação';
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const row = (key, label) => `<div class="fsec"><h3>${label}</h3><div class="fgrid">
@@ -450,7 +446,7 @@
       subtitle: 'Os documentos foram assinados em outra plataforma. Nada é enviado para assinatura nem por e-mail.',
       body: `<form id="ms" class="stack" novalidate>
         <div class="field"><label>Plataforma de assinatura <span class="small muted">(opcional)</span></label><input class="input" name="platform" maxlength="80" placeholder="Ex.: ClickSign, D4Sign, DocuSign"></div>
-        ${row('term', kindName)}${needMaster ? row('master', 'Contrato-mãe') : ''}
+        ${row('term', kindName)}${needMaster ? row('master', 'Contrato-mãe <span class="small muted">(opcional)</span>') : ''}
         <div class="note-box small">Use o PDF final, com as assinaturas e, se tiver, o relatório de assinaturas. Até 5 MB por arquivo. A data informada é a da assinatura original e fica no registro.</div>
         <div class="error-box" id="ms-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Registrar e aprovar</button>' });
@@ -464,6 +460,7 @@
       const data = {};
       for (const [k, label] of parts) {
         const file = f[k + '_file'].files[0], iso = B.mask.iso(f[k + '_date']);
+        if (!file && k === 'master') continue;
         if (!file) return showErr(`Escolha o PDF do ${label}.`);
         if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return showErr(`O arquivo do ${label} precisa ser um PDF.`);
         if (file.size > 5 * 1024 * 1024) return showErr(`O PDF do ${label} passa de 5 MB.`);
@@ -574,7 +571,7 @@
       const find = (kind, ref) => cols.filter((c) => c.kind === kind && c.ref_id === ref && c.status !== 'cancelled')[0];
       const linked = cols.filter((c) => c.operation_id === opId && !c.kind && c.status !== 'cancelled');
       const termK = d.term_kind === 'termo_cessao' ? 'op_cessao' : 'op_' + d.term_kind;
-      const rowsAll = d.applicable ? [['contrato_mae', 'Contrato-mãe', d.master, find('contrato_mae', d.party_id)], [termK, KIND[d.term_kind] || 'Termo', d.term, find(termK, opId)]] : [];
+      const rowsAll = d.applicable ? (d.master_applicable ? [['contrato_mae', 'Contrato-mãe', d.master, find('contrato_mae', d.party_id)]] : []).concat([[termK, KIND[d.term_kind] || 'Termo', d.term, find(termK, opId)]]) : [];
       const extOf = (k) => (ext || []).filter((e) => e.kind === (k === 'contrato_mae' ? 'master' : 'term'))[0];
       const hasDoc = ([k, , legacy, c]) => !!(extOf(k) || c || legacy.signed || legacy.doc);
       const rows = mode === 'all' ? rowsAll : rowsAll.filter((r) => (mode === 'cedente' ? r[0] === 'contrato_mae' : r[0] !== 'contrato_mae') && hasDoc(r));

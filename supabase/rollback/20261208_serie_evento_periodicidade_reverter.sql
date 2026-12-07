@@ -6,6 +6,8 @@
 -- (d) APAGA os eventos contábeis do tipo 'apropriacao' (e as regras que apontam para eles) e volta o CHECK para pagamento/recebimento.
 -- Se preferir guardar algo, copie antes: create table x as select * from public.debenture_series_acct_points; idem para as colunas e os eventos.
 
+begin;
+
 create or replace function public._acct_sync(p_funder uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -204,6 +206,8 @@ drop function if exists public.partner_series_acct_save(uuid, jsonb);
 drop function if exists public.partner_series_acct_point_add(uuid, date);
 drop function if exists public.partner_series_acct_point_remove(uuid, date);
 drop function if exists public.partner_series_acct_list();
+drop function if exists public._acct_series_sync(uuid, uuid);
+drop function if exists public._acct_post_val(uuid, uuid, date, date, uuid);
 drop function if exists public._acct_post(uuid, date, text, text, jsonb, uuid, uuid);
 drop function if exists public._series_points(uuid, text, date, date, date);
 drop function if exists public._period_fits(text, date, date);
@@ -220,3 +224,8 @@ alter table public.debenture_series drop column if exists valuation_freq;
 delete from public.acct_events where kind = 'apropriacao';
 alter table public.acct_events drop constraint if exists acct_events_kind_check;
 alter table public.acct_events add constraint acct_events_kind_check check (kind in ('pagamento', 'recebimento'));
+
+-- Refaz a contabilidade derivada dos fundos que têm séries (volta aos lançamentos mensais `val:<série>:AAAA-MM` e remove os de outras periodicidades).
+select public._acct_sync(f.id) from public.funders f where exists (select 1 from public.debenture_series s where s.funder_id = f.id);
+
+commit;

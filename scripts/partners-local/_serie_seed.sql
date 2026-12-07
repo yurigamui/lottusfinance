@@ -66,7 +66,7 @@ begin
 end $$;
 create or replace function t.as_user(k text) returns void language plpgsql as $$ begin perform set_config('test.uid', t.id(k)::text, false); end $$;
 create function t.clock(d text) returns void language sql as $$ select set_config('test.today', d, false) $$;
-create function t.snap(f uuid) returns jsonb language sql stable as $$ select coalesce(jsonb_agg(jsonb_build_object('s', e.source, 'd', e.entry_date, 'h', e.history, 'sig', e.sig, 'ev', e.event_id) order by e.source), '[]'::jsonb) from public.acct_entries e where e.funder_id = f $$;
+create function t.snap(f uuid) returns jsonb language sql volatile as $$ select coalesce(jsonb_agg(jsonb_build_object('s', e.source, 'd', e.entry_date, 'h', e.history, 'sig', e.sig, 'ev', e.event_id) order by e.source), '[]'::jsonb) from public.acct_entries e where e.funder_id = f $$;
 -- regressão: a de produção (cópia fiel) x a nova, do zero, no relógio informado
 create function t.cmp(f uuid, d text) returns boolean language plpgsql as $$
 declare a jsonb; b jsonb;
@@ -78,7 +78,7 @@ begin
   return a = b and jsonb_array_length(a) > 0;
 end $$;
 -- lançamentos de valorização de uma série: (data, valor líquido na conta de despesa de valorização)
-create function t.vals(f uuid, s uuid) returns table(src text, d date, amt numeric, ev uuid) language sql stable as $$
+create function t.vals(f uuid, s uuid) returns table(src text, d date, amt numeric, ev uuid) language sql volatile as $$
   select e.source, e.entry_date, coalesce(sum(l.debit - l.credit) filter (where a.id is not null), 0), e.event_id from public.acct_entries e left join public.acct_lines l on l.entry_id = e.id left join public.acct_accounts a on a.id = l.account_id and a.system_key like 'emvalg:%'
    where e.funder_id = f and e.source like 'val:' || s || ':%' group by e.source, e.entry_date, e.event_id order by e.entry_date $$;
 grant usage on schema t to authenticated, anon; grant execute on all functions in schema t to authenticated, anon; grant select on all tables in schema t to authenticated, anon;

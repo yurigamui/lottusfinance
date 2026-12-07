@@ -168,16 +168,16 @@ create function t.expect(p_freq text, p_from date, p_to date, p_mat date) return
      when 'semiannual' then d::date = (date_trunc('month', d) + interval '1 month - 1 day')::date and extract(month from d) in (6,12)
      when 'annual' then d::date = (date_trunc('month', d) + interval '1 month - 1 day')::date and extract(month from d) = 12
      when 'maturity' then d::date = p_mat else false end $$;
-create function t.got() returns date[] language sql stable as $$ select coalesce(array_agg(d order by d), '{}') from t.vals(t.id('f3'), t.id('s3a')) $$;
-create function t.cum(p_to date) returns numeric language sql stable as $$ select round(1 * public._lot_pu(t.id('s3a'), date '2025-12-20', 1000, p_to), 2) - 1000 $$;
+create function t.got() returns date[] language sql volatile as $$ select coalesce(array_agg(d order by d), '{}') from t.vals(t.id('f3'), t.id('s3a')) $$;
+create function t.cum(p_to date) returns numeric language sql volatile as $$ select round(1 * public._lot_pu(t.id('s3a'), date '2025-12-20', 1000, p_to), 2) - 1000 $$;
 do $$ declare fq text; d text; exp date[]; got date[]; r record; tot numeric; lastpt date;
 begin
   foreach fq in array array['daily','biweekly','monthly','quarterly','semiannual','annual'] loop
     foreach d in array array['2026-03-15','2026-06-30','2027-01-01','2026-02-28'] loop
       -- 'annual' etc. com vencimento 2026-12-31 e emissão 2025-12-01 (396 dias): todas cabem
       perform t.setfreq(fq, d);
-      exp := array(select * from t.expect(fq, date '2025-12-21', d::date, null) order by 1); got := t.got();
-      perform t.ok(exp = got, 'F ' || fq || ' relógio ' || d || ': ' || coalesce(array_length(got, 1), 0) || ' lançamentos nas datas esperadas');
+      got := t.got(); exp := array(select * from t.expect(fq, date '2025-12-21', case when fq = 'daily' then least(d::date - 1, date '2026-12-31') else d::date end, null) order by 1);   -- diária: até ontem e nunca depois do vencimento
+      perform t.ok(exp = got, 'F ' || fq || ' relógio ' || d || ': ' || coalesce(array_length(got, 1), 0) || ' lançamentos nas datas esperadas (esperados ' || coalesce(array_length(exp, 1), 0) || ')');
       lastpt := got[array_length(got, 1)];
       if lastpt is not null then
         select coalesce(sum(amt), 0) into tot from t.vals(t.id('f3'), t.id('s3a'));
