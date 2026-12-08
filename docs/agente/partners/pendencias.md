@@ -95,3 +95,5 @@
 - P-LOT6-05: texto jurídico dos modelos novos: `[preencher]` pelo fundo.
 - P-LOT6-06 (P3): campo obrigatório vazio na geração: bloquear (recomendado) ou "[a preencher]". Aguarda o Yuri.
 - P-LOT6-07: `fund_custom_templates` e `partner_ctemplate*` existem em produção (0 linhas) sem migração no repositório. Reaproveitar no desenho (modelos criados pelo fundo) e trazer para migração idempotente. Ver `ref-producao-modelos-contrato.md`.
+- P-LOT6-08: possível inconsistência pré-existente: documento de fluxo futuro gravado como coleta `op_cessao` e `_op_docs` procurando `op_fluxo_futuro`. Conferir (Q9) antes da Seção C.
+- P-LOT6-09: remover `fund_custom_templates` e `partner_ctemplate*` após 1 ciclo (exige OK do Yuri).
