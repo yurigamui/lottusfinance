@@ -14,3 +14,10 @@ Todas SECURITY DEFINER, `search_path=''`, anon sem execute. Corpos longos de tex
 2. Não existe vínculo instrumento→modelo; `TERM_KIND` está só no front.
 3. Sem versionamento histórico: `version` é só contador; o texto antigo se perde (o documento gerado guarda o texto próprio).
 4. `fund_custom_templates` e `partner_ctemplate*` estão fora do repositório: trazer para uma migração (idempotente) ao mexer.
+
+## Leituras adicionais (08/12/2026, só leitura)
+- `fund_contract_templates`: `kind` NOT NULL com CHECK dos 6 kinds (`fund_contract_templates_kind_check`) e `UNIQUE (funder_id, kind)`. Modelos criados pelo fundo exigem: ampliar o CHECK com `'custom'` e trocar o UNIQUE por índice parcial (`where kind <> 'custom'`). Sem triggers além de `_template_clean_newlines`. 12 linhas (2 fundos × 6). Nenhum corpo começa com `%%fmt1%%`. md5 iguais entre os fundos: contrato_mae 2034b553…, termo_cessao 062782ba…, ccb 13ec70d2…, nota_comercial 4f0ce56c… (34.960 caracteres), boletins e554ccb0…/9f0f1300…. Versões: algumas já editadas (v2/v3) sem mudar o texto-base.
+- `fund_collections`: 5 linhas (op_cessao 3, boletim_subscricao 2), 256 kB; coluna `doc jsonb` existe; índice só em `operation_id`. Adicionar colunas/índice é barato.
+- `operations.instrument` tem CHECK (nota_comercial, ccb, cessao, confissao_divida, fluxo_futuro); contagem: cessao 22, nota_comercial 30, fluxo_futuro 4, confissao_divida 2, sem instrumento 5. Nenhuma operação ccb.
+- Referências a `fund_custom_templates`: só as 4 funções `partner_ctemplate*`.
+- Confirmado (P-LOT6-08): as 3 coleções de operação são `op_cessao`; não há coleção `op_fluxo_futuro` nem de nota comercial/CCB/confissão (só 3 documentos gerados até hoje). A divergência fluxo_futuro × `_op_docs` continua possível; não corrigir neste lote sem decisão.
