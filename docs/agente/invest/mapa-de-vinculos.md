@@ -34,3 +34,4 @@ Rotas "em breve" são pendências das seções 1.2 a 1.8 (Parte 1 só fecha quan
 | `#/vincular` claim `forbidden`, me 401, `email_not_confirmed` | signOut local | `#/entrar` (aviso / "Confirme seu e-mail") | Sim | idem |
 | `#/vincular` rede ou 500 | "Tentar de novo" | repete a etapa que falhou | Sim | idem |
 | `#/vincular` | Sair | signOut local e `#/entrar`; limpa estado em memória | Sim | idem |
+| 1.5 Recuperar senha | ver `verificacao-1-5-ciclo-2.md` (linhas finais) | | | 09/12/2026, 1.5 ciclo 2 |
