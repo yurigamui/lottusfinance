@@ -12,7 +12,7 @@ Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, inform
 | 1 Acesso e conta | 1.2 Criar conta (e tratamento do hash do Auth) | sim | sim | sim | Aprovada com ressalvas (M1 vai para a 1.3) | 1 |
 | 1 Acesso e conta | 1.3 Entrar | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.4 Vincular | sim | sim | sim | Aprovada com ressalvas (M1 vai à 1.8) | 1 |
-| 1 Acesso e conta | 1 Acesso e conta | 1.5 Recuperar senha | sim | sim | sim | Aprovada com ressalvas | 2 |
+| 1 Acesso e conta | 1.5 Recuperar senha | sim | sim | sim | Aprovada com ressalvas | 2 |
 | 1 Acesso e conta | 1.6 Conta e sair | sim | em curso | não | | |
 | 1 Acesso e conta | 1.7 Sem acesso · 1.8 Termos | não | não | não | | |
 
