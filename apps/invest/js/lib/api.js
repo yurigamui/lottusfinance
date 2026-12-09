@@ -170,3 +170,52 @@ export async function resend(email) {
   if (res && res.error) { const k = classify(res.error); return { kind: k === 'existe' || k === 'senha' ? 'geral' : k }; }
   return { kind: 'ok' };
 }
+
+/* ---------- vínculo (seção 1.4) ---------- */
+/* Chamadas com a sessão (cliente `sb`). Nenhuma recebe id de usuário. O servidor responde só com a mensagem do erro (forbidden, invite_unavailable,
+   email_not_confirmed, version_unavailable). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
+const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable'];
+function rpcKind(e) {
+  const msg = String(e && e.message ? e.message : '').trim();
+  if (MSGS.includes(msg)) return msg;
+  if (e && (e.status === 401 || /^PGRST30\d$/.test(String(e.code || '')) || /jwt/i.test(msg))) return 'sessao';
+  return 'rede';
+}
+async function rpcSessao(nome, args) {
+  let res;
+  try { res = await sb.rpc(nome, args); } catch (e) { return { kind: 'rede' }; }
+  if (!res) return { kind: 'rede' };
+  if (res.error) return { kind: rpcKind(res.error) };
+  if (typeof res.status === 'number' && (res.status < 200 || res.status > 299)) return { kind: res.status === 401 ? 'sessao' : 'rede' }; /* erro sem corpo (502 do proxy): nunca conta como sucesso */
+  return { kind: 'ok', data: res.data };
+}
+
+/* invest_claim(p_token?): { kind } = 'ok' | 'invite_unavailable' | 'email_not_confirmed' | 'forbidden' | 'sessao' | 'rede'. Sem token, vale o vínculo por e-mail (RN6). */
+export async function claim(token) {
+  const r = await rpcSessao('invest_claim', token ? { p_token: token } : {});
+  if (r.kind !== 'ok') return { kind: r.kind === 'version_unavailable' ? 'rede' : r.kind };
+  return { kind: 'ok' };
+}
+
+/* invest_me(): { kind: 'ok', me: { name, funds, pending: [{kind, version}] } } | { kind } = 'forbidden' | 'sessao' | 'rede'. E-mail do servidor não é guardado. */
+export async function me() {
+  const r = await rpcSessao('invest_me', {});
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede' };
+  const d = r.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { kind: 'rede' };
+  const funds = Array.isArray(d.funds) ? d.funds.filter((x) => typeof x === 'string') : [];
+  const pend = Array.isArray(d.pending_legal) ? d.pending_legal : null;
+  if (!pend) return { kind: 'rede' };
+  const pending = [];
+  for (const x of pend) {
+    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return { kind: 'rede' };
+    pending.push({ kind: x.kind, version: x.version });
+  }
+  return { kind: 'ok', me: { name: typeof d.name === 'string' ? d.name : '', funds, pending } };
+}
+
+/* invest_accept_terms(terms, privacy), idempotente: { kind } = 'ok' | 'version_unavailable' | 'forbidden' | 'sessao' | 'rede' */
+export async function acceptTerms(terms, privacy) {
+  const r = await rpcSessao('invest_accept_terms', { p_terms_version: terms, p_privacy_version: privacy });
+  return { kind: r.kind };
+}

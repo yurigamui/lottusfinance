@@ -2,14 +2,14 @@
    Estados: verificando sessão (no roteador), formulário, enviando, erros (credenciais, limite, rede, genérico), e-mail não confirmado, código, avisos do topo,
    armazenamento bloqueado. E-mail inexistente e senha errada têm a mesma tela. A senha só existe no campo e no corpo da chamada: apagada depois de erro e de sucesso.
    Tudo o que vem do servidor ou do Auth entra por nó de texto (textContent). */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209d';
-import { getToken } from '../lib/token.js?v=20261209d';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209d';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209d';
-import { setErr, pwField, textField, busy, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209d';
-import { takeAviso } from '../lib/aviso.js?v=20261209d';
-import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=20261209d';
-import { cartaoCodigo } from './codigo.js?v=20261209d';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209e';
+import { getToken } from '../lib/token.js?v=20261209e';
+import { peekConvite } from '../lib/convite-dados.js?v=20261209e';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209e';
+import { setErr, pwField, textField, busy, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209e';
+import { takeAviso, takeNaoConfirmado } from '../lib/aviso.js?v=20261209e';
+import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=20261209e';
+import { cartaoCodigo } from './codigo.js?v=20261209e';
 
 const T = {
   login: 'E-mail ou senha incorretos.',
@@ -170,7 +170,8 @@ export const entrar = {
       if (focarEmail) focusEl(fEmail.input);
     }
 
-    if (ctx.mfa) passoCodigo(); else formulario();
+    const naoConf = takeNaoConfirmado(); /* vindo do vínculo (1.4): e-mail ainda não confirmado */
+    if (ctx.mfa) passoCodigo(); else if (naoConf) confirmar(naoConf); else formulario();
     return () => { dead = true; clean(); };
   },
 };

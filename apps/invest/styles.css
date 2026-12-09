@@ -115,7 +115,7 @@ p { margin: 0; }
 .iv-alert.ok { background: var(--success-tint); color: var(--success); }
 .iv-alert.info { background: var(--rosa-tint); color: var(--ink); font-weight: 500; }
 .iv-actions { display: grid; gap: 10px; }
-.iv-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.iv-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .iv-center { justify-self: center; }
 button.iv-link { background: transparent; border: 0; cursor: pointer; font-family: inherit; }
 .iv-check-session { display: grid; gap: 12px; justify-items: center; padding: 48px 16px; }

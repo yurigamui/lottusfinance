@@ -1,17 +1,19 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261209d';
-import { isInviteToken } from './fmt.js?v=20261209d';
-import { setToken, clearToken } from './token.js?v=20261209d';
-import { setAviso, setRecuperacao, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209d';
-import { AUTH_KEY } from './api.js?v=20261209d';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261209e';
+import { isInviteToken } from './fmt.js?v=20261209e';
+import { setToken, clearToken } from './token.js?v=20261209e';
+import { setAviso, setRecuperacao, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209e';
+import { AUTH_KEY } from './api.js?v=20261209e';
+import { limparEstado } from './estado.js?v=20261209e';
 
-/* view: nome da view; pub: rota pública. As rotas das seções 1.4 a 1.8 ainda são "em breve". */
+/* view: nome da view; pub: rota pública. As rotas das seções 1.5 a 1.8 e o Painel (Parte 2) ainda são "em breve". */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'entrar', pub: true },
   '#/criar': { view: 'criar', pub: true },
-  '#/vincular': { view: 'emBreve', pub: false }, /* seção 1.4 */
+  '#/vincular': { view: 'vincular', pub: false }, /* seção 1.4 */
+  '#/painel': { view: 'emBreve', pub: false }, /* Parte 2 */
   '#/recuperar': { view: 'emBreve', pub: true },
   '#/nova-senha': { view: 'emBreve', pub: true },
   '#/termos': { view: 'emBreve', pub: true },
@@ -96,8 +98,10 @@ export function createRouter({ root, api, views, cfg }) {
     handle();
   }
 
-  async function sair() {
-    hadSession = false; returnTo = null;
+  /* sair: encerra a sessão só neste navegador. keepReturn guarda a rota pedida (sessão inválida, não saída do usuário). */
+  async function sair(opts) {
+    hadSession = false; limparEstado();
+    if (!(opts && opts.keepReturn)) returnTo = null;
     await api.signOutLocal();
     replaceHash(DEFAULT_ROUTE);
     handle();
@@ -122,7 +126,7 @@ export function createRouter({ root, api, views, cfg }) {
       acesso = await api.acesso();
       if (my !== seq) return;
     }
-    if (acesso === 'ok') hadSession = true;
+    if (acesso === 'ok') hadSession = true; else if (tinha || privada) limparEstado();
     if (hash === DEFAULT_ROUTE && acesso === 'ok') { limparAviso(); replaceHash(AFTER_LOGIN); return handle(); } /* sessão válida: direto ao vínculo */
     if (acesso === 'nenhum' && (tinha || (privada && hadSession)) && !temAviso()) { setAviso('sessao'); hadSession = false; } /* a sessão existia (guardada ou vista nesta aba) e acabou */
     if (privada && acesso !== 'ok') {
@@ -133,10 +137,13 @@ export function createRouter({ root, api, views, cfg }) {
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
     const view = views[r ? r.view : 'naoEncontrada'];
     mount(root, spinner());
-    const ctx = { root, route: hash, api, go, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
+    const ctx = { root, route: hash, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
     cleanup = view.render(ctx) || null;
     if (!view.ownFocus) focusH1(root);
   }
+
+  /* troca a entrada atual do histórico (telas de passagem: Voltar não volta a elas) */
+  function replace(hash) { replaceHash(hash); handle(); }
 
   function go(hash) { if (location.hash === hash) handle(); else location.hash = hash; }
 
@@ -148,7 +155,7 @@ export function createRouter({ root, api, views, cfg }) {
     const r = ROUTES[hash];
     if (removed) {
       if (!hadSession) return;
-      hadSession = false;
+      hadSession = false; limparEstado();
       if (r && !r.pub) { setAviso('sessao'); replaceHash(DEFAULT_ROUTE); handle(); } /* esta aba estava na área logada */
       return;
     }

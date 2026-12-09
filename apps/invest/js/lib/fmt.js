@@ -20,3 +20,14 @@ export const passwordBytes = (v) => new TextEncoder().encode(String(v || '')).le
 export const passwordTooLong = (v) => passwordBytes(v) > LIMITS.passwordMaxBytes;
 /* só espaços (ou vazia depois de aparar) não é senha */
 export const passwordBlank = (v) => String(v || '').length > 0 && String(v).trim() === '';
+
+/* e-mail mascarado para a tela "e-mail diferente": primeira letra do usuário e do domínio, o resto do domínio mantido (j***@e***.com) */
+export function maskEmail(v) {
+  const s = String(v || '').trim();
+  const at = s.lastIndexOf('@');
+  if (at < 1) return '';
+  const user = s.slice(0, at); const dom = s.slice(at + 1);
+  const dot = dom.indexOf('.');
+  if (!dom || dot < 1) return '';
+  return Array.from(user)[0] + '***@' + Array.from(dom)[0] + '***' + dom.slice(dot);
+}

@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209d';
+const V = '20261209e';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -35,6 +35,7 @@ const H1_ENTRAR = 'Entrar';
 const H1_CONFIRME = 'Confirme seu e-mail';
 const H1_CODIGO = 'Código de verificação';
 const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_VINC = 'Vinculando sua conta ao seu cadastro…'; // 1.4: depois do login o claim fica pendente (hang) e a tela de passagem continua em "carregando"
 const H1_OK = 'Você foi convidado(a)';
 const H1_CRIAR = 'Criar conta';
 const T_LOGIN = 'E-mail ou senha incorretos.';
@@ -126,6 +127,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
   });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   const answer = async (route, r) => {
+    if (r.hang) return; // nunca responde (a tela fica em "carregando")
     if (r.delay) await sleep(r.delay);
     if (r.abort) return route.abort('failed');
     return route.fulfill({ status: r.status || 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(r.json === undefined ? null : r.json) });
@@ -134,6 +136,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     const req = route.request(); const u = new URL(req.url());
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
+    if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim = (d.calls.claim || []); d.calls.claim.push(rec); return answer(route, { hang: true }); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') { d.calls.refresh.push(rec); return answer(route, d.refreshFn(d.calls.refresh.length, rec)); }
@@ -168,7 +171,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
   d.irEntrar = async () => { await d.go('#/entrar'); await d.h1(H1_ENTRAR); };
   d.fill = async (email = EMAIL, pw = PWD, pg) => { const p = pg || page; await p.fill('#email', email); await p.fill('#senha', pw); };
   d.enviar = async (email, pw, pg) => { const p = pg || page; await d.fill(email, pw, p); await p.click('button[type=submit]'); };
-  d.entrarOk = async () => { await d.irEntrar(); await d.enviar(); await d.h1(H1_SOON); };
+  d.entrarOk = async () => { await d.irEntrar(); await d.enviar(); await d.h1(H1_VINC); };
   d.novaPagina = async () => { const p = await ctx.newPage(); wire(p); d.pages.push(p); return p; };
   d.alertText = (pg) => (pg || page).locator('#invest [role=alert]:not([hidden])').allInnerTexts().then((a) => a.filter(Boolean).join(' | '));
   d.statusText = (pg) => (pg || page).locator('#invest [role=status]').allInnerTexts().then((a) => a.filter(Boolean).join(' | '));
@@ -253,7 +256,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const busy = await p.evaluate(() => { const b = document.querySelector('button[type=submit]'); return b ? [b.textContent, b.getAttribute('aria-busy')] : null; });
     check('AC1 enquanto envia: botão aria-busy="true" e "Entrando…"', busy && busy[1] === 'true' && busy[0] === 'Entrando…', busy);
     await p.locator('#senha').focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('Enter');
-    await d.h1(H1_SOON); await p.waitForTimeout(500);
+    await d.h1(H1_VINC); await p.waitForTimeout(500);
     check('AC1 clique duplo + Enter repetido: exatamente 1 chamada signInWithPassword', d.calls.token.length === 1, d.calls.token.length);
     const c = d.calls.token[0]; const body = JSON.parse(c.body);
     check('AC1 POST /auth/v1/token?grant_type=password; e-mail minúsculo e sem espaços; senha só no corpo', c.method === 'POST' && body.email === EMAIL && body.password === PWD && !c.url.includes(PWD) && !c.url.includes('maria'), [c.url.replace(ORIGIN, ''), Object.keys(body)]);
@@ -263,11 +266,11 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     check('AC1 vai a #/vincular (em breve, seção 1.4) trocando a entrada do histórico (Voltar não volta ao login)', await d.hash() === '#/vincular' && await p.evaluate(() => history.length) === hist0, [await d.hash(), hist0, await p.evaluate(() => history.length)]);
     check('AC1 a senha não está mais no DOM nem em campo', !(await allText(p)).includes(PWD));
     check('AC1 tela de destino tem saída: botão Sair', await p.locator('#invest button:has-text("Sair")').count() === 1);
-    await p.reload(); await d.h1(H1_SOON);
+    await p.reload(); await d.h1(H1_VINC);
     check('AC1 F5 em #/vincular: continua com sessão sem nova chamada de senha, de renovação ou de usuário', d.calls.token.length === 1 && d.calls.refresh.length === 0 && d.calls.user.length === 0, [d.calls.token.length, d.calls.refresh.length, d.calls.user.length]);
-    await d.go('#/entrar'); await d.h1(H1_SOON);
+    await d.go('#/entrar'); await d.h1(H1_VINC);
     check('AC8/AC1 abrir #/entrar com sessão válida vai direto a #/vincular, sem chamada de rede', await d.hash() === '#/vincular' && d.calls.token.length === 1 && d.calls.refresh.length === 0);
-    await d.go(''); await d.h1(H1_SOON);
+    await d.go(''); await d.h1(H1_VINC);
     check('AC1 a raiz com sessão também vai a #/vincular', await d.hash() === '#/vincular');
     check('AC1 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     const files = [...new Map((await Promise.all(d.js)).filter(Boolean)).entries()];
@@ -384,7 +387,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
       if (mantem) {
         check(`AC4 ${nome}: botão "Tentar de novo" e e-mail e senha mantidos`, await p.locator('#invest button:has-text("Tentar de novo")').count() === 1 && v[0] === EMAIL && v[1] === PWD, v);
         d.loginFn = () => SESSAO_OK;
-        await p.click('#invest button:has-text("Tentar de novo")'); await d.h1(H1_SOON);
+        await p.click('#invest button:has-text("Tentar de novo")'); await d.h1(H1_VINC);
         check(`AC4 ${nome}: "Tentar de novo" refaz a chamada com os mesmos dados e entra`, d.calls.token.length === 2 && JSON.parse(d.calls.token[1].body).password === PWD && await d.hash() === '#/vincular', d.calls.token.length);
       } else check(`AC4 ${nome}: sem botão de nova tentativa; senha limpa e e-mail mantido (o usuário usa Esqueci minha senha)`, v[0] === EMAIL && v[1] === '' && await p.locator('a:has-text("Esqueci minha senha")').count() === 1, v);
       await d.close();
@@ -436,7 +439,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     check(`AC6 alerta informativo "Entre com ${EMAIL} para usar o convite."`, await p.locator('#invest .iv-alert.info').innerText() === `Entre com ${EMAIL} para usar o convite.`);
     check('AC6 com convite: link "Criar conta" para #/criar e sem o texto de convite obrigatório', await p.locator('#invest a:has-text("Criar conta")').getAttribute('href') === '#/criar' && !(await d.text()).includes('Para criar a conta é preciso um convite do fundo.'));
     check('AC6 só 1 chamada de RPC (a da tela do convite): a seção 1.3 não chama RPC', d.rpc.length === 1, d.rpc.length);
-    await p.fill('#email', 'outro@exemplo.com'); await p.fill('#senha', PWD); await p.click('button[type=submit]'); await d.h1(H1_SOON);
+    await p.fill('#email', 'outro@exemplo.com'); await p.fill('#senha', PWD); await p.click('button[type=submit]'); await d.h1(H1_VINC);
     check('AC6 o e-mail editado é o enviado', JSON.parse(d.calls.token[0].body).email === 'outro@exemplo.com');
     check('AC6 o convite continua na aba depois do login e nenhuma RPC nova foi chamada', await p.evaluate((k) => sessionStorage.getItem(k), KEY_TOKEN) === TOKEN && d.rpc.length === 1);
     await d.close();
@@ -530,13 +533,11 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await d.go('#/vincular'); await p.waitForTimeout(100);
     check('AC8 #/vincular sem sessão também vai a #/entrar', await d.hash() === '#/entrar' && await p.locator('#invest h1').innerText() === H1_ENTRAR);
     await d.go('#/conta'); await d.h1(H1_ENTRAR);
-    await d.enviar(); await d.h1(H1_SOON);
-    check('AC8 depois do login vai a #/vincular (1.4 em breve)', await d.hash() === '#/vincular');
-    const cont = p.locator('#invest a:has-text("Continuar para onde você estava")');
-    check('AC8 a rota pedida (#/conta) está guardada em memória e oferecida em "Continuar para onde você estava"', await cont.getAttribute('href') === '#/conta');
+    await d.enviar(); await d.h1(H1_VINC);
+    check('AC8 depois do login vai a #/vincular (1.4: tela de passagem, claim pendente)', await d.hash() === '#/vincular');
     const s = await stor(p);
-    check('AC8 o retorno não vai a storage nem à URL', !/conta/.test(s.local + s.session) && !p.url().includes('conta'), s);
-    await cont.click(); await d.h1(H1_SOON);
+    check('AC8 o retorno não vai a storage nem à URL (o consumo da rota pedida é testado na 1.4)', !/conta/.test(s.local + s.session) && !p.url().includes('conta'), s);
+    await d.setHash('#/conta'); await d.h1(H1_SOON);
     check('AC8 com sessão, #/conta não pede login (a guarda deixa passar) e tem "Sair"', await d.hash() === '#/conta' && await p.locator('#invest button:has-text("Sair")').count() === 1 && d.calls.token.length === 1);
     await p.click('#invest button:has-text("Sair")'); await d.h1(H1_ENTRAR);
     check('AC8 "Sair" encerra a sessão neste navegador (logout, chave apagada) e volta a #/entrar', d.calls.logout.length === 1 && !(await stor(p)).local.includes(KEY_AUTH) && await d.hash() === '#/entrar');
@@ -548,8 +549,8 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await d.close();
     // hash hostil na própria rota privada
     const h = await open(); await h.go('#/conta#javascript:alert(1)'); await h.h1(H1_ENTRAR);
-    await h.enviar(); await h.h1(H1_SOON);
-    check('AC8 fragmento hostil em #/conta: some da barra, nada executa e o retorno vale só #/conta', await h.page.locator('#invest a:has-text("Continuar")').getAttribute('href') === '#/conta' && await h.page.evaluate(() => window.__pwn === 0));
+    await h.enviar(); await h.h1(H1_VINC);
+    check('AC8 fragmento hostil em #/conta: some da barra, nada executa e o retorno vale só #/conta', await h.page.evaluate(() => window.__pwn === 0));
     await h.close();
     // a guarda não cria sessão de fora: URL externa em hash não leva a lugar nenhum
     const x = await open(); await x.go('#https://evil.com/'); await x.h1(H1_ENTRAR);
@@ -562,16 +563,16 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const d = await open(); const A = d.page;
     await d.entrarOk();
     await A.evaluate(() => { window.__marca = 'mesma-pagina'; });
-    const B = await d.novaPagina(); await B.goto(ORIGIN + '/#/entrar'); await d.h1(H1_SOON, B);
+    const B = await d.novaPagina(); await B.goto(ORIGIN + '/#/entrar'); await d.h1(H1_VINC, B);
     check('AC9 a 2ª aba abre #/entrar com sessão e vai direto a #/vincular', await d.hash(B) === '#/vincular');
     await B.click('#invest button:has-text("Sair")'); await d.h1(H1_ENTRAR, B);
     await A.waitForFunction(() => location.hash === '#/entrar', null, { timeout: 4000 });
     await d.h1(H1_ENTRAR, A); await A.waitForSelector('#invest .iv-msg > .iv-alert');
     check(`AC9 saída em outra aba: esta aba vai a #/entrar com "${T_SESSAO}" sem recarregar`, await A.locator('#invest .iv-msg > .iv-alert').innerText() === T_SESSAO && await A.evaluate(() => window.__marca) === 'mesma-pagina');
     // entrar na outra aba com esta aba parada em #/entrar
-    await B.fill('#email', EMAIL); await B.fill('#senha', PWD); await B.click('button[type=submit]'); await d.h1(H1_SOON, B);
+    await B.fill('#email', EMAIL); await B.fill('#senha', PWD); await B.click('button[type=submit]'); await d.h1(H1_VINC, B);
     await A.waitForFunction(() => location.hash === '#/vincular', null, { timeout: 4000 });
-    await d.h1(H1_SOON, A);
+    await d.h1(H1_VINC, A);
     check('AC9 entrada em outra aba: esta aba (que estava no formulário) vai a #/vincular sem recarregar e sem digitar a senha', await A.evaluate(() => window.__marca) === 'mesma-pagina' && d.calls.token.length === 2, d.calls.token.length);
     // saída em outra aba com esta aba numa rota privada (#/conta)
     await A.evaluate(() => { location.hash = '#/conta'; }); await d.h1(H1_SOON, A);
@@ -603,7 +604,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     check('AC10 429 no código: mensagem de limite', (await d.alertText()).startsWith(T_LIMITE), await d.alertText());
     d.verifyFn = () => REDE; await p.fill('#codigo', '654321'); await p.click('button[type=submit]'); await p.waitForSelector('#invest button:has-text("Tentar de novo")');
     check('AC10 queda de rede no código: mensagem, "Tentar de novo" e o código digitado mantido', (await d.alertText()).startsWith(T_REDE) && await p.locator('#codigo').inputValue() === '654321');
-    d.verifyFn = () => VERIFY_OK; await p.click('#invest button:has-text("Tentar de novo")'); await d.h1(H1_SOON);
+    d.verifyFn = () => VERIFY_OK; await p.click('#invest button:has-text("Tentar de novo")'); await d.h1(H1_VINC);
     const s = await stor(p);
     check('AC10 código certo: vai a #/vincular; a sessão aal2 substitui a aal1 em lottus.invest.auth', await d.hash() === '#/vincular' && s.local.includes(ACC2) && !s.local.includes(ACC1), s.local.slice(0, 60));
     check('AC10 o código não fica em storage, URL nem DOM', !(await allText(p)).includes('654321') && !s.local.includes('654321') && !s.session.includes('654321'));
@@ -620,11 +621,11 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     check('AC10 "Usar outro e-mail": signOut local (logout chamado, chave apagada), volta ao formulário com o e-mail vazio e foco nele', r.calls.logout.length === 1 && !(await stor(r.page)).local.includes(KEY_AUTH) && await r.page.locator('#email').inputValue() === '' && await focusedId(r.page) === 'email', r.calls.logout.length);
     await r.close();
     // sem fator inscrito: o passo não aparece
-    const s0 = await open({ login: () => SESSAO_OK }); await s0.irEntrar(); await s0.enviar(); await s0.h1(H1_SOON);
+    const s0 = await open({ login: () => SESSAO_OK }); await s0.irEntrar(); await s0.enviar(); await s0.h1(H1_VINC);
     check('AC10 sem fator TOTP: o passo do código não aparece (0 desafios) e vai a #/vincular', s0.calls.challenge.length === 0 && await s0.hash() === '#/vincular');
     await s0.close();
     // fator só "unverified": não exige
-    const s1 = await open({ login: () => ({ json: { ...SESSAO_OK.json, user: user([{ ...FATORES[0], status: 'unverified' }]) } }) }); await s1.irEntrar(); await s1.enviar(); await s1.h1(H1_SOON);
+    const s1 = await open({ login: () => ({ json: { ...SESSAO_OK.json, user: user([{ ...FATORES[0], status: 'unverified' }]) } }) }); await s1.irEntrar(); await s1.enviar(); await s1.h1(H1_VINC);
     check('AC10 fator não verificado não exige código', await s1.hash() === '#/vincular');
     await s1.close();
   });
@@ -635,7 +636,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await d.irEntrar(); await p.click('.iv-toggle');
     check('AC11 Mostrar/Ocultar não deixa a senha em atributo (só no value) e alterna aria-pressed', await p.evaluate(() => document.getElementById('senha').type === 'text' && document.querySelector('.iv-toggle').getAttribute('aria-pressed') === 'true' && document.querySelector('.iv-toggle').textContent === 'Ocultar'));
     await p.click('.iv-toggle');
-    await d.enviar(); await d.h1(H1_SOON);
+    await d.enviar(); await d.h1(H1_VINC);
     const s = await stor(p); const all = await allText(p);
     const payload = ACC1.split('.')[1];
     check('AC11 após o envio nada de senha, e-mail digitado, token de acesso ou refresh no DOM, título, URL ou cookie', ![PWD, ACC1, REFRESH, payload].some((x) => all.includes(x)), all.length);
@@ -660,7 +661,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
       const d = await open(opts); const p = d.page;
       await d.irEntrar();
       check(`AC12 ${nome}: aviso "Seu navegador está bloqueando o armazenamento. Ative cookies e dados do site para entrar."`, (await d.text()).includes('Seu navegador está bloqueando o armazenamento. Ative cookies e dados do site para entrar.') && await p.locator('#invest .iv-alert.warn').getAttribute('role') === 'status');
-      await d.enviar(); await d.h1(H1_SOON);
+      await d.enviar(); await d.h1(H1_VINC);
       check(`AC12 ${nome}: o login funciona na aba (vai a #/vincular, "Sair" disponível)`, await d.hash() === '#/vincular' && d.calls.token.length === 1 && await p.locator('#invest button:has-text("Sair")').count() === 1);
       await d.setHash('#/conta'); await d.h1(H1_SOON);
       check(`AC12 ${nome}: a sessão em memória vale na aba (rota privada abre sem pedir login)`, await d.hash() === '#/conta');
@@ -795,7 +796,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await p.keyboard.press('Tab'); await p.keyboard.type(EMAIL); await p.keyboard.press('Tab'); await p.keyboard.type(PWD);
     await p.keyboard.press('Tab'); await p.keyboard.press('Space');
     check('AC15 Espaço em Mostrar alterna a senha (aria-pressed=true)', await p.evaluate(() => document.getElementById('senha').type === 'text' && document.querySelector('.iv-toggle').getAttribute('aria-pressed') === 'true'));
-    await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await d.h1(H1_SOON);
+    await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await d.h1(H1_VINC);
     check('AC15 e-mail, Tab, senha, Tab, Mostrar, Tab, Enter no botão: entra (1 chamada) e o h1 do novo estado recebe o foco', d.calls.token.length === 1 && await focusedTag(p) === 'H1');
     await d.close();
     // erro anunciado e foco

@@ -30,3 +30,8 @@ export function avisoDoHash(raw) {
   if (type === 'recovery') return 'recuperacao';
   return null;
 }
+
+/* Vínculo (1.4): e-mail ainda não confirmado. A entrada abre direto em "Confirme seu e-mail" para este e-mail (só memória, uma vez). */
+let naoConfirmado = null;
+export const setNaoConfirmado = (email) => { naoConfirmado = typeof email === 'string' && email ? email : null; };
+export function takeNaoConfirmado() { const e = naoConfirmado; naoConfirmado = null; return e; }
