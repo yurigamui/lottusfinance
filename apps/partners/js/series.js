@@ -640,7 +640,7 @@
       const f = host.querySelector('#rf'), card$ = host.querySelector('#rf-card'), prev = host.querySelector('#rcalc'), err = host.querySelector('#rf-err');
       const seg = host.querySelector('#rf-seg'), why = host.querySelector('#rf-why'), help = host.querySelector('#rf-help');
       const qtyEl = f.querySelector('#rf-qty'), amtEl = f.querySelector('#rf-amt'), allInt = f.querySelector('#rf-allint'), dateEl = f.querySelector('#rf-date');
-      let mode = 'qty', card = null, cardKey = '', seq = 0, last = null, timer = null, touched = false;
+      let mode = 'qty', card = null, cardKey = '', seq = 0, last = null, timer = null, touched = false, busy = false;
       const curPos = () => pos[Number(f.pos.value)];
       const sName = () => { const p = curPos(); return p ? serie(p.series) : ''; };
       const off = (m) => m === 'value' || (m === 'interest' && !!card && card.interest_supported === false && card.reason === 'series_not_supported');
@@ -764,7 +764,7 @@
             const rest = Math.max(0, Number((q - qv).toFixed(6)));
             prevResult(c, 'R$ ' + pu(c.pu), { qBefore: q, qAfter: rest, vBefore: Number(card.value), vAfter: rest === 0 ? 0 : Math.max(0, Number(card.value) - Number(c.gross)) }, rest === 0 ? 'A posição será encerrada.' : '');
           }
-          ok.disabled = false;
+          if (!busy) ok.disabled = false;
         } catch (e) {
           if (my !== seq) return;
           if (/no_interest_available/.test(e && e.message || '')) { prevNotice(`Esta posição ainda não tem rendimento para pagar. O rendimento acumulado é ${brl(card && card.accrued)} em ${date(d)}.`, 'Escolha outra data ou outro tipo de resgate.'); return; }
@@ -788,8 +788,8 @@
       dateEl.addEventListener('change', () => schedule(0));
 
       ok.onclick = async () => {
-        if (!last || ok.disabled) return;
-        const l = last; hideErr(); ok.disabled = true;
+        if (!last || ok.disabled || busy) return;
+        const l = last; hideErr(); ok.disabled = true; busy = true;
         try {
           if (l.kind === 'interest') {
             const body = { series_id: l.p.series_id, investor_id: l.p.investor_id, date: l.d };
@@ -799,7 +799,7 @@
             await rpc('partner_redemption_create', { p: { series_id: l.p.series_id, investor_id: l.p.investor_id, quantity: l.q, date: l.d } }); toast('Resgate criado');
           }
           closeModal(); done();
-        } catch (e) { showErr(reasonMsg(e, card, sName()) || 'Não foi possível criar o resgate. Nada foi gravado.'); ok.disabled = false; }
+        } catch (e) { busy = false; showErr(reasonMsg(e, card, sName()) || 'Não foi possível criar o resgate. Nada foi gravado.'); ok.disabled = false; }
       };
 
       const pi = pos.findIndex((x) => x.series_id === pre.series_id && x.investor_id === pre.investor_id);
