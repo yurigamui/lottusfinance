@@ -29,9 +29,8 @@
   const fmtRate = (v) => Number(v).toLocaleString('pt-BR');
   const rateLabel = (s) => { const u = s.rate_unit === 'am' ? 'a.m.' : 'a.a.'; return s.indexer === 'manual' ? 'Manual' : s.indexer === 'cdi' ? '100% CDI' : s.indexer === 'period' ? `${fmtRate(s.rate)}% no período` : s.indexer === 'pre' ? `${fmtRate(s.rate)}% ${u}` : `${IDX[s.indexer]} ${fmtRate(s.rate)}% ${u}`; };
 
-  function form(s, offer) {
+  function form(s) {
     s = s || {};
-    offer = offer || {};
     const sel = (name, list, v) => `<select class="input" name="${name}">${(v && !list.includes(v) ? [v].concat(list) : list).map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
     const ro = (name, v) => `<input class="input" name="${name}" value="${esc(v)}" readonly>`;
     return `<form id="sf" novalidate>
@@ -59,11 +58,6 @@
           <div class="field"><label>Espécie</label><select class="input" name="species">${Object.entries(SPECIES).map(([k, l]) => `<option value="${k}" ${k === (s.species || 'quirografaria') ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
         <div class="fgrid"><div class="field"><label>Conversibilidade</label><select class="input" name="convertible"><option value="0" ${s.convertible ? '' : 'selected'}>Não conversível em ações</option><option value="1" ${s.convertible ? 'selected' : ''}>Conversível em ações</option></select></div>
           <div class="field"><label>Agente fiduciário <span class="small muted">(se houver)</span></label><input class="input" name="fiduciary_agent" maxlength="120" value="${esc(s.fiduciary_agent || '')}" autocomplete="off"></div></div></div>
-      <div class="fsec"><h3>Oferta no Lottus Invest</h3>
-        <label class="switch-row"><input type="checkbox" name="ofvis" ${offer.offer_visible ? 'checked' : ''}><span class="switch" aria-hidden="true"></span><span><b>Divulgar no Lottus Invest</b><small>Investidores com conta veem a série e podem registrar interesse.</small></span></label>
-        <div id="of-box" style="display:${offer.offer_visible ? 'grid' : 'none'};gap:14px;margin-top:12px">
-          <div class="field"><label>Aplicação mínima</label>${B.affix(`<input class="input" name="ofmin" data-mask="money" placeholder="${B.mask.fmtMoney(s.unit_price ?? 1000)}" value="${offer.offer_min ? B.mask.fmtMoney(offer.offer_min) : ''}">`, { pre: 'R$' })}<div class="u-mt6 help">Em branco usa o valor de 1 debênture.</div></div>
-          <div class="field"><label>Descrição da oferta</label><textarea class="input" name="ofsum" rows="4" maxlength="600" placeholder="Para que serve a captação, lastro, garantias, público-alvo…">${esc(offer.offer_summary || '')}</textarea><div class="u-mt6 help">Texto visível aos investidores logados. Não inclua dados de clientes nem promessa de rentabilidade.</div></div></div></div>
       <div class="error-box" id="sf-err" hidden></div></form>`;
   }
 
@@ -151,9 +145,7 @@
   }
 
   async function edit(s, reload) {
-    let offer = {};
-    if (s) { try { offer = (await rpc('partner_series_offers')).find((x) => x.id === s.id) || {}; } catch (_) { /* segue sem oferta */ } }
-    const box = B.drawer({ title: s ? serie(s.emission, s.series) : 'Nova série', subtitle: 'Cada operação aprovada fica vinculada a uma série.', body: form(s, offer),
+    const box = B.drawer({ title: s ? serie(s.emission, s.series) : 'Nova série', subtitle: 'Cada operação aprovada fica vinculada a uma série.', body: form(s),
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar série</button>' });
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     const ac = acctInit(box, s);
@@ -170,15 +162,12 @@
     un.addEventListener('change', () => { if (un.value === 'ap' && ix.value !== 'pre') pick('indexer', 'pre'); syncIdx(); });
     const er = box.querySelector('[name=early_redemption]'), gf = box.querySelector('#grace-f');
     er.onchange = () => { gf.style.display = er.checked ? '' : 'none'; };
-    const ov = box.querySelector('[name=ofvis]'), ob = box.querySelector('#of-box');
-    ov.onchange = () => { ob.style.display = ov.checked ? 'grid' : 'none'; };
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
       const f = box.querySelector('#sf'), err = box.querySelector('#sf-err');
       const total = B.mask.parse(f.total_amount.value);
       let bad = false;
       if (!(total > 0)) { B.fieldError(f.total_amount, 'Informe o valor total'); bad = true; }
       if (f.indexer.value !== 'manual' && !(B.mask.parse(f.rate.value) > 0)) { B.fieldError(f.rate, f.rate_unit.value === 'ap' ? 'Informe a rentabilidade no período' : 'Informe a taxa'); bad = true; }
-      if (f.ofvis.checked && f.ofsum.value.trim().length < 10) { B.fieldError(f.ofsum, 'Descreva a oferta (mínimo 10 caracteres)'); bad = true; }
       const acErr = ac.validate();
       if (acErr) { err.hidden = false; err.textContent = acErr; box.querySelector('#acct-sec').scrollIntoView({ block: 'center' }); return; }
       if (bad) { err.hidden = true; return; }
@@ -191,7 +180,6 @@
           const r = await rpc('partner_series_save', { p });
           const id = (s && s.id) || savedId || (r && r.id);
           savedId = id || savedId;
-          if (id && (f.ofvis.checked || (s && offer.offer_visible) || f.ofsum.value.trim())) await rpc('partner_series_offer', { p_series: id, p_visible: f.ofvis.checked, p_min: B.mask.parse(f.ofmin.value) || 0, p_summary: f.ofsum.value });
           if (id && ac.dirty()) {
             const a = await rpc('partner_series_acct_save', { p_series: id, p: ac.payload() });
             ac.commit();
