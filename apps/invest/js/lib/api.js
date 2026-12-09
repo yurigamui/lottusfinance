@@ -320,12 +320,12 @@ export async function emailSessao() {
   return s && s.user && typeof s.user.email === 'string' ? s.user.email : '';
 }
 
-/* encerra a sessão em todos os dispositivos. { kind } = 'ok' | 'rede' | 'geral'. Falha NÃO apaga a sessão local (não sair pela metade).
+/* encerra a sessão em todos os dispositivos. { kind } = 'ok' | 'rede' | 'servidor' | 'geral'. Falha NÃO apaga a sessão local (não sair pela metade).
    O Auth trata 401/403/404 como "sessão já inválida" e devolve sucesso. */
 export async function signOutGlobal() {
   let res;
   try { res = await sb.auth.signOut({ scope: 'global' }); } catch (e) { return { kind: classify(e) === 'rede' ? 'rede' : 'geral' }; }
-  if (res && res.error) return { kind: classify(res.error) === 'rede' ? 'rede' : 'geral' };
+  if (res && res.error) { const e = res.error; return { kind: classify(e) === 'rede' ? (e.status >= 500 ? 'servidor' : 'rede') : 'geral' }; } /* 500 do Auth: erro de servidor; sem resposta: conexão */
   return { kind: 'ok' };
 }
 

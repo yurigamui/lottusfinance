@@ -329,7 +329,7 @@ const CONTRASTE = () => {
     await n.go('#/convite/' + TOKEN); await n.h1(H1_NO);
     for (const [rot, dest] of [['Entrar', '#/entrar'], ['Pedir novo convite', '#/sem-acesso']]) {
       await n.page.click(`#invest a:has-text("${rot}")`);
-      await n.h1(dest === '#/entrar' ? H1_ENTRAR : H1_SOON);
+      await n.h1(dest === '#/entrar' ? H1_ENTRAR : 'Sem acesso por enquanto'); /* 1.7: #/sem-acesso é a tela real (variante "precisa de convite") */
       check(`indisponível: "${rot}" leva a ${dest}`, await n.page.evaluate(() => location.hash) === dest);
       const b = n.page.locator(dest === '#/entrar' ? '#invest .iv-links a' : '#invest a.btn').first();
       check(`${dest} sem convite tem saída (${await b.innerText()})`, await b.getAttribute('href') !== null);
@@ -348,7 +348,7 @@ const CONTRASTE = () => {
       const eEntrar = r === '#/entrar' || r === '' || r === '#/conta'; /* a guarda leva #/conta ao formulário da 1.3 */
       const btn = x.page.locator(eEntrar || r === '#/recuperar' ? '#invest .iv-links a' : '#invest a.btn').first();
       const [rot, href] = [await btn.innerText(), await btn.getAttribute('href')];
-      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : r === '#/recuperar' ? 'Recuperar senha' : r === '#/nova-senha' ? 'Link inválido ou vencido' : eEntrar ? H1_ENTRAR : H1_SOON;
+      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : r === '#/recuperar' ? 'Recuperar senha' : r === '#/nova-senha' ? 'Link inválido ou vencido' : r === '#/sem-acesso' ? 'Sem acesso por enquanto' /* 1.7 */ : eEntrar ? H1_ENTRAR : H1_SOON;
       check(`rota "${r || '(raiz)'}" -> ${hash}: "${h1}" com saída "${rot}" -> ${href}`, h1 === esperado && !!href && (r !== '#/conta' || hash === '#/entrar') && (r !== '' || hash === '#/entrar'));
       await btn.click();
       await x.page.waitForFunction(() => document.querySelector('#invest h1'));

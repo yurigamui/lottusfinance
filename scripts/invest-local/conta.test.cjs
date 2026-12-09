@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209h';
+const V = '20261209i';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -435,11 +435,11 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC5 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();
 
-    for (const [nome, lg] of [['queda de rede', () => REDE], ['erro 500', () => ERRO500]]) {
+    for (const [nome, lg, texto] of [['queda de rede', () => REDE, T_REDE], ['erro 500', () => ERRO500, T_SERVIDOR]]) { /* 1.7 (B1): 5xx do logout global mostra o texto de servidor, não o de conexão */
       const x = await open({ logout: (n) => (n === 1 ? lg() : null) }); const q = x.page; await x.irConta();
       await x.btn('Sair de todos os dispositivos').click(); await x.modalBtn('Sair de todos').click();
       await q.waitForSelector('#invest [role=alert] .btn:text-is("Tentar de novo")');
-      check(`AC5 falha (${nome}): mostra erro com "Tentar de novo", mantém a sessão (chave no storage, #/conta) e fecha o modal`, (await x.alertText()).startsWith(T_REDE) && (await stor(q)).local.includes(KEY_AUTH) && await x.hash() === '#/conta' && await q.locator('.iv-modal').count() === 0 && x.calls.logout.length === 1 && x.calls.logout[0].scope === 'global', [await x.alertText(), await x.hash()]);
+      check(`AC5 falha (${nome}): mostra erro com "Tentar de novo", mantém a sessão (chave no storage, #/conta) e fecha o modal`, (await x.alertText()).startsWith(texto) && (await stor(q)).local.includes(KEY_AUTH) && await x.hash() === '#/conta' && await q.locator('.iv-modal').count() === 0 && x.calls.logout.length === 1 && x.calls.logout[0].scope === 'global', [await x.alertText(), await x.hash()]);
       check(`AC5 falha (${nome}): a Conta continua usável (Sair abre o modal)`, await (async () => { await x.btn('Sair').click(); const ok = await q.locator('.iv-modal').count() === 1; await q.keyboard.press('Escape'); return ok; })());
       await q.click('#invest [role=alert] .btn:text-is("Tentar de novo")'); await x.h1(H1_ENTRAR); await q.waitForSelector(AVISO);
       check(`AC5 falha (${nome}): "Tentar de novo" repete a saída global (2 chamadas, scope=global) e vai a #/entrar com o aviso`, x.calls.logout.length === 2 && x.calls.logout[1].scope === 'global' && await q.locator(AVISO).innerText() === T_GLOBAL && !(await stor(q)).local.includes(KEY_AUTH), x.calls.logout.length);

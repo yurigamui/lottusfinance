@@ -2,17 +2,18 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209h';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209h';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209h';
-import { setAviso } from '../lib/aviso.js?v=20261209h';
-import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209h';
-import { abrirModal } from '../lib/modal.js?v=20261209h';
+import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209i';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209i';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209i';
+import { setAviso } from '../lib/aviso.js?v=20261209i';
+import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209i';
+import { abrirModal } from '../lib/modal.js?v=20261209i';
 
 const T = {
   carregando: 'Carregando…',
   rede: 'Não foi possível concluir agora. Verifique sua conexão.',
   geral: 'Não foi possível concluir agora. Tente de novo.',
+  servidor: 'O serviço está com problema agora. Tente de novo em instantes.',
   limite: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   leitura: 'Não foi possível carregar agora.',
   curto: 'Digite o código de 6 dígitos.',
@@ -158,7 +159,7 @@ export const conta = {
         if (ocupadoMfa) return;
         ocupadoMfa = true; busy(canc, true);
         const id = pendente; pendente = null;
-        if (id) await ctx.api.mfaRemover(id); /* remove o fator não verificado */
+        if (id) { const d = await ctx.api.mfaRemover(id); if (d.kind !== 'ok') pendentesAntigos.push(id); } /* remove o fator não verificado; se falhar, a próxima inscrição tenta de novo */
         ocupadoMfa = false;
         if (vivo()) semFator('', true);
       });
@@ -267,7 +268,7 @@ export const conta = {
         if (!vivo()) return;
         if (r.kind === 'ok') { await ctx.sair({ limpar: true, aviso: 'global' }); return; }
         if (modal) { modal.fechar(); modal = null; }
-        showErr(m, r.kind === 'rede' ? T.rede : T.geral, () => { clearMsgs(m); saindo = true; global().finally(() => { saindo = false; }); }); /* a sessão continua ativa */
+        showErr(m, r.kind === 'rede' ? T.rede : r.kind === 'servidor' ? T.servidor : T.geral, () => { clearMsgs(m); saindo = true; global().finally(() => { saindo = false; }); }); /* a sessão continua ativa */
       };
       bSair.addEventListener('click', () => abrir(bSair, T.sairTitulo, T.sairTexto, 'Sair', local));
       bGlobal.addEventListener('click', () => abrir(bGlobal, T.globalTitulo, T.globalTexto, 'Sair de todos', global));

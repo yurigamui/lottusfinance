@@ -9,4 +9,6 @@ window.LOTTUS_CONFIG = {
   termsVersion: '[preencher]',
   privacyVersion: '[preencher]',
   supportEmail: '',
+  /* E-mail de contato do fundo (tela Sem acesso). [preencher] ou vazio = a tela mostra só texto neutro, sem link e sem o placeholder. */
+  contatoFundo: '[preencher]',
 };

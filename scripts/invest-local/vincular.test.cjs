@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209h';
+const V = '20261209i';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -356,10 +356,10 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       check(`AC4 ${nome}: nenhuma tela "Conta vinculada." e 1 claim + 1 me`, !t.includes(H1_OKV) && x.calls.claim.length === 1 && x.calls.me.length === 1);
       await x.close();
     }
-    // F5 em #/sem-acesso: a variante some com a memória; a tela continua com saída (provisória "em breve" até a 1.7)
+    // F5 em #/sem-acesso: a variante some com a memória; a 1.7 revalida com 1 invest_me e mostra a variante padrão (o cache do convite também se perdeu)
     const y = await open({ claim: () => ERRO('invite_unavailable'), me: () => ERRO('forbidden'), rpc: () => ({ json: { ...VALID, email: OUTRO } }) });
-    await y.convite(); await y.enviar(); await y.h1(H1_SEM); await y.page.reload(); await y.h1(H1_SOON);
-    check('AC4 F5 em #/sem-acesso: sem e-mail na tela (estado só em memória) e com saída', !(await y.text()).includes('***') && await y.page.locator('#invest a.btn').count() === 1 && await y.hash() === '#/sem-acesso');
+    await y.convite(); await y.enviar(); await y.h1(H1_SEM); await y.page.reload(); await y.h1(H1_SEM);
+    check('AC4 F5 em #/sem-acesso: sem e-mail na tela (estado só em memória), revalida com 1 invest_me (total 2) e tem saída "Sair"', !(await y.text()).includes('***') && /Esta conta ainda não está ligada/.test(await y.text()) && y.calls.me.length === 2 && await y.page.locator('#invest button:text-is("Sair")').count() === 1 && await y.hash() === '#/sem-acesso');
     await y.close();
     // nada vinculado e me sem acesso (claim ok com linked 0)
     const z = await open({ claim: () => ({ json: { linked: 0, accounts: 0 } }), me: () => ERRO('forbidden') }); await z.logar(); await z.h1(H1_SEM);
@@ -563,7 +563,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       const x = await open(opts); await fn(x);
       const n = await x.page.locator('#invest a, #invest button').count();
       check(`AC11 estado "${nome}": tem saída (links e botões: ${n})`, n >= 2, n);
-      if (nome === 'painel') await sairPeloPainel(x.page, x); else await x.page.click('#invest button:has-text("Sair")');
+      if (nome === 'painel') await sairPeloPainel(x.page, x); else { await x.page.click('#invest button:has-text("Sair")'); if (nome === 'sem acesso') await x.page.click('.iv-modal button:text-is("Sair")'); } /* 1.7: "Sair" da tela Sem acesso (padrão) confirma no modal da 1.6 */
       await x.h1(H1_ENTRAR);
       check(`AC11 estado "${nome}": "Sair" = 1 logout, chave do Auth apagada, #/entrar com o formulário`, x.calls.logout.length === 1 && !(await locKeys(x.page)).includes(KEY_AUTH) && await x.hash() === '#/entrar' && await x.page.locator('#email').count() === 1, [x.calls.logout.length, await locKeys(x.page), await x.hash()]);
       await x.go('#/vincular'); await x.h1(H1_ENTRAR);

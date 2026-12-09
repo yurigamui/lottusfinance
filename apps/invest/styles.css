@@ -176,12 +176,12 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .iv-qr { justify-self: center; width: 176px; max-width: 100%; height: auto; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
 .iv-rot { font-weight: 700; font-size: 13px; color: var(--muted); }
 .iv-secret { display: block; padding: 11px 14px; border-radius: 12px; background: var(--field); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
-.iv-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(23, 18, 16, 0.6); overflow-y: auto; }
-.iv-modal { width: 100%; max-width: 420px; display: grid; gap: 14px; padding: 20px 16px; border-radius: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3); }
+.iv-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(23, 18, 16, 0.6); overflow-y: auto; overflow-x: hidden; }
+.iv-modal { width: 100%; min-width: 0; max-width: 420px; overflow-wrap: anywhere; display: grid; gap: 14px; padding: 20px 16px; border-radius: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3); }
 .iv-modal-t { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
-.iv-modal-acoes { display: grid; gap: 10px; }
+.iv-modal-acoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .iv-modal-acoes .btn { padding-left: 10px; padding-right: 10px; }
-@media (min-width: 480px) { .iv-modal-acoes { grid-template-columns: 1fr 1fr; } .iv-modal { padding: 24px; } }
+@media (min-width: 480px) { .iv-modal-acoes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .iv-modal { padding: 24px; } }
 /* zoom de 200% em 320 px (cerca de 160 px de largura útil) */
 @media (max-width: 240px) {
   .iv-page { padding-left: 8px; padding-right: 8px; }

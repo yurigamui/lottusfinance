@@ -1,14 +1,12 @@
-/* Telas provisórias: rotas das seções 1.6 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209h';
-import { getToken } from '../lib/token.js?v=20261209h';
-import { getSemAcesso } from '../lib/estado.js?v=20261209h';
+/* Telas provisórias: rotas das seções 1.8 e da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209i';
+import { getToken } from '../lib/token.js?v=20261209i';
 
 const TITULOS = {
   '#/painel': 'Painel',
   '#/criar': 'Criar conta',
   '#/termos': 'Termos e Privacidade',
   '#/privacidade': 'Privacidade',
-  '#/sem-acesso': 'Sem acesso',
 };
 
 export const emBreve = {
@@ -20,14 +18,6 @@ export const emBreve = {
     if (ctx.route === '#/painel') {
       /* rota privada (quem chegou aqui tem sessão): a saída vive na Conta (1.6), que também troca a senha e liga a verificação em duas etapas */
       acoes = [link('btn secondary lg block', '#/conta', 'Conta')];
-    } else if (ctx.route === '#/sem-acesso' && getSemAcesso()) {
-      /* variante vinda do vínculo (1.4), só da memória; o texto final e o contato do fundo são da seção 1.7 */
-      const v = getSemAcesso();
-      titulo = 'Sem acesso por enquanto';
-      corpo = h('p', { class: 'iv-lead' }, v.variante === 'outro-email'
-        ? ['Este convite é para outro e-mail (', h('strong', null, v.email), '). Saia e entre com o e-mail correto.']
-        : 'Esta conta ainda não está ligada a um cadastro de investidor. Peça um convite ao fundo para continuar.');
-      acoes = [h('button', { class: 'btn lg block', type: 'button', onclick: () => ctx.sair() }, v.variante === 'outro-email' ? 'Sair e entrar com outro e-mail' : 'Sair')];
     } else {
       /* com convite na aba: volta ao convite; sem convite: vai à entrada */
       const [rotulo, href] = getToken() ? ['Voltar ao convite', '#/convite'] : ['Entrar', '#/entrar'];

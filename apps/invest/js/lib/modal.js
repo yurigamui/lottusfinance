@@ -2,8 +2,8 @@
    role=dialog + aria-modal + aria-labelledby/describedby; foco inicial em "Cancelar"; Tab e Shift+Tab ficam presos na janela;
    Esc e clique fora cancelam (menos durante a ação); o resto da página fica inerte; ao fechar, o foco volta ao gatilho.
    Só nós de texto (textContent). Devolve { fechar(), ocupado(on, rotulo) }. Quem chama fecha a janela ao sair da tela. */
-import { h, focusEl } from './ui.js?v=20261209h';
-import { busy } from './campos.js?v=20261209h';
+import { h, focusEl } from './ui.js?v=20261209i';
+import { busy } from './campos.js?v=20261209i';
 
 let seq = 0;
 
@@ -19,7 +19,8 @@ export function abrirModal({ host, gatilho, titulo, texto, rotuloOk, rotuloCance
     h('p', { id: idD, class: 'iv-lead' }, texto),
     h('div', { class: 'iv-modal-acoes' }, cancelar, ok));
   const back = h('div', { class: 'iv-modal-back' }, dialog);
-  const irmaos = [...host.children].filter((e) => e !== back);
+  /* tudo fora da janela fica inerte: o conteúdo da tela e também o que está fora do host (link de pular, rodapé) */
+  const irmaos = [...host.children, ...(host.parentElement ? [...host.parentElement.children].filter((e) => e !== host && e.tagName !== 'SCRIPT') : [])].filter((e) => e !== back);
 
   const fechar = () => {
     if (fechado) return;

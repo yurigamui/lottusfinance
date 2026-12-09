@@ -3,13 +3,13 @@
    são encerradas, os tokens somem e a pessoa entra com a nova senha (sem login automático).
    Estados: verificando o link, "Link inválido ou vencido", erro de rede, formulário, salvando, erros da senha, passo do código (MFA) e sucesso (vai a #/entrar).
    A senha só existe nos campos e no corpo do updateUser; nunca em log, storage ou URL. Tudo do Auth entra por nó de texto. */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209h';
-import { passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261209h';
-import { setErr, pwField, busy, makeMsgs, showErr, clearMsgs, keepVisible, alertBox } from '../lib/campos.js?v=20261209h';
-import { getTokens, limparTokens } from '../lib/recuperacao.js?v=20261209h';
-import { setAviso } from '../lib/aviso.js?v=20261209h';
-import { TXT as RT } from '../lib/reenvio.js?v=20261209h';
-import { cartaoCodigo } from './codigo.js?v=20261209h';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209i';
+import { passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261209i';
+import { setErr, pwField, busy, makeMsgs, showErr, clearMsgs, keepVisible, alertBox } from '../lib/campos.js?v=20261209i';
+import { getTokens, limparTokens } from '../lib/recuperacao.js?v=20261209i';
+import { setAviso } from '../lib/aviso.js?v=20261209i';
+import { TXT as RT } from '../lib/reenvio.js?v=20261209i';
+import { cartaoCodigo } from './codigo.js?v=20261209i';
 
 const T = {
   rede: RT.rede,

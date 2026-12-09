@@ -1,15 +1,15 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261209h';
-import { isInviteToken } from './fmt.js?v=20261209h';
-import { setToken, clearToken } from './token.js?v=20261209h';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209h';
-import { setTokens, limparTokens } from './recuperacao.js?v=20261209h';
-import { AUTH_KEY } from './api.js?v=20261209h';
-import { limparEstado } from './estado.js?v=20261209h';
-import { limparTudo } from './saida.js?v=20261209h';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261209i';
+import { isInviteToken } from './fmt.js?v=20261209i';
+import { setToken, clearToken } from './token.js?v=20261209i';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209i';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261209i';
+import { AUTH_KEY } from './api.js?v=20261209i';
+import { limparEstado } from './estado.js?v=20261209i';
+import { limparTudo } from './saida.js?v=20261209i';
 
-/* view: nome da view; pub: rota pública. As rotas das seções 1.6 a 1.8 e o Painel (Parte 2) ainda são "em breve". */
+/* view: nome da view; pub: rota pública. As rotas da seção 1.8 e o Painel (Parte 2) ainda são "em breve". */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'entrar', pub: true },
@@ -20,7 +20,7 @@ const ROUTES = {
   '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
   '#/termos': { view: 'emBreve', pub: true },
   '#/privacidade': { view: 'emBreve', pub: true },
-  '#/sem-acesso': { view: 'emBreve', pub: true }, /* a seção 1.7 decide se passa a exigir sessão */
+  '#/sem-acesso': { view: 'semAcesso', pub: true }, /* seção 1.7: pública na guarda; a tela olha a sessão (sem sessão = "precisa de convite") */
   '#/conta': { view: 'conta', pub: false }, /* seção 1.6 */
 };
 export const DEFAULT_ROUTE = '#/entrar';
