@@ -19,3 +19,6 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Partners (8/12/2026)
 - `20261208120000_partners_serie_evento_periodicidade.sql`: evento contábil de integralização e de valorização e periodicidade da valorização por série de debêntures (`_acct_sync`, `_acct_post` de 7 argumentos, `_period_fits`, 5 RPCs `partner_series_acct_*`). Aplicar depois de `20261202120000`. Teste local: `bash scripts/partners-local/serie-run.sh` (com `perf`, mede o desempenho). Reversão: `supabase/rollback/20261208_serie_evento_periodicidade_reverter.sql`. Não aplicada; antes de aplicar, conferir os itens "ANTES DE APLICAR" do cabeçalho.
+
+## Invest (9–11/12/2026)
+- `20261211100000_invest_acesso_convite_termos.sql`: convite público endurecido (`invest_invite_get`, limite por token), vínculo seguro (`invest_claim`), aceite de termos (`invest_legal_versions`, `invest_acceptances`, `invest_legal_pending`, `invest_accept_terms`), `invest_me` com `pending_legal`, índice em `invest_invites(token_hash)` e purge agendado (`lottus-invest-hits-purge`). Teste local: `PG_ONLY='invest' bash scripts/test-db.sh` (54 de 54). Reversão: `supabase/rollback/20261211_invest_acesso_reverter.sql`. **Aplicada em produção em 09/12/2026 com OK do Yuri** (registrada no Supabase com o nome `invest_acesso_convite_termos`).

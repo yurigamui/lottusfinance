@@ -10,7 +10,7 @@
 -- Conferido em 09/12/2026 contra pg_get_functiondef de produção: invest_me devolve {email, name, funds = lista de NOMES}; invest_claim devolve {linked, accounts = contagem}. Formatos mantidos.
 --   Conferir também os default privileges de public (Supabase concede a anon/authenticated em tabela nova; os revoke abaixo cobrem).
 -- Segurança: SECURITY DEFINER, search_path vazio, nenhuma função recebe id de usuário; revoke de public/anon e grant explícito.
--- NÃO APLICADA em produção: só com OK do Yuri.
+-- APLICADA em produção em 09/12/2026 com OK do Yuri (apply_migration, nome invest_acesso_convite_termos).
 -- Reverter: supabase/rollback/20261211_invest_acesso_reverter.sql (volta invest_invite_get/invest_claim/invest_me ao comportamento anterior e remove as tabelas novas;
 --   convites já marcados com claimed_at e aceites gravados NÃO são desfeitos, e a remoção das tabelas apaga os aceites: exportar antes).
 

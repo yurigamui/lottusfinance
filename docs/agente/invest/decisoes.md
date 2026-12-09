@@ -10,3 +10,4 @@
 | 09/12/2026 | Maestro redige o texto do e-mail do convite (A5), sem promessa de oferta; vai ao jurídico antes de entrar em produção | Regra CVM: oferta só com convite do emissor; v1 só consulta | Yuri (autorizou a redação) |
 | 09/12/2026 | G2 da Parte 1 fechado com suposições marcadas: aceite versionado, limites de reenvio (60 s, 3/h), SMTP e remetente seguem `[preencher]`/hipótese até o Yuri (P1-03, P1-04, P1-08, P1-09) | Gate G2(d): decisões abertas registradas como suposição | Maestro |
 | 09/12/2026 | Sem aba Criar no Entrar; `#/criar` exige convite; rota `#/nova-senha` e `#/conta` adicionadas | Becos sem saída B1, B5, B6 do Designer | Maestro |
+| 09/12/2026 | Migração de acesso aplicada direto em produção, sem branch | Escolha do Yuri entre branch de teste e aplicação direta; rollback salvo e corpos conferidos | Yuri |
