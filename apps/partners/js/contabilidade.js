@@ -545,7 +545,6 @@
     if (!adm) return;
     const q = (s) => pane.querySelector(s);
     if (q('#newev')) q('#newev').onclick = () => eventModal(null, analytic, again);
-    pane.querySelectorAll('[data-ev]').forEach((b) => (b.onclick = () => eventModal(events.find((e) => e.id === b.dataset.ev), analytic, again)));
     if (q('#newacc')) q('#newacc').onclick = () => accModal(null, again);
     pane.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accModal(chart.accounts.find((a) => a.id === b.dataset.acc), again)));
   }

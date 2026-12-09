@@ -4,7 +4,7 @@
 // Servidor simulado = as regras do servidor reescritas à mão (freq x prazo, pontos, listas): o comportamento REAL do banco é testado em serie-run.sh.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const ROOT = path.resolve(__dirname, '../../apps/partners');
+const ROOT = '/home/user/lottusfinance/apps/partners';
 const SB = 'https://rowhslnnlzfbhmzbylbz.supabase.co';
 const shotsIdx = process.argv.indexOf('--shots'); const SHOTS = shotsIdx > 0 ? path.resolve(process.argv[shotsIdx + 1]) : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -129,7 +129,7 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
     ok(await pg.locator('#ac-freq option').count() === 8, 'form: 8 periodicidades');
     ok(await pg.inputValue('#ac-freq') === 'monthly', 'form: padrão Mensal');
     ok((await pg.locator('#ac-freq option:disabled').count()) === 0, 'form: série 2024-2028, nenhuma opção desabilitada');
-    ok(/Sem evento: usa a regra do fundo/.test(await pg.textContent('#acct-sec')) && /reescreve os lançamentos da série/.test(await pg.textContent('#acct-sec')), 'form: textos explicativos');
+    { const t = await pg.textContent('#acct-sec'); ok(!/Sem evento: usa a regra/.test(t) && !/reescreve os lançamentos/.test(t) && !/No último dia de cada mês/.test(t) && !/Indisponíveis para o prazo/.test(t) && !/Eventos do tipo/.test(t) && /Na desvalorização, as mesmas linhas valem com débito e crédito invertidos\./.test(t), 'B: textos removidos, valorização começa em Na desvalorização'); console.log('   TEXTO:', t.replace(/\s+/g,' ').slice(0,500)); }
     ok(await pg.locator('#ac-int option').count() === 2 && await pg.locator('#ac-val option').count() === 2, 'form: selects só com eventos do tipo certo (Sem evento + 1)');
     ok(await pg.locator('label[for=ac-int], label[for=ac-val], label[for=ac-freq]').count() === 3, 'form: rótulos visíveis ligados aos campos');
     ok(!(await hscroll(pg)), 'form: sem rolagem horizontal');
@@ -139,7 +139,7 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
     // prazo curto: mensal em diante desabilitadas e erro ao salvar
     await pg.fill('[name=issue_date]', '01/12/2026'); await pg.fill('[name=maturity]', '20/12/2026');
     ok(await pg.locator('#ac-freq option:disabled').count() === 4 && /indisponível/.test(await pg.textContent('#ac-freq option[value=monthly]')), 'prazo de 19 dias: mensal, trimestral, semestral e anual desabilitadas com dica');
-    ok(/Indisponíveis para o prazo desta série: Mensal \(prazo mínimo de 28 dias\)/.test(await pg.textContent('#ac-fh')), 'dica lista o motivo');
+    ok(!(await pg.locator('#ac-fh').count()) && !/Indisponíveis para o prazo/.test(await pg.textContent('#acct-sec')), 'B: sem dica de periodicidade'); ok((await pg.locator('#ac-freq option:disabled').evaluateAll(o=>o.every(x=>/\(indisponível\)/.test(x.textContent)))), 'B: desabilitadas marcadas (indisponível)');
     ok(/Mensal não cabe no prazo desta série/.test(await pg.textContent('#acct-sec')), 'erro ao lado do campo (mensal já escolhida)');
     await pg.click('[data-act=ok]'); ok(/não cabe no prazo/.test(await pg.textContent('#sf-err')) && !w.calls.some((c) => c.fn === 'partner_series_save'), 'salvar bloqueado antes de chamar o servidor');
     if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `serie-prazo-curto-${width}.png`) });
