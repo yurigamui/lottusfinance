@@ -1,8 +1,8 @@
 /* Lottus Invest: reenvio do e-mail de confirmação (telas Criar conta e Entrar), só como conforto de uso (a defesa real é o limite do Auth).
    60 s entre envios e 3 por hora POR NAVEGADOR: os horários ficam em localStorage (com tolerância a bloqueio: sessionStorage e, por fim, só memória).
    Só entra na conta o envio que chegou ao Auth: falha de rede ou 500 não consome tentativa. */
-import { h, safeStore } from './ui.js?v=20261209f';
-import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261209f';
+import { h, safeStore } from './ui.js?v=20261209g';
+import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261209g';
 
 const KEY = 'lottus.invest.reenvio';
 const stores = [safeStore('localStorage'), safeStore('sessionStorage')];
@@ -15,6 +15,7 @@ const mems = {}; /* por chave: reenvio do e-mail de confirmação e pedido de re
 export const TXT = {
   rede: 'Não foi possível concluir agora. Verifique sua conexão.',
   geral: 'Não foi possível concluir agora. Tente de novo.',
+  servidor: 'O serviço está com problema agora. Tente de novo em instantes.',
   limite: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   reenviado: 'Enviamos de novo. Verifique também a caixa de spam.',
   limiteReenvio: 'Você atingiu o limite de reenvios. Tente em 1 hora.',
@@ -83,10 +84,10 @@ export function criarReenvio({ api, m, getEmail, cls, chave, enviar, tentarDeNov
     const r = await (enviar ? enviar(email) : api.resend(email));
     ocupado = false; busy(btn, false);
     if (morto) return;
-    if (r.kind !== 'rede') registrarEnvio(chave); /* falha de rede/500 não consome tentativa */
+    if (r.kind !== 'rede' && r.kind !== 'servidor') registrarEnvio(chave); /* falha de rede/500 não consome tentativa */
     if (r.kind === 'ok') showOk(m, TXT.reenviado);
-    else showErr(m, r.kind === 'limite' ? TXT.limite : r.kind === 'rede' ? TXT.rede : TXT.geral, r.kind === 'rede' && tentarDeNovo ? reenviar : null);
-    if (r.kind !== 'rede') esperar(); /* falha de rede: o próprio botão é o "tentar de novo" */
+    else showErr(m, r.kind === 'limite' ? TXT.limite : r.kind === 'rede' ? TXT.rede : r.kind === 'servidor' ? TXT.servidor : TXT.geral, (r.kind === 'rede' || r.kind === 'servidor') && tentarDeNovo ? reenviar : null);
+    if (r.kind !== 'rede' && r.kind !== 'servidor') esperar(); /* falha de rede/servidor: o próprio botão é o "tentar de novo" */
   };
   btn.addEventListener('click', reenviar);
   return { btn, esperar, stop: () => { morto = true; stop(); } };

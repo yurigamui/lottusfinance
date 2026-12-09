@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209f';
+const V = '20261209g';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -39,7 +39,8 @@ const T_GERAL = 'Não foi possível concluir agora. Tente de novo.';
 const T_LIMITE = 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
 const T_LIM_HORA = 'Você atingiu o limite de reenvios. Tente em 1 hora.';
 const T_CORPO = 'Se houver uma conta com esse e-mail, enviamos um link para criar uma nova senha. Ele vale por tempo limitado.';
-const T_ALTERADA = 'Senha alterada. Entre com a nova senha.';
+const T_ALTERADA = 'Senha alterada. Você saiu dos outros dispositivos. Entre com a nova senha.';
+const T_SERVIDOR = 'O serviço está com problema agora. Tente de novo em instantes.';
 
 let pass = 0; let fail = 0; const lines = [];
 function check(label, cond, extra) {
@@ -108,10 +109,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IGNORA = /Failed to load resource: the server responded with a status of (4\d\d|5\d\d)|Failed to load resource: net::ERR_FAILED/;
 const frag = (tipo, acc = ACC1, ref = SEG_REFRESH) => `access_token=${acc}&expires_in=3600&refresh_token=${ref}&token_type=bearer&type=${tipo}`;
 
-async function open({ w = 390, h = 800, scheme = 'light', recover, getUser, putUser, verify, noLocal, noSession, clock, reduced, seed } = {}) {
+async function open({ w = 390, h = 800, scheme = 'light', recover, getUser, putUser, verify, noLocal, noSession, clock, reduced, seed, logout } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const d = { ctx, calls: { recover: [], getUser: [], putUser: [], challenge: [], verify: [], logout: [], token: [] }, errors: [], js: [], reqs: [], pages: [],
-    recoverFn: recover || (() => OK_VAZIO), getUserFn: getUser || (() => USER_OK), putUserFn: putUser || (() => ({ json: user(undefined) })), verifyFn: verify || (() => VERIFY_OK) };
+    recoverFn: recover || (() => OK_VAZIO), getUserFn: getUser || (() => USER_OK), putUserFn: putUser || (() => ({ json: user(undefined) })), verifyFn: verify || (() => VERIFY_OK), logoutFn: logout || (() => null) };
   if (noLocal) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('bloqueado'); } }); });
   if (noSession) await ctx.addInitScript(() => { Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('bloqueado'); } }); });
   if (seed) await ctx.addInitScript((x) => { if (!sessionStorage.getItem('__seed')) { sessionStorage.setItem('__seed', '1'); localStorage.setItem(x.k, x.v); } }, seed);
@@ -137,7 +138,7 @@ async function open({ w = 390, h = 800, scheme = 'light', recover, getUser, putU
     if (u.pathname === '/auth/v1/user' && req.method() === 'PUT') { d.calls.putUser.push(rec); return answer(route, d.putUserFn(d.calls.putUser.length, JSON.parse(rec.body || '{}'), rec)); }
     if (/^\/auth\/v1\/factors\/[^/]+\/challenge$/.test(u.pathname)) { d.calls.challenge.push(rec); return answer(route, { json: { id: 'ch-1', type: 'totp', expires_at: 4102444800 } }); }
     if (/^\/auth\/v1\/factors\/[^/]+\/verify$/.test(u.pathname)) { d.calls.verify.push(rec); return answer(route, d.verifyFn(d.calls.verify.length, JSON.parse(rec.body || '{}'))); }
-    if (u.pathname === '/auth/v1/logout') { d.calls.logout.push(rec); return route.fulfill({ status: 204, headers: cors }); }
+    if (u.pathname === '/auth/v1/logout') { d.calls.logout.push(rec); const lr = d.logoutFn(d.calls.logout.length, rec); if (lr) return answer(route, lr); return route.fulfill({ status: 204, headers: cors }); }
     if (u.pathname === '/auth/v1/token') { d.calls.token.push(rec); return answer(route, { status: 400, json: { code: 400, error_code: 'invalid_credentials', msg: 'x' } }); }
     d.errors.push('chamada Supabase inesperada: ' + req.method() + ' ' + u.pathname); strayAll.push(req.url());
     return route.fulfill({ status: 404, headers: { ...cors, 'content-type': 'application/json' }, body: '{}' });
@@ -336,10 +337,11 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
 
     // falha de rede/500 no formulário: erro, "Tentar de novo", nada consumido, e-mail mantido, trava de 3 s
     for (const [nome, resp] of [['500', ERRO500], ['queda de rede', REDE]]) {
+      const TX = nome === '500' ? T_SERVIDOR : T_REDE;
       const x = await open({ clock: 'run', recover: () => resp }); await x.irRec(); await x.pedir();
       await x.page.waitForSelector('#invest .iv-msg[role=alert] > *');
       const al = x.page.locator('#invest .iv-msg[role=alert] .btn');
-      check(`AC4 formulário com ${nome}: "${T_REDE}" e botão "Tentar de novo", e-mail mantido, nada consumido`, (await x.alertText()).startsWith(T_REDE) && (await x.alertText()).includes('Tentar de novo') && await al.count() === 1 && await x.page.locator('#email').inputValue() === EMAIL && await x.page.evaluate((k) => localStorage.getItem(k), KEY_REC) === null, await x.alertText());
+      check(`AC4 formulário com ${nome}: "${TX}" e botão "Tentar de novo", e-mail mantido, nada consumido`, (await x.alertText()).startsWith(TX) && !(nome === '500' && (await x.alertText()).includes('conexão')) && (await x.alertText()).includes('Tentar de novo') && await al.count() === 1 && await x.page.locator('#email').inputValue() === EMAIL && await x.page.evaluate((k) => localStorage.getItem(k), KEY_REC) === null, await x.alertText());
       check(`AC4 ${nome}: trava de 3 s no botão (aria-disabled, "Tente em N s")`, /^Tente em \d s$/.test(await x.page.locator('button[type=submit]').innerText()) && await x.page.locator('button[type=submit]').getAttribute('aria-disabled') === 'true', await x.page.locator('button[type=submit]').innerText());
       await x.page.locator('button[type=submit]').click({ force: true }); await x.page.waitForTimeout(150);
       check(`AC4 ${nome}: clique durante a trava não chama o Auth`, x.calls.recover.length === 1, x.calls.recover.length);
@@ -358,7 +360,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check(`AC4 erro genérico do Auth: "${T_GERAL}"`, await g.alertText() === T_GERAL, await g.alertText());
     await g.close();
     // reenvio na tela "Verifique": rede/500/429
-    for (const [nome, resp, texto, retry, consome] of [['rede', REDE, T_REDE, true, 1], ['500', ERRO500, T_REDE, true, 1], ['429', LIMITE429, T_LIMITE, false, 2]]) {
+    for (const [nome, resp, texto, retry, consome] of [['rede', REDE, T_REDE, true, 1], ['500', ERRO500, T_SERVIDOR, true, 1], ['429', LIMITE429, T_LIMITE, false, 2]]) {
       const x = await open({ clock: 'run' }); await x.irVerifique(); x.recoverFn = () => resp;
       await x.page.clock.fastForward(61000);
       const b = x.page.locator('#invest .iv-actions button').first(); await b.click(); await x.page.waitForTimeout(300);
@@ -515,6 +517,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC8 clique duplo + Enter repetido: exatamente 1 updateUser (PUT /auth/v1/user)', d.calls.putUser.length === 1, d.calls.putUser.length);
     const c = d.calls.putUser[0];
     check('AC8 o PUT leva a senha só no corpo e o token da sessão temporária só no cabeçalho', JSON.parse(c.body).password === PWD && !c.url.includes(PWD) && c.headers.authorization === 'Bearer ' + ACC1, Object.keys(JSON.parse(c.body)));
+    check('AC8 sessão temporária encerrada em todos os dispositivos: logout com scope=global na sessão temporária (token do link, 1 vez); o outro logout é scope=local da sessão guardada de antes', d.calls.logout.filter((c) => c.headers.authorization === 'Bearer ' + ACC1).length === 1 && d.calls.logout.filter((c) => new URL(c.url).searchParams.get('scope') === 'global').length === 1 && new URL(d.calls.logout.find((c) => c.headers.authorization === 'Bearer ' + ACC1).url).searchParams.get('scope') === 'global', d.calls.logout.map((c) => c.url));
     check('AC8 sessão temporária e sessão local encerradas (logout chamado; chave lottus.invest.auth apagada; nada em storage)', d.calls.logout.length >= 1 && !(await stor(p)).local.includes(KEY_AUTH) && !(await stor(p)).local.includes(ACC1) && !(await stor(p)).session.includes(ACC1), [d.calls.logout.length, await stor(p)]);
     check('AC8 sem login automático: nenhuma chamada de senha ao Auth e nenhuma sessão criada', d.calls.token.length === 0 && await d.hash() === '#/entrar');
     check(`AC8 #/entrar com o aviso "${T_ALTERADA}" uma vez (role=status), antes do formulário`, await d.statusText().then((t) => t.includes(T_ALTERADA)) && await p.locator('#invest .iv-msg > .iv-alert.ok').count() === 1 && await p.locator('#email').count() === 1);
@@ -524,6 +527,22 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC8 ao recarregar, o aviso não reaparece', await p.locator('#invest .iv-alert.ok').count() === 0);
     check('AC8 sem erro de console, de JS ou de CSP', d.errosReais().length === 0, d.errors);
     await d.close();
+  });
+
+  // ===== M1 / logout global =====
+  await section('AC9/M1: session_not_found vira "Link inválido ou vencido"; AC8: logout global tolerante a falha', async () => {
+    for (const [nome, st] of [['403', 403], ['400', 400], ['401', 401], ['404', 404]]) {
+      const d = await open({ putUser: () => ({ status: st, json: { code: st, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' } }) });
+      await d.irNova(); await d.salvar(); await d.h1(H1_INVALIDO);
+      check(`M1 updateUser com ${nome} session_not_found (após setSession ok): "Link inválido ou vencido", senha fora do DOM, 1 PUT, token descartado`, d.calls.putUser.length === 1 && !(await allText(d.page)).includes(PWD) && await temTokens(d.page) === false && await d.page.locator('#invest a.btn').getAttribute('href') === '#/recuperar');
+      await d.close();
+    }
+    for (const [nome, resp] of [['500', ERRO500], ['queda de rede', REDE]]) {
+      const d = await open({ logout: () => resp }); await d.irNova(); await d.salvar(); await d.h1(H1_ENTRAR);
+      check(`AC8 logout global com ${nome}: o sucesso segue ("${T_ALTERADA}"), sessão local apagada, sem login automático`, (await d.statusText()).includes(T_ALTERADA) && !(await stor(d.page)).local.includes(KEY_AUTH) && d.calls.token.length === 0 && d.calls.putUser.length === 1, await d.statusText());
+      check(`AC8 logout global com ${nome}: a 1ª chamada foi scope=global`, new URL(d.calls.logout[0].url).searchParams.get('scope') === 'global');
+      await d.close();
+    }
   });
 
   // ===== AC9 =====

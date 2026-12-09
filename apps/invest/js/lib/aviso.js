@@ -4,7 +4,7 @@ const TEXTOS = {
   confirmado: { tipo: 'ok', texto: 'E-mail confirmado. Entre com seu e-mail e senha.' },
   link_vencido: { tipo: 'err', texto: 'Este link venceu ou já foi usado. Peça um novo.' },
   sessao: { tipo: 'warn', texto: 'Sua sessão terminou. Entre de novo para continuar.' },
-  senha_alterada: { tipo: 'ok', texto: 'Senha alterada. Entre com a nova senha.' },
+  senha_alterada: { tipo: 'ok', texto: 'Senha alterada. Você saiu dos outros dispositivos. Entre com a nova senha.' },
 };
 
 let aviso = null;

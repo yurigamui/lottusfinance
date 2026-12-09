@@ -224,7 +224,7 @@ export async function acceptTerms(terms, privacy) {
 /* Destino do link de recuperação: a tela de nova senha. O Auth acrescenta o hash (#access_token=...&type=recovery). */
 const redirectRecuperar = () => location.origin + '/#/nova-senha';
 
-/* resetPasswordForEmail no cliente anônimo: { kind } = 'ok' | 'limite' | 'rede' | 'geral'. Nunca lança nem devolve a mensagem do Auth.
+/* resetPasswordForEmail no cliente anônimo: { kind } = 'ok' | 'limite' | 'rede' | 'servidor' | 'geral'. Nunca lança nem devolve a mensagem do Auth.
    Conta inexistente (user_not_found) e e-mail não confirmado viram 'ok': a tela é a mesma (sem enumeração de e-mail). */
 export async function pedirRecuperacao(email) {
   let res;
@@ -233,7 +233,8 @@ export async function pedirRecuperacao(email) {
     const e = res.error; const code = String(e.code || e.error_code || ''); const msg = String(e.message || '');
     if (code === 'user_not_found' || code === 'email_not_confirmed' || /user not found|email not confirmed/i.test(msg)) return { kind: 'ok' };
     const k = classify(e);
-    return { kind: k === 'limite' || k === 'rede' ? k : 'geral' };
+    if (k === 'rede') return { kind: e.status >= 500 ? 'servidor' : 'rede' }; /* 500 do Auth: erro de servidor; sem resposta: conexão */
+    return { kind: k === 'limite' ? k : 'geral' };
   }
   return { kind: 'ok' };
 }
@@ -245,6 +246,8 @@ const makeTemp = () => window.supabase.createClient(cfg.supabaseUrl, cfg.supabas
 /* erros de setSession/updateUser: limite | rede | servidor | igual | senha | aal2 | vencido | geral */
 function classifyTroca(e) {
   const code = String(e.code || e.error_code || ''); const msg = String(e.message || ''); const st = e.status;
+  /* o supabase-js troca o erro session_not_found por AuthSessionMissingError (sem code, status 400): sem esta checagem cairia em 'geral' */
+  if (e.name === 'AuthSessionMissingError' || code === 'session_not_found' || /session.?missing|session_not_found/i.test(msg)) return 'vencido';
   if (code === 'same_password' || /different from the old|same as the old/i.test(msg)) return 'igual';
   if (code === 'insufficient_aal' || /aal2/i.test(code + ' ' + msg)) return 'aal2';
   const k = classify(e);
@@ -297,10 +300,14 @@ export async function recMfaVerify(factorId, code) {
   return { kind: 'ok' };
 }
 
-/* encerra a sessão temporária (só local) e descarta o cliente; a sessão guardada, se houver, também sai */
+/* sucesso: encerra a sessão temporária em TODOS os dispositivos (scope global; falha tolerada, com tentativa local no lugar) e a sessão guardada neste navegador */
 export async function encerrarRecuperacao() {
   const c = sr; sr = null;
-  if (c) { try { await c.auth.signOut({ scope: 'local' }); } catch (e) { /* o cliente é descartado */ } }
+  if (c) {
+    let ok = false;
+    try { const r = await c.auth.signOut({ scope: 'global' }); ok = !(r && r.error); } catch (e) { ok = false; }
+    if (!ok) { try { await c.auth.signOut({ scope: 'local' }); } catch (e) { /* o cliente é descartado */ } }
+  }
   await signOutLocal();
 }
 /* descarta a sessão temporária sem tocar na sessão guardada (sair da tela) */

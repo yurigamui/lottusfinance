@@ -2,14 +2,15 @@
    Resposta única: e-mail existente, inexistente ou não confirmado levam à mesma tela "Verifique seu e-mail" (a tela nem repete o e-mail digitado).
    Só rede, limite e erro do servidor mostram erro. 60 s entre envios e 3 por hora por navegador (lib/reenvio.js, chave própria); trava de 3 s por carga.
    Tudo o que vem do Auth entra por nó de texto (textContent). Nada é registrado em console. */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209f';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209f';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209f';
-import { criarReenvio, restanteMs, atingiuLimite, registrarEnvio, KEY_RECUPERAR, TXT as RT } from '../lib/reenvio.js?v=20261209f';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209g';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209g';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209g';
+import { criarReenvio, restanteMs, atingiuLimite, registrarEnvio, KEY_RECUPERAR, TXT as RT } from '../lib/reenvio.js?v=20261209g';
 
 const T = {
   rede: RT.rede,
   geral: RT.geral,
+  servidor: RT.servidor,
   limite: RT.limite,
   limiteHora: RT.limiteReenvio,
   emailVazio: 'Informe seu e-mail.',
@@ -84,9 +85,10 @@ export const recuperar = {
         const r = await ctx.api.pedirRecuperacao(e);
         enviando = false; busy(submit, false, 'Enviar link');
         if (dead) return;
-        if (r.kind !== 'rede') registrarEnvio(KEY_RECUPERAR); /* falha de rede/500 não consome tentativa */
+        if (r.kind !== 'rede' && r.kind !== 'servidor') registrarEnvio(KEY_RECUPERAR); /* falha de rede/500 não consome tentativa */
         if (r.kind === 'ok') { fEmail.input.value = ''; verifique(e); return; }
-        showErr(m, r.kind === 'rede' ? T.rede : r.kind === 'limite' ? T.limite : T.geral, r.kind === 'rede' ? run : null); /* mantém o e-mail digitado */
+        const retry = r.kind === 'rede' || r.kind === 'servidor';
+        showErr(m, r.kind === 'rede' ? T.rede : r.kind === 'servidor' ? T.servidor : r.kind === 'limite' ? T.limite : T.geral, retry ? run : null); /* mantém o e-mail digitado */
         travaAte = Date.now() + TRAVA_MS; travar();
       };
 
