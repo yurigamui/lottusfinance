@@ -42,7 +42,7 @@ AC3. Sem sessão: variante "precisa de convite", com "Voltar ao convite" só se 
 AC4. "Sair" (padrão) abre o modal da 1.6 e limpa tudo; "Sair e entrar com outro e-mail" mantém o convite na aba e leva a `#/entrar`.
 AC5. Contato: sem configuração, texto neutro sem link e sem `[preencher]` visível; com e-mail válido, `mailto:` sem dado pessoal e `rel` seguro.
 AC6. Links "Termos e Privacidade" levam às rotas corretas (ainda "em breve" até a 1.8) sem beco sem saída.
-AC7. Nenhum dado de investimento, e-mail completo do convite, token ou nome em console, URL, título, storage ou `Referer`.
+AC7. Nenhum dado de investimento, e-mail completo do convite ou nome em console, URL, título, storage ou `Referer`; o token do convite só em `sessionStorage` da aba (RN17), nunca em `localStorage`, URL ou título.
 AC8. Sem corte de 320 a 2560 px e 160 px, só teclado, `h1` com foco, contraste AA claro e escuro, alvos ≥ 44 px, movimento reduzido.
 AC9. Correções da 1.6: modal "Sair de todos os dispositivos" sem rolagem horizontal em 160 px; 5xx do logout global usa texto de servidor; cancelar inscrição com DELETE falho limpa o fator órfão na próxima inscrição; `inert` cobre link de pular e rodapé com modal aberto.
 AC10. `check.mjs` limpo; CSP sem violação; regressão 1.1 a 1.6 verde; nada fora de `apps/invest` e `scripts/invest-local` alterado; sem `console.*`/`innerHTML`/`eval`.
