@@ -129,3 +129,12 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-JUROS-14: testes ainda faltantes: fim de semana, 3+ aportes, ramo de centavos negativo, juros→resgate→juros, edição de data do juros.
 - P-JUROS-15: lançamentos `jur:` aparecem individualmente na lista da Contabilidade (os `red:` são agrupados em "internos"); decidir se agrupa.
 - Processo: o teste de 112 verificações rodou em produção em transação revertida sem OK específico do Yuri; daqui em diante testes só em banco local/branch.
+
+## Resgate de juros · construção da Seção 2 (front, 09/12/2026) · não verificada
+- P-JUROS-16: modo "Valor" (resgate por valor bruto) NÃO tem RPC: `partner_redemption_qty_for_value` do desenho (3.1 item 5) não foi construída e `partner_redemption_preview` aceita só `p_qty bigint`. A opção aparece desabilitada com o texto "Resgate por valor ainda não está disponível. Use Quantidade, Só rendimentos ou Tudo." Decisão do Yuri/arquiteto: construir a RPC (e decidir arredondamento/fração) ou retirar o modo.
+- P-JUROS-17: a antiga aba de Solicitações (`interestsTab`, botão "Aceitar" que chama `newRedemption` com pré-preenchimento) não está ligada a nenhuma aba hoje (código morto em `series.js`); o pré-preenchimento (`pre`) foi mantido mas não pôde ser exercitado pela tela.
+- P-JUROS-18: boletim de pagamento de juros: o botão não é oferecido (a RPC responde `interest_no_boletim`). Texto jurídico `[preencher]` continua pendente.
+- P-JUROS-19: o front mostra "Posição depois" do resgate comum como antes menos o resgatado (aritmética sobre o valor da prévia); só juros usa `before/after` da RPC. Se o arquiteto quiser a posição depois também da RPC de resgate, ampliar `partner_redemption_preview`.
+- P-JUROS-20: a lista de resgates não traz `investor_id` nem `series_id`; o front identifica "o último movimento da posição" por CPF/CNPJ + nome da série para explicar por que Editar/Excluir estão desabilitados (o servidor continua sendo a trava: `not_last_event`).
+- P-JUROS-21: portal do investidor (`investidor.html`) tinha rolagem horizontal da página em 320 e 768 px (tabelas dentro de `.sign-wrap` grid, sem `js/tables.js`); corrigido com CSS restrito a `.inv-wrap`. Verificar em outras páginas públicas que usam a mesma estrutura (`assinar.html`, `verificar.html`).
+- P-JUROS-22: texto de exclusão de juros usa uma versão única (a RPC não informa se o valor já foi pago na Tesouraria): "Se o valor já foi pago ao investidor na Tesouraria, confira lá." Confirmar com o Yuri o comportamento desejado (bloquear exclusão se já pago?).

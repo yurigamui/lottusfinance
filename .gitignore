@@ -38,3 +38,4 @@ supabase/.branches/
 
 # Capturas e saídas dos testes locais
 .verificacao/
+scripts/partners-local/shots-juros/
