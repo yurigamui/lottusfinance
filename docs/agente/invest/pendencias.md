@@ -20,3 +20,6 @@
 | I-018 | B6: título da aba "Lottus Invest" em texto; aceitar ou trocar | Baixa | Yuri/Designer | Verificação 1.1 |
 | I-019 | Publicar `apps/invest` (Cloudflare Pages, domínio `invest.lottusfinance.com.br`) e adicionar `https://invest.lottusfinance.com.br/**` aos Redirect URLs do Auth | Média | Yuri | Verificação 1.1 |
 | I-020 | Medir LCP em 4G e p95 da RPC com o app publicado; testar em Firefox/Safari e aparelho real | Média | Verificador | Verificação 1.1 |
+| I-021 | M1 da 1.2: tratar o hash duplo do Auth `#/<rota>#access_token=…` no roteador; confirmar o formato real do hash com o Auth de verdade antes do release | Média | Desenvolvedor (1.3) | Verificação 1.2 |
+| I-022 | L1, L3, L4 da 1.2 (texto "Faltam N" duplicado; reenvio que falha não deve consumir tentativa; limite e espaços na senha) | Baixa | Desenvolvedor (1.3) | Verificação 1.2 |
+| I-023 | L2, L5, L6, L7, L8 da 1.2 (Voltar de Termos perde a senha; leitura em dobro de erros com leitor real; `Failed to fetch` no console; fontes em px; e-mail > 254) | Baixa | Desenvolvedor/Verificador | Verificação 1.2 |

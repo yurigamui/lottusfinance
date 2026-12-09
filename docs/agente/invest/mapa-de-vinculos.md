@@ -2,7 +2,7 @@
 | Seção de origem | Elemento | Destino | Existe volta? | Verificado em |
 | --- | --- | --- | --- | --- |
 | Link do e-mail | `#/convite/<token>` | 1.1 (barra vira `#/convite`) | Voltar do navegador (sem token no histórico) | 09/12/2026, 1.1 ciclo 1 |
-| 1.1 sucesso | Criar conta | `#/criar` (1.2, "em breve") | "Voltar ao convite" e Voltar | 09/12/2026, 1.1 ciclo 1 |
+| 1.1 sucesso | Criar conta | `#/criar` (1.2) | "Voltar ao convite" (cache) e Voltar | 09/12/2026, 1.2 ciclo 1 |
 | 1.1 sucesso | Já tenho conta | `#/entrar` (1.3, "em breve") | idem | 09/12/2026, 1.1 ciclo 1 |
 | 1.1 indisponível | Entrar | `#/entrar` (1.3, "em breve") | Sim, circular (B4) | 09/12/2026, 1.1 ciclo 1 |
 | 1.1 indisponível | Pedir novo convite | `#/sem-acesso` (1.7, "em breve") | Sim | 09/12/2026, 1.1 ciclo 1 |
@@ -11,6 +11,13 @@
 | URL | `#/recuperar`, `#/nova-senha`, `#/privacidade` | "Em breve" com saída | Sim | 09/12/2026, 1.1 ciclo 1 |
 | URL | `#/conta` sem sessão | `#/entrar` | Sim | 09/12/2026, 1.1 ciclo 1 |
 | URL | rota desconhecida | "Página não encontrada" com saída | Sim | 09/12/2026, 1.1 ciclo 1 |
-| URL | hash do Auth | `#/entrar` (hash apagado) | Sim | 09/12/2026, 1.1 ciclo 1 |
+| Link do e-mail do Auth | `#access_token…&type=signup`, `#error_code=…`, `type=recovery` | `#/entrar` com aviso (confirmado ou link vencido) uma vez, ou marca `recuperacao` para a 1.5 (hash apagado, sem sessão) | Voltar não traz o hash | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 formulário | Criar conta (válido) | `signUp` → "Verifique seu e-mail" (mesma tela para e-mail novo e já cadastrado) | Voltar → `#/criar` (formulário vazio) | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 formulário | Já tenho conta | `#/entrar` | Sim | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 formulário | Voltar ao convite | `#/convite` | Sim (cache) | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 aceite | Termos de uso / Política de Privacidade | `#/termos`, `#/privacidade` (em breve) | Voltar (perde a senha digitada, L2) | 09/12/2026, 1.2 ciclo 1 |
+| URL | `#/criar` sem token ou convite indisponível | "Precisa de convite" → `#/entrar` | Sim | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 "Verifique seu e-mail" | Reenviar e-mail | `auth.resend` (60 s, 3 por hora) | Permanece | 09/12/2026, 1.2 ciclo 1 |
+| 1.2 "Verifique seu e-mail" | Entrar / Voltar ao convite | `#/entrar` / `#/convite` | Sim | 09/12/2026, 1.2 ciclo 1 |
 
 Rotas "em breve" são pendências das seções 1.2 a 1.8 (Parte 1 só fecha quando todas existirem).
