@@ -8,3 +8,5 @@
 | 09/12/2026 | MFA (TOTP) opcional no Invest na v1 (P1-01) | Dado financeiro, sem travar o acesso | Yuri |
 | 09/12/2026 | Domínio do Invest: `invest.lottusfinance.com.br` com rotas por hash (P1-02) | Já é o usado no convite em produção | Yuri |
 | 09/12/2026 | Maestro redige o texto do e-mail do convite (A5), sem promessa de oferta; vai ao jurídico antes de entrar em produção | Regra CVM: oferta só com convite do emissor; v1 só consulta | Yuri (autorizou a redação) |
+| 09/12/2026 | G2 da Parte 1 fechado com suposições marcadas: aceite versionado, limites de reenvio (60 s, 3/h), SMTP e remetente seguem `[preencher]`/hipótese até o Yuri (P1-03, P1-04, P1-08, P1-09) | Gate G2(d): decisões abertas registradas como suposição | Maestro |
+| 09/12/2026 | Sem aba Criar no Entrar; `#/criar` exige convite; rota `#/nova-senha` e `#/conta` adicionadas | Becos sem saída B1, B5, B6 do Designer | Maestro |
