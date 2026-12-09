@@ -28,7 +28,7 @@
           <textarea class="input doc-edit" name="body" ${canEdit ? '' : 'readonly'}>${esc(t.body)}</textarea></div>
         <div class="fsec" id="prev" style="display:none"><h3>Prévia com dados de exemplo</h3><div class="doc-text" id="prev-t" aria-live="polite"></div></div>
         <div class="note-box small">Modelo-base. Peça para a assessoria jurídica do fundo revisar antes de usar com clientes.</div></form>`,
-      foot: `<button class="btn secondary" data-act="preview" type="button" aria-expanded="false">Prévia</button>${canEdit ? '<button class="btn secondary" data-act="reset" type="button">Restaurar padrão</button><button class="btn" data-act="ok">Salvar modelo</button>' : ''}` });
+      foot: `<button class="btn secondary" data-act="preview" type="button" aria-expanded="false">Prévia</button><button class="btn secondary" data-act="pdf" type="button">Baixar prévia em PDF</button>${canEdit ? '<button class="btn secondary" data-act="reset" type="button">Restaurar padrão</button><button class="btn" data-act="ok">Salvar modelo</button>' : ''}` });
     const f = box.querySelector('#tf'), ta = f.body, sec = box.querySelector('#prev'), pt = box.querySelector('#prev-t'), pbtn = box.querySelector('[data-act=preview]');
 
     /* Prévia: o servidor preenche as variáveis; o navegador desenha a formatação. Ao digitar, atualiza sozinha (com pausa). */
@@ -41,6 +41,15 @@
         if (DM) DM.render(pt, txt); else pt.textContent = txt;
       } catch (e) { if (my === seq) pt.textContent = 'Não foi possível montar a prévia agora. ' + B.message(e); }
     };
+    /* PDF da prévia: mesmo texto da prévia (dados de exemplo) e o mesmo gerador dos contratos; signatários fictícios só para mostrar o layout */
+    const pdfBtn = box.querySelector('[data-act=pdf]');
+    pdfBtn.onclick = () => run(pdfBtn, async () => {
+      const [txt, prof] = await Promise.all([rpc('partner_template_preview', { p_body: ta.value }), rpc('partner_fund_profile').catch(() => ({}))]);
+      const title = (f.title.value || t.title || 'Modelo').trim();
+      const bytes = await window.LottusPdf.build({ title, shortTitle: title, fund: (prof && (prof.trade_name || prof.legal_name)) || '', text: txt, inlineSign: true,
+        signers: [{ id: 'ex1', role: 'Signatário (exemplo)', name: 'Nome do signatário', doc: '***.***.***-**', status: 'pending' }] });
+      B.pdfPopup(`Prévia · ${title}`, bytes, `previa-${String(t.kind || 'modelo').replace(/[^a-z0-9_-]/gi, '')}.pdf`);
+    }).catch(() => null);
     pbtn.onclick = async (ev) => {
       if (sec.style.display !== 'none') { sec.style.display = 'none'; pbtn.setAttribute('aria-expanded', 'false'); return; }
       sec.style.display = ''; pbtn.setAttribute('aria-expanded', 'true');

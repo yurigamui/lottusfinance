@@ -97,3 +97,11 @@
 - P-LOT6-07: `fund_custom_templates` e `partner_ctemplate*` existem em produção (0 linhas) sem migração no repositório. Reaproveitar no desenho (modelos criados pelo fundo) e trazer para migração idempotente. Ver `ref-producao-modelos-contrato.md`.
 - P-LOT6-08: possível inconsistência pré-existente: documento de fluxo futuro gravado como coleta `op_cessao` e `_op_docs` procurando `op_fluxo_futuro`. Conferir (Q9) antes da Seção C.
 - P-LOT6-09: remover `fund_custom_templates` e `partner_ctemplate*` após 1 ciclo (exige OK do Yuri).
+
+## Lote 5 — 09/12/2026
+- P-LOT7-01: aplicar (com OK) `20261210100000` (estorno), `20261210110000` (nome do sacado no dashboard), `20261210120000` (P.U. sem lacunas). Front com versões: series.js 20261210a, cadastros.js 20261210a, manual.js 20261210a, docsmk.js 20261210b, contratos.js 20261210b.
+- P-LOT7-02: itens 4 a 7 do front NÃO foram testados no navegador (só `node scripts/check.mjs` e `test-docmark.mjs` 152 ok). Passar pelo verificador.
+- P-LOT7-03: item 2: qual tela mostra sacados faltando? (pergunta ao Yuri).
+- P-LOT7-04: texto da NC sem escriturador (13 trechos) é decisão do Yuri/jurídico.
+- P-LOT7-05: o código de `partner_operation_undo_payment`, `_series_autovalue*`, `_series_pu`, `_lot_pu`, `_series_fill`, `partner_dashboard*` e os gatilhos de operations não estão em migrações do repositório.
+- P-LOT7-06: Seção A de modelos de contrato (catálogo/busca de variáveis) ficou como WIP commitado, interrompida por limite de uso do subagente; passa por revisão do desenvolvedor e do verificador antes de seguir.
