@@ -8,7 +8,7 @@ Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, inform
 Nenhuma parte especificada. Ficha da Plataforma v0.1 em `ficha-plataforma.md`.
 
 ## Próximo passo
-Fase 2 da parte 1 (Acesso e conta): Ficha da Parte, depois micro-especificação da seção 1.1.
+Ficha da Parte 1 revisada pelo Arquiteto (G2 parcial). Falta: revisão do Designer e decisões do Yuri (P1-01, P1-02, A5). Depois: micro-especificação da seção 1.1 (Convite).
 
 ## Bloqueios que dependem do Yuri
 G1; quem valida o informe (contador/jurídico); textos legais `[preencher]`.

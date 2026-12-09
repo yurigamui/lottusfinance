@@ -107,3 +107,41 @@ Aplicar, resgatar e ofertas (v2) · desligar o link legado · login social, sem 
 
 ## Lacunas para o Arquiteto
 L1 Exportar as definições reais de `invest_*` e `partner_investor_invite` para o repo (não estão em `supabase/migrations`). L2 Admin sem emissão de convite do Invest; confirmar. L3 Quem envia o e-mail do convite, modelo, remetente e URL do link. L4 Falta RPC e tabela de aceite de termos. L5 `invest_invite_get` pública: há limite de uso? L6 Como `invest_claim` trata e-mail não confirmado, token usado por outra conta, caixa e atomicidade. L7 O que o Auth entrega para bloqueio e resposta sem enumeração. L8 `auth.users` compartilhado: vínculo Invest não pode dar acesso a `partner_*`/`bo_*`, nem o inverso. L9 Usar só `apps/partners` (há cópia em `_revisar`). L10 CSP, `_headers`, URLs e `emailRedirectTo` do novo `apps/invest`. L11 `profiles` precisa ser criado ou basta `funder_parties`? L12 `invest_claim` nunca foi exercitado: testar em banco local antes de aprovar a seção 4.
+
+---
+
+# Revisão do Arquiteto (09/12/2026): lacunas resolvidas com leitura do banco de produção
+
+Evidência: consultas só de leitura (definições de `invest_*`, `partner_investor_invite`, índices, RLS, grants, triggers). Corpos de `invest_claim`, `invest_invite_get`, `invest_me`, `invest_portfolio` lidos. Config do Auth (painel) **não verificada**.
+
+## Fatos confirmados
+- **Link do convite:** `https://invest.lottusfinance.com.br/#/convite/iv_<token>`, rota por hash. O front de `apps/invest` deve usar roteamento por hash e esse domínio (P1-02: domínio já está no código; Yuri só confirma). Token = `iv_` + 48 hex (24 bytes aleatórios), guardado só como SHA-256.
+- **Validade:** 14 dias (`expires_at` na emissão). P1-06 resolvido: 14 dias. Exceção: 1 convite legado com `expires_at` nulo (nunca expira).
+- **Emissão:** só `partner_investor_invite` (Partners, `apps/partners/js/cadastros.js:90-105`); Admin não emite. Convite único por investidor (`party_id` é chave): reemitir troca o token e invalida o anterior. E-mail sai da fila `_send_email` (tipo `invest_convite`), não do Auth.
+- **Segurança de acesso:** tabelas `invest_*` com RLS ligada, sem política e sem grant; só `invest_invite_get` é executável por `anon`; as demais exigem `authenticated` e conferem `invest_accounts` por `auth.uid()`. Nenhuma função recebe id de usuário por parâmetro. Sem trigger em `auth.users` (não há criação automática de `profiles`).
+- **Isolamento entre plataformas:** `invest_me` exige linha em `invest_accounts`; conta de Partners/Sign sem vínculo recebe `forbidden`. Teste cruzado continua obrigatório.
+- **Sem aceite de termos:** não existe tabela nem RPC. Metadado do Auth (usado pelo Sign) é editável pelo usuário e não vale como prova.
+
+## Achados (divergem da ficha; entram como requisitos de correção em migração)
+| ID | Gravidade | Achado | Efeito na ficha |
+| --- | --- | --- | --- |
+| A1 | Média | `invest_invite_get` não checa `claimed_at`: convite já usado continua devolvendo nome, e-mail e fundo até vencer | RN2 ("já usado") não é atendida hoje |
+| A2 | Média | `invest_claim` com token **não exige e-mail confirmado** (só o ramo sem token exige) | RN4 não é atendida |
+| A3 | Média | `invest_claim` não recusa token já usado nem outra conta: `on conflict do nothing`, e qualquer conta cujo e-mail = e-mail do convite vincula (mais de uma conta por investidor); e-mail diferente retorna `linked: 0` sem erro | RN5 e RN4 não atendidas; o front deve tratar `linked = 0` como seção 7 |
+| A4 | Média | `invest_invite_get` pública sem limite de uso (token é forte, então força bruta é inviável; o risco é volume) | RN13 |
+| A5 | Alta (conteúdo) | O e-mail do convite diz que o investidor "conhece ofertas de securitizadoras e fundos". A v1 é só consulta e a regra de CVM é oferta só com convite; texto sujeito ao jurídico | Corrigir o texto (decisão do Yuri/jurídico) |
+| A6 | Baixa | `portal_investor_view` (link legado) executável por `anon`, sem limite de uso e com CNPJ/CPF completo do investidor | Pré-existente; o Invest não mexe (RN20), registrar |
+
+## Ajustes na Ficha (valem sobre o texto acima onde divergir)
+1. **RN2:** "usado" passa a exigir A1 corrigido. Erro único `invite_unavailable`.
+2. **RN4/RN5:** `invest_claim` recriada: exige `auth.uid()`, e-mail confirmado (também com token), `lower(btrim())` nos dois lados, trava no convite (`for update`), mesma conta repetindo = idempotente, outra conta = erro único, vínculo e `claimed_at` na mesma transação. O front trata `linked = 0` e erro como seção 7.
+3. **RN9/RN10/RN15 (Auth):** o Auth não entrega bloqueio por e-mail nem inatividade no plano gratuito; o mínimo de senha precisa ser configurado no painel (provável padrão 6, ficha pede 10). RN10 vira "limite do Auth por IP + mensagem neutra; CAPTCHA se necessário"; RN15 vira "tempo de sessão (JWT + refresh) e sair em todas as abas". Config do painel: **não verificada**.
+4. **RN13:** limite por token na RPC (hipótese 10/h) + limite por IP na borda (Cloudflare); "por IP" não é possível dentro do SQL.
+5. **RN14 / entidades:** novas `invest_legal_versions` e `invest_acceptances` (RLS ligada, sem grant), RPCs `invest_legal_pending()` e `invest_accept_terms(p_terms_version, p_privacy_version)` (idempotente, exige versão ativa, `auth.uid()`, `grant execute to authenticated`); `invest_me()` devolve também `pending_legal`. Não gravar IP completo (decisão LGPD com o Yuri). O aceite é gravado após a confirmação do e-mail (a RPC exige sessão); até lá, só na memória da aba.
+6. **L11:** não criar `profiles` na Parte 1 (só nome e e-mail, que já existem em `funder_parties` e `auth.users`).
+7. **Critérios novos:** 15 (limite excedido devolve a tela neutra); 16 (`invest_accept_terms` idempotente e exige versão ativa); 17 (teste cruzado: conta Partners/Sign não lê `invest_*`; conta Invest não lê `partner_*`/`bo_*`); 18 (convite usado ou token reutilizado por outra conta recusa).
+8. **Migração-espelho:** as definições de produção não estão em `supabase/migrations`; exportá-las para uma migração "igual à produção" antes de mudar (nomenclatura `AAAAMMDDHHMMSS_invest_acesso_*.sql`, não aplicada) e testar em Postgres local (`invest_claim` nunca foi exercitado, 0 linhas em `invest_accounts`).
+9. **P1-05 a P1-07:** limites como acima; validade 14 dias; vincular sem token pelo e-mail confirmado: sim, só com convite emitido, válido e não usado (RN6).
+
+## Decisões que sobem ao Yuri
+P1-01 MFA (opcional recomendado) · P1-02 confirmar `invest.lottusfinance.com.br` · P1-03/P1-04 textos legais e aceite · P1-08 SMTP/limite de e-mails · P1-09 remetente único · **A5 texto do e-mail do convite** · custo de CAPTCHA/inatividade (plano pago).

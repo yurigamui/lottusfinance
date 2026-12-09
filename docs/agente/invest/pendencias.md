@@ -6,3 +6,8 @@
 | I-004 | Textos legais (termos, privacidade, CNPJ do emissor) `[preencher]` | Bloqueia lançamento | Yuri | Ficha |
 | I-005 | `invest_claim` nunca exercitado com dados reais (0 contas) | Média | Maestro | Ficha |
 | I-006 | Regra para lacunas em `debenture_valuations` na evolução | Média | Arquiteto | Ficha |
+| I-007 | A1–A4: `invest_invite_get`/`invest_claim` não cobrem convite usado, e-mail confirmado no ramo com token, token usado por outra conta, limite de uso (migração a escrever, não aplicada) | Média | Arquiteto | Revisão da Parte 1 |
+| I-008 | A5: e-mail do convite promete "conhecer ofertas"; v1 é só consulta; revisar texto (CVM) | Alta, jurídico | Yuri | Revisão da Parte 1 |
+| I-009 | A6: `portal_investor_view` (link legado) anônima, sem limite, com documento completo | Média, pré-existente | Yuri | Revisão da Parte 1 |
+| I-010 | Config do Auth não verificada (confirmar e-mail, mínimo de senha, rate limit, JWT, SMTP, Redirect URLs com o domínio do Invest) | Média | Yuri (painel) | Revisão da Parte 1 |
+| I-011 | Convite legado com `expires_at` nulo (1 registro) | Baixa | Arquiteto | Revisão da Parte 1 |
