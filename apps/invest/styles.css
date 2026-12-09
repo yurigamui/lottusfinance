@@ -1,0 +1,139 @@
+/* Lottus Invest: tokens e componentes copiados do Sign (dívida registrada: não há design system compartilhado).
+   Mobile-first (min-width), sem larguras fixas, tema claro/escuro pelo sistema. */
+
+:root {
+  --bg: #f5f2eb;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --soft: #faf8f4;
+  --field: #eae6df;
+  --hover: #f3efe8;
+  --ink: #2b2321;
+  --muted: #6b605a;
+  --line: #ece8e1;
+  --line-strong: #8a7f78;
+  --action: #2b2321;
+  --on-action: #ffffff;
+  --rosa: #c73053;
+  --rosa-tint: #f8e1e6;
+  --warning: #9a5a0c;
+  --warning-tint: #f6ead8;
+  --danger: #b3261e;
+  --danger-tint: #f7e1df;
+  --shadow: 0 1px 2px rgba(43, 35, 33, 0.04), 0 4px 20px rgba(43, 35, 33, 0.04);
+  --focus: 0 0 0 3px rgba(199, 48, 83, 0.5);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171210;
+    --surface: #221b19;
+    --card: #2b2321;
+    --soft: #2b2321;
+    --field: #3a302d;
+    --hover: #322926;
+    --ink: #f5f2eb;
+    --muted: #b5aba3;
+    --line: #3d3330;
+    --line-strong: #8a7f78;
+    --action: #f5f2eb;
+    --on-action: #2b2321;
+    --rosa: #e06783;
+    --rosa-tint: #4a2a31;
+    --warning: #e8b25d;
+    --warning-tint: #3d3122;
+    --danger: #f08a7e;
+    --danger-tint: #432826;
+    --shadow: none;
+    --focus: 0 0 0 3px rgba(224, 103, 131, 0.7);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; }
+
+body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+button { font: inherit; color: inherit; }
+h1 { margin: 0; letter-spacing: -0.02em; line-height: 1.2; font-size: clamp(22px, 6vw, 28px); font-weight: 700; }
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; } /* foco programático do título: sem anel, o leitor de tela anuncia */
+p { margin: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link:focus { position: fixed; top: 8px; left: 8px; width: auto; height: auto; min-height: 44px; clip: auto; overflow: visible; padding: 12px 16px; border-radius: 12px; background: var(--action); color: var(--on-action); font-weight: 700; z-index: 100; border: 0; cursor: pointer; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 20px; border-radius: 12px; border: 1px solid transparent; cursor: pointer;
+  font-weight: 700; font-size: 15.5px; background: var(--action); color: var(--on-action); text-decoration: none; text-align: center;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover { opacity: 0.88; }
+.btn.secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn.secondary:hover { background: var(--hover); opacity: 1; }
+.btn.block { width: 100%; }
+.btn.lg { min-height: 52px; }
+
+.spinner { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--rosa); animation: spin 0.8s linear infinite; margin: 24px auto; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Estrutura (mobile-first) ---------- */
+.iv-root { min-height: 100vh; min-height: 100dvh; }
+.iv-root:focus { outline: none; }
+.iv-page {
+  width: 100%; max-width: 480px; margin: 0 auto; display: grid; gap: 16px; align-content: start;
+  padding: calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.iv-page, .iv-page * { min-width: 0; overflow-wrap: anywhere; }
+.iv-side, .iv-main { display: grid; gap: 16px; align-content: start; }
+.iv-brand { display: flex; align-items: center; }
+.iv-brand img { height: 28px; width: auto; max-width: 100%; }
+.iv-card { padding: 20px 16px; display: grid; gap: 16px; }
+.iv-lead { color: var(--muted); font-size: 14.5px; }
+.iv-data { color: var(--ink); }
+.iv-data strong { font-weight: 700; }
+.iv-alert { padding: 10px 14px; border-radius: 12px; font-weight: 600; background: var(--danger-tint); color: var(--danger); }
+.iv-alert.warn { background: var(--warning-tint); color: var(--warning); }
+.iv-actions { display: grid; gap: 10px; }
+.iv-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.iv-center { justify-self: center; }
+.iv-foot { display: flex; justify-content: center; }
+
+@media (min-width: 768px) {
+  .iv-page { padding-top: 48px; }
+  .iv-card { padding: 28px; }
+  .iv-brand img { height: 32px; }
+}
+@media (min-width: 1100px) {
+  .iv-page {
+    max-width: 1040px; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: center;
+    min-height: 100vh; min-height: 100dvh; align-content: center; padding-top: 32px;
+  }
+  .iv-side { align-self: stretch; align-content: center; justify-items: center; background: var(--rosa-tint); border-radius: 24px; min-height: 420px; padding: 24px; }
+  .iv-brand img { height: 44px; }
+  .iv-single { grid-template-columns: minmax(0, 480px); justify-content: center; }
+  .iv-single .iv-side { background: transparent; min-height: 0; padding: 0; }
+  .iv-single .iv-brand { justify-content: center; }
+}
+/* zoom de 200% em 320 px (cerca de 160 px de largura útil) */
+@media (max-width: 240px) {
+  .iv-page { padding-left: 8px; padding-right: 8px; }
+  .iv-card { padding: 12px 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; }
+}
