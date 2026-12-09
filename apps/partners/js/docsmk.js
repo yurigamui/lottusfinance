@@ -190,8 +190,28 @@
   };
 
   /* Envia; se quem envia não pode assinar pelo fundo, o representante do fundo entra como signatário */
-  B.sendCollection = async function (args) {
-    const { signers } = args;
+  /* Pede o e-mail só de quem assina e ainda não tem (o cadastro não exige e-mail). Devolve os signatários completos ou null se cancelar. */
+  B.askSignerEmails = function (signers) {
+    const miss = signers.map((s, i) => [s, i]).filter(([s]) => !s.auto && !okMail(s.email));
+    if (!miss.length) return Promise.resolve(signers);
+    return new Promise((resolve) => {
+      const rows = miss.map(([s, i]) => `<div class="field"><label for="se-${i}">E-mail de ${esc(s.name || 'quem assina')}${s.role ? ` <span class="small muted">· ${esc(s.role)}</span>` : ''}</label><input class="input" id="se-${i}" data-i="${i}" type="email" autocomplete="off" inputmode="email" value="${esc(s.email || '')}" placeholder="nome@empresa.com"></div>`).join('');
+      const box = B.modal({ title: 'E-mail de quem vai assinar', body: `<p class="small muted">O link de assinatura é enviado por e-mail. Informe o e-mail de ${miss.length === 1 ? 'quem falta' : 'cada pessoa'}; ele fica salvo para os próximos envios.</p><div class="u-grid10">${rows}</div><div class="error-box" id="ase" hidden></div>`,
+        foot: '<button class="btn secondary" data-x>Cancelar</button><button class="btn" data-ok>Continuar</button>' });
+      box.querySelector('[data-x]').onclick = () => { closeModal(); resolve(null); };
+      box.querySelector('[data-ok]').onclick = () => {
+        const out = signers.map((s) => ({ ...s })); const e = box.querySelector('#ase');
+        for (const inp of box.querySelectorAll('[data-i]')) { const v = inp.value.trim(); if (!okMail(v)) { e.hidden = false; e.textContent = 'Informe um e-mail válido para todos.'; inp.focus(); return; } out[+inp.dataset.i].email = v; }
+        closeModal(); resolve(out);
+      };
+      const first = box.querySelector('[data-i]'); if (first) first.focus();
+    });
+  };
+
+  B.sendCollection = async function (args0) {
+    const filled = await B.askSignerEmails(args0.signers);
+    if (!filled) return null;
+    const args = { ...args0, signers: filled }; const { signers } = args;
     try { return await B.saveCollection(args); } catch (er) {
       if (!/cannot_sign/.test(String((er && (er.message || er.code)) || er))) return null; /* já avisado */
       const reps = await B.pickFundRep(); if (!reps || !reps.length) return null;
@@ -203,7 +223,7 @@
 
   /* Diálogo genérico de revisão: mostra quem assina, deixa ver o PDF, salvar rascunho ou enviar */
   B.reviewDoc = function ({ title, subtitle, kind, ref_id, name, filename, doc, signers, extra, onDone }) {
-    const ok = signers.every((s) => s.auto || (s.name && digits(s.cpf).length === 11 && okMail(s.email)));
+    const ok = signers.every((s) => s.auto || (s.name && digits(s.cpf).length === 11));
     const box = B.drawer({ title, subtitle, body: `${extra || ''}<div class="fsec"><h3>Quem assina</h3><div style="display:grid;gap:8px">${signers.map((s) => `<div><b>${esc(s.auto ? 'Fundo (assina ao enviar)' : s.name || '—')}</b> <span class="small muted">${esc(s.role || '')}${s.email ? ' · ' + esc(s.email) : ''}</span>${!s.auto && !(s.name && digits(s.cpf).length === 11 && okMail(s.email)) ? ' <span class="tag warning">Falta CPF ou e-mail</span>' : ''}</div>`).join('')}</div></div>
       <div class="note-box small">Nenhum e-mail é enviado até você clicar em <b>Enviar para assinatura</b>.</div>`,
       foot: `<button class="btn secondary" data-act="cancel">Fechar</button><button class="btn secondary" data-act="see">Ver PDF</button><button class="btn secondary" data-act="draft">Salvar rascunho</button><button class="btn" data-act="send" ${ok ? '' : 'disabled'}>Enviar para assinatura</button>` });
@@ -261,11 +281,11 @@
       return;
     }
     const x = await boletimPrep(kind, id, item);
-    const okSig = x.signers.every((s) => s.auto || (s.name && digits(s.cpf).length === 11 && okMail(s.email)));
+    const okSig = x.signers.every((s) => s.auto || (s.name && digits(s.cpf).length === 11));
     const bytes = await P().build({ title: x.doc.title, shortTitle: x.doc.short, fund: x.doc.fund, text: x.doc.text, inlineSign: true, signers: sigRows(x.signers.map((s) => ({ id: s.name, role: s.role, name: s.auto ? 'Fundo' : s.name, cpf: s.cpf, status: 'pending' }))) });
     const box = B.pdfPopup(`${x.label} · ${item.investor}`, bytes, x.filename, `<button class="btn secondary" data-act="close">Fechar</button><button class="btn" data-act="send" ${okSig ? '' : 'disabled'}>Enviar para assinatura</button>`);
     const body = box.querySelector('.modal-body');
-    if (!okSig) body.insertAdjacentHTML('afterbegin', '<div class="u-mb8 note-box small">Faltam CPF ou e-mail do investidor no cadastro. Complete para poder enviar.</div>');
+    if (!okSig) body.insertAdjacentHTML('afterbegin', '<div class="u-mb8 note-box small">Falta o CPF do investidor no cadastro. Complete para poder enviar.</div>');
     const q = (a) => box.parentElement.querySelector(`[data-act=${a}]`);
     q('close').onclick = () => closeModal();
     q('send').onclick = async (ev) => {
@@ -281,6 +301,15 @@
     const repTxt = reps.length ? `neste ato representada por ${reps.map((r) => `${r.name}${r.cpf ? ', inscrito(a) no CPF sob o nº ' + fmtDoc(r.cpf) : ''}`).join(' e ')}` : 'neste ato representada por seus representantes legais';
     return `${p.legal_name}, pessoa jurídica de direito privado, ${addr(p.address) ? 'com sede em ' + addr(p.address) + ', ' : ''}inscrita no CNPJ/ME sob o nº ${fmtDoc(p.cnpj)}, ${repTxt}, na qualidade de ${papel}${extra ? ' ' + extra : ''};`;
   };
+
+  /* as 11 variáveis do contrato-mãe (cessionária, cedente, representante, foro, data e encargos).
+     reps (opcional): lista já filtrada de representantes; o primeiro entra como representante. Sem ela, vale o primeiro com nome. */
+  function masterVars(party, prof, reps) {
+    const r0 = (reps || (party.representatives || []).filter((r) => r.name))[0] || {};
+    const [cidade, uf] = cityUf(prof.address, ['São Paulo', 'SP']);
+    return { cessionaria_razao: prof.legal_name, cessionaria_cnpj: fmtDoc(prof.cnpj), cessionaria_endereco: prof.address || '', cedente_razao: party.legal_name, cedente_cnpj: fmtDoc(party.cnpj),
+      representante_nome: r0.name, representante_cpf: fmtDoc(r0.cpf), foro: cidade + '/' + uf, data_extenso: dExt(today()), multa_mora: '2%', juros_mora: '1%' };
+  }
 
   function termVars(kind, data, prof, ex) {
     const items = data.items || [], ced = data.cedente, esc2 = data.escriturador, emissao = String((data.paid_at || data.created_at || today())).slice(0, 10);
@@ -333,7 +362,7 @@
     const serie = (prof.series.find((s) => s.id === data.series_id) || {});
     const box = B.drawer({ title: KIND[kind] || 'Documento', subtitle: 'Escolha quem assina; o texto é montado com os dados da operação.',
       body: `<form id="tf" novalidate>
-        ${loan ? `<div class="fsec"><h3>Escriturador</h3><select class="input" name="esc"><option value="">Selecione…</option>${escs.map((e) => `<option value="${esc(e.id)}" ${data.escriturador && data.escriturador.id === e.id ? 'selected' : ''}>${esc(e.legal_name)}</option>`).join('')}</select>
+        ${loan ? `<div class="fsec"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}" ${data.escriturador && data.escriturador.id === e.id ? 'selected' : ''}>${esc(e.legal_name)}</option>`).join('')}</select>
           <a class="linkbtn" href="#/cadastros/escriturador/novo" id="newesc">+ Cadastrar escriturador</a>
           <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix(`<input class="input" name="esc_cost" data-mask="money" value="${meta.escrituracao_amount ? esc(B.mask.fmtMoney(meta.escrituracao_amount)) : ''}" placeholder="0,00">`, { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>${kind === 'nota_comercial' ? `<div class="fsec"><h3>Nº da emissão</h3><input class="input" name="numero" data-mask="int" value="1"></div>` : ''}` : ''}
         <div class="fsec"><h3>Assinam pelo cedente</h3>${reps.length ? reps.map((r, i) => `<label class="swrow"><span><b>${esc(r.name)}</b><span class="small">${esc(r.email || 'sem e-mail')}${loan ? ' · avalista' : ''}</span></span><input type="checkbox" name="rep" value="${i}" checked></label>`).join('') : '<div class="note-box small">Cadastre ao menos um representante do cedente (nome, CPF e e-mail) em <a href="#/cadastros/cedente">Cadastros</a>.</div>'}</div>
@@ -347,7 +376,6 @@
     box.querySelector('[data-act=next]').onclick = async () => {
       const chosen = [...f.querySelectorAll('[name=rep]:checked')].map((c) => reps[+c.value]);
       if (!chosen.length) { err.hidden = false; err.textContent = 'Escolha quem assina pelo cedente.'; return; }
-      if (kind === 'nota_comercial' && !f.esc.value) { err.hidden = false; err.textContent = 'Selecione ou cadastre o escriturador.'; return; }
       const esc2 = loan && f.esc ? escs.find((e) => e.id === f.esc.value) : null;
       if (esc2) { const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0; try { await rpc('partner_op_set_escrituracao', { p_op: opId, p_amount: ec > 0 ? ec : null }); } catch (_) { /* segue */ } }
       if (esc2) { try { const mt = await rpc('partner_op_meta', { p_op: opId }); await rpc('partner_op_set_meta', { p_op: opId, p: { escriturador_id: esc2.id, originator_id: mt.originator_id, commission_kind: mt.commission_kind, commission_value: mt.commission_value } }); } catch (_) { /* segue */ } data.escriturador = esc2; }
@@ -367,27 +395,22 @@
     const [prof, tpls] = await Promise.all([rpc('partner_fund_profile'), rpc('partner_templates_list')]);
     const tpl = tpls.find((t) => t.kind === 'contrato_mae');
     const reps = (party.representatives || []).filter((r) => r.name);
-    const r0 = reps[0] || {};
-    const [cidade, uf] = cityUf(prof.address, ['São Paulo', 'SP']);
-    const vars = { cessionaria_razao: prof.legal_name, cessionaria_cnpj: fmtDoc(prof.cnpj), cessionaria_endereco: prof.address || '', cedente_razao: party.legal_name, cedente_cnpj: fmtDoc(party.cnpj),
-      representante_nome: r0.name, representante_cpf: fmtDoc(r0.cpf), foro: cidade + '/' + uf, data_extenso: dExt(today()), multa_mora: '2%', juros_mora: '1%' };
+    const vars = masterVars(party, prof);
     B.reviewDoc({ title: 'Contrato-mãe', subtitle: esc(party.legal_name), kind: 'contrato_mae', ref_id: party.id, name: `Contrato-mãe · ${party.legal_name}`, filename: 'contrato-mae.pdf',
       doc: { title: tpl.title, short: 'Contrato-mãe', fund: prof.trade_name || prof.legal_name, text: render(tpl.body, vars), inline: false },
       signers: [{ auto: true, role: 'Cessionária' }, ...reps.map((r) => ({ name: r.name, cpf: r.cpf, email: r.email, phone: r.phone, role: 'Cedente' }))], onDone });
   };
 
   /* ---------------- operação manual: tudo gerado sozinho ao "Aprovar e enviar para assinatura" ---------------- */
-  const validRep = (r) => r && r.name && digits(r.cpf || '').length === 11 && okMail(r.email);
+  const validRep = (r) => r && r.name && digits(r.cpf || '').length === 11;
   const TERM_KIND = (inst) => (inst === 'nota_comercial' || inst === 'ccb' ? inst : 'cessao');
 
   /** Contrato-mãe pronto para enviar (cedente + fundo) */
   B.buildMasterDoc = async function (party) {
     const [prof, tpls] = await Promise.all([rpc('partner_fund_profile'), rpc('partner_templates_list')]);
     const tpl = tpls.find((t) => t.kind === 'contrato_mae');
-    const reps = (party.representatives || []).filter(validRep), r0 = reps[0] || {};
-    const [cidade, uf] = cityUf(prof.address, ['São Paulo', 'SP']);
-    const vars = { cessionaria_razao: prof.legal_name, cessionaria_cnpj: fmtDoc(prof.cnpj), cessionaria_endereco: prof.address || '', cedente_razao: party.legal_name, cedente_cnpj: fmtDoc(party.cnpj),
-      representante_nome: r0.name, representante_cpf: fmtDoc(r0.cpf), foro: cidade + '/' + uf, data_extenso: dExt(today()), multa_mora: '2%', juros_mora: '1%' };
+    const reps = (party.representatives || []).filter(validRep);
+    const vars = masterVars(party, prof, reps);
     return { kind: 'contrato_mae', ref_id: party.id || party.party_id, name: `Contrato-mãe · ${party.legal_name}`, filename: 'contrato-mae.pdf',
       doc: { title: tpl.title, short: 'Contrato-mãe', fund: prof.trade_name || prof.legal_name, text: render(tpl.body, vars), inline: false },
       signers: [{ auto: true, role: 'Cessionária' }, ...reps.map((r) => ({ name: r.name, cpf: r.cpf, email: r.email, phone: r.phone, role: 'Cedente' }))] };
@@ -415,12 +438,12 @@
     const kind = TERM_KIND(instrument || data.instrument);
     const ced = prep.cedente, reps = (ced.representatives || []).filter(validRep), d = prep.docs;
     const items = [{ key: 'cedente', ok: reps.length > 0, label: 'Quem assina pelo cedente',
-      text: reps.length ? `${reps.map((r) => r.name).join(', ')}${ced.source === 'app' ? ' · dados do app' : ''}` : 'Falta um representante com nome, CPF e e-mail' }];
+      text: reps.length ? `${reps.map((r) => r.name).join(', ')}${ced.source === 'app' ? ' · dados do app' : ''}` : 'Falta um representante com nome e CPF' }];
     if (d.master.applicable) items.push({ key: 'master', ok: true, label: 'Contrato-mãe (opcional)', text: d.master.ok ? (d.master.via_app ? 'Já assinado no app' : 'Já assinado') : d.master.collection_id ? 'Já enviado' : 'Não é obrigatório' });
     if (kind !== 'cessao') {
       const e = data.escriturador, eReps = e ? (e.representatives || []).filter(validRep) : [];
-      items.push({ key: 'esc', ok: kind === 'ccb' ? (!e || eReps.length > 0) : !!(e && eReps.length), label: 'Escriturador',
-        text: e ? (eReps.length ? `${e.legal_name} · assina ${eReps.map((r) => r.name).join(', ')}` : `${e.legal_name}: falta um representante com nome, CPF e e-mail`) : kind === 'ccb' ? 'Sem escriturador' : 'Escolha o escriturador', escs, current: e });
+      items.push({ key: 'esc', ok: !e || eReps.length > 0, label: 'Escriturador (opcional)',
+        text: e ? (eReps.length ? `${e.legal_name} · assina ${eReps.map((r) => r.name).join(', ')}` : `${e.legal_name}: falta um representante com nome e CPF`) : kind === 'ccb' ? 'Sem escriturador' : 'Sem escriturador. O texto do modelo da nota comercial cita o escriturador e esses trechos sairão como [a preencher]; ajuste o modelo antes de enviar, se for emitir assim.', escs, current: e });
     }
     items.push({ key: 'tpl', ok: !!tpls.find((t) => t.kind === (kind === 'cessao' ? 'termo_cessao' : kind)), label: 'Modelo do documento', text: 'Contratos › Modelos' });
     return { manual: true, kind, items, ready: items.every((i) => i.ok), docs: d, prep, data };
@@ -648,7 +671,7 @@
     if (host.isConnected) window.addEventListener('focus', draw);
   };
 
-  B.docUtil = { reais, percentual, dExt, dBr, render, fmtDoc, addr };
+  B.docUtil = { reais, percentual, dExt, dBr, render, fmtDoc, addr, termVars, masterVars };
 })();
 
 /* Seleção de originador + comissão (usado em operações, integralizações e posições) */

@@ -36,3 +36,4 @@ Só tema claro. HTML, CSS e JavaScript puro, sem build. Usa o mesmo projeto Supa
 | `js/portal.js` | Lista (busca e abas) e detalhe das operações (checklist, seleção de títulos, alçada, saldo da Conta Lottus, aprovar, recusar com motivo, pagar) |
 | `js/app.js` | Login, segundo fator, menu e navegação |
 | `js/contratos.js` | Modelos de contrato (Configurações › Modelos › Contratos). A central de documentos e a importação de contratos assinados não fazem mais parte do Partners e passam para o Lottus Sign; o contrato vinculado a cada operação continua na tela da operação |
+| `js/contractvars.js` | Catálogo único das variáveis dos modelos de contrato (`B.CONTRACT_VARS`) e a busca usada no campo "Inserir variável". Conferido contra `termVars`/`masterVars` em `scripts/test-docmark.mjs` |

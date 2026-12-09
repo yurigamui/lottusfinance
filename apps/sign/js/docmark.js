@@ -235,7 +235,47 @@
     return { value: value.slice(0, start) + joined + value.slice(end), s: start, e: start + joined.length };
   }
 
-  const api = { MARK, isFmt, parse, strip, render, ensure, toggleInline, setLine };
+  /* block: '---' (quebra de página) ou '[[assinaturas]]'. Põe o bloco sozinho numa linha, sem apagar texto:
+     linha vazia sob o cursor é trocada pelo bloco; cursor no começo de uma linha com texto insere antes dela; em qualquer outro ponto, depois da linha.
+     Se o texto ainda não usa formatação, acrescenta o marcador. O cursor termina no começo da linha seguinte. Bloco desconhecido: nada muda. */
+  const BLOCKS = ['---', '[[assinaturas]]'];
+  function insertBlock(value, s, e, block) {
+    const v0 = String(value == null ? '' : value);
+    if (BLOCKS.indexOf(block) < 0) return { value: v0, s, e };
+    let v = v0, pos = Math.min(Math.max(s, e, 0), v0.length);
+    if (!isFmt(v)) { v = MARK + '\n' + v; pos += MARK.length + 1; }
+    const ls = pos > 0 ? v.lastIndexOf('\n', pos - 1) + 1 : 0;
+    let le = v.indexOf('\n', pos); if (le < 0) le = v.length;
+    const raw = v.slice(ls, le), cr = raw.endsWith('\r') ? '\r' : '', line = cr ? raw.slice(0, -1) : raw;
+    const markLine = ls === 0 && line === MARK, last = le === v.length;
+    let out, at;
+    if (!markLine && !line.trim()) { out = v.slice(0, ls) + block + cr + (last ? '\n' : v.slice(le)); at = ls + block.length + cr.length + 1; }
+    else if (!markLine && pos === ls) { out = v.slice(0, ls) + block + '\n' + v.slice(ls); at = ls + block.length + 1; }
+    else { out = v.slice(0, le) + '\n' + block + (last ? '\n' : v.slice(le)); at = le + 1 + block.length + 1; }
+    return { value: out, s: at, e: at };
+  }
+
+  /* Tira alinhamento, título, lista e negrito/itálico/sublinhado das linhas tocadas pela seleção (ou da linha do cursor), mantendo o texto
+     e as variáveis. Ignora o marcador, linhas vazias, '---' e '[[assinaturas]]'. Linha que já está sem formatação fica exatamente como estava. */
+  function clearFormat(value, s, e) {
+    const v = String(value == null ? '' : value);
+    if (!isFmt(v)) return { value: v, s, e };
+    const a = Math.min(s, e), z = Math.max(s, e);
+    const start = a > 0 ? v.lastIndexOf('\n', a - 1) + 1 : 0;
+    let end = v.indexOf('\n', z > a && v[z - 1] === '\n' ? z - 1 : z); if (end < 0) end = v.length;
+    const out = v.slice(start, end).split('\n').map((raw, k) => {
+      const cr = raw.endsWith('\r') ? '\r' : '', l = cr ? raw.slice(0, -1) : raw;
+      if ((start === 0 && k === 0 && l === MARK) || !l.trim() || l.trim() === '---' || l.trim() === '[[assinaturas]]') return raw;
+      const p = prefix(l), ch = chars(p.rest);
+      if (!p.align && p.type === 'p' && !ch.some((x) => x.b || x.i || x.u)) return raw;
+      ch.forEach((x) => { x.b = false; x.i = false; x.u = false; });
+      return emit(ch, false, false).out + cr;
+    });
+    const joined = out.join('\n');
+    return { value: v.slice(0, start) + joined + v.slice(end), s: start, e: start + joined.length };
+  }
+
+  const api = { MARK, isFmt, parse, strip, render, ensure, toggleInline, setLine, insertBlock, clearFormat };
   if (typeof window !== 'undefined') window.DocMark = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

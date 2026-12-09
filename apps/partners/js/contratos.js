@@ -5,27 +5,31 @@
   const { rpc, esc, run, closeModal, date, confirmAction } = B;
   const { empty } = B.ui;
   const KIND = { contrato_mae: 'Contrato-mãe', termo_cessao: 'Termo de cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', boletim_subscricao: 'Boletim de subscrição', boletim_resgate: 'Boletim de resgate' };
-  const VARS = ['cedente_razao', 'cedente_cnpj', 'representante_nome', 'representante_cpf', 'cessionaria_razao', 'cessionaria_cnpj', 'cessionaria_endereco', 'sacado_razao', 'sacado_cnpj',
-    'operacao_numero', 'valor_face', 'valor_liquido', 'taxa_mensal', 'numero_parcelas', 'parcelas_tabela', 'serie', 'primeiro_vencimento', 'ultimo_vencimento', 'multa_mora', 'juros_mora', 'foro', 'data_extenso',
-    'fundo_razao', 'fundo_cnpj', 'investidor_nome', 'investidor_documento', 'investidor_endereco', 'quantidade', 'pu', 'valor_total', 'valor_bruto', 'iof', 'ir', 'valor_liquido', 'data_resgate'];
 
   /* Botões de formatação: [id, rótulo, descrição, ação] */
   const FMT = [['b', 'Negrito', 'Negrito (Ctrl+B)', ['i', '**']], ['i', 'Itálico', 'Itálico (Ctrl+I)', ['i', '*']], ['u', 'Sublinhado', 'Sublinhado', ['i', '__']], null,
     ['h1', 'Título', 'Título grande, centralizado', ['l', 'h1']], ['h2', 'Subtítulo', 'Subtítulo', ['l', 'h2']], ['ul', 'Lista', 'Lista com marcadores', ['l', 'ul']], ['ol', 'Lista numerada', 'Lista numerada', ['l', 'ol']], null,
-    ['c', 'Centralizar', 'Centralizar o parágrafo', ['l', 'c']], ['r', 'Direita', 'Alinhar à direita', ['l', 'r']], ['j', 'Justificar', 'Justificar o parágrafo', ['l', 'j']], ['l', 'Esquerda', 'Alinhar à esquerda', ['l', 'l']]];
+    ['c', 'Centralizar', 'Centralizar o parágrafo', ['l', 'c']], ['r', 'Direita', 'Alinhar à direita', ['l', 'r']], ['j', 'Justificar', 'Justificar o parágrafo', ['l', 'j']], ['l', 'Esquerda', 'Alinhar à esquerda', ['l', 'l']], null,
+    ['pb', 'Quebra de página', 'Inserir quebra de página (---) numa linha própria', ['b', '---']], ['sig', 'Bloco de assinaturas', 'Inserir o bloco de assinaturas ([[assinaturas]]) numa linha própria', ['b', '[[assinaturas]]']],
+    ['clr', 'Limpar formatação', 'Remover negrito, itálico, sublinhado, título, lista e alinhamento das linhas selecionadas', ['x']]];
+
+  /* Campo "Inserir variável": combobox acessível (padrão ARIA 1.2, lista em linha, foco sempre no campo). Só mostra variáveis válidas para a finalidade do modelo. */
+  const varPicker = (purpose) => `<div class="vp field"><label for="vp-in" id="vp-l">Inserir variável</label>
+    <input class="input" id="vp-in" type="text" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="vp-list" autocomplete="off" spellcheck="false" placeholder="Busque pelo nome, ex.: CNPJ" data-purpose="${esc(purpose)}">
+    <div class="vp-list" id="vp-list" role="listbox" aria-labelledby="vp-l" hidden></div><div class="sr-only" id="vp-live" role="status" aria-live="polite"></div>
+    <div class="help">A variável entra onde está o cursor e é preenchida com os dados de cada operação.</div></div>`;
 
   function editor(t, canEdit, reload) {
     const DM = window.DocMark;
     const bar = canEdit && DM ? `<div class="dm-bar" role="toolbar" aria-label="Formatação do texto">${FMT.map((f) => (f ? `<button type="button" class="btn secondary sm" data-fmt="${f[0]}" aria-label="${f[1]}" title="${f[2]}">${f[1]}</button>` : '<span class="dm-sep" aria-hidden="true"></span>')).join('')}</div><div class="note-box small" id="fmt-note" role="status" hidden>Este modelo agora usa formatação. Documentos já gerados não mudam.</div>` : '';
     const box = B.drawer({ title: KIND[t.kind], subtitle: `Versão ${t.version} · as variáveis entre {{ }} são preenchidas com os dados de cada operação`,
       body: `<form id="tf"><div class="fsec"><h3>Título</h3><input class="input" name="title" value="${esc(t.title)}" ${canEdit ? '' : 'readonly'}></div>
-        <div class="fsec"><h3>Texto</h3>${canEdit ? `<div class="chips">${VARS.map((v) => `<button type="button" class="chip" data-var="${v}">${v}</button>`).join('')}</div>` : ''}${bar}
+        <div class="fsec"><h3>Texto</h3>${canEdit ? varPicker(B.contractPurpose(t.kind)) : ''}${bar}
           <textarea class="input doc-edit" name="body" ${canEdit ? '' : 'readonly'}>${esc(t.body)}</textarea></div>
         <div class="fsec" id="prev" style="display:none"><h3>Prévia com dados de exemplo</h3><div class="doc-text" id="prev-t" aria-live="polite"></div></div>
         <div class="note-box small">Modelo-base. Peça para a assessoria jurídica do fundo revisar antes de usar com clientes.</div></form>`,
       foot: `<button class="btn secondary" data-act="preview" type="button" aria-expanded="false">Prévia</button>${canEdit ? '<button class="btn secondary" data-act="reset" type="button">Restaurar padrão</button><button class="btn" data-act="ok">Salvar modelo</button>' : ''}` });
     const f = box.querySelector('#tf'), ta = f.body, sec = box.querySelector('#prev'), pt = box.querySelector('#prev-t'), pbtn = box.querySelector('[data-act=preview]');
-    box.querySelectorAll('[data-var]').forEach((c) => (c.onclick = () => { const s = ta.selectionStart, e = ta.selectionEnd, ins = `{{${c.dataset.var}}}`; ta.value = ta.value.slice(0, s) + ins + ta.value.slice(e); ta.focus(); ta.selectionStart = ta.selectionEnd = s + ins.length; ta.dispatchEvent(new Event('input')); }));
 
     /* Prévia: o servidor preenche as variáveis; o navegador desenha a formatação. Ao digitar, atualiza sozinha (com pausa). */
     let seq = 0, timer = 0;
@@ -60,8 +64,18 @@
     const fmt = (kind) => {
       let v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
       const was = DM.isFmt(v);
-      if (!was) { const off = DM.MARK.length + 1; v = DM.ensure(v); s += off; e += off; }
       const a = FMT.find((x) => x && x[0] === kind)[3];
+      if (a[0] === 'b') { /* bloco numa linha própria (acrescenta o marcador se for preciso) */
+        if (!was && note) note.hidden = false;
+        usedFmt = true; apply(DM.insertBlock(v, s, e, a[1])); ta.focus(); return;
+      }
+      if (a[0] === 'x') {
+        if (!was) { B.toast('Este modelo ainda não tem formatação para limpar.'); ta.focus(); return; }
+        const cl = DM.clearFormat(v, s, e);
+        if (cl.value === v) { B.toast('Nada para limpar na seleção.'); ta.focus(); return; }
+        apply(cl); ta.focus(); return;
+      }
+      if (!was) { const off = DM.MARK.length + 1; v = DM.ensure(v); s += off; e += off; }
       const res = a[0] === 'i' ? DM.toggleInline(v, s, e, a[1]) : DM.setLine(v, s, e, kind);
       /* sem efeito (nada selecionado e sem palavra sob o cursor): não converte o modelo antigo, só avisa */
       if (res.value === v) { B.toast('Selecione o texto (ou clique numa palavra) para aplicar.'); ta.focus(); return; }
@@ -71,6 +85,50 @@
       ta.focus();
     };
     box.querySelectorAll('[data-fmt]').forEach((b) => (b.onclick = () => fmt(b.dataset.fmt)));
+
+    /* Inserir variável: Enter ou clique põe {{chave}} no cursor (ou no lugar da seleção) pelo execCommand, para o Ctrl+Z desfazer só isso */
+    const inp = box.querySelector('#vp-in'), lst = box.querySelector('#vp-list'), live = box.querySelector('#vp-live'), purpose = inp.dataset.purpose;
+    let found = [], act = -1;
+    const say = (m) => { live.textContent = ''; setTimeout(() => { live.textContent = m; }, 30); };
+    const mark = () => {
+      lst.querySelectorAll('[role=option]').forEach((o, i) => { const on = i === act; o.classList.toggle('on', on); o.setAttribute('aria-selected', on ? 'true' : 'false'); if (on) o.scrollIntoView({ block: 'nearest' }); });
+      if (act >= 0 && found[act]) inp.setAttribute('aria-activedescendant', 'vp-o-' + found[act].key); else inp.removeAttribute('aria-activedescendant');
+    };
+    const closeVp = () => { lst.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); act = -1; };
+    const drawVp = () => {
+      found = B.searchVars(inp.value, purpose);
+      let h = '', g = null, gi = 0;
+      found.forEach((x, i) => {
+        if (x.group !== g) { if (g !== null) h += '</div>'; g = x.group; h += `<div role="group" aria-labelledby="vp-g${gi}"><div class="vp-gh" id="vp-g${gi}" role="presentation">${esc(g)}</div>`; gi++; }
+        h += `<div class="vp-o" role="option" id="vp-o-${esc(x.key)}" data-i="${i}" aria-selected="false"><span class="vp-l">${esc(x.label)}</span><small>{{${esc(x.key)}}}</small></div>`;
+      });
+      if (g !== null) h += '</div>';
+      lst.innerHTML = found.length ? h : '<div class="vp-empty">Nenhuma variável encontrada</div>';
+      lst.hidden = false; inp.setAttribute('aria-expanded', 'true');
+      act = found.length ? 0 : -1; mark();
+      say(found.length ? `${found.length} ${found.length === 1 ? 'variável encontrada' : 'variáveis encontradas'}` : 'Nenhuma variável encontrada');
+    };
+    const insertVar = (x) => {
+      const txt = `{{${x.key}}}`, s0 = ta.selectionStart, e0 = ta.selectionEnd;
+      ta.focus(); ta.setSelectionRange(s0, e0);
+      let ok = false; try { ok = document.execCommand('insertText', false, txt); } catch (_) { ok = false; }
+      if (!ok) { ta.value = ta.value.slice(0, s0) + txt + ta.value.slice(e0); ta.setSelectionRange(s0 + txt.length, s0 + txt.length); ta.dispatchEvent(new Event('input')); }
+      inp.value = ''; closeVp(); ta.focus(); say(`Variável ${x.label} inserida`);
+    };
+    inp.addEventListener('input', drawVp);
+    inp.addEventListener('click', () => { if (lst.hidden) drawVp(); });
+    inp.addEventListener('blur', closeVp);
+    inp.addEventListener('keydown', (ev) => {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (lst.hidden) { drawVp(); return; }
+        if (found.length) { act = ev.key === 'ArrowDown' ? (act + 1) % found.length : (act - 1 + found.length) % found.length; mark(); }
+      } else if (ev.key === 'Enter') { ev.preventDefault(); if (!lst.hidden && found[act]) insertVar(found[act]); }
+      else if (ev.key === 'Escape') { if (!lst.hidden) { ev.preventDefault(); ev.stopPropagation(); closeVp(); ta.focus(); } }
+      else if (ev.key === 'Tab') closeVp();
+    });
+    lst.addEventListener('mousedown', (ev) => ev.preventDefault());
+    lst.addEventListener('click', (ev) => { const o = ev.target.closest && ev.target.closest('[data-i]'); if (o && found[+o.dataset.i]) insertVar(found[+o.dataset.i]); });
     ta.addEventListener('keydown', (ev) => {
       if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey) return;
       const k = ev.key.toLowerCase();

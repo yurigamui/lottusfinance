@@ -153,6 +153,104 @@ for (const [nome, body] of [['uma linha', 'a **b** *c* __d__ \\* '.repeat(5000)]
   const big = DM.MARK + '\n' + body.slice(0, 100000), t0 = performance.now(); DM.parse(big); DM.strip(big); const ms = performance.now() - t0;
   ok(ms < 200, `100 mil caracteres (${nome}) em ${ms.toFixed(0)} ms (limite 200)`);
 }
+// insertBlock (quebra de página e bloco de assinaturas): sempre numa linha própria, sem apagar texto
+{
+  const M = DM.MARK, lines = (t) => t.split('\n');
+  let x = DM.insertBlock(M + '\nOlá\nmundo', M.length + 1 + 3, M.length + 1 + 3, '---'); eq([x.value, x.s, x.e], [M + '\nOlá\n---\nmundo', M.length + 1 + 3 + 5, M.length + 1 + 3 + 5], 'insertBlock: cursor no fim da linha insere depois dela; cursor termina no começo da linha seguinte');
+  x = DM.insertBlock(M + '\nOlá\nmundo', M.length + 1 + 4, M.length + 1 + 4, '---'); eq(x.value, M + '\nOlá\n---\nmundo', 'insertBlock: cursor no começo de uma linha com texto insere antes dela');
+  x = DM.insertBlock(M + '\na\n\nb', M.length + 3, M.length + 3, '[[assinaturas]]'); eq([x.value, x.s], [M + '\na\n[[assinaturas]]\nb', M.length + 3 + 16], 'insertBlock: linha vazia é trocada pelo bloco');
+  x = DM.insertBlock('a\nb', 1, 1, '---'); eq(x.value, M + '\na\n---\nb', 'insertBlock: texto puro ganha o marcador');
+  x = DM.insertBlock(M + '\nabc', M.length + 4, M.length + 4, '[[assinaturas]]'); eq([x.value, x.s, x.e], [M + '\nabc\n[[assinaturas]]\n', (M + '\nabc\n[[assinaturas]]\n').length, (M + '\nabc\n[[assinaturas]]\n').length], 'insertBlock: no fim do texto termina com linha nova e o cursor depois do bloco');
+  x = DM.insertBlock(M + '\nabc', 3, 3, '---'); eq(x.value, M + '\n---\nabc', 'insertBlock: cursor sobre o marcador insere depois dele');
+  x = DM.insertBlock('', 0, 0, '---'); eq(x.value, M + '\n---\n', 'insertBlock: texto vazio');
+  x = DM.insertBlock(M + '\nabc', 9, 11, '---'); eq(x.value, M + '\nabc\n---\n', 'insertBlock: com seleção usa o fim dela e não apaga nada');
+  x = DM.insertBlock(M + '\r\nOlá\r\nmundo', M.length + 2 + 3, M.length + 2 + 3, '---'); eq(x.value, M + '\r\nOlá\r\n---\nmundo', 'insertBlock: texto com CRLF mantém as linhas');
+  x = DM.insertBlock(M + '\nabc', 5, 5, '# x'); eq([x.value, x.s, x.e], [M + '\nabc', 5, 5], 'insertBlock: bloco desconhecido não muda nada');
+  eq(DM.parse(DM.insertBlock(M + '\nOlá', 12, 12, '---').value).map((b) => b.type), ['p', 'pb', 'p'], 'insertBlock: o parser lê a quebra de página');
+  eq(DM.parse(DM.insertBlock(M + '\nOlá', 12, 12, '[[assinaturas]]').value).map((b) => b.type), ['p', 'sig', 'p'], 'insertBlock: o parser lê o bloco de assinaturas');
+  const before = M + '\n# Título\n- item **a**\n', r1 = DM.insertBlock(before, 12, 12, '---');
+  eq(lines(r1.value).filter((l) => l !== '---'), lines(before), 'insertBlock: as outras linhas ficam intactas');
+}
+// clearFormat (Limpar formatação)
+{
+  const M = DM.MARK, vis2 = (t) => DM.parse(t).map((b) => b.runs.map((y) => y.t).join('')).join('\n');
+  const all = (v) => DM.clearFormat(v, 0, v.length);
+  let x = all(M + '\n::centro:: # **Olá** *mundo* __x__'); eq(x.value, M + '\nOlá mundo x', 'clearFormat: tira alinhamento, título e marcas inline');
+  x = all(M + '\n- **{{cedente_razao}}** é *{{valor_total}}*'); eq(x.value, M + '\n{{cedente_razao}} é {{valor_total}}', 'clearFormat: variáveis ficam intactas');
+  x = all(M + '\n1. a\n2. **b**\n::direita:: c'); eq(x.value, M + '\na\nb\nc', 'clearFormat: várias linhas');
+  x = all('texto **puro** sem marcador'); eq(x.value, 'texto **puro** sem marcador', 'clearFormat: texto sem marcador não muda');
+  const plain = M + '\nlinha ** solta e 2*3\n---\n[[assinaturas]]\n\nfim'; x = all(plain); eq(x.value, plain, 'clearFormat: linhas sem formatação, quebra, assinaturas, vazia e marcador ficam exatamente iguais');
+  x = all(M + '\n# - a'); eq([x.value, vis2(x.value)], [M + '\n\\- a', '- a'], 'clearFormat: texto que viraria lista depois de limpar é protegido com barra');
+  x = all(M + '\n**2 * 3**'); eq(vis2(x.value), '2 * 3', 'clearFormat: texto visível preservado com asterisco literal');
+  const v3 = M + '\n**a**\n**b**\n**c**', mid = M.length + 1 + 6 + 2; x = DM.clearFormat(v3, mid, mid); eq(x.value, M + '\n**a**\nb\n**c**', 'clearFormat: sem seleção atua só na linha do cursor');
+  x = DM.clearFormat(M + '\n**a**\nb', 0, 3); eq(x.value, M + '\n**a**\nb', 'clearFormat: seleção só no marcador não muda nada');
+  x = all(M + '\r\n**a**\r\n# b'); eq(x.value, M + '\r\na\r\nb', 'clearFormat: CRLF');
+  // fuzz: depois de limpar tudo, nenhuma linha tem alinhamento, tipo ou marca, o texto visível e as variáveis são os mesmos
+  let seed = 4242; const rnd = (n) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % n; };
+  const W = ['Olá', 'mundo', 'R$ 1.000,00', 'a', '(x)', 'foo-bar', V, V2, 'ced ' + V], PRE = ['', '', '# ', '## ', '- ', '1. ', '::centro:: ', '::direita:: - '], BT = ['b', 'i', 'u', 'h1', 'h2', 'ul', 'ol', 'c', 'r', 'j'], INL = { b: '**', i: '*', u: '__' };
+  let bad = 0, shown = 0;
+  for (let k = 0; k < 3000; k++) {
+    let v = DM.ensure(Array.from({ length: 1 + rnd(4) }, () => PRE[rnd(PRE.length)] + Array.from({ length: 1 + rnd(3) }, () => W[rnd(W.length)]).join(' ')).join('\n'));
+    const base = vis2(v), vars0 = vc(v);
+    for (let st = 0; st < 4; st++) { let a = rnd(v.length + 1), z = rnd(v.length + 1); if (z < a) [a, z] = [z, a]; const b = BT[rnd(BT.length)], o = INL[b] ? DM.toggleInline(v, a, z, INL[b]) : DM.setLine(v, a, z, b); v = o.value; }
+    const c = DM.clearFormat(v, 0, v.length), pr = DM.parse(c.value);
+    const clean = pr.every((b) => b.type === 'p' && !b.align && b.runs.every((r) => !r.b && !r.i && !r.u));
+    if (!clean || vis2(c.value) !== base || vc(c.value) !== vars0) { bad++; if (shown++ < 3) console.error('fuzz clearFormat: ' + JSON.stringify(v) + ' -> ' + JSON.stringify(c.value)); }
+  }
+  ok(bad === 0, `fuzz clearFormat: ${bad} resultados com formatação restante, texto ou variável alterados (de 3000)`);
+}
+// catálogo de variáveis (contractvars.js) × termVars/masterVars (docsmk.js) × variáveis de boletim
+{
+  const bctx = { window: { BO: null }, console, performance, Date, Math, String, Object, Array, JSON, Number, Set, Promise };
+  const BO = new Proxy({ digits: (v) => String(v || '').replace(/\D/g, ''), fmtDoc: (v) => String(v || ''), brl: (v) => 'R$ ' + Number(v || 0).toFixed(2), serie: (a, b) => `${a} ${b}`, esc: (v) => String(v) }, { get: (t, k) => (k in t ? t[k] : () => ({})) });
+  bctx.window.BO = BO; bctx.window.LOTTUS_CONFIG = {};
+  vm.createContext(bctx);
+  vm.runInContext(readFileSync(resolve(ROOT, 'apps/partners/js/contractvars.js'), 'utf8'), bctx);
+  vm.runInContext(readFileSync(resolve(ROOT, 'apps/partners/js/docsmk.js'), 'utf8'), bctx);
+  const B = bctx.window.BO, CAT = B.CONTRACT_VARS, U = BO.docUtil;
+  ok(Array.isArray(CAT) && CAT.length > 0, 'catálogo existe');
+  const keys = CAT.map((x) => x.key);
+  ok(new Set(keys).size === keys.length, 'catálogo: sem chave duplicada');
+  ok(CAT.every((x) => /^[a-z_]+$/.test(x.key) && x.label && x.group && x.example && Array.isArray(x.kinds) && x.kinds.length && x.kinds.every((k) => ['termo_operacao', 'contrato_mae', 'boletim'].includes(k))), 'catálogo: chave [a-z_], rótulo, grupo, exemplo e finalidades válidos');
+  ok(CAT.every((x) => !/\{\{/.test(x.example) && !/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(x.example.replace(/00\.000\.000\/0001-00/g, '')) && !/\d{3}\.\d{3}\.\d{3}-\d{2}/.test(x.example.replace(/000\.000\.000-00/g, ''))), 'catálogo: exemplos fictícios (sem CNPJ/CPF real, sem {{)');
+  ok(CAT.every((x) => /[a-zà-ú]/i.test(x.label) && !/^[a-z]+(_[a-z]+)+$/.test(x.label)), 'catálogo: rótulos em português (não repetem a chave)');
+  const data = { id: 'abcdef12-0000', gross: 100000, net: 95000, monthly_rate: 0.025, paid_at: '2026-12-08', series_id: 's1',
+    items: [{ number: 1, due_date: '2027-01-10', amount: 8000, sacado: 'Cliente Exemplo', sacado_cnpj: '00000000000100' }, { number: 2, due_date: '2027-02-10', amount: 8000 }],
+    cedente: { legal_name: 'Empresa Exemplo Ltda', cnpj: '00000000000100', email: 'a@exemplo.com', address: 'Rua Exemplo, 1, São Paulo, SP', representatives: [{ name: 'Maria Exemplo', cpf: '00000000000', email: 'm@exemplo.com' }] },
+    escriturador: { legal_name: 'Escriturador Exemplo', cnpj: '00000000000100', representatives: [] } };
+  const prof = { legal_name: 'Fundo Exemplo FIDC', trade_name: 'Fundo Exemplo', cnpj: '00000000000100', address: 'Rua Exemplo, 100, Centro, São Paulo - SP', accounts: [], signers: [{ id: 'x', name: 'Fulano Exemplo' }] };
+  const ex = { numero: '1', avalistas: ['00000000000'], serie: '1ª única' };
+  const sameSet = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  let tv = null; try { tv = U.termVars('nota_comercial', data, prof, ex); } catch (e) { ok(false, 'termVars executa com dados fictícios: ' + e.message); }
+  const termo = B.contractVarKeys('termo_operacao'), mae = B.contractVarKeys('contrato_mae'), bol = B.contractVarKeys('boletim');
+  if (tv) {
+    const tk = Object.keys(tv), miss = tk.filter((k) => !termo.includes(k)), extra = termo.filter((k) => !tk.includes(k));
+    ok(!miss.length && !extra.length, `AC17: catálogo (termo_operacao) = chaves de termVars (${tk.length}). Faltam no catálogo: [${miss}] · sobram: [${extra}]`);
+    for (const kind of ['ccb', 'cessao']) ok(sameSet(Object.keys(U.termVars(kind, data, prof, ex)), tk), `AC17: termVars('${kind}') devolve as mesmas chaves`);
+  }
+  const mv = U.masterVars({ legal_name: 'Empresa Exemplo Ltda', cnpj: '00000000000100', representatives: [{ name: 'Maria Exemplo', cpf: '00000000000' }] }, prof);
+  ok(Object.keys(mv).length === 11 && sameSet(Object.keys(mv), mae), `AC17: catálogo (contrato_mae) = as 11 chaves de masterVars. Obtido [${mae}]`);
+  eq(U.masterVars({ legal_name: 'X', representatives: [{ name: 'A' }, { name: 'B' }] }, prof, [{ name: 'B' }]).representante_nome, 'B', 'masterVars: lista de representantes opcional define o representante');
+  ok(mae.every((k) => termo.includes(k)), 'contrato-mãe é subconjunto do termo');
+  const BOL = ['fundo_razao', 'fundo_cnpj', 'investidor_nome', 'investidor_documento', 'investidor_endereco', 'quantidade', 'pu', 'valor_total', 'valor_bruto', 'iof', 'ir', 'valor_liquido', 'data_resgate'];
+  ok(sameSet(bol, BOL), `AC17: catálogo (boletim) = as 13 variáveis de boletim. Obtido [${bol}]`);
+  ok(CAT.every((x) => x.kinds.some((k) => ['termo_operacao', 'contrato_mae'].includes(k)) || BOL.includes(x.key)), 'toda chave do catálogo é gerada por alguma finalidade');
+  eq(Object.keys(B.contractVarExample('contrato_mae')).length, 11, 'contractVarExample: um exemplo por chave da finalidade');
+  eq(B.contractPurpose('contrato_mae') + B.contractPurpose('boletim_resgate') + B.contractPurpose('ccb'), 'contrato_maeboletimtermo_operacao', 'contractPurpose: tipo do modelo -> finalidade');
+  // busca (AC2)
+  const sk = (q, f) => B.searchVars(q, f).map((x) => x.key);
+  const c1 = sk('cnpj', 'termo_operacao'), c2 = sk('CNPJ', 'termo_operacao');
+  ok(c1.length > 3 && JSON.stringify(c1) === JSON.stringify(c2), 'AC2: "cnpj" e "CNPJ" dão o mesmo resultado');
+  ok(c1.every((k) => /cnpj/.test(k) || /cnpj/i.test(CAT.find((x) => x.key === k).label)), 'AC2: "cnpj" só devolve quem tem cnpj na chave ou no rótulo');
+  ok(c1.includes('cedente_cnpj') && c1.includes('cessionaria_cnpj') && !c1.includes('cedente_razao'), 'AC2: cnpj inclui CNPJs e exclui razão social');
+  const ces = B.searchVars('ces', 'termo_operacao'); ok(ces.some((x) => x.label === 'Razão social da cessionária') && ces.some((x) => x.key === 'cessionaria_cnpj'), 'AC2: "ces" encontra Cessionária');
+  ok(sk('CESSIONÁRIA', 'termo_operacao').includes('cessionaria_razao') && sk('razao social', 'termo_operacao').includes('cedente_razao'), 'AC2: sem acento e caixa; várias palavras');
+  ok(sk('{{cedente_cnpj}}', 'termo_operacao').join() === 'cedente_cnpj', 'busca aceita a chave com chaves');
+  eq(sk('', 'contrato_mae').length, 11, 'busca vazia devolve todas da finalidade'); eq(sk('zzzz', 'termo_operacao'), [], 'busca sem resultado é lista vazia');
+  ok(!sk('cedente', 'boletim').length && sk('investidor', 'boletim').length === 3, 'busca respeita a finalidade (boletim sem cedente)');
+  { const all2 = sk('', 'termo_operacao'), pos = sk('cnpj', 'termo_operacao').map((k) => all2.indexOf(k)); ok(pos.every((p, i) => i === 0 || p > pos[i - 1]), 'busca mantém a ordem do catálogo/grupos'); }
+  { let worst = 0; const qs = ['', 'c', 'cnpj', 'CESSIONÁRIA', 'valor total', 'data', 'zzz', 'razão social']; for (let i = 0; i < 400; i++) { const t0 = performance.now(); B.searchVars(qs[i % qs.length], 'termo_operacao'); worst = Math.max(worst, performance.now() - t0); } ok(worst <= 50, `AC20: busca de variáveis em ${worst.toFixed(2)} ms no pior caso de 400 (limite 50)`); }
+}
 // cópias idênticas
 const same = (a, c) => ok(readFileSync(resolve(ROOT, a)).equals(readFileSync(resolve(ROOT, c))), `${a} e ${c} devem ser idênticos`);
 same('apps/partners/js/docmark.js', 'apps/sign/js/docmark.js'); same('apps/partners/js/pdfdoc.js', 'apps/sign/js/pdfdoc.js');
