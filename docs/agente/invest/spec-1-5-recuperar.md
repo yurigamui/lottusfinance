@@ -12,16 +12,16 @@ Quem esqueceu a senha pede um link por e-mail (`#/recuperar`) e define uma nova 
 | `#/recuperar` "Voltar a entrar" | `#/entrar` | Sempre |
 | Link do e-mail (`redirectTo` = `origem/#/nova-senha`; hash do Auth com `type=recovery`) | `#/nova-senha` | Hash válido |
 | Hash com erro (`otp_expired`, `access_denied`) ou sem token em `#/nova-senha` | tela "Link inválido ou vencido" + "Pedir novo link" → `#/recuperar` | Sempre |
-| `#/nova-senha` salvar | senha alterada, sessão local encerrada, `#/entrar` com aviso "Senha alterada. Entre com a nova senha." | Auth ok |
+| `#/nova-senha` salvar | senha alterada, sessão local encerrada, `#/entrar` com aviso "Senha alterada. Você saiu dos outros dispositivos. Entre com a nova senha." | Auth ok |
 | "Voltar a entrar" em `#/nova-senha` | descarta o token em memória e vai a `#/entrar` | Sempre |
 
 ## Comportamento
 1. `#/recuperar`: campo e-mail (mesmas regras de `lib/campos.js`: trim, minúsculas, ≤ 254, formato). Inválido: erro no campo, sem chamada. Válido: `auth.resetPasswordForEmail(email, {redirectTo})` no cliente anônimo. Resposta de sucesso **e** erros do tipo "usuário não encontrado" mostram a mesma tela "Verifique seu e-mail" (DOM, texto e foco idênticos); só rede/429/500 mostram erro genérico com "Tentar de novo".
 2. Reenvio: 60 s entre envios e 3 por hora por navegador (mesma lib `reenvio.js`, chave própria de recuperação), trava de 3 s por carga; contador só consome se o envio não falhar por rede.
 3. Hash do Auth: o roteador (`takeAuthHash`) extrai `access_token`/`refresh_token`/`type` do hash **somente** quando `type=recovery`, guarda só em memória (nunca storage, nunca URL, nunca log), limpa a barra com `replaceState` e vai a `#/nova-senha`. Qualquer outro hash do Auth continua sem criar sessão (regra da 1.2). Hash duplo (`#/nova-senha#access_token=…`) também é tratado.
-4. `#/nova-senha`: usa os tokens em memória para criar uma sessão **temporária só em memória** (cliente próprio, `persistSession:false`) e chamar `auth.updateUser({password})`. Campos: nova senha e confirmação, mesmas regras da 1.2 (10 a 72 bytes UTF-8, não só espaços, sem espaço no fim), botão mostrar/ocultar, regras visíveis antes de enviar. Sem tokens em memória (F5, abrir direto): estado "Link inválido ou vencido".
-5. Sucesso: encerrar a sessão temporária e qualquer sessão local, limpar tokens, `#/entrar` com aviso uma vez. Não loga automaticamente.
-6. Erros do `updateUser`: senha igual à anterior/fraca/curta → mensagem no campo ("Escolha uma senha diferente da atual." / regras); `AAL2 required` ou fator MFA exigido → mostrar o passo do código (reuso de `views/codigo.js` em modo recuperação, marca `recuperacao`) e repetir; token vencido → "Link inválido ou vencido"; rede/500 → "Tentar de novo" sem perder o digitado (senha nunca preservada após erro de servidor; só recarregar o formulário limpo).
+4. `#/nova-senha`: usa os tokens em memória para criar uma sessão **temporária só em memória** (cliente próprio, `persistSession:false`) e chamar `auth.updateUser({password})`. Campos: nova senha e confirmação, mesmas regras da 1.2 (10 a 72 bytes UTF-8, não só espaços; espaço no fim é aceito), botão mostrar/ocultar, regras visíveis antes de enviar. Sem tokens em memória (F5, abrir direto): estado "Link inválido ou vencido".
+5. Sucesso: encerrar em todos os dispositivos (`signOut` global na sessão temporária, falha tolerada), a sessão temporária e qualquer sessão local, limpar tokens, `#/entrar` com aviso uma vez. Não loga automaticamente.
+6. Erros do `updateUser`: senha igual à anterior/fraca/curta → mensagem no campo ("Escolha uma senha diferente da atual." / regras); `AAL2 required` ou fator MFA exigido → mostrar o passo do código (reuso de `views/codigo.js` em modo recuperação, marca `recuperacao`) e repetir; token vencido → "Link inválido ou vencido"; rede (sem resposta) → "Tentar de novo" mantendo o digitado; 5xx e 429 → mensagem própria, formulário limpo e foco na senha, sem botão de repetir (429 já tem contagem).
 7. Link de recuperação é de uso único; abrir de novo após usar cai em "Link inválido ou vencido".
 8. Segurança: resposta idêntica (não revela se a conta existe); sem log; `Referer` nulo; tokens do hash só em memória e descartados ao sair da rota; `textContent`; trava de tentativas no front é só UX.
 
@@ -38,7 +38,7 @@ Igual às seções anteriores (cartão centralizado, `h1` com foco, alvos ≥ 44
 AC1. E-mail inválido: erro no campo, 0 chamadas ao Auth.
 AC2. E-mail válido: 1 chamada a `resetPasswordForEmail` com `redirectTo` = origem + `#/nova-senha`; tela "Verifique seu e-mail".
 AC3. E-mail existente, inexistente e erro do tipo "não encontrado": DOM, texto e foco idênticos.
-AC4. Reenvio respeita 60 s e 3 por hora; falha de rede não consome tentativa; 429/500/rede mostram erro e "Tentar de novo".
+AC4. Reenvio respeita 60 s e 3 por hora; falha de rede não consome tentativa; rede mostra erro e "Tentar de novo"; 500 mostra erro de servidor e 429 pede para aguardar (contagem), sem botão.
 AC5. Hash `type=recovery` (simples e duplo) vai a `#/nova-senha`; tokens só em memória, barra limpa, nada em storage/console/rede além do Auth; outros hashes do Auth não criam sessão.
 AC6. Hash de erro (`otp_expired`) e `#/nova-senha` sem tokens (F5, direto) mostram "Link inválido ou vencido" com saída para `#/recuperar`.
 AC7. Validação da nova senha igual à da 1.2 (10 a 72 bytes, só espaços recusados, confirmação igual) sem chamada ao Auth quando inválida.

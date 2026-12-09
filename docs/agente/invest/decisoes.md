@@ -17,3 +17,8 @@
 - "Conta vinculada." não avança sozinha quando o aceite falha (dá tempo de ler o aviso); sem erro avança em 3 s.
 - 401/JWT em `invest_me` leva a `#/entrar` com aviso de sessão, não a `#/sem-acesso`.
 - Os dois clientes Supabase (persistido e anônimo) geram o aviso "Multiple GoTrueClient instances" no console; esperado, sem dado pessoal.
+
+## 09/12/2026 · 1.5 Recuperar senha (Maestro)
+- Espaço no fim da senha é aceito (igual criar/entrar; gerenciadores e frases-senha). Spec corrigida.
+- 429 não oferece "Tentar de novo" (contagem de 60 s e trava já impedem); 5xx limpa formulário; rede mantém o digitado. Spec corrigida.
+- Troca de senha por recuperação encerra a sessão em todos os dispositivos (`signOut` global): o Auth não revoga sessões ao trocar a senha e recuperar a conta costuma ser a resposta a acesso indevido. Mensagem informa o usuário.
