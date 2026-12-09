@@ -4,7 +4,7 @@
 -- (2) partner_bank_recon: a linha 'tarifa' usava f.created_at::date (dia em que a taxa foi digitada). Passa a usar o dia do pagamento:
 --     fund_payments.paid_at (ou vencimento, se ainda pendente) > operations.paid_at (operação) > created_at.
 -- Substituição de texto sobre o corpo de produção (falha se o trecho não existir exatamente uma vez).
--- NÃO APLICADA. Reversão: supabase/rollback/20261210_conciliacao_alias_t_e_data_da_tarifa_reverter.sql
+-- APLICADA em produção em 09/12/2026 com OK do Yuri. Reversão: supabase/rollback/20261210_conciliacao_alias_t_e_data_da_tarifa_reverter.sql
 do $mig$
 declare d text; f record;
   a_old constant text := $q$select -t.amount, t.state into v_amt, v_state from public._treasury_items(m.funder_id) t where t.kind = 'operacao' and t.ref_id = v_ref;$q$;

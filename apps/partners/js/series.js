@@ -68,7 +68,6 @@
   }
 
   /* ---------------- Contabilidade da série: evento de integralização, evento de valorização e periodicidade ---------------- */
-  const FREQ_HELP = { daily: 'Um lançamento por dia.', biweekly: 'Nos dias 15 e no último dia de cada mês.', monthly: 'No último dia de cada mês (padrão).', quarterly: 'Em 31/03, 30/06, 30/09 e 31/12.', semiannual: 'Em 30/06 e 31/12.', annual: 'Em 31/12.', maturity: 'Um único lançamento, na data de vencimento. Antes dela nada é lançado.', manual: 'Só nas datas cadastradas abaixo.' };
   function acctInit(box, s) {
     const f = box.querySelector('#sf'), sec = box.querySelector('#acct-sec'), body = box.querySelector('#acct-body');
     const st = { state: 'loading', err: '', ints: [], vals: [], points: [], orig: { int: '', val: '', freq: 'monthly' }, cur: { int: '', val: '', freq: 'monthly' } };
@@ -77,15 +76,13 @@
     const end = () => B.mask.iso(f.maturity) || '';
     const isDeb = () => f.kind.value === 'debenture';
     const evOpts = (list, sel) => `<option value="">Sem evento</option>${list.map((e) => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}${e.inactive ? ' (inativo)' : ''}</option>`).join('')}`;
-    const noEv = (kind) => `<div class="help">Nenhum evento do tipo ${kind} ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
+    const noEv = (kind) => `<div class="help">Nenhum evento disponível ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
 
     function syncFreq() {
       const sel = body.querySelector('#ac-freq'); if (!sel) return;
-      const off = [];
-      FREQ.forEach(([k, l]) => { const o = sel.querySelector(`option[value=${k}]`); const ok = freqFits(k, start(), end()); o.disabled = !ok; o.textContent = ok ? l : `${l} (indisponível)`; if (!ok) off.push(k === 'maturity' ? `${l} (informe o vencimento)` : `${l} (prazo mínimo de ${FREQ_MIN[k]} ${FREQ_MIN[k] === 1 ? 'dia' : 'dias'})`); });
+      FREQ.forEach(([k, l]) => { const o = sel.querySelector(`option[value=${k}]`); const ok = freqFits(k, start(), end()); o.disabled = !ok; o.textContent = ok ? l : `${l} (indisponível)`; });
       const bad = !freqFits(st.cur.freq, start(), end());
       B.fieldError(sel, bad ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade.` : '');
-      body.querySelector('#ac-fh').innerHTML = `${esc(FREQ_HELP[st.cur.freq] || '')}${off.length ? `<br>Indisponíveis para o prazo desta série: ${esc(off.join(', '))}.` : ''}`;
       drawMan();
     }
     function drawMan() {
@@ -114,10 +111,9 @@
       if (st.state === 'loading') { body.innerHTML = '<div class="small muted">Carregando as opções de contabilidade…</div>'; return; }
       if (st.state === 'error') { body.innerHTML = `<div class="help">Não foi possível carregar as opções de contabilidade${st.err ? ` (${esc(st.err)})` : ''}. Você pode salvar a série sem elas.</div><button type="button" class="btn secondary" id="ac-retry">Tentar de novo</button>`; body.querySelector('#ac-retry').onclick = load; return; }
       if (st.state === 'unsupported') { body.innerHTML = '<div class="help">Disponível só para debêntures. Salve a série como debênture e abra <b>Editar</b> de novo.</div>'; return; }
-      body.innerHTML = `<p class="help u-m0">Sem evento: usa a regra do fundo (Contabilidade › Regras) ou as contas padrão. A contabilidade é recalculada: trocar o evento ou a periodicidade reescreve os lançamentos da série.</p>
-        <div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '<div class="help">Eventos do tipo Recebimento com linha Banco.</div>' : noEv('Recebimento')}</div>
-        <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Eventos do tipo Apropriação (sem linha Banco). Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
-        <div class="field"><label for="ac-freq">Periodicidade da valorização</label><select class="input" id="ac-freq" name="valuation_freq" data-nocombo>${FREQ.map(([k, l]) => `<option value="${k}" ${k === st.cur.freq ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help" id="ac-fh"></div></div>
+      body.innerHTML = `<div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '' : noEv('Recebimento')}</div>
+        <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
+        <div class="field"><label for="ac-freq">Periodicidade da valorização</label><select class="input" id="ac-freq" name="valuation_freq" data-nocombo>${FREQ.map(([k, l]) => `<option value="${k}" ${k === st.cur.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field" id="ac-man" hidden></div>`;
       body.querySelector('#ac-int').onchange = (e) => { st.cur.int = e.target.value; };
       body.querySelector('#ac-val').onchange = (e) => { st.cur.val = e.target.value; };

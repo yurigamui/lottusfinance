@@ -157,9 +157,12 @@
     el.addEventListener('keydown', (e) => { if (/^\d$/.test(e.key) && el.value.replace(/\D/g, '').length >= 8 && el.selectionStart === el.selectionEnd) el.value = ''; if (e.key === 'Tab' || e.key === 'Enter') { if (pop && pop.__input === el) closePop(); } if (e.key === 'ArrowDown' && e.altKey) { e.preventDefault(); openCalendar(el); } });
     // O calendário abre sempre que o campo recebe foco ou clique (também dá para digitar; digitar fecha o calendário).
     const show = () => { if (!el.readOnly && !el.disabled && (!pop || pop.__input !== el)) openCalendar(el); };
-    el.addEventListener('focus', () => setTimeout(show, 0));
-    el.addEventListener('click', show);
-    el.title = el.title || 'Digite a data ou escolha no calendário';
+    // No painel lateral (drawer) a data é só digitada: sem calendário. Em janelas e telas, o calendário continua.
+    if (el.closest('.drawer')) { el.title = el.title || 'Digite a data (dd/mm/aaaa)'; } else {
+      el.addEventListener('focus', () => setTimeout(show, 0));
+      el.addEventListener('click', show);
+      el.title = el.title || 'Digite a data ou escolha no calendário';
+    }
     el.addEventListener('mouseup', () => { if (el.getAttribute('aria-invalid') === 'true' && el.selectionStart === el.selectionEnd) el.select(); });
   }
 
