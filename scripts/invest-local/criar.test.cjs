@@ -38,6 +38,7 @@ const H1_CRIAR = 'Criar conta';
 const H1_PRECISA = 'Para criar a conta é preciso um convite do fundo';
 const H1_VERIF = 'Verifique seu e-mail';
 const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_ENTRAR = 'Entrar';
 const T_REDE = 'Não foi possível concluir agora. Verifique sua conexão.';
 const T_GERAL = 'Não foi possível concluir agora. Tente de novo.';
 const T_LIMITE = 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
@@ -292,6 +293,36 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await d.close();
   });
 
+  // ===== L1 + L4 (achados da verificação da 1.2, corrigidos na 1.3) =====
+  await section('L1/L4: contador "Faltam N" não duplica o erro; senha com no máximo 72 caracteres (bytes UTF-8) e sem só espaços', async () => {
+    const d = await open(); const p = d.page;
+    await d.irCriar(); await p.check('#aceite');
+    await p.fill('#senha', '123'); await p.click('button[type=submit]');
+    const txt = await p.evaluate(() => ({ erro: document.getElementById('senha-err').textContent, cont: document.querySelector('.iv-count').textContent, tudo: document.body.innerText }));
+    check('L1 com o erro "Faltam 7." na tela, o contador "Faltam 7" some (a frase aparece uma vez só)', txt.erro === 'A senha precisa ter pelo menos 10 caracteres. Faltam 7.' && txt.cont === '' && (txt.tudo.match(/Faltam 7/g) || []).length === 1, txt);
+    await p.fill('#senha', '1234');
+    check('L1 voltando a digitar, o erro some e o contador volta ("Faltam 6")', await p.locator('#senha-err').isHidden() && await p.locator('.iv-count').innerText() === 'Faltam 6');
+    check('L4 o campo tem maxlength de 72', await p.evaluate(() => document.getElementById('senha').maxLength) === 72);
+    await p.fill('#senha', 'a'.repeat(80));
+    check('L4 digitar/colar 80 caracteres é cortado em 72', (await p.locator('#senha').inputValue()).length === 72);
+    // 72 caracteres de 2 bytes (á) = 144 bytes, passa do maxlength mas não dos 72 bytes
+    await p.fill('#senha', 'á'.repeat(40)); await p.click('button[type=submit]');
+    check('L4 40 letras acentuadas (80 bytes UTF-8) são recusadas com mensagem clara e foco na senha; nenhuma chamada', await p.locator('#senha-err').innerText() === 'A senha é longa demais. Use no máximo 72 caracteres (letras com acento e emojis ocupam mais espaço).' && await focusedId(p) === 'senha' && d.calls.signup.length === 0, await p.locator('#senha-err').innerText());
+    await p.fill('#senha', 'á'.repeat(36)); await p.click('button[type=submit]'); await d.h1(H1_VERIF);
+    check('L4 36 letras acentuadas (72 bytes exatos) são aceitas', d.calls.signup.length === 1 && JSON.parse(d.calls.signup[0].body).password === 'á'.repeat(36));
+    await d.close();
+    const e = await open(); await e.irCriar(); await e.page.check('#aceite');
+    await e.page.fill('#senha', 'a'.repeat(72)); await e.page.click('button[type=submit]'); await e.h1(H1_VERIF);
+    check('L4 72 caracteres de 1 byte são aceitos', e.calls.signup.length === 1);
+    await e.close();
+    const f = await open(); await f.irCriar(); await f.page.check('#aceite');
+    await f.page.fill('#senha', ' '.repeat(12)); await f.page.click('button[type=submit]');
+    check('L4 senha de 12 espaços é recusada ("A senha não pode ter só espaços…"), sem chamada e sem "Faltam"', (await f.page.locator('#senha-err').innerText()).startsWith('A senha não pode ter só espaços.') && f.calls.signup.length === 0 && await f.page.locator('.iv-count').innerText() === '');
+    await f.page.fill('#senha', '          x'); await f.page.click('button[type=submit]'); await f.h1(H1_VERIF);
+    check('L4 espaços com um caractere real contam (11 caracteres, aceita)', f.calls.signup.length === 1);
+    await f.close();
+  });
+
   // ===== AC4 =====
   await section('AC4: envio válido, 1 chamada signUp, redirect para /#/entrar, clique duplo', async () => {
     const d = await open({ signup: () => ({ ...NOVO, delay: 400 }) }); const p = d.page;
@@ -405,7 +436,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     }
     await p.clock.fastForward(61000); await btn.click({ force: true }); await p.waitForTimeout(250);
     check(`AC8 4º reenvio na hora: "${T_LIM_REENVIO}" e nenhuma chamada nova`, d.calls.resend.length === 3 && (await d.alertText()) === T_LIM_REENVIO, [d.calls.resend.length, await d.alertText()]);
-    check('AC8 contador por hora em sessionStorage (3 horários) e nada em localStorage', (await p.evaluate((k) => JSON.parse(sessionStorage.getItem(k)).length, KEY_REENVIO)) === 3 && !(await stor(p)).local.includes('reenvio'));
+    check('AC8 (L3) contador por hora por navegador: localStorage (3 horários) e nada em sessionStorage', (await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).length, KEY_REENVIO)) === 3 && !(await stor(p)).session.includes('reenvio'));
     check('AC8 Entrar e Voltar ao convite continuam disponíveis no limite', await p.locator('#invest a:has-text("Entrar")').count() === 1 && await p.locator('#invest a:has-text("Voltar ao convite")').count() === 1);
     await p.clock.fastForward(3600000); await btn.click({ force: true }); await p.waitForTimeout(250);
     check('AC8 passada 1 hora, o reenvio volta a funcionar (4ª chamada)', d.calls.resend.length === 4, d.calls.resend.length);
@@ -429,23 +460,26 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       ['error_code=otp_expired', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', 'Este link venceu ou já foi usado. Peça um novo.', 'alert'],
       ['erro qualquer', '#error_code=server_error&error=server_error', 'Este link venceu ou já foi usado. Peça um novo.', 'alert'],
       ['type=recovery', `#access_token=${SEG_ACCESS}&refresh_token=${SEG_REFRESH}&type=recovery&expires_in=3600`, null, null],
+      ['DUPLO /#/entrar#...type=signup (M1)', `#/entrar#access_token=${SEG_ACCESS}&refresh_token=${SEG_REFRESH}&type=signup&expires_in=3600`, 'E-mail confirmado. Entre com seu e-mail e senha.', 'status'],
+      ['DUPLO /#/entrar#...erro (M1)', '#/entrar#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', 'Este link venceu ou já foi usado. Peça um novo.', 'alert'],
       ['outro type (magiclink)', `#access_token=${SEG_ACCESS}&refresh_token=${SEG_REFRESH}&type=magiclink`, null, null],
     ];
     for (const [nome, hash, aviso, role] of casos) {
       const d = await open(); const p = d.page;
       const navUrls = []; p.on('framenavigated', (f) => { if (f === p.mainFrame()) navUrls.push(f.url()); });
-      await d.go(hash); await d.h1(H1_SOON);
-      check(`AC9 ${nome}: a barra vai a #/entrar, sem o hash`, await p.evaluate(() => location.hash) === '#/entrar' && !p.url().includes('access_token') && !p.url().includes('error'), p.url());
-      const alerta = p.locator('#invest .iv-alert');
+      const destino = nome.includes('recovery') ? '#/recuperar' : '#/entrar';
+      await d.go(hash); await d.h1(destino === '#/entrar' ? H1_ENTRAR : H1_SOON);
+      check(`AC9 ${nome}: a barra vai a ${destino}, sem o hash`, await p.evaluate(() => location.hash) === destino && !p.url().includes('access_token') && !p.url().includes('error'), p.url());
+      const alerta = p.locator('#invest .iv-msg > .iv-alert');
       if (aviso) {
-        check(`AC9 ${nome}: aviso "${aviso}" no alerta do topo (role=${role})`, await alerta.count() === 1 && await alerta.innerText() === aviso && await alerta.getAttribute('role') === role, await alerta.count());
-        check(`AC9 ${nome}: o aviso aparece antes do conteúdo da tela (topo do cartão)`, await p.evaluate(() => document.querySelector('#invest .iv-card').children[1].classList.contains('iv-alert')));
+        check(`AC9 ${nome}: aviso "${aviso}" no alerta do topo (role=${role})`, await alerta.count() === 1 && (await alerta.innerText()).startsWith(aviso) && await p.locator('#invest .iv-msg').first().getAttribute('role') === role, await alerta.count());
+        check(`AC9 ${nome}: o aviso aparece no topo do cartão, antes do formulário`, await p.evaluate(() => { const c = [...document.querySelector('#invest .iv-card').children]; const i = c.findIndex((e) => e.classList.contains('iv-msg')); return i >= 0 && i < c.findIndex((e) => e.tagName === 'FORM'); }));
       } else check(`AC9 ${nome}: nenhum aviso`, await alerta.count() === 0, await alerta.count());
-      const rec = await p.evaluate(() => import('/js/lib/aviso.js?v=20261209c').then((m) => m.hasRecuperacao()));
+      const rec = await p.evaluate(() => import('/js/lib/aviso.js?v=20261209d').then((m) => m.hasRecuperacao()));
       check(`AC9 ${nome}: marca "recuperacao" ${nome.includes('recovery') ? 'guardada em memória' : 'ausente'}`, rec === nome.includes('recovery'), rec);
       // uma vez só
-      await d.setHash('#/convite'); await d.h1(H1_NO); await d.setHash('#/entrar'); await d.h1(H1_SOON);
-      check(`AC9 ${nome}: o aviso não volta ao revisitar #/entrar`, await p.locator('#invest .iv-alert').count() === 0);
+      await d.setHash('#/convite'); await d.h1(H1_NO); await d.setHash('#/entrar'); await d.h1(H1_ENTRAR);
+      check(`AC9 ${nome}: o aviso não volta ao revisitar #/entrar`, await p.locator('#invest .iv-msg > .iv-alert').count() === 0);
       const entries = await p.evaluate(() => (window.navigation ? window.navigation.entries().map((e) => e.url) : []));
       check(`AC9 ${nome}: nenhuma entrada do histórico guarda o hash (Navigation API)`, entries.length > 0 && entries.every((u) => !/access_token|error_code|SEGREDO/.test(u)), entries);
       const s = await stor(p); const dom = await allFieldsText(p);
@@ -460,8 +494,8 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     // o hash com o convite na aba não mexe no convite
     const d = await open(); await d.go('#/convite/' + TOKEN); await d.h1(H1_OK);
     await d.page.evaluate((h) => { location.hash = h; }, `#access_token=${SEG_ACCESS}&type=signup`);
-    await d.h1(H1_SOON);
-    check('AC9 hash do Auth com o convite na aba: aviso "confirmado" e o token do convite segue na aba', await d.page.locator('#invest .iv-alert').innerText() === 'E-mail confirmado. Entre com seu e-mail e senha.' && await d.page.evaluate((k) => sessionStorage.getItem(k), KEY_TOKEN) === TOKEN);
+    await d.h1(H1_ENTRAR);
+    check('AC9 hash do Auth com o convite na aba: aviso "confirmado" e o token do convite segue na aba', await d.page.locator('#invest .iv-msg > .iv-alert').innerText() === 'E-mail confirmado. Entre com seu e-mail e senha.' && await d.page.evaluate((k) => sessionStorage.getItem(k), KEY_TOKEN) === TOKEN);
     await d.close();
   });
 
@@ -493,9 +527,9 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const hrefs = await p.$$eval('#invest a', (as) => as.map((a) => [a.textContent, a.getAttribute('href')]));
     check('formulário: destinos de Termos, Política, Já tenho conta, Voltar ao convite e rodapé', JSON.stringify(hrefs) === JSON.stringify([['Termos de uso', '#/termos'], ['Política de Privacidade', '#/privacidade'], ['Já tenho conta', '#/entrar'], ['Voltar ao convite', '#/convite'], ['Termos e Privacidade', '#/termos']]), hrefs);
     check('links do aceite abrem na mesma aba (sem target)', await p.$$eval('.iv-check a', (as) => as.every((a) => !a.target)));
-    for (const [rot, dest, h1] of [['Termos de uso', '#/termos', H1_SOON], ['Política de Privacidade', '#/privacidade', H1_SOON], ['Já tenho conta', '#/entrar', H1_SOON], ['Termos e Privacidade', '#/termos', H1_SOON]]) {
+    for (const [rot, dest, h1] of [['Termos de uso', '#/termos', H1_SOON], ['Política de Privacidade', '#/privacidade', H1_SOON], ['Já tenho conta', '#/entrar', H1_ENTRAR], ['Termos e Privacidade', '#/termos', H1_SOON]]) {
       await p.click(`#invest a:has-text("${rot}")`); await d.h1(h1);
-      const saida = p.locator('#invest a.btn').first();
+      const saida = p.locator(dest === '#/entrar' ? '#invest .iv-links a' : '#invest a.btn').first(); /* #/entrar agora é a tela real da 1.3 (saída: Esqueci minha senha) */
       check(`"${rot}" leva a ${dest}, tela com saída (${await saida.innerText()})`, await p.evaluate(() => location.hash) === dest && !!(await saida.getAttribute('href')));
       await p.goBack(); await d.h1(H1_CRIAR);
       check(`Voltar de ${dest} reabre o formulário, sem nova consulta do convite`, d.rpc.length === 1, d.rpc.length);
@@ -509,7 +543,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await p.goBack(); await d.h1(H1_CRIAR);
     check('Voltar do convite reabre o formulário vazio (a senha não volta)', await p.locator('#senha').inputValue() === '');
     await d.preencher(); await p.click('button[type=submit]'); await d.h1(H1_VERIF);
-    await p.click('#invest a:has-text("Entrar")'); await d.h1(H1_SOON);
+    await p.click('#invest a:has-text("Entrar")'); await d.h1(H1_ENTRAR);
     check('Verifique: "Entrar" leva a #/entrar', await p.evaluate(() => location.hash) === '#/entrar');
     await d.close();
     // carregando, erro de rede do convite e nova tentativa
@@ -563,7 +597,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       const mr = await dr.page.evaluate(MEDIR); medidas.push(['criar-erro-rede', mr]);
       const dp = await open({ w }); await dp.go('#/criar'); await dp.h1(H1_PRECISA); medidas.push(['precisa', await dp.page.evaluate(MEDIR)]);
       await dp.page.screenshot({ path: path.join(SHOTS, `precisa-${w}.png`), fullPage: true });
-      const dv = await open({ w }); await dv.go('#access_token=' + SEG_ACCESS + '&type=signup'); await dv.h1(H1_SOON); medidas.push(['aviso-confirmado', await dv.page.evaluate(MEDIR)]);
+      const dv = await open({ w }); await dv.go('#access_token=' + SEG_ACCESS + '&type=signup'); await dv.h1(H1_ENTRAR); medidas.push(['aviso-confirmado', await dv.page.evaluate(MEDIR)]);
       for (const [nome, m] of medidas) check(`AC12 ${w}px ${nome}: scrollWidth ${m.sw} <= innerWidth ${m.vw}, nada fora da borda nem cortado`, m.sw <= m.vw && m.bad.length === 0, m.bad);
       check(`AC12 ${w}px: nada executado (HTML do nome do convite) e sem erro`, !(await d.page.evaluate(() => window.__pwn === 1)) && !d.pwned && !(await d.page.locator('img[src="x"]').count()) && d.errors.length === 0 && dr.errors.every((x) => /Failed to load resource: the server responded with a status of 500/.test(x)), [d.errors, dr.errors]);
       await d.close(); await dr.close(); await dp.close(); await dv.close();
@@ -640,8 +674,8 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
         ['Verifique (espera)', null, async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); }],
         ['Verifique (liberado, aviso ok)', null, async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); await x.page.clock.fastForward(61000); await x.page.waitForSelector('.iv-alert.ok'); }],
         ['Precisa de convite', null, async (x) => { await x.go('#/criar'); await x.h1(H1_PRECISA); }],
-        ['aviso confirmado', null, async (x) => { await x.go('#access_token=' + SEG_ACCESS + '&type=signup'); await x.h1(H1_SOON); }],
-        ['aviso link vencido', null, async (x) => { await x.go('#error_code=otp_expired'); await x.h1(H1_SOON); }],
+        ['aviso confirmado', null, async (x) => { await x.go('#access_token=' + SEG_ACCESS + '&type=signup'); await x.h1(H1_ENTRAR); }],
+        ['aviso link vencido', null, async (x) => { await x.go('#error_code=otp_expired'); await x.h1(H1_ENTRAR); }],
         ['aviso armazenamento bloqueado', null, async (x) => { await x.go('#/convite/' + TOKEN); await x.h1(H1_OK); await x.setHash('#/criar'); await x.h1(H1_CRIAR); }],
       ];
       for (const [nome, opts, fn] of estados) {
@@ -665,7 +699,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const versoes = new Set();
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
-    check('versão de cache única (?v=20261209c) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209c'), [...versoes]);
+    check('versão de cache única (?v=20261209d) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209d'), [...versoes]);
     const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('index.html pré-carrega todos os módulos novos (criar, aviso, campos, aceite, reenvio, convite-dados)', real.every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));

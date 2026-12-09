@@ -1,0 +1,60 @@
+/* Seção 1.3: passo do código de verificação (MFA opcional, aplicativo autenticador). Só aparece quando o usuário tem um fator TOTP verificado
+   e a sessão ainda está em aal1. Usa mfa.challengeAndVerify. O código só existe no campo: nunca em storage, URL ou console, e é apagado depois do uso. */
+import { h, focusEl, cartao } from '../lib/ui.js?v=20261209d';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209d';
+
+const T = {
+  curto: 'Digite o código de 6 dígitos.',
+  errado: 'Código incorreto. Confira e tente de novo.',
+  limite: 'Muitas tentativas. Aguarde alguns minutos e tente de novo, ou use Esqueci minha senha.',
+  rede: 'Não foi possível concluir agora. Verifique sua conexão.',
+  geral: 'Não foi possível concluir agora. Tente de novo.',
+};
+
+/* o: { api, onOk(), onOutro() }. Devolve { card, stop() } */
+export function cartaoCodigo({ api, onOk, onOutro }) {
+  let ocupado = false; let morto = false; let factor = null;
+  const m = makeMsgs();
+  /* maxlength 14 (não 6): "123 456" colado ou preenchido pelo teclado chega inteiro; o filtro reduz a 6 dígitos */
+  const cod = textField({ id: 'codigo', label: 'Código de 6 dígitos', autocomplete: 'one-time-code', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 14 });
+  cod.input.addEventListener('paste', (ev) => {
+    const t = ev.clipboardData ? ev.clipboardData.getData('text') : '';
+    if (!t) return;
+    ev.preventDefault();
+    cod.input.value = t.replace(/\D/g, '').slice(0, 6);
+    cod.input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  cod.input.addEventListener('input', () => {
+    const v = cod.input.value.replace(/\D/g, '').slice(0, 6);
+    if (v !== cod.input.value) cod.input.value = v;
+    if (cod.err.textContent) setErr(cod, '');
+  });
+  const btn = h('button', { class: 'btn lg block', type: 'submit' }, 'Confirmar');
+  [cod.input, btn].forEach(keepVisible);
+
+  const run = async () => {
+    if (ocupado) return;
+    clearMsgs(m);
+    const v = cod.input.value;
+    if (!/^\d{6}$/.test(v)) { setErr(cod, T.curto); focusEl(cod.input); return; }
+    setErr(cod, '');
+    ocupado = true; busy(btn, true, 'Confirmando…');
+    if (!factor) factor = await api.mfaFatorId();
+    const r = factor ? await api.mfaVerify(factor, v) : { kind: 'geral' };
+    ocupado = false; busy(btn, false, 'Confirmar');
+    if (morto) return;
+    if (r.kind === 'ok') { cod.input.value = ''; onOk(); return; }
+    if (r.kind === 'rede') { showErr(m, T.rede, run); return; } /* mantém o código digitado */
+    cod.input.value = '';
+    if (r.kind === 'codigo') { setErr(cod, T.errado); focusEl(cod.input); return; }
+    showErr(m, r.kind === 'limite' ? T.limite : T.geral);
+    focusEl(cod.input);
+  };
+  const form = h('form', { class: 'iv-form', novalidate: true, 'aria-label': 'Código de verificação' }, cod.node, m.err, btn);
+  form.addEventListener('submit', (ev) => { ev.preventDefault(); run(); });
+  const card = cartao('Código de verificação',
+    h('p', { class: 'iv-lead' }, 'Digite o código de 6 dígitos do seu aplicativo autenticador.'),
+    m.flash, form,
+    h('div', { class: 'iv-links' }, h('button', { class: 'iv-link', type: 'button', onclick: () => onOutro() }, 'Usar outro e-mail')));
+  return { card, stop: () => { morto = true; } };
+}

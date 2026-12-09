@@ -108,6 +108,7 @@ const H1_OK = 'Você foi convidado(a)';
 const H1_NO = 'Convite indisponível';
 const H1_ERR = 'Não foi possível abrir o convite';
 const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_ENTRAR = 'Entrar';
 const H1_CRIAR = 'Criar conta'; // seção 1.2
 const H1_PRECISA = 'Para criar a conta é preciso um convite do fundo';
 const focusedTag = (p) => p.evaluate(() => (document.activeElement ? document.activeElement.tagName : ''));
@@ -129,8 +130,10 @@ const MEDIR = () => {
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');
     if (b.right > vw + 1 || b.left < -1) bad.push(`${nome} (${Math.round(b.left)}..${Math.round(b.right)})`);
-    else if ((cs.overflowX !== 'visible') && el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'HTML' && el.tagName !== 'BODY') bad.push(`${nome} cortado (${el.scrollWidth}>${el.clientWidth})`);
+    else if ((cs.overflowX !== 'visible') && el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'HTML' && el.tagName !== 'BODY' && el.tagName !== 'INPUT') bad.push(`${nome} cortado (${el.scrollWidth}>${el.clientWidth})`);
   }
+  const full = document.querySelector('.iv-emailfull:not([hidden])'); /* campo de texto rola por dentro; o e-mail longo aparece inteiro abaixo (1.2 e 1.3) */
+  if (full && full.scrollWidth > full.clientWidth + 1) bad.push('iv-emailfull cortado');
   return { sw: document.documentElement.scrollWidth, vw: window.innerWidth, bad: bad.slice(0, 6) };
 };
 
@@ -308,7 +311,13 @@ const CONTRASTE = () => {
     check('convite válido: Criar conta, Já tenho conta e Termos com os destinos da especificação', JSON.stringify(hrefs) === JSON.stringify([['Criar conta', '#/criar'], ['Já tenho conta', '#/entrar'], ['Termos e Privacidade', '#/termos']]), hrefs);
     for (const [rot, dest] of [['Criar conta', '#/criar'], ['Já tenho conta', '#/entrar'], ['Termos e Privacidade', '#/termos']]) {
       await d.page.click(`#invest a:has-text("${rot}")`);
-      await d.h1(dest === '#/criar' ? H1_CRIAR : H1_SOON);
+      await d.h1(dest === '#/criar' ? H1_CRIAR : dest === '#/entrar' ? H1_ENTRAR : H1_SOON);
+      if (dest === '#/entrar') { /* a 1.3 é a tela real: com convite na aba traz o e-mail do convite; a volta é a do navegador */
+        check(`"${rot}" leva a ${dest} (formulário de entrada com o e-mail do convite)`, await d.page.evaluate(() => location.hash) === dest && await d.page.locator('#email').inputValue() === 'maria@exemplo.com.br');
+        await d.page.goBack(); await d.h1(H1_OK);
+        check(`volta de ${dest} reabre o convite (token da aba)`, (await d.text()).includes(VALID.name));
+        continue;
+      }
       const back = dest === '#/criar' ? d.page.locator('#invest a.iv-link:has-text("Voltar ao convite")') : d.page.locator('#invest a.btn').first();
       check(`"${rot}" leva a ${dest} (${dest === '#/criar' ? 'formulário' : 'em breve'}, com volta ao convite)`, await d.page.evaluate(() => location.hash) === dest && await back.innerText() === 'Voltar ao convite' && await back.getAttribute('href') === '#/convite');
       await back.click(); await d.h1(H1_OK);
@@ -320,9 +329,9 @@ const CONTRASTE = () => {
     await n.go('#/convite/' + TOKEN); await n.h1(H1_NO);
     for (const [rot, dest] of [['Entrar', '#/entrar'], ['Pedir novo convite', '#/sem-acesso']]) {
       await n.page.click(`#invest a:has-text("${rot}")`);
-      await n.h1(H1_SOON);
+      await n.h1(dest === '#/entrar' ? H1_ENTRAR : H1_SOON);
       check(`indisponível: "${rot}" leva a ${dest}`, await n.page.evaluate(() => location.hash) === dest);
-      const b = n.page.locator('#invest a.btn').first();
+      const b = n.page.locator(dest === '#/entrar' ? '#invest .iv-links a' : '#invest a.btn').first();
       check(`${dest} sem convite tem saída (${await b.innerText()})`, await b.getAttribute('href') !== null);
       await n.page.goBack(); await n.h1(H1_NO);
     }
@@ -336,9 +345,10 @@ const CONTRASTE = () => {
       await x.page.waitForFunction(() => document.querySelector('#invest h1'));
       const h1 = await x.page.locator('#invest h1').innerText();
       const hash = await x.page.evaluate(() => location.hash);
-      const btn = x.page.locator('#invest a.btn').first();
+      const eEntrar = r === '#/entrar' || r === '' || r === '#/conta'; /* a guarda leva #/conta ao formulário da 1.3 */
+      const btn = x.page.locator(eEntrar ? '#invest .iv-links a' : '#invest a.btn').first();
       const [rot, href] = [await btn.innerText(), await btn.getAttribute('href')];
-      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : H1_SOON;
+      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : eEntrar ? H1_ENTRAR : H1_SOON;
       check(`rota "${r || '(raiz)'}" -> ${hash}: "${h1}" com saída "${rot}" -> ${href}`, h1 === esperado && !!href && (r !== '#/conta' || hash === '#/entrar') && (r !== '' || hash === '#/entrar'));
       await btn.click();
       await x.page.waitForFunction(() => document.querySelector('#invest h1'));
@@ -350,7 +360,7 @@ const CONTRASTE = () => {
     const a = await open();
     await a.go('#access_token=SEGREDO123&refresh_token=R&type=recovery');
     await a.page.waitForFunction(() => document.querySelector('#invest h1'));
-    check('hash do Auth removido da barra e levado a #/entrar', await a.page.evaluate(() => location.hash) === '#/entrar' && !a.page.url().includes('SEGREDO123'), a.page.url());
+    check('hash do Auth (recovery) removido da barra e levado a #/recuperar (seção 1.5)', await a.page.evaluate(() => location.hash) === '#/recuperar' && !a.page.url().includes('SEGREDO123'), a.page.url());
     const a2 = await open();
     await a2.go('#error_code=otp_expired&error=access_denied');
     await a2.page.waitForFunction(() => document.querySelector('#invest h1'));
@@ -363,7 +373,7 @@ const CONTRASTE = () => {
     const ruim = [];
     for (const w of [...WIDTHS, 160]) {
       const d = await open({ w, h: w >= 1024 ? 900 : 800, respond: () => ({ json: LONG }) });
-      const estados = [['convite-longo', '#/convite/' + TOKEN, H1_OK], ['em-breve', '#/entrar', H1_SOON]];
+      const estados = [['convite-longo', '#/convite/' + TOKEN, H1_OK], ['em-breve', '#/termos', H1_SOON], ['entrar', '#/entrar', H1_ENTRAR]];
       for (const [nome, hash, h1] of estados) {
         await d.setHash(hash).catch(() => {});
         if (nome === 'convite-longo') await d.go(hash);
@@ -427,7 +437,7 @@ const CONTRASTE = () => {
     tit.push(await p.title());
     await d.setHash('#/termos'); await d.h1(H1_SOON); tit.push(await p.title());
     await d.setHash('#/criar'); await d.h1(H1_CRIAR); tit.push(await p.title());
-    await d.setHash('#/entrar'); await d.h1(H1_SOON); tit.push(await p.title());
+    await d.setHash('#/entrar'); await d.h1(H1_ENTRAR); tit.push(await p.title());
     await d.close();
     const dn = await open({ respond: () => ({ json: null }) }); await dn.go('#/convite/' + TOKEN); await dn.h1(H1_NO); tit.push(await dn.page.title());
     const alvosN = await dn.page.$$eval('#invest a, #invest button', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44));

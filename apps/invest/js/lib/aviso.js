@@ -3,12 +3,15 @@
 const TEXTOS = {
   confirmado: { tipo: 'ok', texto: 'E-mail confirmado. Entre com seu e-mail e senha.' },
   link_vencido: { tipo: 'err', texto: 'Este link venceu ou já foi usado. Peça um novo.' },
+  sessao: { tipo: 'warn', texto: 'Sua sessão terminou. Entre de novo para continuar.' },
 };
 
 let aviso = null;
 let recuperacao = false;
 
 export const setAviso = (k) => { aviso = TEXTOS[k] ? k : null; };
+export const limparAviso = () => { aviso = null; };
+export const temAviso = () => aviso !== null;
 /* devolve { tipo, texto } e apaga (uma vez só) ou null */
 export function takeAviso() { const k = aviso; aviso = null; return k ? TEXTOS[k] : null; }
 
