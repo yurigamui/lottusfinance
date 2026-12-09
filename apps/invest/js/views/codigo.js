@@ -1,7 +1,7 @@
 /* Seção 1.3: passo do código de verificação (MFA opcional, aplicativo autenticador). Só aparece quando o usuário tem um fator TOTP verificado
    e a sessão ainda está em aal1. Usa mfa.challengeAndVerify. O código só existe no campo: nunca em storage, URL ou console, e é apagado depois do uso. */
-import { h, focusEl, cartao } from '../lib/ui.js?v=20261209e';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209e';
+import { h, focusEl, cartao } from '../lib/ui.js?v=20261209f';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209f';
 
 const T = {
   curto: 'Digite o código de 6 dígitos.',
@@ -11,8 +11,11 @@ const T = {
   geral: 'Não foi possível concluir agora. Tente de novo.',
 };
 
-/* o: { api, onOk(), onOutro() }. Devolve { card, stop() } */
-export function cartaoCodigo({ api, onOk, onOutro }) {
+const LIMITE_REC = 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+
+/* o: { api, onOk(), onOutro(), recuperacao }. Devolve { card, stop() }.
+   recuperacao (seção 1.5): o código confirma a sessão temporária da recuperação de senha; a saída é "Cancelar" e o texto do limite não manda "usar Esqueci minha senha". */
+export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
   let ocupado = false; let morto = false; let factor = null;
   const m = makeMsgs();
   /* maxlength 14 (não 6): "123 456" colado ou preenchido pelo teclado chega inteiro; o filtro reduz a 6 dígitos */
@@ -47,7 +50,7 @@ export function cartaoCodigo({ api, onOk, onOutro }) {
     if (r.kind === 'rede') { showErr(m, T.rede, run); return; } /* mantém o código digitado */
     cod.input.value = '';
     if (r.kind === 'codigo') { setErr(cod, T.errado); focusEl(cod.input); return; }
-    showErr(m, r.kind === 'limite' ? T.limite : T.geral);
+    showErr(m, r.kind === 'limite' ? (recuperacao ? LIMITE_REC : T.limite) : T.geral);
     focusEl(cod.input);
   };
   const form = h('form', { class: 'iv-form', novalidate: true, 'aria-label': 'Código de verificação' }, cod.node, m.err, btn);
@@ -55,6 +58,6 @@ export function cartaoCodigo({ api, onOk, onOutro }) {
   const card = cartao('Código de verificação',
     h('p', { class: 'iv-lead' }, 'Digite o código de 6 dígitos do seu aplicativo autenticador.'),
     m.flash, form,
-    h('div', { class: 'iv-links' }, h('button', { class: 'iv-link', type: 'button', onclick: () => onOutro() }, 'Usar outro e-mail')));
+    h('div', { class: 'iv-links' }, h('button', { class: 'iv-link', type: 'button', onclick: () => onOutro() }, recuperacao ? 'Cancelar' : 'Usar outro e-mail')));
   return { card, stop: () => { morto = true; } };
 }

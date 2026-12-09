@@ -467,16 +467,16 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     for (const [nome, hash, aviso, role] of casos) {
       const d = await open(); const p = d.page;
       const navUrls = []; p.on('framenavigated', (f) => { if (f === p.mainFrame()) navUrls.push(f.url()); });
-      const destino = nome.includes('recovery') ? '#/recuperar' : '#/entrar';
-      await d.go(hash); await d.h1(destino === '#/entrar' ? H1_ENTRAR : H1_SOON);
+      const destino = nome.includes('recovery') ? '#/nova-senha' : '#/entrar';
+      await d.go(hash); await d.h1(destino === '#/entrar' ? H1_ENTRAR : 'Link inválido ou vencido'); /* 1.5: o token de teste não é um JWT; a tela de nova senha o recusa sem chamar o Auth */
       check(`AC9 ${nome}: a barra vai a ${destino}, sem o hash`, await p.evaluate(() => location.hash) === destino && !p.url().includes('access_token') && !p.url().includes('error'), p.url());
       const alerta = p.locator('#invest .iv-msg > .iv-alert');
       if (aviso) {
         check(`AC9 ${nome}: aviso "${aviso}" no alerta do topo (role=${role})`, await alerta.count() === 1 && (await alerta.innerText()).startsWith(aviso) && await p.locator('#invest .iv-msg').first().getAttribute('role') === role, await alerta.count());
         check(`AC9 ${nome}: o aviso aparece no topo do cartão, antes do formulário`, await p.evaluate(() => { const c = [...document.querySelector('#invest .iv-card').children]; const i = c.findIndex((e) => e.classList.contains('iv-msg')); return i >= 0 && i < c.findIndex((e) => e.tagName === 'FORM'); }));
       } else check(`AC9 ${nome}: nenhum aviso`, await alerta.count() === 0, await alerta.count());
-      const rec = await p.evaluate(() => import('/js/lib/aviso.js?v=20261209e').then((m) => m.hasRecuperacao()));
-      check(`AC9 ${nome}: marca "recuperacao" ${nome.includes('recovery') ? 'guardada em memória' : 'ausente'}`, rec === nome.includes('recovery'), rec);
+      const rec = await p.evaluate(() => import('/js/lib/recuperacao.js?v=20261209f').then((m) => m.temTokens()));
+      check(`AC9 ${nome}: nenhum token de recuperação sobra em memória depois da tela`, rec === false, rec);
       // uma vez só
       await d.setHash('#/convite'); await d.h1(H1_NO); await d.setHash('#/entrar'); await d.h1(H1_ENTRAR);
       check(`AC9 ${nome}: o aviso não volta ao revisitar #/entrar`, await p.locator('#invest .iv-msg > .iv-alert').count() === 0);
@@ -699,7 +699,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const versoes = new Set();
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
-    check('versão de cache única (?v=20261209e) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209e'), [...versoes]);
+    check('versão de cache única (?v=20261209f) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209f'), [...versoes]);
     const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('index.html pré-carrega todos os módulos novos (criar, aviso, campos, aceite, reenvio, convite-dados)', real.every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));

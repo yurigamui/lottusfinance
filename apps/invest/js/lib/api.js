@@ -219,3 +219,89 @@ export async function acceptTerms(terms, privacy) {
   const r = await rpcSessao('invest_accept_terms', { p_terms_version: terms, p_privacy_version: privacy });
   return { kind: r.kind };
 }
+
+/* ---------- recuperar senha (seção 1.5) ---------- */
+/* Destino do link de recuperação: a tela de nova senha. O Auth acrescenta o hash (#access_token=...&type=recovery). */
+const redirectRecuperar = () => location.origin + '/#/nova-senha';
+
+/* resetPasswordForEmail no cliente anônimo: { kind } = 'ok' | 'limite' | 'rede' | 'geral'. Nunca lança nem devolve a mensagem do Auth.
+   Conta inexistente (user_not_found) e e-mail não confirmado viram 'ok': a tela é a mesma (sem enumeração de e-mail). */
+export async function pedirRecuperacao(email) {
+  let res;
+  try { res = await sa.auth.resetPasswordForEmail(email, { redirectTo: redirectRecuperar() }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const e = res.error; const code = String(e.code || e.error_code || ''); const msg = String(e.message || '');
+    if (code === 'user_not_found' || code === 'email_not_confirmed' || /user not found|email not confirmed/i.test(msg)) return { kind: 'ok' };
+    const k = classify(e);
+    return { kind: k === 'limite' || k === 'rede' ? k : 'geral' };
+  }
+  return { kind: 'ok' };
+}
+
+/* Sessão temporária da recuperação: cliente próprio, SÓ em memória (persistSession false, sem renovação, sem leitura do hash). Nunca toca lottus.invest.auth. */
+let sr = null;
+const makeTemp = () => window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, Object.assign({ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'lottus.invest.recup' } }, common));
+
+/* erros de setSession/updateUser: limite | rede | servidor | igual | senha | aal2 | vencido | geral */
+function classifyTroca(e) {
+  const code = String(e.code || e.error_code || ''); const msg = String(e.message || ''); const st = e.status;
+  if (code === 'same_password' || /different from the old|same as the old/i.test(msg)) return 'igual';
+  if (code === 'insufficient_aal' || /aal2/i.test(code + ' ' + msg)) return 'aal2';
+  const k = classify(e);
+  if (k === 'limite' || k === 'senha') return k;
+  if (k === 'rede') return st >= 500 ? 'servidor' : 'rede';
+  if (st === 401 || st === 403 || /session_not_found|session_expired|bad_jwt|invalid_jwt|refresh_token|jwt|expired|invalid token|not authenticated|missing sub/i.test(code + ' ' + msg)) return 'vencido';
+  return 'geral';
+}
+
+/* Cria a sessão temporária com os tokens do link (o Auth confere o token no servidor). { kind } = 'ok' | 'vencido' | 'rede' | 'servidor' | 'limite' | 'geral' */
+export async function iniciarRecuperacao(access, refresh) {
+  sr = makeTemp();
+  let res;
+  try { res = await sr.auth.setSession({ access_token: access, refresh_token: refresh }); } catch (e) { const k = classifyTroca(e); return { kind: k === 'geral' ? 'vencido' : k }; }
+  if (res && res.error) { const k = classifyTroca(res.error); return { kind: ['rede', 'servidor', 'limite'].includes(k) ? k : 'vencido' }; }
+  if (!res || !res.data || !res.data.session) return { kind: 'vencido' };
+  return { kind: 'ok' };
+}
+
+/* updateUser({ password }) na sessão temporária: { kind } = 'ok' | 'igual' | 'senha' | 'aal2' | 'vencido' | 'limite' | 'rede' | 'servidor' | 'geral' */
+export async function trocarSenha(password) {
+  if (!sr) return { kind: 'vencido' };
+  let res;
+  try { res = await sr.auth.updateUser({ password }); } catch (e) { return { kind: classifyTroca(e) }; }
+  if (res && res.error) return { kind: classifyTroca(res.error) };
+  if (!res || !res.data || !res.data.user) return { kind: 'geral' };
+  return { kind: 'ok' };
+}
+
+/* passo do código (MFA) na sessão temporária; mesma forma de mfaFatorId/mfaVerify, mas no cliente da recuperação */
+export async function recFatorId() {
+  if (!sr) return null;
+  let fs = null;
+  try { const { data } = await sr.auth.getSession(); fs = data && data.session && data.session.user && Array.isArray(data.session.user.factors) ? data.session.user.factors : null; } catch (e) { fs = null; }
+  if (!fs) {
+    try { const r = await sr.auth.mfa.listFactors(); fs = r && r.data && Array.isArray(r.data.totp) ? r.data.totp : []; } catch (e) { fs = []; }
+  }
+  const f = fs.find((x) => x && x.factor_type === 'totp' && x.status === 'verified');
+  return f ? f.id : null;
+}
+export async function recMfaVerify(factorId, code) {
+  if (!sr) return { kind: 'geral' };
+  let res;
+  try { res = await sr.auth.mfa.challengeAndVerify({ factorId, code }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const k = classify(res.error);
+    if (k === 'limite' || k === 'rede' || k === 'codigo') return { kind: k };
+    return { kind: res.error.status === 400 || res.error.status === 422 ? 'codigo' : 'geral' };
+  }
+  return { kind: 'ok' };
+}
+
+/* encerra a sessão temporária (só local) e descarta o cliente; a sessão guardada, se houver, também sai */
+export async function encerrarRecuperacao() {
+  const c = sr; sr = null;
+  if (c) { try { await c.auth.signOut({ scope: 'local' }); } catch (e) { /* o cliente é descartado */ } }
+  await signOutLocal();
+}
+/* descarta a sessão temporária sem tocar na sessão guardada (sair da tela) */
+export function descartarRecuperacao() { sr = null; }

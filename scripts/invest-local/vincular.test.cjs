@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209e';
+const V = '20261209f';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -388,7 +388,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     const r = await open({ claim: (n) => (n === 1 ? ERRO('forbidden') : { json: { linked: 1, accounts: 1 } }) });
     await r.go('#/conta'); await r.h1(H1_ENTRAR); await r.enviar(); await r.espera(() => r.calls.logout.length >= 1); await r.h1(H1_ENTRAR); await r.page.waitForTimeout(150);
     await r.enviar(); await r.h1(H1_OKV);
-    check('AC5 depois de forbidden e novo login, a rota pedida (#/conta) continua valendo', await r.page.locator('#invest a.btn:has-text("Ir para o painel")').getAttribute('href') === '#/conta');
+    check('AC5 depois de forbidden e novo login, a rota pedida (#/conta) continua valendo; rótulo "Continuar" (1.5, correção B1 da 1.4)', await r.page.locator('#invest a.btn:has-text("Continuar")').getAttribute('href') === '#/conta' && await r.page.locator('#invest a.btn:has-text("Ir para o painel")').count() === 0);
     await r.close();
   });
 

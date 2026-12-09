@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209e';
+const V = '20261209f';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -464,8 +464,8 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
       ['DUPLO /#/entrar#...type=signup (M1)', `#/entrar#${frag('signup')}`, T_CONF, 'status', '#/entrar', false],
       ['simples otp_expired', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', T_VENC, 'alert', '#/entrar', false],
       ['DUPLO erro otp_expired (M1)', `#/entrar#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired&sb=${SEG_ACCESS}`, T_VENC, 'alert', '#/entrar', false],
-      ['simples type=recovery', `#${frag('recovery')}`, null, null, '#/recuperar', true],
-      ['DUPLO type=recovery (M1)', `#/entrar#${frag('recovery')}`, null, null, '#/recuperar', true],
+      ['simples type=recovery', `#${frag('recovery')}`, null, null, '#/nova-senha', true],
+      ['DUPLO type=recovery (M1)', `#/entrar#${frag('recovery')}`, null, null, '#/nova-senha', true],
       ['DUPLO em outra rota (#/criar#...)', `#/criar#${frag('signup')}`, T_CONF, 'status', '#/entrar', false],
       ['DUPLO sem type', `#/entrar#access_token=${SEG_ACCESS}&refresh_token=${SEG_REFRESH}`, null, null, '#/entrar', false],
       ['DUPLO com ? na rota', `#/entrar?x=1#${frag('signup')}`, T_CONF, 'status', '#/entrar', false],
@@ -473,13 +473,13 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     for (const [nome, hash, aviso, role, destino, recup] of casos) {
       const d = await open(); const p = d.page;
       await d.go(hash);
-      if (destino === '#/entrar') await d.h1(H1_ENTRAR); else await d.h1('Esta etapa ainda não está disponível');
+      if (destino === '#/entrar') await d.h1(H1_ENTRAR); else await d.h1('Link inválido ou vencido'); /* 1.5: o token de teste não é um JWT; a tela de nova senha o recusa sem chamar o Auth */
       check(`M1 ${nome}: a barra fica em ${destino}, sem fragmento nem token`, await d.hash() === destino && !p.url().includes('access_token') && !p.url().includes(SEG_ACCESS) && !p.url().includes('type='), p.url());
       const al = p.locator('#invest .iv-msg > .iv-alert');
       if (aviso) check(`AC7 ${nome}: aviso "${aviso}" (role=${role}) uma vez`, await al.count() === 1 && (await al.first().innerText()).startsWith(aviso) && await p.locator('#invest .iv-msg').first().getAttribute('role') === role, await al.count());
       else check(`AC7 ${nome}: nenhum aviso`, await al.count() === 0);
-      const rec = await p.evaluate((v) => import('/js/lib/aviso.js?v=' + v).then((m) => m.hasRecuperacao()), V);
-      check(`AC7 ${nome}: marca de recuperação ${recup ? 'guardada em memória e levada a #/recuperar' : 'ausente'}`, rec === recup, rec);
+      const rec = await p.evaluate((v) => import('/js/lib/recuperacao.js?v=' + v).then((m) => m.temTokens()), V);
+      check(`AC7 ${nome}: ${recup ? 'levado a #/nova-senha (1.5); nenhum token sobra em memória' : 'nenhum token de recuperação'}`, rec === false, rec);
       if (aviso) { await p.reload(); await d.h1(H1_ENTRAR); check(`AC7 ${nome}: ao recarregar o aviso não reaparece`, await p.locator('#invest .iv-msg > .iv-alert').count() === 0); }
       const entries = await p.evaluate(() => (window.navigation ? window.navigation.entries().map((e) => e.url) : []));
       check(`M1 ${nome}: nenhuma entrada do histórico guarda o fragmento`, entries.length > 0 && entries.every((u) => !/access_token|error_code|TOKSEGREDO|refresh_token/.test(u)), entries);
@@ -680,13 +680,13 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const d = await open(); const p = d.page; await d.irEntrar();
     const hrefs = await p.$$eval('#invest a', (as) => as.map((a) => [a.textContent, a.getAttribute('href')]));
     check('AC13 sem convite: Esqueci minha senha (#/recuperar) e rodapé Termos e Privacidade (#/termos); nenhum link Criar conta', JSON.stringify(hrefs) === JSON.stringify([['Esqueci minha senha', '#/recuperar'], ['Termos e Privacidade', '#/termos']]), hrefs);
-    for (const [rot, dest] of [['Esqueci minha senha', '#/recuperar'], ['Termos e Privacidade', '#/termos']]) {
-      await p.click(`#invest a:has-text("${rot}")`); await d.h1(H1_SOON);
-      const saida = await p.locator('#invest a.btn').first();
-      check(`AC13 "${rot}" leva a ${dest} (em breve) com saída "${await saida.innerText()}"`, await d.hash() === dest && await saida.getAttribute('href') === '#/entrar');
+    for (const [rot, dest, h1d, selSaida] of [['Esqueci minha senha', '#/recuperar', 'Recuperar senha', '#invest .iv-links a'], ['Termos e Privacidade', '#/termos', H1_SOON, '#invest a.btn']]) { /* 1.5: #/recuperar é a tela real */
+      await p.click(`#invest a:has-text("${rot}")`); await d.h1(h1d);
+      const saida = await p.locator(selSaida).first();
+      check(`AC13 "${rot}" leva a ${dest} com saída "${await saida.innerText()}"`, await d.hash() === dest && await saida.getAttribute('href') === '#/entrar');
       await saida.click(); await d.h1(H1_ENTRAR);
       check(`AC13 a saída de ${dest} volta ao formulário de entrada`, await d.hash() === '#/entrar');
-      await p.goBack(); await d.h1(H1_SOON); check(`AC13 Voltar do navegador volta a ${dest}`, await d.hash() === dest);
+      await p.goBack(); await d.h1(h1d); check(`AC13 Voltar do navegador volta a ${dest}`, await d.hash() === dest);
       await p.goBack(); await d.h1(H1_ENTRAR);
     }
     await p.reload(); await d.h1(H1_ENTRAR);

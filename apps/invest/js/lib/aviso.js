@@ -4,21 +4,16 @@ const TEXTOS = {
   confirmado: { tipo: 'ok', texto: 'E-mail confirmado. Entre com seu e-mail e senha.' },
   link_vencido: { tipo: 'err', texto: 'Este link venceu ou já foi usado. Peça um novo.' },
   sessao: { tipo: 'warn', texto: 'Sua sessão terminou. Entre de novo para continuar.' },
+  senha_alterada: { tipo: 'ok', texto: 'Senha alterada. Entre com a nova senha.' },
 };
 
 let aviso = null;
-let recuperacao = false;
 
 export const setAviso = (k) => { aviso = TEXTOS[k] ? k : null; };
 export const limparAviso = () => { aviso = null; };
 export const temAviso = () => aviso !== null;
 /* devolve { tipo, texto } e apaga (uma vez só) ou null */
 export function takeAviso() { const k = aviso; aviso = null; return k ? TEXTOS[k] : null; }
-
-/* type=recovery: marca para a seção 1.5 (Nova senha). Não guarda token nenhum. */
-export const setRecuperacao = () => { recuperacao = true; };
-export const hasRecuperacao = () => recuperacao;
-export const takeRecuperacao = () => { const r = recuperacao; recuperacao = false; return r; };
 
 /* Lê o hash do Auth e devolve o aviso. Só olha type e error/error_code; os tokens não são lidos, guardados nem registrados. */
 export function avisoDoHash(raw) {

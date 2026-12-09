@@ -1,13 +1,11 @@
-/* Telas provisórias: rotas das seções 1.3 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209e';
-import { getToken } from '../lib/token.js?v=20261209e';
-import { getSemAcesso } from '../lib/estado.js?v=20261209e';
+/* Telas provisórias: rotas das seções 1.6 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209f';
+import { getToken } from '../lib/token.js?v=20261209f';
+import { getSemAcesso } from '../lib/estado.js?v=20261209f';
 
 const TITULOS = {
   '#/painel': 'Painel',
   '#/criar': 'Criar conta',
-  '#/recuperar': 'Recuperar senha',
-  '#/nova-senha': 'Nova senha',
   '#/termos': 'Termos e Privacidade',
   '#/privacidade': 'Privacidade',
   '#/sem-acesso': 'Sem acesso',

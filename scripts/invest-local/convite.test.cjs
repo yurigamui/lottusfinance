@@ -346,9 +346,9 @@ const CONTRASTE = () => {
       const h1 = await x.page.locator('#invest h1').innerText();
       const hash = await x.page.evaluate(() => location.hash);
       const eEntrar = r === '#/entrar' || r === '' || r === '#/conta'; /* a guarda leva #/conta ao formulário da 1.3 */
-      const btn = x.page.locator(eEntrar ? '#invest .iv-links a' : '#invest a.btn').first();
+      const btn = x.page.locator(eEntrar || r === '#/recuperar' ? '#invest .iv-links a' : '#invest a.btn').first();
       const [rot, href] = [await btn.innerText(), await btn.getAttribute('href')];
-      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : eEntrar ? H1_ENTRAR : H1_SOON;
+      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : r === '#/recuperar' ? 'Recuperar senha' : r === '#/nova-senha' ? 'Link inválido ou vencido' : eEntrar ? H1_ENTRAR : H1_SOON;
       check(`rota "${r || '(raiz)'}" -> ${hash}: "${h1}" com saída "${rot}" -> ${href}`, h1 === esperado && !!href && (r !== '#/conta' || hash === '#/entrar') && (r !== '' || hash === '#/entrar'));
       await btn.click();
       await x.page.waitForFunction(() => document.querySelector('#invest h1'));
@@ -360,7 +360,7 @@ const CONTRASTE = () => {
     const a = await open();
     await a.go('#access_token=SEGREDO123&refresh_token=R&type=recovery');
     await a.page.waitForFunction(() => document.querySelector('#invest h1'));
-    check('hash do Auth (recovery) removido da barra e levado a #/recuperar (seção 1.5)', await a.page.evaluate(() => location.hash) === '#/recuperar' && !a.page.url().includes('SEGREDO123'), a.page.url());
+    check('hash do Auth (recovery) removido da barra e levado a #/nova-senha (seção 1.5)', await a.page.evaluate(() => location.hash) === '#/nova-senha' && !a.page.url().includes('SEGREDO123'), a.page.url());
     const a2 = await open();
     await a2.go('#error_code=otp_expired&error=access_denied');
     await a2.page.waitForFunction(() => document.querySelector('#invest h1'));

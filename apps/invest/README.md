@@ -1,7 +1,7 @@
 # Lottus Invest: invest.lottusfinance.com.br
 
 Site estático (sem build) do investidor. Estado atual: casca (HTML, tokens, roteador por hash, cliente Supabase, CSP) e as seções 1.1 (Convite), 1.2 (Criar conta) e 1.3 (Entrar).
-As rotas `#/vincular`, `#/recuperar`, `#/nova-senha`, `#/sem-acesso`, `#/termos`, `#/privacidade` e `#/conta` mostram "Esta etapa ainda não está disponível" até as seções 1.4 a 1.8 existirem (as privadas, `#/vincular` e `#/conta`, exigem sessão e têm o botão provisório "Sair").
+As rotas `#/recuperar` e `#/nova-senha` (seção 1.5) e `#/vincular` (1.4) já são telas reais. `#/sem-acesso`, `#/termos`, `#/privacidade` e `#/conta` mostram "Esta etapa ainda não está disponível" até as seções 1.6 a 1.8 existirem (`#/conta` exige sessão e tem o botão provisório "Sair"). Pendência de painel (1.5): template do e-mail de recuperação e Redirect URL `https://<domínio>/#/nova-senha` na allow-list do Auth.
 
 ## Sessão e MFA (seção 1.3)
 - A sessão do Auth fica em `localStorage`, na chave própria `lottus.invest.auth`, com renovação automática (`autoRefreshToken`); vale entre abas e visitas. `detectSessionInUrl` é sempre `false`: nenhuma sessão nasce do hash da URL (o link do e-mail só leva o usuário à tela de entrada; ele entra com e-mail e senha).

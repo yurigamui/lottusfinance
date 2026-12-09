@@ -1,21 +1,22 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261209e';
-import { isInviteToken } from './fmt.js?v=20261209e';
-import { setToken, clearToken } from './token.js?v=20261209e';
-import { setAviso, setRecuperacao, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209e';
-import { AUTH_KEY } from './api.js?v=20261209e';
-import { limparEstado } from './estado.js?v=20261209e';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261209f';
+import { isInviteToken } from './fmt.js?v=20261209f';
+import { setToken, clearToken } from './token.js?v=20261209f';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209f';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261209f';
+import { AUTH_KEY } from './api.js?v=20261209f';
+import { limparEstado } from './estado.js?v=20261209f';
 
-/* view: nome da view; pub: rota pública. As rotas das seções 1.5 a 1.8 e o Painel (Parte 2) ainda são "em breve". */
+/* view: nome da view; pub: rota pública. As rotas das seções 1.6 a 1.8 e o Painel (Parte 2) ainda são "em breve". */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'entrar', pub: true },
   '#/criar': { view: 'criar', pub: true },
   '#/vincular': { view: 'vincular', pub: false }, /* seção 1.4 */
   '#/painel': { view: 'emBreve', pub: false }, /* Parte 2 */
-  '#/recuperar': { view: 'emBreve', pub: true },
-  '#/nova-senha': { view: 'emBreve', pub: true },
+  '#/recuperar': { view: 'recuperar', pub: true }, /* seção 1.5 */
+  '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
   '#/termos': { view: 'emBreve', pub: true },
   '#/privacidade': { view: 'emBreve', pub: true },
   '#/sem-acesso': { view: 'emBreve', pub: true }, /* a seção 1.7 decide se passa a exigir sessão */
@@ -68,8 +69,8 @@ export function createRouter({ root, api, views, cfg }) {
   }
 
   /* Link do e-mail do Auth, em duas formas: "#access_token=...&type=signup" e "#/entrar#access_token=...&type=signup" (o emailRedirectTo já tem #/entrar).
-     Lê SÓ type e erro, ANTES de apagar; o aviso fica em memória e aparece uma vez em #/entrar. O fragmento sai da barra e do histórico (replaceState).
-     Os tokens não são guardados, registrados nem usados, e nenhuma sessão nasce do hash (o usuário entra com e-mail e senha; detectSessionInUrl é false).
+     Lê type e erro, ANTES de apagar; o aviso fica em memória e aparece uma vez em #/entrar. O fragmento sai da barra e do histórico (replaceState).
+     Os tokens só são guardados (em memória) quando type=recovery; nos demais hashes não são guardados, registrados nem usados, e nenhuma sessão nasce do hash (o usuário entra com e-mail e senha; detectSessionInUrl é false).
      Fragmento qualquer depois de uma rota (#/criar#x) também é apagado, sem aviso. */
   function takeAuthHash() {
     const raw = location.hash || '';
@@ -81,8 +82,17 @@ export function createRouter({ root, api, views, cfg }) {
     if (frag === null) return;
     if (!isAuthParams(frag)) { replaceHash(route || DEFAULT_ROUTE); return; } /* fragmento comum: só some da barra */
     const k = avisoDoHash('#' + frag);
-    if (k === 'recuperacao') setRecuperacao(); else setAviso(k);
-    replaceHash(k === 'recuperacao' ? '#/recuperar' : DEFAULT_ROUTE);
+    /* Seção 1.5: SÓ type=recovery leva os tokens adiante, em memória (nunca storage, URL ou log), a #/nova-senha. Sem os dois tokens, a tela mostra "Link inválido ou vencido". */
+    if (k === 'recuperacao') {
+      const p = new URLSearchParams(frag);
+      limparTokens(); setTokens(p.get('access_token'), p.get('refresh_token'));
+      replaceHash('#/nova-senha');
+      return;
+    }
+    /* erro do Auth com a rota do link de recuperação (#/nova-senha#error=...): fica na rota, que mostra "Link inválido ou vencido" */
+    if (k === 'link_vencido' && route === '#/nova-senha') { limparTokens(); replaceHash('#/nova-senha'); return; }
+    setAviso(k);
+    replaceHash(DEFAULT_ROUTE);
   }
 
   function currentHash() {
@@ -113,6 +123,7 @@ export function createRouter({ root, api, views, cfg }) {
     let hash = currentHash();
     if (hash === null) hash = DEFAULT_ROUTE;
     if (location.hash !== hash) replaceHash(hash); /* raiz e hash solto nunca deixam tela em branco */
+    if (hash !== '#/nova-senha') limparTokens(); /* tokens do link de recuperação: só vivem enquanto a rota de nova senha está aberta */
     const my = ++seq;
     const r = ROUTES[hash];
     const privada = !!(r && !r.pub);
