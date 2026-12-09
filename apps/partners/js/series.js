@@ -573,14 +573,13 @@
     return B.message(e);
   };
 
-  const MODES = [['qty', 'Quantidade'], ['value', 'Valor'], ['interest', 'Só rendimentos'], ['all', 'Tudo']];
+  const MODES = [['qty', 'Quantidade'], ['interest', 'Só rendimentos'], ['all', 'Tudo']];
   const MODE_HELP = {
     qty: 'Resgata essa quantidade de debêntures pelo valor da data escolhida.',
     value: 'Informe o valor bruto. O sistema calcula a quantidade de debêntures.',
     interest: 'Paga só o rendimento e mantém as debêntures. O rendimento volta a contar do zero a partir da data do pagamento.',
     all: 'Resgata toda a posição.',
   };
-  const VALUE_OFF = 'Resgate por valor ainda não está disponível. Use Quantidade, Só rendimentos ou Tudo.';
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   async function newRedemption(done, pre) {
@@ -643,7 +642,7 @@
       let mode = 'qty', card = null, cardKey = '', seq = 0, last = null, timer = null, touched = false, busy = false;
       const curPos = () => pos[Number(f.pos.value)];
       const sName = () => { const p = curPos(); return p ? serie(p.series) : ''; };
-      const off = (m) => m === 'value' || (m === 'interest' && !!card && card.interest_supported === false && card.reason === 'series_not_supported');
+      const off = (m) => (m === 'interest' && !!card && card.interest_supported === false && card.reason === 'series_not_supported');
       const fieldErr = (el, msg) => {
         const e = f.querySelector('#' + el.id + '-err'); if (e) e.textContent = msg || '';
         el.classList.toggle('bad', !!msg); if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
@@ -672,7 +671,7 @@
           b.classList.toggle('dis', dis);
           if (dis) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'rf-why'); } else { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
         });
-        why.innerHTML = [off('value') ? esc(VALUE_OFF) : '', off('interest') ? esc(B.message('series_not_supported')) : ''].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
+        why.innerHTML = [off('interest') ? esc(B.message('series_not_supported')) : ''].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
         help.textContent = MODE_HELP[mode];
         f.querySelector('#g-qty').hidden = mode !== 'qty';
         f.querySelector('#g-all').hidden = mode !== 'all';
