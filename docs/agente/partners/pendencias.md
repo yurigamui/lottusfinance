@@ -108,3 +108,13 @@
 
 ## P-LOT8-01 · Conciliação: erro "record t is not assigned yet" e data da taxa do Pix (09/12/2026)
 Causa 1: alias `t` colidia com a variável record `t` em `partner_bank_reconcile` (ramo operacao, da migração 20261209150000). Causa 2: tarifa da conciliação usava `created_at` (dia do lançamento). Correção pronta em `20261210150000` (testada em transação revertida: conciliou operação a pagar → paga; tarifa de operação paga em 16/10 passou a mostrar 16/10). Aguardando OK do Yuri para aplicar.
+
+## Lote 6 · Pagamento só dos juros · Seção 1 (09/12/2026)
+- P-JUROS-01: migração `20261211100000_partners_resgate_juros.sql` pronta, NÃO aplicada; verificar (verificador + auditor-dados), medir T15 em branch e pedir OK do Yuri. Reversão em `supabase/rollback/20261211_resgate_juros_reverter.sql`.
+- P-JUROS-02: ler em produção e conferir as funções que citam `debenture_redemptions` e não estavam na lista: `partner_positions`, `partner_boletim_text`, `partner_treasury_list/pay/undo`, conciliação bancária (divisão por `quantity`, tipo `resgate`).
+- P-JUROS-03: barrar P.U. retroativo (`pu_locked_by_interest`) sem quebrar o cron de lacunas (hoje alterar P.U. de data anterior a um pagamento muda o valor do aporte sem recalcular o que foi pago).
+- P-JUROS-04: boletim de juros: ramo em `partner_boletim_text`; texto jurídico `[preencher]` (revisão jurídica, manual 13).
+- P-JUROS-05: validação fiscal externa (contador): IR por idade do aporte original e IOF sobre o rendimento pago; informe de rendimentos/DIRF e DARF passam a incluir juros.
+- P-JUROS-06: pagar juros fora da periodicidade da escritura (`debenture_series.interest_payment`) pode exigir aditamento/deliberação (jurídico, Yuri).
+- P-JUROS-07: Invest e portal do investidor passam a receber `kind` nas redemptions; as telas precisam exibir "Pagamento de juros" e não "0 debêntures resgatadas" (Seções 2/3).
+- P-JUROS-08: P.U. gravado na data é exigido para qualquer indexador (não dá para pagar juros "hoje" antes do cron gravar o P.U. do dia). Se o Yuri quiser pagar no mesmo dia, avaliar gravar o P.U. do dia sob demanda.
