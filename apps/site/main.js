@@ -27,6 +27,12 @@
       toggle.setAttribute('aria-expanded', String(open));
     });
     $$('.nav-links a', header).forEach((a) => a.addEventListener('click', () => header.classList.remove('open')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && header.classList.contains('open')) {
+        header.classList.remove('open');
+        if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
+      }
+    });
   }
 
   /* ------------------------------------------------ rolagem suave */
@@ -56,7 +62,7 @@
 
   /* ---------------------------------------------------------- simulador */
   const sim = $('#simulador');
-  if (sim) {
+  if (sim && $('#sim-valor', sim)) {
     const range = $('#sim-valor', sim);
     let dias = 60;
     const render = () => {
@@ -246,4 +252,17 @@
   window.addEventListener('resize', refresh);
   window.addEventListener('load', refresh);
   refresh();
+})();
+
+/* Entrada suave das seções ao rolar (sem JS ou com movimento reduzido, tudo já aparece) */
+(function () {
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var sel = '.hub-grid > *, .duo-card, .feat, .how-steps.wide li, .plan, .about-list li, .faq-grid > *, .lead-grid > *';
+  var els = Array.prototype.slice.call(document.querySelectorAll(sel));
+  if (!els.length) return;
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+  els.forEach(function (el, i) { el.classList.add('rv'); if (i % 3 === 1) el.classList.add('d1'); if (i % 3 === 2) el.classList.add('d2'); io.observe(el); });
+  document.documentElement.classList.add('rv-on');
 })();
