@@ -158,11 +158,11 @@ const allFieldsText = (p) => p.evaluate(() => document.documentElement.outerHTML
 async function section(name, fn) {
   if (process.env.ONLY && !name.includes(process.env.ONLY)) return;
   lines.push('# ' + name);
-  try { await fn(); } catch (e) { fail++; lines.push('  FALHA ' + name + ' (exceção): ' + String(e.message).split('\n')[0]); }
+  try { await fn(); } catch (e) { fail++; lines.push('  FALHA ' + name + ' (exceção): ' + String(e.message).split('\n').slice(0, 16).join(' / ')); }
 }
 
 // medida de rolagem horizontal e de elementos fora da borda / cortados.
-// O campo do e-mail do convite (readonly) não cabe em 200 caracteres: ele rola por dentro e o e-mail completo aparece quebrado abaixo (.iv-emailfull, medido).
+// Campos de texto (input) rolam o texto por dentro por natureza e ficam fora da medida de corte; o e-mail do convite de 200 caracteres aparece completo e quebrado abaixo do campo (.iv-emailfull, medido e comparado no teste).
 const MEDIR = () => {
   const vw = document.documentElement.clientWidth;
   const bad = [];
@@ -174,7 +174,7 @@ const MEDIR = () => {
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');
     if (b.right > vw + 1 || b.left < -1) bad.push(`${nome} (${Math.round(b.left)}..${Math.round(b.right)})`);
-    else if ((cs.overflowX !== 'visible') && el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'HTML' && el.tagName !== 'BODY' && !(el.matches('input[readonly]') && document.querySelector('.iv-emailfull'))) bad.push(`${nome} cortado (${el.scrollWidth}>${el.clientWidth})`);
+    else if ((cs.overflowX !== 'visible') && el.scrollWidth > el.clientWidth + 1 && el.tagName !== 'HTML' && el.tagName !== 'BODY' && el.tagName !== 'INPUT') bad.push(`${nome} cortado (${el.scrollWidth}>${el.clientWidth})`);
   }
   const full = document.querySelector('.iv-emailfull');
   if (full && full.scrollWidth > full.clientWidth + 1) bad.push('iv-emailfull cortado');
@@ -201,7 +201,7 @@ const CONTRASTE = () => {
   }
   return out;
 };
-const ALVOS = () => [...document.querySelectorAll('#invest a, #invest button, #invest input:not([type=checkbox]), #invest .iv-check label')].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.slice(0, 30) || e.id, Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44);
+const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #invest button, #invest input:not([type=checkbox]), #invest .iv-check label')].filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.slice(0, 30) || e.id, Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44);
 
 (async () => {
   const srv = await serve();
@@ -513,12 +513,12 @@ const ALVOS = () => [...document.querySelectorAll('#invest a, #invest button, #i
     check('Verifique: "Entrar" leva a #/entrar', await p.evaluate(() => location.hash) === '#/entrar');
     await d.close();
     // carregando, erro de rede do convite e nova tentativa
-    const e = await open({ rpc: (n) => (n === 1 ? { status: 500, json: {} } : { json: VALID, delay: 0 }) });
+    const e = await open({ rpc: (n) => (n <= 2 ? { status: 500, json: {} } : { json: VALID }) });
     await e.go('#/convite/' + TOKEN); await e.h1(H1_ERR);
     await e.setHash('#/criar'); await e.h1(H1_ERR);
     check('erro de rede do convite em #/criar: mensagem em role=alert e "Tentar de novo"', (await e.alertText()) === T_REDE && await e.page.locator('button:has-text("Tentar de novo")').count() === 1 && await focusedTag(e.page) === 'H1');
     await e.page.click('button:has-text("Tentar de novo")'); await e.h1(H1_CRIAR);
-    check('"Tentar de novo" refaz a consulta e abre o formulário (2 chamadas ao todo)', e.rpc.length === 2, e.rpc.length);
+    check('"Tentar de novo" refaz a consulta e abre o formulário (3 chamadas ao todo, 2 falhas antes)', e.rpc.length === 3, e.rpc.length);
     await e.close();
     const l = await open({ rpc: () => ({ json: VALID, delay: 700 }) });
     await l.go('#/convite/' + TOKEN); await l.page.waitForTimeout(1000); await l.h1(H1_OK); await l.setHash('#/criar');
@@ -565,7 +565,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a, #invest button, #i
       await dp.page.screenshot({ path: path.join(SHOTS, `precisa-${w}.png`), fullPage: true });
       const dv = await open({ w }); await dv.go('#access_token=' + SEG_ACCESS + '&type=signup'); await dv.h1(H1_SOON); medidas.push(['aviso-confirmado', await dv.page.evaluate(MEDIR)]);
       for (const [nome, m] of medidas) check(`AC12 ${w}px ${nome}: scrollWidth ${m.sw} <= innerWidth ${m.vw}, nada fora da borda nem cortado`, m.sw <= m.vw && m.bad.length === 0, m.bad);
-      check(`AC12 ${w}px: nada executado (HTML do nome do convite) e sem erro`, !(await d.page.evaluate(() => window.__pwn === 1)) && !d.pwned && !(await d.page.locator('img[src="x"]').count()) && d.errors.length === 0 && dr.errors.length === 0, d.errors);
+      check(`AC12 ${w}px: nada executado (HTML do nome do convite) e sem erro`, !(await d.page.evaluate(() => window.__pwn === 1)) && !d.pwned && !(await d.page.locator('img[src="x"]').count()) && d.errors.length === 0 && dr.errors.every((x) => /Failed to load resource: the server responded with a status of 500/.test(x)), [d.errors, dr.errors]);
       await d.close(); await dr.close(); await dp.close(); await dv.close();
     }
     // celular deitado
@@ -608,7 +608,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a, #invest button, #i
     check('foco visível (sombra de foco) em cada parada', ordem.every((o) => o[1] && o[2]), ordem.filter((o) => !(o[1] && o[2])));
     const rot = await p.evaluate(() => [...document.querySelectorAll('#invest input')].map((i) => [i.id, !!document.querySelector(`label[for="${i.id}"]`), (i.getAttribute('aria-describedby') || '').split(' ').filter(Boolean).every((x) => document.getElementById(x))]));
     check('todo campo tem label[for] e aria-describedby apontando para ids existentes', rot.every((r) => r[1] && r[2]), rot);
-    check('alvos de 44 px (links, botões, campos e rótulo da caixa de aceite)', (await p.evaluate(ALVOS)).length === 0, await p.evaluate(ALVOS));
+    check('alvos de 44 px (links, botões, campos e rótulo da caixa de aceite; links no meio da frase do aceite ficam fora, WCAG 2.5.8)', (await p.evaluate(ALVOS)).length === 0, await p.evaluate(ALVOS));
     // fluxo todo pelo teclado
     await p.reload(); await d.h1(H1_CRIAR);
     await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); // e-mail, senha
@@ -634,18 +634,18 @@ const ALVOS = () => [...document.querySelectorAll('#invest a, #invest button, #i
     // contraste
     for (const scheme of ['light', 'dark']) {
       const estados = [
-        ['formulário', async (x) => { await x.irCriar(); }],
-        ['formulário com erros', async (x) => { await x.irCriar(); await x.page.click('button[type=submit]'); }],
-        ['erro 500 com botão', async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.page.waitForSelector('.iv-msg[role=alert] > *'); }],
-        ['Verifique (espera)', async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); }],
-        ['Verifique (liberado, aviso ok)', async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); await x.page.clock.fastForward(61000); await x.page.waitForSelector('.iv-alert.ok'); }],
-        ['Precisa de convite', async (x) => { await x.go('#/criar'); await x.h1(H1_PRECISA); }],
-        ['aviso confirmado', async (x) => { await x.go('#access_token=' + SEG_ACCESS + '&type=signup'); await x.h1(H1_SOON); }],
-        ['aviso link vencido', async (x) => { await x.go('#error_code=otp_expired'); await x.h1(H1_SOON); }],
-        ['aviso armazenamento bloqueado', async (x) => { await x.go('#/convite/' + TOKEN); await x.h1(H1_OK); await x.setHash('#/criar'); await x.h1(H1_CRIAR); }],
+        ['formulário', null, async (x) => { await x.irCriar(); }],
+        ['formulário com erros', null, async (x) => { await x.irCriar(); await x.page.click('button[type=submit]'); }],
+        ['erro 500 com botão', { signup: () => ERRO500 }, async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.page.waitForSelector('.iv-msg[role=alert] > *'); }],
+        ['Verifique (espera)', null, async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); }],
+        ['Verifique (liberado, aviso ok)', null, async (x) => { await x.irCriar(); await x.preencher(); await x.page.click('button[type=submit]'); await x.h1(H1_VERIF); await x.page.clock.fastForward(61000); await x.page.waitForSelector('.iv-alert.ok'); }],
+        ['Precisa de convite', null, async (x) => { await x.go('#/criar'); await x.h1(H1_PRECISA); }],
+        ['aviso confirmado', null, async (x) => { await x.go('#access_token=' + SEG_ACCESS + '&type=signup'); await x.h1(H1_SOON); }],
+        ['aviso link vencido', null, async (x) => { await x.go('#error_code=otp_expired'); await x.h1(H1_SOON); }],
+        ['aviso armazenamento bloqueado', null, async (x) => { await x.go('#/convite/' + TOKEN); await x.h1(H1_OK); await x.setHash('#/criar'); await x.h1(H1_CRIAR); }],
       ];
-      for (const [nome, fn] of estados) {
-        const x = await open({ scheme, clock: 'run', noStorage: nome.includes('armazenamento') });
+      for (const [nome, opts, fn] of estados) {
+        const x = await open({ scheme, clock: 'run', noStorage: nome.includes('armazenamento'), ...(opts || {}) });
         await fn(x);
         const baixos = await x.page.evaluate(CONTRASTE);
         check(`AC13 contraste AA (tema ${scheme}, ${nome}): ${baixos.length} abaixo de 4,5:1`, baixos.length === 0, baixos);

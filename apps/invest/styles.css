@@ -20,7 +20,7 @@
   --warning-tint: #f6ead8;
   --danger: #b3261e;
   --danger-tint: #f7e1df;
-  --success: #2e7a57;
+  --success: #25694a;
   --success-tint: #e3f1ea;
   --shadow: 0 1px 2px rgba(43, 35, 33, 0.04), 0 4px 20px rgba(43, 35, 33, 0.04);
   --focus: 0 0 0 3px rgba(199, 48, 83, 0.5);
@@ -155,7 +155,7 @@ p { margin: 0; }
 .iv-check { display: flex; gap: 12px; align-items: flex-start; }
 .iv-check input { width: 24px; height: 24px; margin: 10px 0 0; flex: none; accent-color: var(--rosa); }
 .iv-check label { flex: 1; min-height: 44px; display: block; padding: 10px 0; font-size: 13.5px; color: var(--ink); font-weight: 400; }
-.iv-check a { overflow-wrap: normal; display: inline-block; padding: 12px 2px; margin: -12px 0; }
+.iv-check a { overflow-wrap: normal; text-decoration: underline; font-weight: 600; } /* links no meio da frase: sem caixa extra (as caixas de 44 px se sobrepunham e o toque caía no link vizinho) */
 .iv-msg:empty { display: none; }
 .iv-alert.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .iv-alert.row .btn { min-height: 44px; }

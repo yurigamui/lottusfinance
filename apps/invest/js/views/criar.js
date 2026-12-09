@@ -34,7 +34,10 @@ function showErr(m, text, retry) {
 const clearMsgs = (m) => { setKids(m.err); setKids(m.flash); };
 
 /* o teclado virtual não pode cobrir o campo nem o botão: o controle com foco rola para o meio da área visível */
-const keepVisible = (el) => el.addEventListener('focus', () => { try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* sem rolagem */ } });
+/* Só por teclado (:focus-visible) ou em campo de texto: rolar no mousedown de um botão move o alvo e o clique se perde. */
+const keepVisible = (el) => el.addEventListener('focus', () => {
+  try { if (el.tagName === 'INPUT' && el.type !== 'checkbox' || el.matches(':focus-visible')) el.scrollIntoView({ block: 'center' }); } catch (e) { /* sem rolagem */ }
+});
 
 export const criar = {
   ownFocus: true,
@@ -102,8 +105,8 @@ export const criar = {
       show('Verifique seu e-mail', cartao('Verifique seu e-mail',
         h('p', { class: 'iv-lead' }, 'Se este e-mail puder ser usado, enviamos um link de confirmação para ', h('strong', null, email),
           '. Abra o e-mail e depois volte para entrar. Se abrir em outro aparelho, tudo bem: entre com o mesmo e-mail e senha.'),
-        m.flash, m.err,
-        h('div', { class: 'iv-actions' }, btn, link('btn lg block', '#/entrar', 'Entrar'), link('iv-link iv-center', '#/convite', 'Voltar ao convite'))));
+        h('div', { class: 'iv-actions' }, btn, link('btn lg block', '#/entrar', 'Entrar'), link('iv-link iv-center', '#/convite', 'Voltar ao convite')),
+        m.flash, m.err)); /* mensagens abaixo dos botões: aparecer não empurra o botão sob o dedo (clique duplo) */
       esperar();
     }
 
