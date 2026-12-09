@@ -48,7 +48,17 @@
       const title = (f.title.value || t.title || 'Modelo').trim();
       const bytes = await window.LottusPdf.build({ title, shortTitle: title, fund: (prof && (prof.trade_name || prof.legal_name)) || '', text: txt, inlineSign: true,
         signers: [{ id: 'ex1', role: 'Signatário (exemplo)', name: 'Nome do signatário', doc: '***.***.***-**', status: 'pending' }] });
-      B.pdfPopup(`Prévia · ${title}`, bytes, `previa-${String(t.kind || 'modelo').replace(/[^a-z0-9_-]/gi, '')}.pdf`);
+      /* O PDF ocupa o mesmo painel do editor: ao fechar (Voltar, ✕, Esc ou fundo), reabre o editor com o texto que estava sendo digitado, sem perder a edição */
+      const draft = { ...t, title: f.title.value, body: ta.value };
+      const pop = B.pdfPopup(`Prévia · ${title}`, bytes, `previa-${String(t.kind || 'modelo').replace(/[^a-z0-9_-]/gi, '')}.pdf`, '<button class="btn" type="button" data-back>Voltar ao modelo</button>');
+      let done = false;
+      const back = () => { if (done) return; done = true; document.removeEventListener('keydown', onKey); editor(draft, canEdit, reload); };
+      const onKey = (ev) => { if (ev.key === 'Escape') setTimeout(back, 0); };
+      document.addEventListener('keydown', onKey);
+      const root = document.getElementById('modal-root');
+      pop.querySelector('[data-back]').onclick = back;
+      pop.querySelector('.modal-head [data-close]').addEventListener('click', () => setTimeout(back, 0));
+      root.querySelector('.modal-backdrop').addEventListener('click', (ev) => { if (ev.target.hasAttribute('data-close')) setTimeout(back, 0); });
     }).catch(() => null);
     pbtn.onclick = async (ev) => {
       if (sec.style.display !== 'none') { sec.style.display = 'none'; pbtn.setAttribute('aria-expanded', 'false'); return; }
