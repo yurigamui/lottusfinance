@@ -76,7 +76,7 @@
     const end = () => B.mask.iso(f.maturity) || '';
     const isDeb = () => f.kind.value === 'debenture';
     const evOpts = (list, sel) => `<option value="">Sem evento</option>${list.map((e) => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}${e.inactive ? ' (inativo)' : ''}</option>`).join('')}`;
-    const noEv = (kind) => `<div class="help">Nenhum evento do tipo ${kind} ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
+    const noEv = (kind) => `<div class="help">Nenhum evento disponível ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
 
     function syncFreq() {
       const sel = body.querySelector('#ac-freq'); if (!sel) return;
@@ -111,8 +111,8 @@
       if (st.state === 'loading') { body.innerHTML = '<div class="small muted">Carregando as opções de contabilidade…</div>'; return; }
       if (st.state === 'error') { body.innerHTML = `<div class="help">Não foi possível carregar as opções de contabilidade${st.err ? ` (${esc(st.err)})` : ''}. Você pode salvar a série sem elas.</div><button type="button" class="btn secondary" id="ac-retry">Tentar de novo</button>`; body.querySelector('#ac-retry').onclick = load; return; }
       if (st.state === 'unsupported') { body.innerHTML = '<div class="help">Disponível só para debêntures. Salve a série como debênture e abra <b>Editar</b> de novo.</div>'; return; }
-      body.innerHTML = `<div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '<div class="help">Eventos do tipo Recebimento com linha Banco.</div>' : noEv('Recebimento')}</div>
-        <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Eventos do tipo Apropriação (sem linha Banco). Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
+      body.innerHTML = `<div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '' : noEv('Recebimento')}</div>
+        <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
         <div class="field"><label for="ac-freq">Periodicidade da valorização</label><select class="input" id="ac-freq" name="valuation_freq" data-nocombo>${FREQ.map(([k, l]) => `<option value="${k}" ${k === st.cur.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field" id="ac-man" hidden></div>`;
       body.querySelector('#ac-int').onchange = (e) => { st.cur.int = e.target.value; };
