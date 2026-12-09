@@ -21,3 +21,7 @@
 | 1.2 "Verifique seu e-mail" | Entrar / Voltar ao convite | `#/entrar` / `#/convite` | Sim | 09/12/2026, 1.2 ciclo 1 |
 
 Rotas "em breve" são pendências das seções 1.2 a 1.8 (Parte 1 só fecha quando todas existirem).
+| `#/entrar` (raiz `#/`) | Entrar | `auth.signInWithPassword` → `#/vincular` (1.4) ou MFA (`views/codigo.js`) → `#/vincular` | Sim | 09/12/2026, 1.3 ciclo 1 |
+| `#/entrar` | Esqueci minha senha / Termos e Privacidade | `#/recuperar` (1.5) / `#/termos` (1.8), em breve | Sim | 09/12/2026, 1.3 ciclo 1 |
+| `#/entrar` | Criar conta | `#/criar` só com token na aba | Sim | 09/12/2026, 1.3 ciclo 1 |
+| `#/entrar` | Reenviar e-mail | `lib/reenvio.js` → `auth.resend` (contador `lottus.invest.reenvio`) | Permanece | 09/12/2026, 1.3 ciclo 1 |

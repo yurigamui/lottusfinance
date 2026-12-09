@@ -1,6 +1,6 @@
 # STATUS: Lottus Invest · atualizado em 09/12/2026
 
-Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: nenhuma · Seção atual: nenhuma
+Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: nenhuma · Seção atual: 1.4 Vincular
 
 Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, informe de rendimentos) vira uma plataforma de consulta v1. Banco lido só em leitura; nada alterado.
 
@@ -10,7 +10,7 @@ Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, inform
 | 1 Acesso e conta | Banco: convite, vínculo, termos | sim | sim | sim | Aprovada com ressalvas (aplicada em produção) | 2 |
 | 1 Acesso e conta | 1.1 Convite (e casca de `apps/invest`) | sim | sim | sim | Aprovada com ressalvas (M1 e B1 corrigidos depois) | 1 |
 | 1 Acesso e conta | 1.2 Criar conta (e tratamento do hash do Auth) | sim | sim | sim | Aprovada com ressalvas (M1 vai para a 1.3) | 1 |
-| 1 Acesso e conta | 1.3 Entrar | sim | em curso | não | | |
+| 1 Acesso e conta | 1.3 Entrar | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.4 Vincular | sim | não | não | | |
 | 1 Acesso e conta | 1.5 Recuperar senha · 1.6 Conta e sair · 1.7 Sem acesso · 1.8 Termos | não | não | não | | |
 
