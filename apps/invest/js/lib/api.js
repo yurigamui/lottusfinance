@@ -312,3 +312,60 @@ export async function encerrarRecuperacao() {
 }
 /* descarta a sessão temporária sem tocar na sessão guardada (sair da tela) */
 export function descartarRecuperacao() { sr = null; }
+
+/* ---------- conta (seção 1.6) ---------- */
+/* E-mail da sessão (só do JWT/objeto da sessão local, sem rede). Nunca é guardado fora da tela. */
+export async function emailSessao() {
+  const s = await getSession();
+  return s && s.user && typeof s.user.email === 'string' ? s.user.email : '';
+}
+
+/* encerra a sessão em todos os dispositivos. { kind } = 'ok' | 'rede' | 'geral'. Falha NÃO apaga a sessão local (não sair pela metade).
+   O Auth trata 401/403/404 como "sessão já inválida" e devolve sucesso. */
+export async function signOutGlobal() {
+  let res;
+  try { res = await sb.auth.signOut({ scope: 'global' }); } catch (e) { return { kind: classify(e) === 'rede' ? 'rede' : 'geral' }; }
+  if (res && res.error) return { kind: classify(res.error) === 'rede' ? 'rede' : 'geral' };
+  return { kind: 'ok' };
+}
+
+/* Fatores do usuário: { kind: 'ok', ativo: id do TOTP verificado | null, pendentes: [ids TOTP não verificados] } | { kind: 'rede' } */
+export async function mfaEstado() {
+  let r;
+  try { r = await sb.auth.mfa.listFactors(); } catch (e) { return { kind: 'rede' }; }
+  if (!r || r.error || !r.data || !Array.isArray(r.data.all)) return { kind: 'rede' };
+  const totp = r.data.all.filter((x) => x && x.factor_type === 'totp');
+  const ok = totp.find((x) => x.status === 'verified');
+  return { kind: 'ok', ativo: ok ? ok.id : null, pendentes: totp.filter((x) => x.status !== 'verified').map((x) => x.id) };
+}
+
+/* QR do Auth chega como data:image/svg+xml. Só aceita SVG e recodifica (um <img> não executa script; a CSP já tem img-src data:). Qualquer outra coisa: sem QR (a chave basta). */
+function qrSeguro(raw) {
+  if (typeof raw !== 'string' || !/^data:image\/svg\+xml/i.test(raw) || raw.length > 20000) return '';
+  const i = raw.indexOf(',');
+  let svg = '';
+  try { svg = decodeURIComponent(raw.slice(i + 1)); } catch (e) { svg = raw.slice(i + 1); }
+  return /^\s*<svg[\s>]/i.test(svg) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : '';
+}
+
+/* mfa.enroll TOTP: { kind: 'ok', id, secret, qr } | { kind } = 'limite' | 'rede' | 'geral'. A chave só volta a quem chamou (memória da tela). */
+export async function mfaIniciar() {
+  let res;
+  try { res = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Invest ' + Date.now(), issuer: 'Lottus Invest' }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) { const k = classify(res.error); return { kind: k === 'limite' || k === 'rede' ? k : 'geral' }; }
+  const d = res && res.data;
+  if (!d || typeof d.id !== 'string' || !d.totp || typeof d.totp.secret !== 'string' || !d.totp.secret) return { kind: 'geral' };
+  return { kind: 'ok', id: d.id, secret: d.totp.secret, qr: qrSeguro(d.totp.qr_code) };
+}
+
+/* mfa.unenroll: { kind } = 'ok' | 'aal2' | 'rede' | 'geral' */
+export async function mfaRemover(factorId) {
+  let res;
+  try { res = await sb.auth.mfa.unenroll({ factorId }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const e = res.error; const code = String(e.code || e.error_code || '');
+    if (code === 'insufficient_aal' || /aal2/i.test(code + ' ' + String(e.message || ''))) return { kind: 'aal2' };
+    return { kind: classify(e) === 'rede' ? 'rede' : 'geral' };
+  }
+  return { kind: 'ok' };
+}

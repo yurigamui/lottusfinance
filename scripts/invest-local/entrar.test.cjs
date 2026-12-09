@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209g';
+const V = '20261209h';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -137,6 +137,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim = (d.calls.claim || []); d.calls.claim.push(rec); return answer(route, { hang: true }); }
+    if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me = (d.calls.me || []); d.calls.me.push(rec); return answer(route, { json: { name: 'Maria Exemplo', funds: ['Fundo Exemplo'], pending_legal: [] } }); } /* seção 1.6: a Conta lê o perfil */
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') { d.calls.refresh.push(rec); return answer(route, d.refreshFn(d.calls.refresh.length, rec)); }
@@ -537,9 +538,9 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     check('AC8 depois do login vai a #/vincular (1.4: tela de passagem, claim pendente)', await d.hash() === '#/vincular');
     const s = await stor(p);
     check('AC8 o retorno não vai a storage nem à URL (o consumo da rota pedida é testado na 1.4)', !/conta/.test(s.local + s.session) && !p.url().includes('conta'), s);
-    await d.setHash('#/conta'); await d.h1(H1_SOON);
-    check('AC8 com sessão, #/conta não pede login (a guarda deixa passar) e tem "Sair"', await d.hash() === '#/conta' && await p.locator('#invest button:has-text("Sair")').count() === 1 && d.calls.token.length === 1);
-    await p.click('#invest button:has-text("Sair")'); await d.h1(H1_ENTRAR);
+    await d.setHash('#/conta'); await d.h1('Minha conta');
+    check('AC8 com sessão, #/conta não pede login (a guarda deixa passar) e tem "Sair" (Conta real, 1.6)', await d.hash() === '#/conta' && await p.locator('#invest button:text-is("Sair")').count() === 1 && d.calls.token.length === 1);
+    await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); await d.h1(H1_ENTRAR);
     check('AC8 "Sair" encerra a sessão neste navegador (logout, chave apagada) e volta a #/entrar', d.calls.logout.length === 1 && !(await stor(p)).local.includes(KEY_AUTH) && await d.hash() === '#/entrar');
     await d.go('#/conta'); await d.h1(H1_ENTRAR); await p.waitForTimeout(100);
     check('AC8 depois de sair, #/conta volta a pedir login, sem aviso de sessão terminada (saída voluntária)', await p.locator('#invest .iv-msg > .iv-alert').count() === 0);
@@ -575,10 +576,10 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await d.h1(H1_VINC, A);
     check('AC9 entrada em outra aba: esta aba (que estava no formulário) vai a #/vincular sem recarregar e sem digitar a senha', await A.evaluate(() => window.__marca) === 'mesma-pagina' && d.calls.token.length === 2, d.calls.token.length);
     // saída em outra aba com esta aba numa rota privada (#/conta)
-    await A.evaluate(() => { location.hash = '#/conta'; }); await d.h1(H1_SOON, A);
+    await A.evaluate(() => { location.hash = '#/painel'; }); await d.h1(H1_SOON, A);
     await B.evaluate((k) => localStorage.removeItem(k), KEY_AUTH);
     await A.waitForFunction(() => location.hash === '#/entrar', null, { timeout: 4000 });
-    check('AC9 remoção da chave por outra aba com esta aba em #/conta: volta a #/entrar', await d.hash(A) === '#/entrar');
+    check('AC9 remoção da chave por outra aba com esta aba em #/painel: volta a #/entrar', await d.hash(A) === '#/entrar');
     // aba numa rota pública não é arrancada dali
     await d.setHash('#/termos'); await d.h1(H1_SOON);
     check('AC9 sem erro de console', d.errors.length === 0, d.errors);
@@ -663,8 +664,8 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
       check(`AC12 ${nome}: aviso "Seu navegador está bloqueando o armazenamento. Ative cookies e dados do site para entrar."`, (await d.text()).includes('Seu navegador está bloqueando o armazenamento. Ative cookies e dados do site para entrar.') && await p.locator('#invest .iv-alert.warn').getAttribute('role') === 'status');
       await d.enviar(); await d.h1(H1_VINC);
       check(`AC12 ${nome}: o login funciona na aba (vai a #/vincular, "Sair" disponível)`, await d.hash() === '#/vincular' && d.calls.token.length === 1 && await p.locator('#invest button:has-text("Sair")').count() === 1);
-      await d.setHash('#/conta'); await d.h1(H1_SOON);
-      check(`AC12 ${nome}: a sessão em memória vale na aba (rota privada abre sem pedir login)`, await d.hash() === '#/conta');
+      await d.setHash('#/painel'); await d.h1(H1_SOON);
+      check(`AC12 ${nome}: a sessão em memória vale na aba (rota privada abre sem pedir login)`, await d.hash() === '#/painel');
       await p.reload(); await d.h1(H1_ENTRAR);
       check(`AC12 ${nome}: ao recarregar a sessão some (só na aba) e o aviso continua`, await d.hash() === '#/entrar' && (await d.text()).includes('bloqueando o armazenamento'));
       check(`AC12 ${nome}: sem exceção não tratada nem erro de console`, d.errors.length === 0, d.errors);

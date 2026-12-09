@@ -1,14 +1,15 @@
 /* Lottus Invest: reenvio do e-mail de confirmação (telas Criar conta e Entrar), só como conforto de uso (a defesa real é o limite do Auth).
    60 s entre envios e 3 por hora POR NAVEGADOR: os horários ficam em localStorage (com tolerância a bloqueio: sessionStorage e, por fim, só memória).
    Só entra na conta o envio que chegou ao Auth: falha de rede ou 500 não consome tentativa. */
-import { h, safeStore } from './ui.js?v=20261209g';
-import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261209g';
+import { h, safeStore } from './ui.js?v=20261209h';
+import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261209h';
 
 const KEY = 'lottus.invest.reenvio';
 const stores = [safeStore('localStorage'), safeStore('sessionStorage')];
 export const ESPERA_MS = 60000;
 export const JANELA_MS = 3600000;
 export const MAX_POR_HORA = 3;
+export const KEY_REENVIO = KEY; /* contador de reenvio da confirmação (seção 1.6 o preserva ao sair) */
 export const KEY_RECUPERAR = 'lottus.invest.recuperar'; /* seção 1.5: pedidos de link de nova senha */
 const mems = {}; /* por chave: reenvio do e-mail de confirmação e pedido de recuperação têm contadores separados */
 
@@ -54,21 +55,23 @@ export function restanteMs(key) {
    o: { api, m (mensagens), getEmail() -> e-mail ou '' (quem chama valida e mostra o erro), cls,
    chave (contador próprio, padrão: confirmação), enviar(email) (padrão: api.resend), tentarDeNovo (falha de rede mostra "Tentar de novo") }.
    Devolve { btn, esperar(ms), stop() }. Quem chama chama stop() ao sair da tela. */
-export function criarReenvio({ api, m, getEmail, cls, chave, enviar, tentarDeNovo }) {
-  const btn = h('button', { class: cls || 'btn secondary lg block', type: 'button' }, 'Reenviar e-mail');
+export function criarReenvio({ api, m, getEmail, cls, chave, enviar, tentarDeNovo, rotulo, msgOk }) {
+  /* rotulo/msgOk (seção 1.6): botão que começa com outro nome (ex.: "Trocar senha") e vira "Reenviar e-mail" depois do 1º envio; msgOk = texto do sucesso */
+  let rot = rotulo || 'Reenviar e-mail';
+  const btn = h('button', { class: cls || 'btn secondary lg block', type: 'button' }, rot);
   let timer = null; let ocupado = false; let morto = false;
   const stop = () => { if (timer) clearInterval(timer); timer = null; };
   const esperar = (ms) => {
     stop();
     const fim = Date.now() + (ms == null ? ESPERA_MS : ms);
-    if (fim <= Date.now()) { btn.removeAttribute('aria-disabled'); btn.textContent = 'Reenviar e-mail'; return; }
+    if (fim <= Date.now()) { btn.removeAttribute('aria-disabled'); btn.textContent = rot; return; }
     btn.setAttribute('aria-disabled', 'true');
     const tick = () => {
       const s = Math.ceil((fim - Date.now()) / 1000);
       if (s > 0) { btn.textContent = `Reenviar em ${s} s`; return; }
       stop();
       btn.removeAttribute('aria-disabled');
-      btn.textContent = 'Reenviar e-mail';
+      btn.textContent = rot;
       if (!morto) showOk(m, TXT.liberado);
     };
     tick();
@@ -85,7 +88,7 @@ export function criarReenvio({ api, m, getEmail, cls, chave, enviar, tentarDeNov
     ocupado = false; busy(btn, false);
     if (morto) return;
     if (r.kind !== 'rede' && r.kind !== 'servidor') registrarEnvio(chave); /* falha de rede/500 não consome tentativa */
-    if (r.kind === 'ok') showOk(m, TXT.reenviado);
+    if (r.kind === 'ok') { showOk(m, msgOk || TXT.reenviado); rot = 'Reenviar e-mail'; }
     else showErr(m, r.kind === 'limite' ? TXT.limite : r.kind === 'rede' ? TXT.rede : r.kind === 'servidor' ? TXT.servidor : TXT.geral, (r.kind === 'rede' || r.kind === 'servidor') && tentarDeNovo ? reenviar : null);
     if (r.kind !== 'rede' && r.kind !== 'servidor') esperar(); /* falha de rede/servidor: o próprio botão é o "tentar de novo" */
   };

@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209g';
+const V = '20261209h';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -342,11 +342,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       await x.page.waitForSelector('#invest .iv-msg[role=alert] > *');
       const al = x.page.locator('#invest .iv-msg[role=alert] .btn');
       check(`AC4 formulário com ${nome}: "${TX}" e botão "Tentar de novo", e-mail mantido, nada consumido`, (await x.alertText()).startsWith(TX) && !(nome === '500' && (await x.alertText()).includes('conexão')) && (await x.alertText()).includes('Tentar de novo') && await al.count() === 1 && await x.page.locator('#email').inputValue() === EMAIL && await x.page.evaluate((k) => localStorage.getItem(k), KEY_REC) === null, await x.alertText());
-      check(`AC4 ${nome}: trava de 3 s no botão (aria-disabled, "Tente em N s")`, /^Tente em \d s$/.test(await x.page.locator('button[type=submit]').innerText()) && await x.page.locator('button[type=submit]').getAttribute('aria-disabled') === 'true', await x.page.locator('button[type=submit]').innerText());
-      await x.page.locator('button[type=submit]').click({ force: true }); await x.page.waitForTimeout(150);
-      check(`AC4 ${nome}: clique durante a trava não chama o Auth`, x.calls.recover.length === 1, x.calls.recover.length);
-      await x.page.clock.fastForward(3200);
-      check(`AC4 ${nome}: passados 3 s o botão volta a "Enviar link"`, await x.page.locator('button[type=submit]').innerText() === 'Enviar link' && await x.page.locator('button[type=submit]').getAttribute('aria-disabled') === null);
+      check(`AC4 ${nome} (A1 da 1.5): sem trava de 3 s após falha de rede/500: botão "Enviar link" ativo e "Tentar de novo" age na hora`, await x.page.locator('button[type=submit]').innerText() === 'Enviar link' && await x.page.locator('button[type=submit]').getAttribute('aria-disabled') === null, await x.page.locator('button[type=submit]').innerText());
       x.recoverFn = () => OK_VAZIO; await al.click(); await x.h1(H1_VERIFIQUE);
       check(`AC4 ${nome}: "Tentar de novo" repete o pedido e conclui (2 chamadas, 1 consumida)`, x.calls.recover.length === 2 && JSON.parse(await x.page.evaluate((k) => localStorage.getItem(k), KEY_REC)).length === 1);
       await x.close();
@@ -354,6 +350,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     // 429 no formulário
     const z = await open({ recover: () => LIMITE429 }); await z.irRec(); await z.pedir(); await z.page.waitForSelector('#invest .iv-msg[role=alert] > *');
     check(`AC4 429 no formulário: "${T_LIMITE}" (role=alert), e-mail mantido`, await z.alertText() === T_LIMITE && await z.page.locator('#email').inputValue() === EMAIL, await z.alertText());
+    check('AC4 429 no formulário: a trava de 3 s continua valendo (aria-disabled, "Tente em N s")', /^Tente em \d s$/.test(await z.page.locator('button[type=submit]').innerText()) && await z.page.locator('button[type=submit]').getAttribute('aria-disabled') === 'true', await z.page.locator('button[type=submit]').innerText());
     await z.close();
     // erro 400 genérico
     const g = await open({ recover: () => ({ status: 400, json: { code: 400, error_code: 'validation_failed', msg: 'x' } }) }); await g.irRec(); await g.pedir(); await g.page.waitForSelector('#invest .iv-msg[role=alert] > *');

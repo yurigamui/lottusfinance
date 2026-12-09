@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209g';
+const V = '20261209h';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -35,6 +35,9 @@ const H1_ENTRAR = 'Entrar';
 const H1_CONFIRME = 'Confirme seu e-mail';
 const H1_CODIGO = 'Código de verificação';
 const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_CONTA = 'Minha conta';
+// seção 1.6: a saída vive na Conta (painel -> Conta -> Sair -> confirmar)
+const sairPeloPainel = async (p, d) => { await p.click('#invest a:has-text("Conta")'); await d.h1(H1_CONTA); await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); };
 const H1_VINC = 'Vinculando sua conta ao seu cadastro…';
 const H1_OKV = 'Conta vinculada.';
 const H1_SEM = 'Sem acesso por enquanto';
@@ -304,7 +307,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     await p.clock.fastForward(2000);
     check('AC2 antes de 3 s continua em "Conta vinculada."', await p.locator('#invest h1').innerText() === H1_OKV);
     await p.clock.fastForward(1500); await d.h1(H1_SOON);
-    check('AC2 avança sozinho em 3 s ao Painel (#/painel, em breve) trocando a entrada do histórico', await d.hash() === '#/painel' && await p.locator('#invest button:has-text("Sair")').count() === 1 && await p.locator('#invest a:has-text("Continuar para")').count() === 0);
+    check('AC2 avança sozinho em 3 s ao Painel (#/painel, em breve) trocando a entrada do histórico', await d.hash() === '#/painel' && await p.locator('#invest a.btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest a:has-text("Continuar para")').count() === 0);
     check('AC2 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();
     // botão principal
@@ -433,7 +436,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC7 a ordem é claim, me, accept', a.sb().map((r) => r.url).filter((u) => /invest_(claim|me|accept)/.test(u)).map((u) => u.split('/').pop()).join() === 'invest_claim,invest_me,invest_accept_terms');
     await a.page.clock.fastForward(3500); await a.h1(H1_SOON);
     // F5 / reabrir não repete o aceite
-    await a.setHash('#/vincular'); await a.h1(H1_OKV); await a.page.reload(); await a.h1(H1_OKV); await a.setHash('#/conta'); await a.h1(H1_SOON); await a.setHash('#/vincular'); await a.h1(H1_OKV);
+    await a.setHash('#/vincular'); await a.h1(H1_OKV); await a.page.reload(); await a.h1(H1_OKV); await a.setHash('#/painel'); await a.h1(H1_SOON); await a.setHash('#/vincular'); await a.h1(H1_OKV);
     check('AC7/AC8 reabrir, F5 e voltar a #/vincular: o aceite NÃO é repetido (continua 1 chamada), o claim é idempotente (4 no total)', a.calls.accept.length === 1 && a.calls.claim.length === 4, [a.calls.accept.length, a.calls.claim.length]);
     await a.close();
     // só os termos pendentes (privacidade já aceita)
@@ -475,7 +478,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     const d = await open({ pending: pend('v1', 'v1'), claim: () => ({ delay: 400, json: { linked: 1, accounts: 1 } }) }); const p = d.page;
     await d.irEntrar(); await d.semearAceite({ terms: 'v1', privacy: 'v1' }); await d.enviar(); await d.h1(H1_VINC);
     // a tela é refeita no meio da chamada (ida e volta de rota): a mesma chamada é aproveitada
-    await p.evaluate(() => { location.hash = '#/conta'; });
+    await p.evaluate(() => { location.hash = '#/painel'; });
     await p.waitForTimeout(30);
     await p.evaluate(() => { location.hash = '#/vincular'; });
     await d.h1(H1_OKV); await p.waitForTimeout(300);
@@ -505,7 +508,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     await h.go('#/conta#javascript:alert(1)'); await h.h1(H1_ENTRAR);
     await h.enviar(); await h.h1(H1_OKV);
     check('AC9 fragmento hostil junto de #/conta: nada executa e o destino é #/conta', await h.page.evaluate(() => window.__pwn === 0) && await h.page.locator('#invest a.btn').getAttribute('href') === '#/conta' && !(await h.hash()).includes('javascript'));
-    await h.page.clock.fastForward(3500); await h.h1(H1_SOON);
+    await h.page.clock.fastForward(3500); await h.h1(H1_CONTA);
     check('AC9 o avanço automático vai à rota pedida (#/conta)', await h.hash() === '#/conta');
     await h.close();
     const x = await open();
@@ -538,7 +541,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     await p.clock.fastForward(3500); await d.h1(H1_SOON);
     const perfil = await p.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((m) => m.getPerfil()), V);
     check('AC10 o perfil existe só na memória da aba (nome e fundos)', !!perfil && perfil.name === NOME_SEG);
-    await p.click('#invest button:has-text("Sair")'); await d.h1(H1_ENTRAR);
+    await sairPeloPainel(p, d); await d.h1(H1_ENTRAR);
     const perfil2 = await p.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((m) => m.getPerfil()), V);
     check('AC10 "Sair" apaga o perfil da memória', perfil2 === null);
     check('AC10 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
@@ -560,8 +563,9 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       const x = await open(opts); await fn(x);
       const n = await x.page.locator('#invest a, #invest button').count();
       check(`AC11 estado "${nome}": tem saída (links e botões: ${n})`, n >= 2, n);
-      await x.page.click('#invest button:has-text("Sair")'); await x.h1(H1_ENTRAR);
-      check(`AC11 estado "${nome}": "Sair" = 1 logout, chave do Auth apagada, #/entrar com o formulário`, x.calls.logout.length === 1 && !(await locKeys(x.page)).includes(KEY_AUTH) && await x.hash() === '#/entrar' && await x.page.locator('#email').count() === 1);
+      if (nome === 'painel') await sairPeloPainel(x.page, x); else await x.page.click('#invest button:has-text("Sair")');
+      await x.h1(H1_ENTRAR);
+      check(`AC11 estado "${nome}": "Sair" = 1 logout, chave do Auth apagada, #/entrar com o formulário`, x.calls.logout.length === 1 && !(await locKeys(x.page)).includes(KEY_AUTH) && await x.hash() === '#/entrar' && await x.page.locator('#email').count() === 1, [x.calls.logout.length, await locKeys(x.page), await x.hash()]);
       await x.go('#/vincular'); await x.h1(H1_ENTRAR);
       check(`AC11 estado "${nome}": depois de sair, #/vincular não abre sem sessão`, await x.hash() === '#/entrar');
       await x.close();
@@ -631,8 +635,10 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC12 só teclado: Tab percorre "Ir para o painel", "Sair" e o rodapé, com foco visível', JSON.stringify(ordem.map((o) => o[0])) === JSON.stringify(['Ir para o painel', 'Sair', 'Termos e Privacidade']) && ordem.every((o) => o[1] && o[2]), ordem);
     await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Enter'); await k.h1(H1_SOON);
     check('AC12 só teclado: Enter em "Ir para o painel" leva ao Painel e o h1 recebe o foco', await k.hash() === '#/painel' && await focusedTag(p) === 'H1');
-    await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await k.h1(H1_ENTRAR);
-    check('AC12 só teclado: Tab + Enter em "Sair" encerra a sessão', k.calls.logout.length === 1 && await k.hash() === '#/entrar');
+    await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await k.h1(H1_CONTA);
+    check('AC12 só teclado: Tab + Enter em "Conta" (painel) abre #/conta (1.6)', await k.hash() === '#/conta');
+    await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); await k.h1(H1_ENTRAR);
+    check('AC12 "Sair" da Conta encerra a sessão', k.calls.logout.length === 1 && await k.hash() === '#/entrar');
     await k.close();
     // erro: Tentar de novo por teclado; zoom 200% e celular deitado
     const e = await open({ claim: (n) => (n === 1 ? ERRO('x', 500) : { json: { linked: 1, accounts: 1 } }) }); await e.logar(); await e.page.waitForSelector('#invest .iv-msg[role=alert] > *');

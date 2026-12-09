@@ -1,7 +1,7 @@
 /* Telas provisórias: rotas das seções 1.6 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209g';
-import { getToken } from '../lib/token.js?v=20261209g';
-import { getSemAcesso } from '../lib/estado.js?v=20261209g';
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209h';
+import { getToken } from '../lib/token.js?v=20261209h';
+import { getSemAcesso } from '../lib/estado.js?v=20261209h';
 
 const TITULOS = {
   '#/painel': 'Painel',
@@ -9,7 +9,6 @@ const TITULOS = {
   '#/termos': 'Termos e Privacidade',
   '#/privacidade': 'Privacidade',
   '#/sem-acesso': 'Sem acesso',
-  '#/conta': 'Conta',
 };
 
 export const emBreve = {
@@ -18,9 +17,9 @@ export const emBreve = {
     let acoes;
     let titulo = 'Esta etapa ainda não está disponível';
     let corpo = h('p', { class: 'iv-lead' }, 'Ela será liberada em breve.');
-    if (ctx.route === '#/painel' || ctx.route === '#/conta') {
-      /* rota privada (quem chegou aqui tem sessão): sempre há saída */
-      acoes = [h('button', { class: 'btn secondary lg block', type: 'button', onclick: () => ctx.sair() }, 'Sair')];
+    if (ctx.route === '#/painel') {
+      /* rota privada (quem chegou aqui tem sessão): a saída vive na Conta (1.6), que também troca a senha e liga a verificação em duas etapas */
+      acoes = [link('btn secondary lg block', '#/conta', 'Conta')];
     } else if (ctx.route === '#/sem-acesso' && getSemAcesso()) {
       /* variante vinda do vínculo (1.4), só da memória; o texto final e o contato do fundo são da seção 1.7 */
       const v = getSemAcesso();
