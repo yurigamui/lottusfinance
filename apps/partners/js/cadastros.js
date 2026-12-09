@@ -19,7 +19,7 @@
     <div class="field"><label>Nome</label><input class="input" data-r="name" value="${esc(r.name || '')}"></div>
     <div class="fgrid"><div class="field"><label>CPF</label><input class="input" data-r="cpf" data-mask="cpf" value="${esc(r.cpf || '')}"></div>
       <div class="field"><label>Celular</label><input class="input" data-r="phone" data-mask="phone" value="${esc(r.phone || '')}"></div></div>
-    <div class="field"><label>E-mail</label><input class="input" type="email" data-r="email" value="${esc(r.email || '')}"></div></div>`;
+    <div class="field"><label>E-mail (opcional)</label><input class="input" type="email" data-r="email" value="${esc(r.email || '')}"></div></div>`;
 
   const bankSection = (b = {}, kind = 'cedente') => {
     const known = BANKS.some(([c]) => c === b.bank_code);
@@ -193,7 +193,7 @@
       if (bad) return;
       if (dupBlock) { err.hidden = false; err.textContent = 'Este CPF/CNPJ já está cadastrado nesta modalidade. Abra o cadastro existente para editar.'; return; }
       if (isNew) body.new = true;
-      if (representatives.some((r) => !r.name || r.cpf.replace(/\D/g, '').length !== 11 || !/^\S+@\S+\.\S+$/.test(r.email || ''))) { err.hidden = false; err.textContent = 'Cada representante precisa de nome, CPF e e-mail válidos.'; return; }
+      if (representatives.some((r) => !r.name || r.cpf.replace(/\D/g, '').length !== 11 || (r.email && !/^\S+@\S+\.\S+$/.test(r.email)))) { err.hidden = false; err.textContent = 'Cada representante precisa de nome e CPF válidos. O e-mail é opcional agora e será pedido no envio do contrato; se informado, precisa ser válido.'; return; }
       try { await run(ev.currentTarget, () => rpc('partner_party_save', { p: body }), 'Empresa salva'); closeModal(); done(body.kind); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
   }

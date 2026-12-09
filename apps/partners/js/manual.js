@@ -51,7 +51,7 @@
           <div class="grid-2 u-mt10"><div class="field"><label>Encargos (multa/juros) <span class="small muted">somados</span></label>${B.affix('<input class="input" name="charges" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div>
             <div class="field"><label>Desconto <span class="small muted">subtraído</span></label>${B.affix('<input class="input" name="discount" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div></div>
           <div id="cf-prev" class="note-box small u-mt10" hidden></div></div>
-        <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador</h3><select class="input" name="esc"><option value="">Selecione…</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
+        <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
           <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
           <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
         <div class="fsec" id="xml-row"><h3>Nota fiscal (opcional)</h3><label class="filebox"><input type="file" id="xml-file" accept=".xml,text/xml,application/xml" hidden><span class="btn secondary sm">Importar XML da NF-e</span><span class="fname" id="xml-name">Preenche valores e vencimentos</span></label></div>
@@ -185,7 +185,6 @@
       if (!p.start_date) return showErr('Informe a data inicial.');
       if (p.instrument === 'fluxo_futuro' && !(p.monthly_rate > 0)) return showErr('Informe a taxa.');
       if (open.length && !p.series_id) return showErr('Escolha a série (lastro).');
-      if (p.instrument === 'nota_comercial' && !f.esc.value) return showErr('Selecione ou cadastre o escriturador.');
       try {
         const r = await run(ev.currentTarget, () => rpc('partner_manual_create', { p }), 'Operação criada');
         if (p.instrument === 'cessao' && nfe) {

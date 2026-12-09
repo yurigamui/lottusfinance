@@ -702,7 +702,6 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         <label class="check-row"><input type="checkbox" name="other"><span class="small">Paguei por TED ou de outro jeito (informe o número do comprovante acima)</span></label>
         <label class="check-row" id="oa" hidden><input type="checkbox" name="other_account"><span class="small">Paguei de outra conta do fundo (o banco do ID é diferente do cadastrado)</span></label>
         <div class="field"><label>Tarifa do banco <span class="small muted">(opcional)</span></label>${B.affix('<input class="input" name="fee" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div>
-        <div class="note-box small">Ao registrar, cada duplicata (${items.length}) vira uma cobrança Pix na chave do fundo, com QR Code e PDF da Lottus, e os sacados recebem a notificação de cessão com o Pix.</div>
         <div class="error-box" id="rp-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Registrar pagamento</button>',
     });

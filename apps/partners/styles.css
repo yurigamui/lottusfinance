@@ -1614,6 +1614,18 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 @media (max-width: 560px) { .drawer .modal-foot { padding: 12px 16px; gap: 8px; } .drawer .modal-foot .btn { padding: 0 14px; flex: 1 1 auto; } .drawer .modal-head { padding: 20px 16px 14px; } .drawer .modal-body { padding: 0 16px 12px; } .dm-bar .dm-sep { display: none; } }
 .list-row .tpl-btn { min-height: 44px; min-width: 64px; }
 
+/* ---------- Inserir variável (js/contratos.js): combobox com lista em linha, sem cortes em 768 a 1920 px ---------- */
+.vp { display: grid; gap: 6px; margin: 0 0 10px; }
+.vp .input { min-height: 44px; }
+.vp-list { max-height: min(320px, 40vh); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 4px; }
+.vp-list[hidden] { display: none; }
+.vp-gh { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.vp-o { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 44px; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; overflow-wrap: anywhere; }
+.vp-o small { color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+.vp-o:hover, .vp-o.on { background: var(--field); }
+.vp-o.on { box-shadow: var(--focus); }
+.vp-empty { padding: 12px; font-size: 13.5px; color: var(--muted); }
+
 /* ---------- Cadastro aberto (js/signup.js) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .auth-card .input[aria-invalid="true"] { border-color: var(--danger); }
@@ -1724,3 +1736,38 @@ table.rz-measure th, table.rz-measure td, table.rz th, table.rz td { min-width: 
 .modal.rt .rt-inline .rt-num { width: 80px; flex: none; }
 .modal.rt .rt-inline .rt-w { flex: 1 1 150px; width: auto; }
 .modal.rt .rt-inline .rt-k { flex: 1 1 130px; width: auto; }
+
+/* ---------- Série › Contabilidade (D-LOT4-02) ---------- */
+.acct-sec .btn, .acct-sec .input { min-height: 44px; }
+.acct-sec .linkbtn { display: inline-flex; align-items: center; min-height: 44px; }
+.acct-pts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acct-pts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 2px 14px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.acct-add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.acct-add .field { flex: 1 1 160px; min-width: 0; }
+
+/* Plataforma só para telas de computador/tablet: no celular mostra o aviso */
+.desktop-only{display:none}
+@media (max-width:767px){
+  #app,#modal-root,#toast-root{display:none!important}
+  .desktop-only{display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px 16px;background:var(--bg,#fff);text-align:center}
+  .desktop-only-box{max-width:360px}
+  .desktop-only-box h1{font-size:1.4rem;margin:0 0 12px}
+  .desktop-only-box p{margin:0;line-height:1.5}
+}
+/* etiqueta de periodicidade na tabela de séries: quebra de linha em vez de reticências */
+td .wrapok { display: block; white-space: normal; overflow-wrap: break-word; line-height: 1.35; }
+td .acct-cap { max-width: 15em; margin: 0 0 6px auto; }
+
+.mv-line{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.mv-line:first-child{border-top:0;padding-top:0}
+
+/* Agenda da Tesouraria: texto quebra linha em vez de ser cortado; abaixo de 1200 px Conta e Tarifa passam para a linha de baixo da descrição */
+table.agenda { width: 100%; table-layout: auto; }
+table.agenda th, table.agenda td { white-space: normal; overflow-wrap: break-word; vertical-align: top; padding-left: 10px; padding-right: 10px; }
+table.agenda td:nth-child(4) { min-width: 110px; overflow-wrap: anywhere; }
+table.agenda td:nth-child(3) { overflow-wrap: anywhere; }
+table.agenda td.nowrap, table.agenda th.num, table.agenda td.num:not(:last-child), table.agenda th:nth-child(-n+2), table.agenda td:nth-child(-n+2) { white-space: nowrap; overflow-wrap: normal; }
+table.agenda td:last-child { white-space: normal; min-width: 80px; }
+table.agenda td:last-child .btn { margin: 2px 2px 2px 0; }
+table.agenda .sub-extra { display: none; }
+@media (max-width: 1199px) { table.agenda th:last-child, table.agenda td.c-acts { display: none; } table.agenda .sub-acts { text-align: left; margin-top: 4px; } table.agenda th, table.agenda td { padding-left: 6px; padding-right: 6px; } table.agenda .c-extra { display: none; } table.agenda .sub-extra { display: block; } }

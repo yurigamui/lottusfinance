@@ -105,6 +105,23 @@
     too_many_rules: 'No máximo 12 lembretes.',
     too_many_reminders: 'Limite de lembretes manuais atingido para esta parcela.',
     no_email: 'O sacado não tem e-mail cadastrado.',
+    invalid_freq: 'Periodicidade desconhecida. Escolha uma da lista.',
+    maturity_required: 'Informe o vencimento da série para usar “No vencimento”.',
+    freq_out_of_term: 'Esta periodicidade não cabe no prazo da série (emissão até o vencimento). Escolha outra.',
+    series_not_debenture: 'A contabilidade por série vale só para debêntures, não para cota de FIDC.',
+    event_not_found: 'Evento contábil não encontrado ou inativo. Atualize a página e escolha outro.',
+    event_wrong_kind: 'Este evento é de outro tipo: use Recebimento na integralização e Apropriação na valorização.',
+    event_needs_bank: 'O evento de integralização precisa ter uma linha “Banco”.',
+    event_has_bank: 'O evento de valorização (Apropriação) não pode ter linha “Banco”.',
+    event_no_bank: 'Evento de Apropriação não tem linha “Banco”: escolha uma conta do plano.',
+    invalid_event: 'Evento contábil inválido. Atualize a página e escolha outro.',
+    event_in_use_needs_bank: 'Este evento de recebimento é usado por uma série na integralização: ele precisa manter a linha “Banco”.',
+    event_in_use_by_series: 'Este evento é usado por uma série de debêntures. Troque o evento da série antes de desativar ou excluir.',
+    unbalanced: 'Os débitos precisam ser iguais aos créditos, com pelo menos duas linhas.',
+    invalid_account: 'Escolha apenas contas analíticas ativas do plano de contas.',
+    date_in_future: 'Use uma data até hoje.',
+    invalid_date: 'Informe uma data válida.',
+    too_many_points: 'Limite de 500 datas por série.',
   };
   function message(err) {
     const raw = (err && (err.message || err.error_description || err.msg)) || String(err || '');

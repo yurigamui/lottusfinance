@@ -177,7 +177,7 @@
           <div class="u-p0 card"><div class="rec-head"><b>Lançado na Lottus</b><span class="small muted">${fItems.length}${fItems.length !== items.length ? ` de ${items.length}` : ''}</span></div>
             ${fItems.length ? `<table class="rec-t"><thead><tr>${chk(nL, fItems.length).replace('__', 'L')}<th>Data</th><th>Tipo</th><th>Nome</th><th class="num">Valor</th></tr></thead><tbody>${pl.rows.map((i) => `<tr class="rec-row ${cst.selL.has(ikey(i)) ? 'on' : ''}" data-rowl="${esc(ikey(i))}"><td><input type="checkbox" data-l="${esc(ikey(i))}" ${cst.selL.has(ikey(i)) ? 'checked' : ''} aria-label="Selecionar"></td>
               <td class="nowrap">${esc(date(i.date))}</td><td>${esc(typeL(i))}</td>
-              <td><b>${esc(i.who || i.label)}</b><div class="small muted">${esc(i.who ? i.label : '')}${i.state === 'pending' ? `${i.who ? ' · ' : ''}<span class="tag warning">A pagar</span>` : ''}${one && Math.abs(num(i.amount) - num(one.amount)) < 0.005 ? ' · <span class="tag success">mesmo valor</span>' : ''}${w && i.state === 'pending' && num(i.amount) < 0 && i.kind !== 'avulso' ? ` · <a href="#" class="linkbtn" data-pay="${esc(ikey(i))}">Pagar</a>` : ''}</div></td>
+              <td><b>${esc(i.who || i.label)}</b>${(() => { const bits = [i.state === 'pending' ? '<span class="tag warning">A pagar</span>' : '', one && Math.abs(num(i.amount) - num(one.amount)) < 0.005 ? '<span class="tag success">mesmo valor</span>' : '', w && i.state === 'pending' && num(i.amount) < 0 && i.kind !== 'avulso' ? `<a href="#" class="linkbtn" data-pay="${esc(ikey(i))}">Pagar</a>` : ''].filter(Boolean); return bits.length ? `<div class="small muted">${bits.join(' · ')}</div>` : ''; })()}</td>
               <td class="num nowrap"><b style="color:${col(i.amount)}">${brl(i.amount)}</b></td></tr>`).join('')}</tbody></table>` : empty(items.length ? 'Nada com esses filtros.' : 'Nenhum lançamento a conciliar.')}
             ${pl.bar}</div>
           <div class="u-p0 card"><div class="rec-head"><b>Extrato do banco</b><span class="u-g10c row"><span class="small muted">${fLines.length}${fLines.length !== lines.length ? ` de ${lines.length}` : ''}</span>${w && cst.selR.size ? `<button class="btn ghost sm" type="button" id="del-r">Excluir (${cst.selR.size})</button>` : ''}</span></div>
@@ -238,8 +238,11 @@
     const FIELDS = [{ k: 'q', label: 'Nome, documento, descrição ou evento', type: 'text' }, { k: 'type', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: kinds },
       { k: 'acct', label: 'Conta', type: 'select', all: 'Todas as contas', options: [...accts].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })) },
       { k: 'val', label: 'Valor', type: 'number', placeholder: 'Ex.: 1.000.000,00' }, { k: 'rg', label: 'Data', type: 'range', from: 'from', to: 'to' }];
-    host.innerHTML = B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="ml"></div>';
+    const can = canSign(me);
+    host.innerHTML = (can ? '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" type="button" id="mv-new">Nova movimentação</button></div>' : '') + B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="ml"></div>';
     const list = host.querySelector('#ml');
+    const nb = host.querySelector('#mv-new');
+    if (nb) nb.onclick = () => entryDrawer(() => movimentacoes(host, me));
     // uma linha por conta movimentada: Conta contábil, Data, Descrição, Débito, Crédito e Evento contábil
     const rows = movs.flatMap((m) => (m.lines || []).map((l, i) => ({ m, l, i })));
     const paint = () => {
@@ -255,12 +258,63 @@
       });
       const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || ''] });
       const cell = (x) => (num(x) > 0 ? brl(x) : '—');
-      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th></tr></thead><tbody>
-        ${pg.rows.map(({ m, l }) => `<tr><td><span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td></tr>`).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
+      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
+        ${pg.rows.map(({ m, l, i }) => `<tr><td><span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td>${can ? `<td class="num">${i === 0 && m.kind === 'Lançamento' ? `<button class="btn ghost sm" type="button" data-mdel="${esc(String(m.key).slice(2))}">Excluir</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
       B.ui.pagerBind(list, 'mov-ac', paint);
+      list.querySelectorAll('[data-mdel]').forEach((b) => (b.onclick = async () => {
+        const ok = await B.confirmAction({ title: 'Excluir a movimentação', text: 'O lançamento manual é apagado da contabilidade. Lançamentos feitos pelo sistema não podem ser excluídos por aqui.', confirmLabel: 'Excluir' });
+        if (ok == null || ok === false) return;
+        try { await run(b, () => rpc('partner_acct_entry_delete', { p_id: b.dataset.mdel }), 'Movimentação excluída'); movimentacoes(host, me); } catch (_) { /* já avisado */ }
+      }));
     };
     B.ui.filters.bind(host, 'mov', FIELDS, mst.f, paint);
     paint();
+  }
+
+  /* ---------------- Movimentação contábil manual: partida dobrada (débitos = créditos) ---------------- */
+  async function entryDrawer(done) {
+    const chart = await rpc('partner_acct_chart');
+    const accts = chart.accounts.filter((a) => a.kind === 'analitica' && a.active).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    if (!accts.length) return toast('Cadastre o plano de contas em Configurações › Contabilidade.', true);
+    const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const opts = `<option value="">Selecione…</option>${accts.map((a) => `<option value="${esc(a.id)}">${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
+    const line = (n) => `<div class="mv-line" data-ln="${n}"><div class="field"><label>Conta</label><select class="input" name="acc${n}">${opts}</select></div>
+      <div class="grid-2"><div class="field"><label>Débito</label>${B.affix(`<input class="input" name="d${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div>
+      <div class="field"><label>Crédito</label>${B.affix(`<input class="input" name="c${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div></div></div>`;
+    const box = B.drawer({ title: 'Nova movimentação', subtitle: 'Lançamento contábil manual: a soma dos débitos precisa ser igual à dos créditos.',
+      body: `<form id="mvf" novalidate>
+        <div class="field"><label>Data</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today))}"></div>
+        <div class="field"><label>Descrição</label><input class="input" name="hist" maxlength="200" autocomplete="off"></div>
+        <div id="mv-lines">${line(0)}${line(1)}</div>
+        <button class="linkbtn" type="button" id="mv-add">+ Adicionar linha</button>
+        <div class="small u-mt8" id="mv-tot"></div>
+        <div class="error-box" id="mv-err" hidden></div></form>`,
+      foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Lançar</button>' });
+    B.formInit(box); B.mask.attach(box);
+    const f = box.querySelector('#mvf'), err = box.querySelector('#mv-err'), wrap = box.querySelector('#mv-lines');
+    let n = 2;
+    const rows = () => [...wrap.querySelectorAll('.mv-line')].map((r) => { const k = r.dataset.ln; return { account_id: f['acc' + k].value, debit: B.mask.parse(f['d' + k].value) || 0, credit: B.mask.parse(f['c' + k].value) || 0 }; });
+    const tot = () => {
+      const r = rows(), d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0), diff = Math.round((d - c) * 100) / 100;
+      box.querySelector('#mv-tot').innerHTML = `Débitos <b>${brl(d)}</b> · Créditos <b>${brl(c)}</b> · ${d > 0 && diff === 0 ? '<span class="u-success">fecha ✓</span>' : `diferença <b class="u-danger">${brl(Math.abs(diff))}</b>`}`;
+    };
+    f.addEventListener('input', tot); f.addEventListener('change', tot); tot();
+    box.querySelector('#mv-add').onclick = () => { const d = document.createElement('div'); d.innerHTML = line(n++); const el = d.firstElementChild; wrap.appendChild(el); B.mask.attach(el); };
+    box.querySelector('[data-act=cancel]').onclick = () => closeModal();
+    box.querySelector('[data-act=ok]').onclick = async (ev) => {
+      const bad = (m2) => { err.hidden = false; err.textContent = m2; };
+      err.hidden = true;
+      const iso = B.mask.iso(f.on), r = rows().filter((x) => x.debit > 0 || x.credit > 0);
+      if (!iso) return bad('Informe a data.');
+      if (iso > today) return bad('A data não pode ser no futuro.');
+      if (!f.hist.value.trim()) return bad('Informe a descrição.');
+      if (r.length < 2) return bad('Informe pelo menos duas linhas com valor.');
+      if (r.some((x) => !x.account_id)) return bad('Escolha a conta de cada linha com valor.');
+      if (r.some((x) => x.debit > 0 && x.credit > 0)) return bad('Cada linha tem débito ou crédito, não os dois.');
+      const d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0);
+      if (Math.round(d * 100) !== Math.round(c * 100)) return bad('Os débitos precisam ser iguais aos créditos.');
+      try { await run(ev.currentTarget, () => rpc('partner_acct_entry_save', { p: { date: iso, history: f.hist.value.trim(), lines: r } }), 'Movimentação lançada'); closeModal(); done(); } catch (e) { bad(msg(e)); }
+    };
   }
 
   function doneList(body, lines, w, again, nameOf) {
@@ -455,11 +509,11 @@
     const head = (title, text, btn) => `<div class="row between" style="gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 class="u-m0">${title}</h2><p class="u-m4t small muted">${text}</p></div>${btn}</div>`;
     if (sub === 'eventos') {
       const codeOf = (l) => (l.account_id ? (chart.accounts.find((x) => x.id === l.account_id) || {}).code : '') || (l.code || '—');
-      const sum = (e) => e.lines.map((l) => `${l.side === 'D' ? 'D' : 'C'} ${esc(l.account)}${num(l.pct) < 100 ? ` (${num(l.pct)}%)` : ''}`).join(' · ');
+      const sideCell = (e, side) => { const ls = e.lines.filter((l) => (l.side === 'D' ? 'D' : 'C') === side); return ls.length ? ls.map((l) => `<div>${esc(l.account || codeOf(l))}${num(l.pct) < 100 ? ` <span class="muted">(${String(num(l.pct)).replace('.', ',')}%)</span>` : ''}</div>`).join('') : '<span class="muted">—</span>'; };
       const list = events.filter((e) => e.active);
       pane.innerHTML = `${pills}<div class="card">${head('Eventos contábeis', 'Cada movimentação avulsa escolhe um evento, que decide quais contas são movimentadas. “Banco” usa a conta bancária escolhida na movimentação.', adm ? '<button class="btn" id="newev">Novo evento</button>' : '')}
-        <table><thead><tr><th>Evento</th><th>Tipo</th><th>Código da Conta</th><th>Contas movimentadas</th><th></th></tr></thead><tbody>
-        ${list.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${e.kind === 'pagamento' ? 'Pagamento' : 'Recebimento'}</td><td class="small mono">${e.lines.map((l) => `<div>${esc(codeOf(l))}</div>`).join('')}</td><td class="small muted">${e.lines.map((l) => `<div>${l.side === 'D' ? 'D' : 'C'} ${esc(l.account)}${num(l.pct) < 100 ? ` (${num(l.pct)}%)` : ''}</div>`).join('')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+        <table><thead><tr><th>Evento</th><th>Tipo</th><th>Débito</th><th>Crédito</th><th></th></tr></thead><tbody>
+        ${list.length ? list.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${esc(EVENT_KIND[e.kind] || e.kind)}</td><td class="small">${sideCell(e, 'D')}</td><td class="small">${sideCell(e, 'C')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">Nenhum evento cadastrado ainda.</td></tr>'}</tbody></table></div>`;
     } else {
       pane.innerHTML = `${pills}<div class="card">${head('Plano de contas', `${chart.accounts.length} contas · ${chart.accounts.filter((a) => a.active).length} ativas`, adm ? '<span class="u-g8 row"><button class="btn" id="newacc">Nova conta</button></span>' : '')}
         <table><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th><th></th></tr></thead><tbody>
@@ -475,18 +529,24 @@
     pane.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accModal(chart.accounts.find((a) => a.id === b.dataset.acc), again)));
   }
 
+  const EVENT_KIND = { pagamento: 'Pagamento', recebimento: 'Recebimento', apropriacao: 'Apropriação' };
+  const EVENT_NOTE = { apropriacao: 'Usado na valorização das debêntures (Debêntures › Séries › Contabilidade). Não tem linha “Banco”: use só contas do plano. Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.', recebimento: 'Usado também na integralização das séries (precisa de uma linha “Banco”).', pagamento: '' };
   function eventModal(e, analytic, done) {
-    const opts = (sel) => `<option value="">Banco</option>${analytic.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
+    const isApr = () => !!f && f.kind.value === 'apropriacao';
+    const opts = (sel) => `${isApr() ? '' : '<option value="">Banco</option>'}${analytic.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
     const start = e ? e.lines : [{ account_id: analytic[0] ? analytic[0].id : '', side: 'D', pct: 100 }, { account_id: '', side: 'C', pct: 100 }];
+    let f = null;
     const box = B.modal({ title: e ? 'Editar evento' : 'Novo evento contábil', wide: true,
       body: `<form id="ef" novalidate>
         <div class="field"><label>Nome</label><input class="input" name="name" value="${esc(e ? e.name : '')}" placeholder="Ex.: Honorários contábeis" autocomplete="off"></div>
-        ${e ? `<input type="hidden" name="kind" value="${esc(e.kind)}">` : `<div class="field"><label>Tipo</label>${B.seg('kind', [['pagamento', 'Pagamento'], ['recebimento', 'Recebimento']], 'pagamento')}</div>`}
+        ${e ? `<input type="hidden" name="kind" value="${esc(e.kind)}">` : `<div class="field"><label>Tipo</label>${B.seg('kind', [['pagamento', 'Pagamento'], ['recebimento', 'Recebimento'], ['apropriacao', 'Apropriação']], 'pagamento')}</div>`}
+        <div class="help" id="ek" ${e && EVENT_NOTE[e.kind] ? '' : 'hidden'}>${esc(e ? EVENT_NOTE[e.kind] : '')}</div>
         <div class="field"><label>Contas movimentadas</label><div id="ln"></div>
           <button class="u-mt6 btn ghost sm" type="button" id="addl">+ Adicionar conta</button>
           <div class="help" id="eh"></div></div><div class="error-box" id="ee" hidden></div></form>`,
       foot: `${e && !e.used ? '<button class="u-mr-auto btn ghost" data-act="del">Excluir</button>' : ''}<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>` });
-    const f = box.querySelector('#ef'), err = box.querySelector('#ee'), help = box.querySelector('#eh'), ln = box.querySelector('#ln');
+    f = box.querySelector('#ef');
+    const err = box.querySelector('#ee'), help = box.querySelector('#eh'), ln = box.querySelector('#ln'), ek = box.querySelector('#ek');
     B.formInit(box);
     let lines = start.map((l) => ({ account_id: l.account_id || '', side: l.side, pct: num(l.pct) || 100 }));
     const draw = () => {
@@ -505,6 +565,10 @@
       help.style.color = Math.abs(d - c) < 0.0001 && d > 0 ? '' : 'var(--danger)';
     };
     box.querySelector('#addl').onclick = () => { lines.push({ account_id: analytic[0] ? analytic[0].id : '', side: 'D', pct: 100 }); draw(); };
+    f.kind.addEventListener('change', () => {
+      if (isApr()) lines.forEach((l) => { if (!l.account_id) l.account_id = analytic[0] ? analytic[0].id : ''; });   // apropriação não tem linha Banco
+      ek.textContent = EVENT_NOTE[f.kind.value] || ''; ek.hidden = !ek.textContent; draw();
+    });
     draw();
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     const del = box.querySelector('[data-act=del]');

@@ -21,6 +21,11 @@
   const EMISSIONS = Array.from({ length: 20 }, (_, i) => `${i + 1}ª`);
   const SERIES = ['Única'].concat(Array.from({ length: 20 }, (_, i) => String(i + 1)));
   const PAY = { maturity: 'No vencimento', monthly: 'Mensal', semiannual: 'Semestral', annual: 'Anual' };
+  /* Contabilidade da série: periodicidade do lançamento da valorização (D-LOT4-02). A regra "cabe no prazo" também está no servidor (_period_fits); aqui só habilita as opções. */
+  const FREQ = [['daily', 'Diária'], ['biweekly', 'Quinzenal'], ['monthly', 'Mensal'], ['quarterly', 'Trimestral'], ['semiannual', 'Semestral'], ['annual', 'Anual'], ['maturity', 'No vencimento'], ['manual', 'Manual']];
+  const FREQ_L = Object.fromEntries(FREQ);
+  const FREQ_MIN = { daily: 1, biweekly: 15, monthly: 28, quarterly: 90, semiannual: 180, annual: 365 };
+  const freqFits = (fq, start, end) => (fq === 'manual' ? true : fq === 'maturity' ? !!end : !FREQ_MIN[fq] ? false : !end || !start ? true : (Date.parse(end) - Date.parse(start)) / 864e5 >= FREQ_MIN[fq]);
   const fmtRate = (v) => Number(v).toLocaleString('pt-BR');
   const rateLabel = (s) => { const u = s.rate_unit === 'am' ? 'a.m.' : 'a.a.'; return s.indexer === 'manual' ? 'Manual' : s.indexer === 'cdi' ? '100% CDI' : s.indexer === 'period' ? `${fmtRate(s.rate)}% no período` : s.indexer === 'pre' ? `${fmtRate(s.rate)}% ${u}` : `${IDX[s.indexer]} ${fmtRate(s.rate)}% ${u}`; };
 
@@ -47,6 +52,7 @@
         <div class="field"><label>Vencimento</label><input class="input" name="maturity" data-mask="date" value="${esc(B.mask.toBr(s.maturity || ''))}"></div>
         <label class="swrow"><span><b>Permite resgate antecipado</b><span class="small">O debenturista pode pedir resgate antes do vencimento</span></span><input type="checkbox" name="early_redemption" ${s.early_redemption ? 'checked' : ''}></label>
         <div class="field" id="grace-f" style="${s.early_redemption ? '' : 'display:none'}"><label>Carência para resgate</label>${B.affix(`<input class="input" name="grace_days" data-mask="int" value="${s.grace_days ?? 0}">`, { suf: 'dias' })}</div></div>
+      <div class="fsec acct-sec" id="acct-sec"><h3>Contabilidade</h3><div id="acct-body" aria-live="polite"><div class="small muted">Carregando…</div></div></div>
       <div class="fsec"><h3>Dados do título</h3><p class="small muted" style="margin:0 0 10px">Preenchem o boletim de integralização e de resgate.</p>
         <div class="field"><label>Descrição</label><input class="input" name="description" maxlength="120" value="${esc(s.description || '')}" placeholder="Ex.: Captação capital de giro 2026" autocomplete="off"></div>
         <div class="fgrid"><div class="field"><label>Data de emissão</label><input class="input" name="issue_date" data-mask="date" value="${esc(B.mask.toBr(s.issue_date || ''))}"></div>
@@ -61,12 +67,101 @@
       <div class="error-box" id="sf-err" hidden></div></form>`;
   }
 
+  /* ---------------- Contabilidade da série: evento de integralização, evento de valorização e periodicidade ---------------- */
+  const FREQ_HELP = { daily: 'Um lançamento por dia.', biweekly: 'Nos dias 15 e no último dia de cada mês.', monthly: 'No último dia de cada mês (padrão).', quarterly: 'Em 31/03, 30/06, 30/09 e 31/12.', semiannual: 'Em 30/06 e 31/12.', annual: 'Em 31/12.', maturity: 'Um único lançamento, na data de vencimento. Antes dela nada é lançado.', manual: 'Só nas datas cadastradas abaixo.' };
+  function acctInit(box, s) {
+    const f = box.querySelector('#sf'), sec = box.querySelector('#acct-sec'), body = box.querySelector('#acct-body');
+    const st = { state: 'loading', err: '', ints: [], vals: [], points: [], orig: { int: '', val: '', freq: 'monthly' }, cur: { int: '', val: '', freq: 'monthly' } };
+    const sid = () => (s && s.id) || null;
+    const start = () => B.mask.iso(f.issue_date) || (s && s.created_at ? String(s.created_at).slice(0, 10) : today());
+    const end = () => B.mask.iso(f.maturity) || '';
+    const isDeb = () => f.kind.value === 'debenture';
+    const evOpts = (list, sel) => `<option value="">Sem evento</option>${list.map((e) => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}${e.inactive ? ' (inativo)' : ''}</option>`).join('')}`;
+    const noEv = (kind) => `<div class="help">Nenhum evento do tipo ${kind} ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
+
+    function syncFreq() {
+      const sel = body.querySelector('#ac-freq'); if (!sel) return;
+      const off = [];
+      FREQ.forEach(([k, l]) => { const o = sel.querySelector(`option[value=${k}]`); const ok = freqFits(k, start(), end()); o.disabled = !ok; o.textContent = ok ? l : `${l} (indisponível)`; if (!ok) off.push(k === 'maturity' ? `${l} (informe o vencimento)` : `${l} (prazo mínimo de ${FREQ_MIN[k]} ${FREQ_MIN[k] === 1 ? 'dia' : 'dias'})`); });
+      const bad = !freqFits(st.cur.freq, start(), end());
+      B.fieldError(sel, bad ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade.` : '');
+      body.querySelector('#ac-fh').innerHTML = `${esc(FREQ_HELP[st.cur.freq] || '')}${off.length ? `<br>Indisponíveis para o prazo desta série: ${esc(off.join(', '))}.` : ''}`;
+      drawMan();
+    }
+    function drawMan() {
+      const m = body.querySelector('#ac-man'); if (!m) return;
+      m.hidden = st.cur.freq !== 'manual';
+      if (m.hidden) return;
+      if (!sid()) { m.innerHTML = '<div class="help">Salve a série e abra <b>Editar</b> de novo para cadastrar as datas.</div>'; return; }
+      m.innerHTML = `<div class="small"><b>Datas de lançamento</b></div>
+        ${st.points.length ? `<ul class="acct-pts">${st.points.map((d) => `<li><span>${esc(date(d))}</span><button type="button" class="btn ghost sm" data-ptdel="${esc(d)}" aria-label="Remover a data ${esc(date(d))}">Remover</button></li>`).join('')}</ul>` : '<div class="help">Nenhuma data cadastrada: nada é lançado até você adicionar uma.</div>'}
+        <div class="acct-add"><div class="field"><label for="ac-pdate" class="small muted">Nova data (até hoje)</label><input class="input" id="ac-pdate" data-mask="date" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off"></div><button type="button" class="btn secondary" id="ac-padd">Adicionar data</button></div>
+        <div class="help">As datas são salvas na hora e recalculam a contabilidade da série. Cada lançamento traz a valorização acumulada desde a data anterior.</div>`;
+      B.mask.attach(m);
+      m.querySelectorAll('[data-ptdel]').forEach((b) => (b.onclick = async () => {
+        try { const r = await run(b, () => rpc('partner_series_acct_point_remove', { p_series: sid(), p_date: b.dataset.ptdel }), 'Data removida'); st.points = r.points || []; drawMan(); } catch (_) { /* já avisado */ }
+      }));
+      m.querySelector('#ac-padd').onclick = async (ev) => {
+        const inp = m.querySelector('#ac-pdate'), d = B.mask.iso(inp);
+        if (!d) { B.fieldError(inp, 'Informe uma data válida'); return; }
+        if (d > today()) { B.fieldError(inp, 'Use uma data até hoje'); return; }
+        try { const r = await run(ev.currentTarget, () => rpc('partner_series_acct_point_add', { p_series: sid(), p_date: d }), 'Data adicionada'); st.points = r.points || []; drawMan(); } catch (_) { /* já avisado */ }
+      };
+    }
+    function draw() {
+      sec.hidden = !isDeb();
+      if (!isDeb()) return;
+      if (st.state === 'loading') { body.innerHTML = '<div class="small muted">Carregando as opções de contabilidade…</div>'; return; }
+      if (st.state === 'error') { body.innerHTML = `<div class="help">Não foi possível carregar as opções de contabilidade${st.err ? ` (${esc(st.err)})` : ''}. Você pode salvar a série sem elas.</div><button type="button" class="btn secondary" id="ac-retry">Tentar de novo</button>`; body.querySelector('#ac-retry').onclick = load; return; }
+      if (st.state === 'unsupported') { body.innerHTML = '<div class="help">Disponível só para debêntures. Salve a série como debênture e abra <b>Editar</b> de novo.</div>'; return; }
+      body.innerHTML = `<p class="help u-m0">Sem evento: usa a regra do fundo (Contabilidade › Regras) ou as contas padrão. A contabilidade é recalculada: trocar o evento ou a periodicidade reescreve os lançamentos da série.</p>
+        <div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '<div class="help">Eventos do tipo Recebimento com linha Banco.</div>' : noEv('Recebimento')}</div>
+        <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Eventos do tipo Apropriação (sem linha Banco). Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
+        <div class="field"><label for="ac-freq">Periodicidade da valorização</label><select class="input" id="ac-freq" name="valuation_freq" data-nocombo>${FREQ.map(([k, l]) => `<option value="${k}" ${k === st.cur.freq ? 'selected' : ''}>${l}</option>`).join('')}</select><div class="help" id="ac-fh"></div></div>
+        <div class="field" id="ac-man" hidden></div>`;
+      body.querySelector('#ac-int').onchange = (e) => { st.cur.int = e.target.value; };
+      body.querySelector('#ac-val').onchange = (e) => { st.cur.val = e.target.value; };
+      body.querySelector('#ac-freq').onchange = (e) => { st.cur.freq = e.target.value; syncFreq(); };
+      body.querySelectorAll('[data-ac-link]').forEach((a) => a.addEventListener('click', () => closeModal()));
+      syncFreq();
+    }
+    async function load() {
+      st.state = 'loading'; draw();
+      try {
+        if (sid()) {
+          const r = await rpc('partner_series_acct_get', { p_series: sid() });
+          st.ints = r.integralization_events || []; st.vals = r.valuation_events || []; st.points = r.points || [];
+          st.orig = { int: r.integralization_event_id || '', val: r.valuation_event_id || '', freq: r.valuation_freq || 'monthly' };
+          st.state = r.supported === false ? 'unsupported' : 'ready';
+        } else {
+          const ev = await rpc('partner_acct_events');
+          st.ints = ev.filter((e) => e.active && e.kind === 'recebimento' && e.has_bank).map((e) => ({ id: e.id, name: e.name }));
+          st.vals = ev.filter((e) => e.active && e.kind === 'apropriacao' && !e.has_bank).map((e) => ({ id: e.id, name: e.name }));
+          st.orig = { int: '', val: '', freq: 'monthly' }; st.state = 'ready';
+        }
+        st.cur = { ...st.orig };
+      } catch (e) { st.state = 'error'; st.err = B.message(e); }
+      draw();
+    }
+    ['issue_date', 'maturity'].forEach((n) => f[n].addEventListener('input', () => { if (st.state === 'ready' && isDeb()) syncFreq(); }));
+    f.kind.addEventListener('change', draw);
+    draw(); load();
+    return {
+      dirty: () => st.state === 'ready' && isDeb() && (st.cur.int !== st.orig.int || st.cur.val !== st.orig.val || st.cur.freq !== st.orig.freq),
+      payload: () => ({ integralization_event_id: st.cur.int || null, valuation_event_id: st.cur.val || null, valuation_freq: st.cur.freq }),
+      validate: () => (st.state === 'ready' && isDeb() && !freqFits(st.cur.freq, start(), end()) ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade em Contabilidade.` : ''),
+      commit: () => { st.orig = { ...st.cur }; },
+    };
+  }
+
   async function edit(s, reload) {
     let offer = {};
     if (s) { try { offer = (await rpc('partner_series_offers')).find((x) => x.id === s.id) || {}; } catch (_) { /* segue sem oferta */ } }
     const box = B.drawer({ title: s ? serie(s.emission, s.series) : 'Nova série', subtitle: 'Cada operação aprovada fica vinculada a uma série.', body: form(s, offer),
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar série</button>' });
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
+    const ac = acctInit(box, s);
+    let savedId = null;   // série já gravada nesta janela (se a contabilidade falhar, um novo clique em Salvar atualiza a mesma série)
     const ix = box.querySelector('[name=indexer]'), rf = box.querySelector('#rate-f');
     const un = box.querySelector('[name=rate_unit]');
     const pick = (name, v) => { const b = box.querySelector(`[data-seg=${name}] [data-v=${v}]`); if (b) b.click(); };
@@ -88,16 +183,24 @@
       if (!(total > 0)) { B.fieldError(f.total_amount, 'Informe o valor total'); bad = true; }
       if (f.indexer.value !== 'manual' && !(B.mask.parse(f.rate.value) > 0)) { B.fieldError(f.rate, f.rate_unit.value === 'ap' ? 'Informe a rentabilidade no período' : 'Informe a taxa'); bad = true; }
       if (f.ofvis.checked && f.ofsum.value.trim().length < 10) { B.fieldError(f.ofsum, 'Descreva a oferta (mínimo 10 caracteres)'); bad = true; }
+      const acErr = ac.validate();
+      if (acErr) { err.hidden = false; err.textContent = acErr; box.querySelector('#acct-sec').scrollIntoView({ block: 'center' }); return; }
       if (bad) { err.hidden = true; return; }
-      const p = { id: s && s.id, kind: f.kind.value, emission: f.emission.value, series: f.series.value, total_amount: total,
+      const p = { id: (s && s.id) || savedId, kind: f.kind.value, emission: f.emission.value, series: f.series.value, total_amount: total,
         unit_price: B.mask.parse(f.unit_price.value) || 1000, indexer: f.indexer.value !== 'manual' && f.rate_unit.value === 'ap' ? 'period' : f.indexer.value, rate: f.indexer.value === 'manual' ? 0 : B.mask.parse(f.rate.value), rate_unit: f.rate_unit.value === 'ap' ? 'aa' : (f.rate_unit.value || 'aa'), interest_payment: f.interest_payment.value,
         issue_date: B.mask.iso(f.issue_date) || null, description: f.description.value.trim(), species: f.species.value, convertible: f.convertible.value === '1', fiduciary_agent: f.fiduciary_agent.value.trim(),
         maturity: B.mask.iso(f.maturity) || null, early_redemption: f.early_redemption.checked, grace_days: f.early_redemption.checked ? parseInt(f.grace_days.value, 10) || 0 : 0 };
       try {
         await run(ev.currentTarget, async () => {
           const r = await rpc('partner_series_save', { p });
-          const id = (s && s.id) || (r && r.id);
+          const id = (s && s.id) || savedId || (r && r.id);
+          savedId = id || savedId;
           if (id && (f.ofvis.checked || (s && offer.offer_visible) || f.ofsum.value.trim())) await rpc('partner_series_offer', { p_series: id, p_visible: f.ofvis.checked, p_min: B.mask.parse(f.ofmin.value) || 0, p_summary: f.ofsum.value });
+          if (id && ac.dirty()) {
+            const a = await rpc('partner_series_acct_save', { p_series: id, p: ac.payload() });
+            ac.commit();
+            if (a && a.synced === false) toast('Série salva. A contabilidade será recalculada ao abrir a Contabilidade.');
+          }
         }, 'Série salva');
         closeModal(); reload();
       } catch (e) { err.hidden = false; err.textContent = B.message(e); }
@@ -159,7 +262,7 @@
       const drawHist = () => {
         const rows = hist.filter((h) => (!hf.from || h.on_date >= hf.from) && (!hf.to || h.on_date <= hf.to));
         histBox.innerHTML = `<h3>Histórico</h3><div class="row" style="gap:8px;align-items:end;margin-bottom:8px"><div class="field u-m0"><label class="small muted">De</label><input class="input" type="date" id="h-from" value="${esc(hf.from)}"></div><div class="field u-m0"><label class="small muted">Até</label><input class="input" type="date" id="h-to" value="${esc(hf.to)}"></div><button type="button" class="btn ghost sm" id="h-clear">Limpar</button></div>
-          ${rows.length ? `<table class="mini"><tbody>${rows.map((h) => `<tr><td>${date(h.on_date)}</td><td class="num"><b>R$ ${pu2(h.unit_price)}</b></td><td class="small muted">${esc(h.note || '')}</td><td class="num nowrap"><button type="button" class="btn ghost sm" data-hedit="${esc(h.on_date)}">Editar</button> <button type="button" class="btn ghost sm" data-hdel="${esc(h.on_date)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="small muted">Nenhuma valorização no período.</div>'}`;
+          ${rows.length ? `<table class="mini"><thead><tr><th>Data</th><th>Tipo</th><th class="num">P.U.</th><th>Observação</th><th></th></tr></thead><tbody>${rows.map((h) => `<tr><td>${date(h.on_date)}</td><td><span class="tag ${/^Automático/.test(h.note || '') ? '' : 'info'}">${/^Automático/.test(h.note || '') ? 'Automática' : 'Manual'}</span></td><td class="num"><b>R$ ${pu2(h.unit_price)}</b></td><td class="small muted">${esc(h.note || '')}</td><td class="num nowrap"><button type="button" class="btn ghost sm" data-hedit="${esc(h.on_date)}">Editar</button> <button type="button" class="btn ghost sm" data-hdel="${esc(h.on_date)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="small muted">Nenhuma valorização no período.</div>'}`;
         histBox.querySelector('#h-from').onchange = (e) => { hf.from = e.target.value; drawHist(); };
         histBox.querySelector('#h-to').onchange = (e) => { hf.to = e.target.value; drawHist(); };
         histBox.querySelector('#h-clear').onclick = () => { hf.from = ''; hf.to = ''; drawHist(); };
@@ -226,7 +329,8 @@
   }
 
   async function seriesTab(el, me, host) {
-    const list = await rpc('partner_series_list');
+    const [list, acctList] = await Promise.all([rpc('partner_series_list'), rpc('partner_series_acct_list').catch(() => [])]);
+    const acctOf = {}; (acctList || []).forEach((a) => { acctOf[a.series_id] = a; });
     const tot = list.filter((s) => s.status === 'open').reduce((a, s) => ({ t: a.t + Number(s.total_amount), u: a.u + Number(s.allocated) }), { t: 0, u: 0 });
     const adm = me.is_admin !== false;
     host.innerHTML = (list.length ? `
@@ -237,7 +341,7 @@
         <td class="num"><b>R$ ${pu2(s.current_pu)}</b></td>
         <td class="num">${brl(s.total_amount)}</td>
         <td class="num">${brl(s.allocated)}</td>
-        <td class="num">${adm ? `${s.indexer !== 'period' ? `<button class="btn ghost sm" data-val="${esc(s.id)}">Valorizar</button> ` : ''}<button class="btn ghost sm" data-edit="${esc(s.id)}">Editar</button> <button class="btn ghost sm" data-close="${esc(s.id)}" data-to="${s.status === 'open' ? 1 : 0}">${s.status === 'open' ? 'Encerrar' : 'Reabrir'}</button>` : ''}</td></tr>`; }).join('')}
+        <td class="num">${acctOf[s.id] ? `<span class="small muted wrapok acct-cap" data-acct-tag title="Periodicidade do lançamento contábil da valorização${acctOf[s.id].integralization_event || acctOf[s.id].valuation_event ? ' (com evento próprio da série)' : ''}">Valorização ${esc((FREQ_L[acctOf[s.id].valuation_freq] || '').toLowerCase())}${acctOf[s.id].integralization_event || acctOf[s.id].valuation_event ? ' · evento próprio' : ''}</span>` : ''}${adm ? `${s.indexer !== 'period' ? `<button class="btn ghost sm" data-val="${esc(s.id)}">Valorizar</button> ` : ''}<button class="btn ghost sm" data-edit="${esc(s.id)}">Editar</button> <button class="btn ghost sm" data-close="${esc(s.id)}" data-to="${s.status === 'open' ? 1 : 0}">${s.status === 'open' ? 'Encerrar' : 'Reabrir'}</button>` : ''}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td colspan="4">Total (séries abertas)</td><td class="num">${brl(tot.t)}</td><td class="num">${brl(tot.u)}</td><td></td></tr></tfoot></table></div></div>` : `<div class="card">${empty('Nenhuma série cadastrada. Crie a primeira para vincular as operações ao lastro.')}</div>`);
     const draw = () => seriesTab(el, me, host);
     const n = el.querySelector('#new'); if (n) n.onclick = () => edit(null, draw);
