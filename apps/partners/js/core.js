@@ -122,6 +122,25 @@
     date_in_future: 'Use uma data até hoje.',
     invalid_date: 'Informe uma data válida.',
     too_many_points: 'Limite de 500 datas por série.',
+    /* resgate com pagamento só dos juros */
+    interest_exists: 'Já existe um pagamento de juros desta posição nesta data. Escolha outra data ou edite o pagamento que já existe.',
+    date_before_last_event: 'A data precisa ser depois do último resgate ou pagamento de juros desta posição. Escolha uma data mais recente.',
+    not_last_event: 'Só o último movimento da posição pode ser alterado ou excluído. Exclua antes os movimentos mais recentes.',
+    lot_has_interest: 'Esta integralização já teve juros pagos e não pode ser alterada nem excluída. Exclua antes o pagamento de juros.',
+    redemption_before_interest: 'Já há pagamento de juros depois desta data. Use uma data posterior ao último pagamento de juros.',
+    series_not_supported: 'Pagamento só de juros indisponível nesta série: o rendimento precisa ser calculado por integralização, com P.U. atualizado e indexador que permita o recálculo. Escolha outro tipo de resgate.',
+    early_redemption_blocked: 'Esta série não permite resgate antecipado. Escolha uma data a partir do vencimento.',
+    pu_missing_on_date: 'O P.U. desta data ainda não foi gravado na série. Escolha outra data ou grave o P.U. antes.',
+    series_matured: 'A série já venceu. Para esta data, faça o resgate da posição inteira.',
+    no_position: 'Não há debêntures desta posição na data escolhida. Escolha outra data ou outra posição.',
+    no_interest_available: 'Ainda não há rendimento para pagar nesta data. Escolha outra data ou outro tipo de resgate.',
+    amount_exceeds_available: 'O valor passa do rendimento disponível. Informe um valor menor ou pague todo o rendimento.',
+    invalid_amount: 'Informe um valor maior que zero, com até 2 casas decimais.',
+    use_interest_update: 'Para mudar um pagamento de juros, edite o próprio pagamento (valor e data): ele não tem quantidade.',
+    sub_before_interest: 'Não dá para incluir integralização com data anterior ao último pagamento de juros desta posição. Use uma data posterior.',
+    pu_locked_by_interest: 'Há pagamento de juros nesta data ou depois dela: o P.U. dessa data não pode mudar. Exclua antes o pagamento de juros.',
+    series_has_interest: 'Esta série já tem pagamento de juros: não dá para mudar o tipo nem o indexador. Exclua antes os pagamentos de juros.',
+    interest_no_boletim: 'Pagamento de juros não tem boletim. Consulte os valores no detalhe do pagamento.',
   };
   function message(err) {
     const raw = (err && (err.message || err.error_description || err.msg)) || String(err || '');

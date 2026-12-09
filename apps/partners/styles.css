@@ -1771,3 +1771,30 @@ table.agenda td:last-child { white-space: normal; min-width: 80px; }
 table.agenda td:last-child .btn { margin: 2px 2px 2px 0; }
 table.agenda .sub-extra { display: none; }
 @media (max-width: 1199px) { table.agenda th:last-child, table.agenda td.c-acts { display: none; } table.agenda .sub-acts { text-align: left; margin-top: 4px; } table.agenda th, table.agenda td { padding-left: 6px; padding-right: 6px; } table.agenda .c-extra { display: none; } table.agenda .sub-extra { display: block; } }
+
+/* resgate com pagamento só dos juros: cartão da posição, prévia, avisos */
+.pc-title { overflow-wrap: anywhere; }
+dl.pc { margin: 0; }
+dl.pc .mini-card { min-width: 0; }
+dl.pc dt, dl.pc dd { margin: 0; }
+.sumcard .mini-v { white-space: nowrap; }
+#rf-seg button { padding: 6px 4px; }
+.seg button.dis { opacity: 0.55; cursor: not-allowed; }
+.rj-why:empty { display: none; }
+.rj-fields { display: grid; gap: 14px; }
+.rj-fields [hidden] { display: none; }
+.rj-skel { height: 140px; margin-top: 12px; border-radius: 20px; background: var(--field); }
+.rj-empty { padding: 24px 0; }
+.rj-prev { min-height: 120px; align-content: start; }
+.rj-prev[aria-busy="true"] { opacity: 0.7; }
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.pv-grid > div { display: grid; gap: 2px; min-width: 0; }
+.pv-grid b { white-space: nowrap; font-size: 16px; }
+.pv-grid .pv-net b { font-size: 20px; }
+.pv-after { display: grid; gap: 4px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
+.pv-after b { overflow-wrap: anywhere; }
+.rj-notice { padding: 12px 14px; border-radius: 12px; background: var(--field); color: var(--ink); }
+.rj-notice b { display: block; font-weight: 600; }
+/* portal do investidor: a página não ganha rolagem horizontal; a tabela rola dentro do cartão (a página não carrega js/tables.js) */
+.inv-wrap > * { min-width: 0; }
+.inv-wrap .table-wrap { overflow-x: auto; }
