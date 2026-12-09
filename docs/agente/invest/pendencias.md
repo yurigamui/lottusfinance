@@ -11,3 +11,5 @@
 | I-009 | A6: `portal_investor_view` (link legado) anônima, sem limite, com documento completo | Média, pré-existente | Yuri | Revisão da Parte 1 |
 | I-010 | Config do Auth não verificada (confirmar e-mail, mínimo de senha, rate limit, JWT, SMTP, Redirect URLs com o domínio do Invest) | Média | Yuri (painel) | Revisão da Parte 1 |
 | I-011 | Convite legado com `expires_at` nulo (1 registro) | Baixa | Arquiteto | Revisão da Parte 1 |
+| I-012 | `scripts/test-db.sh` completo falha antes dos testes: `20261123125000_wealth_v2…` chama `_w_pos(uuid,date)` que o stub local não tem (preexistente, sem relação com o Invest); regressão rodada com `PG_ONLY` | Média | Maestro | Construção migração acesso |
+| I-013 | Agendar `_invest_hits_purge()` (pg_cron `lottus-invest-hits-purge`) e limite por IP na borda (Cloudflare) para `invest_invite_get` | Média | Arquiteto/Yuri | Construção migração acesso |
