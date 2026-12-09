@@ -136,8 +136,9 @@ begin
     if exists (select 1 from public.invest_accounts a where a.user_id = v_uid and a.party_id = i.party_id) then
       null;   -- mesma conta repetindo: idempotente
     else
-      if i.claimed_at is not null or (i.expires_at is not null and i.expires_at <= now()) or lower(btrim(i.email)) is distinct from v_email then
-        raise exception 'invite_unavailable';   -- usado por outra conta, vencido ou e-mail diferente: mesma resposta
+      if i.claimed_at is not null or (i.expires_at is not null and i.expires_at <= now()) or lower(btrim(i.email)) is distinct from v_email
+         or not exists (select 1 from public.funder_parties fp where fp.id = i.party_id and fp.kind = 'investidor') then
+        raise exception 'invite_unavailable';   -- usado por outra conta, vencido, e-mail diferente ou cadastro que não é investidor: mesma resposta
       end if;
       insert into public.invest_accounts (user_id, party_id, funder_id) values (v_uid, i.party_id, i.funder_id) on conflict do nothing;
       update public.invest_invites set claimed_at = now() where party_id = i.party_id;
@@ -148,7 +149,7 @@ begin
     for r in
       select inv.party_id, inv.funder_id from public.invest_invites inv
       join public.funder_parties p on p.id = inv.party_id
-      where lower(btrim(inv.email)) = v_email and lower(btrim(p.email)) = v_email
+      where p.kind = 'investidor' and lower(btrim(inv.email)) = v_email and lower(btrim(p.email)) = v_email
         and inv.claimed_at is null and (inv.expires_at is null or inv.expires_at > now())
       for update of inv
     loop

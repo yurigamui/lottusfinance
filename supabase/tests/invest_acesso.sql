@@ -15,13 +15,13 @@ create function pg_temp.as_user(p uuid) returns void language sql as $$ select s
 insert into public.funders (id, legal_name, trade_name, active) values
   ('f1000000-0000-0000-0000-000000000001', 'Fundo Um Ltda', 'Fundo Um', true), ('f2000000-0000-0000-0000-000000000002', 'Fundo Dois Ltda', 'Fundo Dois', true);
 insert into public.funder_parties (id, funder_id, kind, legal_name, email) values
-  ('a0000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Ana', 'ana@ex.com'),
-  ('a0000000-0000-0000-0000-000000000002', 'f2000000-0000-0000-0000-000000000002', 'investor', 'Beto', 'beto@ex.com'),
-  ('a0000000-0000-0000-0000-000000000003', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Caio', 'caio@ex.com'),
-  ('a0000000-0000-0000-0000-000000000004', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Dora', 'dora@ex.com'),
-  ('a0000000-0000-0000-0000-000000000005', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Eva', 'eva@ex.com'),
-  ('a0000000-0000-0000-0000-000000000006', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Fabio', 'fabio@ex.com'),
-  ('a0000000-0000-0000-0000-000000000007', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Gil', 'gil@ex.com');
+  ('a0000000-0000-0000-0000-000000000001', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Ana', 'ana@ex.com'),
+  ('a0000000-0000-0000-0000-000000000002', 'f2000000-0000-0000-0000-000000000002', 'investidor', 'Beto', 'beto@ex.com'),
+  ('a0000000-0000-0000-0000-000000000003', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Caio', 'caio@ex.com'),
+  ('a0000000-0000-0000-0000-000000000004', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Dora', 'dora@ex.com'),
+  ('a0000000-0000-0000-0000-000000000005', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Eva', 'eva@ex.com'),
+  ('a0000000-0000-0000-0000-000000000006', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Fabio', 'fabio@ex.com'),
+  ('a0000000-0000-0000-0000-000000000007', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Gil', 'gil@ex.com');
 insert into auth.users (id, email, email_confirmed_at) values
   ('11000000-0000-0000-0000-000000000001', 'Ana@Ex.com', now()),          -- confirmada, caixa diferente
   ('11000000-0000-0000-0000-000000000002', ' beto@ex.com ', now()),       -- confirmada, com espaços
@@ -44,11 +44,16 @@ select p.id, p.funder_id, case p.legal_name when 'Fabio' then 'outroemail@ex.com
   case p.legal_name when 'Eva' then now() - interval '1 day' when 'Gil' then null else now() + interval '14 days' end, null
 from public.funder_parties p;
 -- convite já usado (claimed_at) por outra pessoa (Hugo)
-insert into public.funder_parties (id, funder_id, kind, legal_name, email) values ('a0000000-0000-0000-0000-000000000008', 'f1000000-0000-0000-0000-000000000001', 'investor', 'Hugo', 'hugo@ex.com');
+insert into public.funder_parties (id, funder_id, kind, legal_name, email) values ('a0000000-0000-0000-0000-000000000008', 'f1000000-0000-0000-0000-000000000001', 'investidor', 'Hugo', 'hugo@ex.com');
 insert into public.invest_invites (party_id, funder_id, email, token_hash, expires_at, claimed_at) values
   ('a0000000-0000-0000-0000-000000000008', 'f1000000-0000-0000-0000-000000000001', 'hugo@ex.com', public._sha256((select tok from tk where k = 'usado')), now() + interval '5 days', now());
 -- o Fabio tem e-mail do cadastro diferente do convite (ramo sem token)
 update public.funder_parties set email = 'fabio@ex.com' where id = 'a0000000-0000-0000-0000-000000000006';
+-- cadastro que NÃO é investidor (cedente) com convite emitido: não pode vincular ao Invest
+insert into public.funder_parties (id, funder_id, kind, legal_name, email) values ('a0000000-0000-0000-0000-000000000009', 'f1000000-0000-0000-0000-000000000001', 'cedente', 'Ivo', 'ivo@ex.com');
+insert into auth.users (id, email, email_confirmed_at) values ('11000000-0000-0000-0000-000000000011', 'ivo@ex.com', now());
+insert into public.invest_invites (party_id, funder_id, email, token_hash, expires_at, claimed_at) values
+  ('a0000000-0000-0000-0000-000000000009', 'f1000000-0000-0000-0000-000000000001', 'ivo@ex.com', public._sha256('iv_' || repeat('77', 24)), now() + interval '5 days', null);
 
 select pg_temp.as_user(null);
 -- 1. invest_invite_get: respostas neutras idênticas
@@ -80,6 +85,10 @@ select pg_temp.t('claim: sem sessão = forbidden', pg_temp.err($q$select public.
 select pg_temp.as_user('11000000-0000-0000-0000-000000000003');
 select pg_temp.t('claim: e-mail não confirmado = erro (com e sem token)', pg_temp.err($q$select public.invest_claim('iv_' || repeat('c3', 24))$q$) = 'email_not_confirmed' and pg_temp.err($q$select public.invest_claim()$q$) = 'email_not_confirmed');
 select pg_temp.t('claim: e-mail não confirmado não grava nada', (select count(*) from public.invest_accounts) = 0 and (select claimed_at from public.invest_invites where party_id = 'a0000000-0000-0000-0000-000000000003') is null);
+select pg_temp.as_user('11000000-0000-0000-0000-000000000011');
+select pg_temp.t('claim: cadastro que não é investidor (cedente) com token = invite_unavailable', pg_temp.err($q$select public.invest_claim('iv_' || repeat('77', 24))$q$) = 'invite_unavailable');
+select set_config('t.r', public.invest_claim()::text, false);
+select pg_temp.t('claim: cadastro que não é investidor (cedente) sem token não vincula', current_setting('t.r')::jsonb = '{"linked":0,"accounts":0}'::jsonb and (select count(*) from public.invest_accounts) = 0);
 select pg_temp.as_user('11000000-0000-0000-0000-000000000004');
 select pg_temp.t('claim: e-mail diferente = invite_unavailable e nada gravado', pg_temp.err($q$select public.invest_claim('iv_' || repeat('a1', 24))$q$) = 'invite_unavailable'
   and (select count(*) from public.invest_accounts) = 0 and (select claimed_at from public.invest_invites where party_id = 'a0000000-0000-0000-0000-000000000001') is null);
