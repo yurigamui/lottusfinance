@@ -31,9 +31,9 @@ export async function inviteGet(token) {
   const d = res.data;
   if (d == null) return { status: 'unavailable' };
   if (typeof d !== 'object' || Array.isArray(d)) return { status: 'unavailable' };
-  const name = typeof d.name === 'string' ? d.name : '';
-  const email = typeof d.email === 'string' ? d.email : '';
-  const fund = typeof d.fund === 'string' ? d.fund : '';
+  const name = typeof d.name === 'string' ? d.name.trim() : '';
+  const email = typeof d.email === 'string' ? d.email.trim() : '';
+  const fund = typeof d.fund === 'string' ? d.fund.trim() : '';
   if (!name && !email && !fund) return { status: 'unavailable' };
   return { status: 'ok', invite: { name, email, fund } };
 }

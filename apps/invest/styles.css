@@ -137,3 +137,9 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; }
 }
+
+/* Se o JavaScript falhar ou demorar, depois de 8 s aparece a saída (o roteador troca todo o conteúdo do <main> quando carrega). */
+.iv-fallback { margin: 8px auto 24px; max-width: 36ch; text-align: center; opacity: 0; visibility: hidden; animation: iv-show 0.01s 8s forwards; }
+.iv-fallback a, .iv-fallback-js a { display: inline-block; min-height: 44px; line-height: 44px; }
+.iv-fallback-js { margin: 24px auto; max-width: 36ch; text-align: center; }
+@keyframes iv-show { to { opacity: 1; visibility: visible; } }

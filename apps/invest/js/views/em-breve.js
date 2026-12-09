@@ -1,6 +1,6 @@
 /* Telas provisórias: rotas das seções 1.2 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209a';
-import { getToken } from '../lib/token.js?v=20261209a';
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209b';
+import { getToken } from '../lib/token.js?v=20261209b';
 
 const TITULOS = {
   '#/entrar': 'Entrar',

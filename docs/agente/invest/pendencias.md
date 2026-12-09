@@ -15,3 +15,8 @@
 | I-013 | Limite por IP na borda (Cloudflare) para `invest_invite_get`. O purge agora é agendado pela própria migração (se houver pg_cron) e só tokens existentes gravam contagem | Baixa | Yuri | Verificação ciclo 1 (M1 resolvido) |
 | I-014 | B1: `invest_acceptances.user_id` é `ON DELETE RESTRICT` e protegido por `_guard_delete`: depois do primeiro aceite o usuário não pode ser excluído do Auth. Decidir guarda dos aceites x pedido de apagamento (LGPD) | Baixa, jurídico | Yuri | Verificação ciclo 1 |
 | I-015 | Conferir no branch/produção os privilégios padrão do Supabase para função e tabela nova, o índice `invest_invites_token_hash_idx` e comparar os corpos de produção do rollback antes de aplicar | Média | Desenvolvedor | Verificação ciclo 1 |
+| I-016 | B5: tratar o hash do Auth (confirmação de e-mail, recuperação) antes de apagá-lo; `detectSessionInUrl:false` hoje | Alta p/ 1.2 e 1.3 | Desenvolvedor | Verificação 1.1 |
+| I-017 | B2/B3: logo com largura de 640 px sem CSS; fontes em px (usar rem) | Baixa | Desenvolvedor | Verificação 1.1 |
+| I-018 | B6: título da aba "Lottus Invest" em texto; aceitar ou trocar | Baixa | Yuri/Designer | Verificação 1.1 |
+| I-019 | Publicar `apps/invest` (Cloudflare Pages, domínio `invest.lottusfinance.com.br`) e adicionar `https://invest.lottusfinance.com.br/**` aos Redirect URLs do Auth | Média | Yuri | Verificação 1.1 |
+| I-020 | Medir LCP em 4G e p95 da RPC com o app publicado; testar em Firefox/Safari e aparelho real | Média | Verificador | Verificação 1.1 |

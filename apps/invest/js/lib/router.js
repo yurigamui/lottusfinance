@@ -1,7 +1,7 @@
 /* Lottus Invest: roteador por hash. Guarda de rota, normalização do token do convite e foco/título a cada tela. */
-import { mount, spinner, focusH1 } from './ui.js?v=20261209a';
-import { isInviteToken } from './fmt.js?v=20261209a';
-import { setToken, clearToken } from './token.js?v=20261209a';
+import { mount, spinner, focusH1 } from './ui.js?v=20261209b';
+import { isInviteToken } from './fmt.js?v=20261209b';
+import { setToken, clearToken } from './token.js?v=20261209b';
 
 /* view: nome da view; pub: rota pública. Rotas das seções 1.2 a 1.8 ainda são "em breve". */
 const ROUTES = {
