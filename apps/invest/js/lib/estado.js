@@ -12,8 +12,10 @@ export const getPerfil = () => perfil;
 export const setSemAcesso = (variante, emailMascarado) => { semAcesso = { variante: variante === 'outro-email' && emailMascarado ? 'outro-email' : 'padrao', email: emailMascarado || '' }; };
 /* null quando a tela foi aberta sem passar pelo vínculo (link direto, F5): a seção 1.7 decide o que mostrar nesse caso */
 export const getSemAcesso = () => semAcesso;
+export const limparSemAcesso = () => { semAcesso = null; };
 
 export const setTermos = (pendentes, destino) => { termos = { pendentes: Array.isArray(pendentes) ? pendentes.slice() : [], destino: destino || '#/painel' }; };
 export const getTermos = () => termos;
+export const limparTermos = () => { termos = null; };
 
 export function limparEstado() { perfil = null; semAcesso = null; termos = null; }

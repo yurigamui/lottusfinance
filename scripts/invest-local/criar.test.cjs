@@ -475,7 +475,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
         check(`AC9 ${nome}: aviso "${aviso}" no alerta do topo (role=${role})`, await alerta.count() === 1 && (await alerta.innerText()).startsWith(aviso) && await p.locator('#invest .iv-msg').first().getAttribute('role') === role, await alerta.count());
         check(`AC9 ${nome}: o aviso aparece no topo do cartão, antes do formulário`, await p.evaluate(() => { const c = [...document.querySelector('#invest .iv-card').children]; const i = c.findIndex((e) => e.classList.contains('iv-msg')); return i >= 0 && i < c.findIndex((e) => e.tagName === 'FORM'); }));
       } else check(`AC9 ${nome}: nenhum aviso`, await alerta.count() === 0, await alerta.count());
-      const rec = await p.evaluate(() => import('/js/lib/recuperacao.js?v=20261209i').then((m) => m.temTokens()));
+      const rec = await p.evaluate(() => import('/js/lib/recuperacao.js?v=20261209j').then((m) => m.temTokens()));
       check(`AC9 ${nome}: nenhum token de recuperação sobra em memória depois da tela`, rec === false, rec);
       // uma vez só
       await d.setHash('#/convite'); await d.h1(H1_NO); await d.setHash('#/entrar'); await d.h1(H1_ENTRAR);
@@ -527,9 +527,9 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const hrefs = await p.$$eval('#invest a', (as) => as.map((a) => [a.textContent, a.getAttribute('href')]));
     check('formulário: destinos de Termos, Política, Já tenho conta, Voltar ao convite e rodapé', JSON.stringify(hrefs) === JSON.stringify([['Termos de uso', '#/termos'], ['Política de Privacidade', '#/privacidade'], ['Já tenho conta', '#/entrar'], ['Voltar ao convite', '#/convite'], ['Termos e Privacidade', '#/termos']]), hrefs);
     check('links do aceite abrem na mesma aba (sem target)', await p.$$eval('.iv-check a', (as) => as.every((a) => !a.target)));
-    for (const [rot, dest, h1] of [['Termos de uso', '#/termos', H1_SOON], ['Política de Privacidade', '#/privacidade', H1_SOON], ['Já tenho conta', '#/entrar', H1_ENTRAR], ['Termos e Privacidade', '#/termos', H1_SOON]]) {
+    for (const [rot, dest, h1] of [['Termos de uso', '#/termos', 'Termos de uso'], ['Política de Privacidade', '#/privacidade', 'Política de Privacidade'], ['Já tenho conta', '#/entrar', H1_ENTRAR], ['Termos e Privacidade', '#/termos', 'Termos de uso']]) {
       await p.click(`#invest a:has-text("${rot}")`); await d.h1(h1);
-      const saida = p.locator(dest === '#/entrar' ? '#invest .iv-links a' : '#invest a.btn').first(); /* #/entrar agora é a tela real da 1.3 (saída: Esqueci minha senha) */
+      const saida = p.locator('#invest .iv-links a').first(); /* 1.8: nas telas legais a saída é o "Voltar"; #/entrar agora é a tela real da 1.3 (saída: Esqueci minha senha) */
       check(`"${rot}" leva a ${dest}, tela com saída (${await saida.innerText()})`, await p.evaluate(() => location.hash) === dest && !!(await saida.getAttribute('href')));
       await p.goBack(); await d.h1(H1_CRIAR);
       check(`Voltar de ${dest} reabre o formulário, sem nova consulta do convite`, d.rpc.length === 1, d.rpc.length);
@@ -699,7 +699,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const versoes = new Set();
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
-    check('versão de cache única (?v=20261209i) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209i'), [...versoes]);
+    check('versão de cache única (?v=20261209j) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209j'), [...versoes]);
     const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('index.html pré-carrega todos os módulos novos (criar, aviso, campos, aceite, reenvio, convite-dados)', real.every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));

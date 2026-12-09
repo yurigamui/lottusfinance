@@ -2,14 +2,14 @@
    Variantes: padrão, e-mail diferente (convite em cache de outro e-mail, só e-mail mascarado) e precisa de convite (sem sessão).
    A tela vinda do vínculo (1.4) ou da Conta (1.6) já traz a variante em memória e não chama o servidor; F5 ou link direto revalida com invest_me (1 chamada).
    O servidor nunca diz a causa real: os textos são fixos. Tudo o que vem de fora entra por nó de texto (textContent). Nada é registrado em console. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209i';
-import { getToken } from '../lib/token.js?v=20261209i';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209i';
-import { getSemAcesso, setSemAcesso, setPerfil } from '../lib/estado.js?v=20261209i';
-import { setAviso } from '../lib/aviso.js?v=20261209i';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209i';
-import { alertBox } from '../lib/campos.js?v=20261209i';
-import { abrirModal } from '../lib/modal.js?v=20261209i';
+import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209j';
+import { getToken } from '../lib/token.js?v=20261209j';
+import { peekConvite } from '../lib/convite-dados.js?v=20261209j';
+import { getSemAcesso, setSemAcesso, setPerfil, limparSemAcesso } from '../lib/estado.js?v=20261209j';
+import { setAviso } from '../lib/aviso.js?v=20261209j';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209j';
+import { alertBox } from '../lib/campos.js?v=20261209j';
+import { abrirModal } from '../lib/modal.js?v=20261209j';
 
 const T = {
   carregando: 'Verificando seu acesso…',
@@ -17,13 +17,14 @@ const T = {
   padrao: 'Esta conta ainda não está ligada a um cadastro de investidor. Peça um convite ao fundo para continuar.',
   convite: 'Para criar sua conta, você precisa do link de convite enviado pelo fundo. Se já tem conta, entre.',
   rede: 'Não foi possível concluir agora. Verifique sua conexão.',
+  servidor: 'O serviço está com problema agora. Tente de novo em instantes.',
   contato: 'Fale com o fundo pelo canal em que você recebeu o convite.',
   sairTitulo: 'Sair da conta?',
   sairTexto: 'Você precisará entrar de novo para ver seus investimentos.',
 };
 
-/* e-mail de contato do fundo: só formato simples, sem caractere que abra parâmetro do mailto (assunto/corpo) nem o placeholder [preencher] */
-const CONTATO_RE = /^[^\s@<>"',;?&#%[\]()]+@[^\s@<>"',;?&#%[\]()]+\.[^\s@<>"',;?&#%[\]()]+$/;
+/* e-mail de contato do fundo: só formato simples, sem caractere que abra parâmetro do mailto (assunto/corpo) nem esquema ou caminho (: / \) nem o placeholder [preencher] */
+const CONTATO_RE = /^[^\s@<>"',;?&#%:/\\[\]()]+@[^\s@<>"',;?&#%:/\\[\]()]+\.[^\s@<>"',;?&#%:/\\[\]()]+$/;
 export const contatoValido = (v) => typeof v === 'string' && v.length <= 254 && CONTATO_RE.test(v.trim());
 
 export const semAcesso = {
@@ -45,9 +46,9 @@ export const semAcesso = {
       ? h('a', { class: 'btn secondary lg block', href: 'mailto:' + contato.trim(), rel: 'noopener noreferrer' }, 'Falar com o fundo')
       : h('p', { class: 'iv-lead iv-contato' }, T.contato));
 
-    function erroRede() {
+    function erroRede(servidor) {
       show(cartao(T.titulo,
-        h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, T.rede),
+        h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, servidor ? T.servidor : T.rede),
           h('button', { class: 'btn secondary', type: 'button', onclick: revalidar }, 'Tentar de novo'))),
         h('div', { class: 'iv-actions' }, blocoContato())));
     }
@@ -91,8 +92,8 @@ export const semAcesso = {
       voo = false;
       if (dead) return;
       if (r.kind === 'sessao') { setAviso('sessao'); await ctx.sair({ keepReturn: true }); return; }
-      if (r.kind === 'ok') { setPerfil(r.me); ctx.replace('#/painel'); return; }
-      if (r.kind !== 'forbidden') { erroRede(); return; }
+      if (r.kind === 'ok') { setPerfil(r.me); limparSemAcesso(); ctx.replace('#/painel'); return; }
+      if (r.kind !== 'forbidden') { erroRede(r.servidor); return; }
       /* e-mail diferente só se o convite em cache da aba ainda existir e o e-mail dele diferir do da sessão */
       const tok = getToken();
       const hit = tok ? peekConvite(tok) : null;

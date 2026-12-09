@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209i';
+const V = '20261209j';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -137,6 +137,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim = (d.calls.claim || []); d.calls.claim.push(rec); return answer(route, { hang: true }); }
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me = (d.calls.me || []); d.calls.me.push(rec); return answer(route, { json: { name: 'Maria Exemplo', funds: ['Fundo Exemplo'], pending_legal: [] } }); } /* seção 1.6: a Conta lê o perfil */
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
@@ -499,7 +500,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
       await d.close();
     }
     // fragmento comum depois da rota só some da barra
-    { const d = await open(); await d.go('#/termos#qualquer'); await d.h1('Esta etapa ainda não está disponível'); check('M1 fragmento comum (#/termos#qualquer): a rota abre e o fragmento some', await d.hash() === '#/termos'); await d.close(); }
+    { const d = await open(); await d.go('#/termos#qualquer'); await d.h1('Termos de uso'); check('M1 fragmento comum (#/termos#qualquer): a rota abre e o fragmento some', await d.hash() === '#/termos'); await d.close(); }
     // link vencido: com e-mail conhecido, "Reenviar e-mail"; sem, "Esqueci minha senha"
     const a = await open(); await a.go(`#error_code=otp_expired`); await a.h1(H1_ENTRAR);
     check('AC7 link vencido sem e-mail conhecido: o alerta traz o link "Esqueci minha senha" (#/recuperar), sem botão de reenvio', await a.page.locator('#invest .iv-msg a:has-text("Esqueci minha senha")').getAttribute('href') === '#/recuperar' && await a.page.locator('#invest button:has-text("Reenviar e-mail")').count() === 0);
@@ -581,7 +582,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     await A.waitForFunction(() => location.hash === '#/entrar', null, { timeout: 4000 });
     check('AC9 remoção da chave por outra aba com esta aba em #/painel: volta a #/entrar', await d.hash(A) === '#/entrar');
     // aba numa rota pública não é arrancada dali
-    await d.setHash('#/termos'); await d.h1(H1_SOON);
+    await d.setHash('#/termos'); await d.h1('Termos de uso');
     check('AC9 sem erro de console', d.errors.length === 0, d.errors);
     await d.close();
   });
@@ -681,7 +682,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const d = await open(); const p = d.page; await d.irEntrar();
     const hrefs = await p.$$eval('#invest a', (as) => as.map((a) => [a.textContent, a.getAttribute('href')]));
     check('AC13 sem convite: Esqueci minha senha (#/recuperar) e rodapé Termos e Privacidade (#/termos); nenhum link Criar conta', JSON.stringify(hrefs) === JSON.stringify([['Esqueci minha senha', '#/recuperar'], ['Termos e Privacidade', '#/termos']]), hrefs);
-    for (const [rot, dest, h1d, selSaida] of [['Esqueci minha senha', '#/recuperar', 'Recuperar senha', '#invest .iv-links a'], ['Termos e Privacidade', '#/termos', H1_SOON, '#invest a.btn']]) { /* 1.5: #/recuperar é a tela real */
+    for (const [rot, dest, h1d, selSaida] of [['Esqueci minha senha', '#/recuperar', 'Recuperar senha', '#invest .iv-links a'], ['Termos e Privacidade', '#/termos', 'Termos de uso', '#invest .iv-links a']]) { /* 1.8: a saída é o "Voltar" (origem #/entrar); 1.5: #/recuperar é a tela real */
       await p.click(`#invest a:has-text("${rot}")`); await d.h1(h1d);
       const saida = await p.locator(selSaida).first();
       check(`AC13 "${rot}" leva a ${dest} com saída "${await saida.innerText()}"`, await d.hash() === dest && await saida.getAttribute('href') === '#/entrar');

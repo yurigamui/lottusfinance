@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209i';
+const V = '20261209j';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -151,6 +151,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, rec)); }
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, d.acceptFn(d.calls.accept.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
@@ -444,14 +445,14 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC7 só termos pendentes e aceite da aba com a mesma versão: aceita (1 chamada)', s.calls.accept.length === 1);
     await s.close();
     // sem aceite: #/termos em modo aceite
-    const n = await open({ pending: pend('v1', 'v1') }); await n.logar(); await n.h1(H1_SOON);
-    check('AC7 pendência sem aceite na aba: vai a #/termos (modo aceite, 1.8 em breve), 0 aceite, e o token do convite sai', await n.hash() === '#/termos' && n.calls.accept.length === 0);
+    const n = await open({ pending: pend('v1', 'v1') }); await n.logar(); await n.h1('Termos e Privacidade');
+    check('AC7 pendência sem aceite na aba: vai a #/termos (modo aceite da 1.8), 0 aceite, e o token do convite sai', await n.hash() === '#/termos' && n.calls.accept.length === 0);
     const est = await n.page.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((m) => m.getTermos()), V);
     check('AC7 o modo aceite recebe as versões pendentes e o destino em memória', est && est.pendentes.length === 2 && est.destino === '#/painel', est);
-    check('AC7 #/termos (provisória) tem saída', await n.page.locator('#invest a.btn').count() >= 1);
+    check('AC7 #/termos (modo aceite, 1.8) tem "Sair" e nenhum link para #/vincular (fecha o M1: sem laço)', await n.page.locator('#invest button:text-is("Sair")').count() === 1 && await n.page.locator('#invest a[href="#/vincular"]').count() === 0);
     await n.close();
     // versões diferentes
-    const v = await open({ pending: pend('v2', 'v2') }); await v.irEntrar(); await v.semearAceite({ terms: 'v1', privacy: 'v1' }); await v.enviar(); await v.h1(H1_SOON);
+    const v = await open({ pending: pend('v2', 'v2') }); await v.irEntrar(); await v.semearAceite({ terms: 'v1', privacy: 'v1' }); await v.enviar(); await v.h1('Termos e Privacidade');
     check('AC7 versões pendentes diferentes das do aceite: #/termos, sem chamada de aceite e o aceite continua na aba', await v.hash() === '#/termos' && v.calls.accept.length === 0 && (await sessKeys(v.page)).includes(KEY_ACEITE));
     await v.close();
     const ph = await open({ pending: pend('[preencher]', '[preencher]') }); await ph.irEntrar(); await ph.semearAceite({ terms: '[preencher]', privacy: '[preencher]' }); await ph.enviar(); await ph.h1(H1_OKV);
@@ -571,8 +572,8 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       await x.close();
     }
     const r = await open(); await r.logar(); await r.h1(H1_OKV);
-    await r.page.click('#invest footer a:has-text("Termos e Privacidade")'); await r.h1(H1_SOON);
-    check('AC11 rodapé "Termos e Privacidade" leva a #/termos (em breve, com saída)', await r.hash() === '#/termos' && await r.page.locator('#invest a.btn').count() === 1);
+    await r.page.click('#invest footer a:has-text("Termos e Privacidade")'); await r.h1('Termos de uso');
+    check('AC11 rodapé "Termos e Privacidade" leva a #/termos (1.8, informativa, com saída "Voltar")', await r.hash() === '#/termos' && await r.page.locator('#invest a:text-is("Voltar")').count() === 1);
     await r.close();
     // Sair com o Auth fora do ar: a chave local é apagada à mão
     const o = await open({ claim: () => ({ hang: true }) }); await o.logar(); await o.h1(H1_VINC);

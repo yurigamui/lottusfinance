@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209i';
+const V = '20261209j';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -154,6 +154,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -346,7 +347,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check(`AC2 401 -> #/entrar com o aviso "${T_SESSAO}", 1 invest_me, signOut local, chave do Auth apagada`, await u.hash() === '#/entrar' && await u.page.locator(AVISO).innerText() === T_SESSAO && meCalls(u) === 1 && u.calls.logout.length === 1 && !(await stor(u.page)).local.includes(KEY_AUTH), [await u.hash(), u.calls.logout.length]);
     await u.close();
 
-    for (const [nome, falha, texto] of [['500', ERRO500, T_REDE], ['rede', REDE, T_REDE]]) {
+    for (const [nome, falha, texto] of [['500', ERRO500, T_SERVIDOR], ['rede', REDE, T_REDE]]) {
       const r = await open({ me: (n) => (n === 1 ? falha : FORBIDDEN) }); await r.go('#/sem-acesso'); await r.h1(H1_SEM);
       await r.page.waitForSelector('#invest [role=alert] .btn:text-is("Tentar de novo")');
       check(`AC2 ${nome}: erro "${texto}" com "Tentar de novo" (role=alert), 1 invest_me`, (await r.alertText()).includes(texto) && meCalls(r) === 1 && await focusedTag(r.page) === 'H1', await r.alertText());
@@ -464,15 +465,15 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await irSem(d);
     const f = p.locator('#invest footer a');
     check('AC6 rodapé "Termos e Privacidade" aponta a #/termos', await f.count() === 1 && await f.innerText() === 'Termos e Privacidade' && await f.getAttribute('href') === '#/termos');
-    await f.click(); await d.h1(H1_SOON);
-    check('AC6 #/termos ("em breve" até a 1.8) tem saída ("Voltar ao convite" com convite na aba)', await d.hash() === '#/termos' && await p.locator('#invest a.btn:text-is("Voltar ao convite")').count() === 1);
+    await f.click(); await d.h1('Termos de uso');
+    check('AC6 #/termos (1.8) tem saída: "Voltar" leva de volta a #/sem-acesso', await d.hash() === '#/termos' && await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/sem-acesso');
     await p.goBack(); await d.h1(H1_SEM);
     check('AC6 Voltar do navegador devolve a #/sem-acesso', await d.hash() === '#/sem-acesso');
-    await d.go('#/privacidade'); await d.h1(H1_SOON);
-    check('AC6 #/privacidade também tem saída', await p.locator('#invest a.btn').count() === 1);
+    await d.go('#/privacidade'); await d.h1('Política de Privacidade');
+    check('AC6 #/privacidade também tem saída (Voltar e Ver Termos de uso)', await p.locator('#invest a:text-is("Voltar")').count() === 1 && await p.locator('#invest a.btn:text-is("Ver Termos de uso")').count() === 1);
     await d.close();
-    const s = await open({ semSessao: true }); await irSem(s); await s.page.click('#invest footer a'); await s.h1(H1_SOON);
-    check('AC6 sem convite na aba, a saída de #/termos é "Entrar" (#/entrar)', await s.page.locator('#invest a.btn').getAttribute('href') === '#/entrar');
+    const s = await open({ semSessao: true }); await irSem(s); await s.page.click('#invest footer a'); await s.h1('Termos de uso');
+    check('AC6 sem sessão, #/termos (1.8) tem saída: "Voltar" leva a #/sem-acesso (a origem)', await s.page.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/sem-acesso');
     await s.close();
   });
 

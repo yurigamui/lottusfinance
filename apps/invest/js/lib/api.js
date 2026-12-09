@@ -185,8 +185,9 @@ async function rpcSessao(nome, args) {
   let res;
   try { res = await sb.rpc(nome, args); } catch (e) { return { kind: 'rede' }; }
   if (!res) return { kind: 'rede' };
-  if (res.error) return { kind: rpcKind(res.error) };
-  if (typeof res.status === 'number' && (res.status < 200 || res.status > 299)) return { kind: res.status === 401 ? 'sessao' : 'rede' }; /* erro sem corpo (502 do proxy): nunca conta como sucesso */
+  /* servidor: true quando o servidor respondeu 5xx (a tela usa o texto de "serviço com problema"; sem resposta é "conexão"). O kind continua 'rede'. */
+  if (res.error) { const k = rpcKind(res.error); return k === 'rede' && typeof res.status === 'number' && res.status >= 500 ? { kind: 'rede', servidor: true } : { kind: k }; }
+  if (typeof res.status === 'number' && (res.status < 200 || res.status > 299)) return res.status === 401 ? { kind: 'sessao' } : { kind: 'rede', servidor: res.status >= 500 }; /* erro sem corpo (502 do proxy): nunca conta como sucesso */
   return { kind: 'ok', data: res.data };
 }
 
@@ -200,7 +201,7 @@ export async function claim(token) {
 /* invest_me(): { kind: 'ok', me: { name, funds, pending: [{kind, version}] } } | { kind } = 'forbidden' | 'sessao' | 'rede'. E-mail do servidor não é guardado. */
 export async function me() {
   const r = await rpcSessao('invest_me', {});
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede' };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { kind: 'rede' };
   const funds = Array.isArray(d.funds) ? d.funds.filter((x) => typeof x === 'string') : [];
@@ -217,7 +218,20 @@ export async function me() {
 /* invest_accept_terms(terms, privacy), idempotente: { kind } = 'ok' | 'version_unavailable' | 'forbidden' | 'sessao' | 'rede' */
 export async function acceptTerms(terms, privacy) {
   const r = await rpcSessao('invest_accept_terms', { p_terms_version: terms, p_privacy_version: privacy });
-  return { kind: r.kind };
+  return { kind: r.kind, servidor: !!r.servidor };
+}
+
+/* invest_legal_pending() (seção 1.8): { kind: 'ok', pending: [{kind, version}] } | { kind } = 'forbidden' | 'sessao' | 'rede' (com servidor: true no 5xx). Nada é guardado aqui. */
+export async function legalPending() {
+  const r = await rpcSessao('invest_legal_pending', {});
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (!Array.isArray(r.data)) return { kind: 'rede' };
+  const pending = [];
+  for (const x of r.data) {
+    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return { kind: 'rede' };
+    pending.push({ kind: x.kind, version: x.version });
+  }
+  return { kind: 'ok', pending };
 }
 
 /* ---------- recuperar senha (seção 1.5) ---------- */

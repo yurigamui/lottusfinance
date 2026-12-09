@@ -2,15 +2,15 @@
    Sequência: invest_claim (com o convite da aba, ou sem token pelo e-mail confirmado) -> invest_me -> invest_accept_terms (só se houver aceite pendente e compatível).
    O servidor é idempotente: F5, Voltar e reabrir não duplicam vínculo; o aceite sai da aba depois de gravado, então não se repete.
    Resultado do servidor só entra na tela por nó de texto. Nada é registrado em console; nome, e-mail, fundos e tokens ficam só em memória. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209i';
-import { getToken, clearToken } from '../lib/token.js?v=20261209i';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209i';
-import { getAceite, limparAceite } from '../lib/aceite.js?v=20261209i';
-import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261209i';
-import { setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261209i';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209i';
-import { alertBox } from '../lib/campos.js?v=20261209i';
-import { safeReturn } from '../lib/router.js?v=20261209i';
+import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209j';
+import { getToken, clearToken } from '../lib/token.js?v=20261209j';
+import { peekConvite } from '../lib/convite-dados.js?v=20261209j';
+import { getAceite, limparAceite } from '../lib/aceite.js?v=20261209j';
+import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261209j';
+import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261209j';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209j';
+import { alertBox } from '../lib/campos.js?v=20261209j';
+import { safeReturn } from '../lib/router.js?v=20261209j';
 
 const T = {
   carregando: 'Vinculando sua conta ao seu cadastro…',
@@ -45,6 +45,7 @@ async function executar(api, mem) {
   if (m.kind === 'forbidden') return { t: 'semacesso' };
   if (m.kind !== 'ok') return { t: 'rede' };
   setPerfil(m.me);
+  limparSemAcesso(); /* vínculo feito: a variante antiga de "Sem acesso" não pode voltar depois (I-031 M1) */
   const pend = m.me.pending;
   let aceiteErro = false;
   if (pend.length) {

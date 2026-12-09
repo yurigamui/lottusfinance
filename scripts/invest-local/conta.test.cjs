@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209i';
+const V = '20261209j';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -143,6 +143,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -624,8 +625,8 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     // F5 direto na Conta: Voltar vale #/painel (padrão)
     await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto();
     check('AC10 Conta aberta direto (sem origem em memória): Voltar vale #/painel', await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/painel');
-    await p.click('#invest footer a:text-is("Termos e Privacidade")'); await d.h1('Esta etapa ainda não está disponível');
-    check('AC10 rodapé leva a #/termos (tela com saída)', await d.hash() === '#/termos' && await p.locator('#invest a.btn').count() === 1);
+    await p.click('#invest footer a:text-is("Termos e Privacidade")'); await d.h1('Termos de uso');
+    check('AC10 rodapé leva a #/termos (1.8, informativa) com saída: "Voltar" volta à Conta', await d.hash() === '#/termos' && await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/conta');
     // Voltar do navegador na Conta não mostra nada quebrado
     await p.goBack(); await d.h1(H1_CONTA);
     check('AC10 Voltar do navegador reabre a Conta (sessão ainda válida), sem tela em branco', (await d.text()).includes(EMAIL));

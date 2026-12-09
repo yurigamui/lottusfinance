@@ -1,7 +1,7 @@
 # Lottus Invest: invest.lottusfinance.com.br
 
-Site estático (sem build) do investidor. Estado atual: casca (HTML, tokens, roteador por hash, cliente Supabase, CSP) e as seções 1.1 (Convite), 1.2 (Criar conta) e 1.3 (Entrar).
-As rotas `#/recuperar` e `#/nova-senha` (seção 1.5) e `#/vincular` (1.4) já são telas reais. `#/sem-acesso`, `#/termos`, `#/privacidade` e `#/conta` mostram "Esta etapa ainda não está disponível" até as seções 1.6 a 1.8 existirem (`#/conta` exige sessão e tem o botão provisório "Sair"). Pendência de painel (1.5): template do e-mail de recuperação e Redirect URL `https://<domínio>/#/nova-senha` na allow-list do Auth.
+Site estático (sem build) do investidor. Estado atual: casca (HTML, tokens, roteador por hash, cliente Supabase, CSP) e as seções 1.1 a 1.8 (Convite, Criar conta, Entrar, Vincular, Recuperar, Conta, Sem acesso, Termos e privacidade).
+Todas as rotas da Parte 1 já são telas reais: `#/recuperar` e `#/nova-senha` (1.5), `#/vincular` (1.4), `#/conta` (1.6), `#/sem-acesso` (1.7) e `#/termos` e `#/privacidade` (1.8). Só `#/painel` (Parte 2) mostra "Esta etapa ainda não está disponível". Pendência de painel (1.5): template do e-mail de recuperação e Redirect URL `https://<domínio>/#/nova-senha` na allow-list do Auth.
 
 ## Sessão e MFA (seção 1.3)
 - A sessão do Auth fica em `localStorage`, na chave própria `lottus.invest.auth`, com renovação automática (`autoRefreshToken`); vale entre abas e visitas. `detectSessionInUrl` é sempre `false`: nenhuma sessão nasce do hash da URL (o link do e-mail só leva o usuário à tela de entrada; ele entra com e-mail e senha).
@@ -15,7 +15,7 @@ As rotas `#/recuperar` e `#/nova-senha` (seção 1.5) e `#/vincular` (1.4) já s
 1b. Supabase, Authentication, Providers, Email: **"Confirm email" precisa estar LIGADO** (a seção 1.2 descarta qualquer sessão devolvida pelo cadastro e mostra erro genérico) e o mínimo de senha deve ser 10 caracteres (o front já exige 10).
 2. Supabase, Auth, URL Configuration: acrescentar `https://invest.lottusfinance.com.br/**` em Redirect URLs (o `emailRedirectTo` das próximas seções aponta para `#/entrar`, nunca para `#/convite`).
 3. A migração com `invest_invite_get` (e demais RPCs `invest_`) precisa estar aplicada no banco antes de o link do convite funcionar. Migrações ficam em `supabase/migrations/` e só são aplicadas com OK do Yuri.
-4. Preencher `js/config.js` (`termsUrl`, `privacyUrl`, versões, `supportEmail`, `contatoFundo`) quando o jurídico definir. Vazio mostra `[preencher]`.
+4. Preencher `js/config.js` (`termsUrl`, `privacyUrl`, versões, `supportEmail`, `contatoFundo`) quando o jurídico definir. `termsUrl` e `privacyUrl` só valem com `https://`; vazio (ou `[preencher]`) mostra "Este texto ainda não foi publicado" e, no aceite, bloqueia o botão. Versões e e-mail de contato com `[preencher]` nunca aparecem na tela. Enquanto `invest_legal_versions` não tiver versão publicada, ninguém cai no modo aceite.
 5. Ao alterar `.js` ou `.css`, troque o `?v=` em todos os pontos (`index.html` e imports).
 
 ## Testes
@@ -24,6 +24,7 @@ node scripts/check.mjs                  # sintaxe, links locais, CSP, segredos
 node scripts/smoke.mjs invest           # larguras, CSP, rolagem horizontal (bloqueia a rede externa)
 node scripts/invest-local/convite.test.cjs   # seção 1.1 (AC1 a AC12), com o Supabase simulado por interceptação de rota
 node scripts/invest-local/criar.test.cjs     # seção 1.2 (AC1 a AC14) mais L1/L4; ONLY="AC8" roda só uma seção
+node scripts/invest-local/termos.test.cjs    # seção 1.8 (AC1 a AC10), com o Supabase simulado por interceptação de rota
 node scripts/invest-local/entrar.test.cjs    # seção 1.3 (AC1 a AC16), incluindo hash do Auth simples e duplo, MFA, abas e reenvio por navegador
 ```
 Os testes usam o Playwright já instalado no ambiente e não tocam produção. Capturas por largura vão para uma pasta temporária (caminho impresso no fim).

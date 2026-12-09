@@ -1,15 +1,15 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261209i';
-import { isInviteToken } from './fmt.js?v=20261209i';
-import { setToken, clearToken } from './token.js?v=20261209i';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209i';
-import { setTokens, limparTokens } from './recuperacao.js?v=20261209i';
-import { AUTH_KEY } from './api.js?v=20261209i';
-import { limparEstado } from './estado.js?v=20261209i';
-import { limparTudo } from './saida.js?v=20261209i';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261209j';
+import { isInviteToken } from './fmt.js?v=20261209j';
+import { setToken, clearToken } from './token.js?v=20261209j';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261209j';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261209j';
+import { AUTH_KEY } from './api.js?v=20261209j';
+import { limparEstado } from './estado.js?v=20261209j';
+import { limparTudo } from './saida.js?v=20261209j';
 
-/* view: nome da view; pub: rota pública. As rotas da seção 1.8 e o Painel (Parte 2) ainda são "em breve". */
+/* view: nome da view; pub: rota pública. O Painel (Parte 2) ainda é "em breve". */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'entrar', pub: true },
@@ -18,11 +18,12 @@ const ROUTES = {
   '#/painel': { view: 'emBreve', pub: false }, /* Parte 2 */
   '#/recuperar': { view: 'recuperar', pub: true }, /* seção 1.5 */
   '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
-  '#/termos': { view: 'emBreve', pub: true },
-  '#/privacidade': { view: 'emBreve', pub: true },
+  '#/termos': { view: 'termos', pub: true }, /* seção 1.8: informativa, ou aceite quando há versão pendente */
+  '#/privacidade': { view: 'termos', pub: true }, /* seção 1.8 */
   '#/sem-acesso': { view: 'semAcesso', pub: true }, /* seção 1.7: pública na guarda; a tela olha a sessão (sem sessão = "precisa de convite") */
   '#/conta': { view: 'conta', pub: false }, /* seção 1.6 */
 };
+const LEGAIS = ['#/termos', '#/privacidade'];
 export const DEFAULT_ROUTE = '#/entrar';
 export const AFTER_LOGIN = '#/vincular';
 
@@ -57,6 +58,7 @@ export function createRouter({ root, api, views, cfg }) {
   let cleanup = null;
   let returnTo = null; /* só em memória */
   let prevRoute = null; let curRoute = null; /* rota privada anterior, só em memória, para o "Voltar" da Conta */
+  let lastHash = null; let origem = null; /* rota de onde o usuário veio, só em memória; entre #/termos e #/privacidade a origem se mantém (Voltar da 1.8) */
   let hadSession = false; /* esta aba já viu uma sessão válida (para dizer "sua sessão terminou") */
 
   /* #/convite/<token>: lê o token, guarda na aba e troca a barra por #/convite ANTES de qualquer chamada de rede.
@@ -116,7 +118,7 @@ export function createRouter({ root, api, views, cfg }) {
     if (!(opts && opts.keepReturn)) returnTo = null;
     await api.signOutLocal(); /* primeiro o Auth (precisa da sessão guardada para revogá-la), depois a limpeza dos storages */
     if (opts && opts.limpar) limparTudo(); /* saída pedida na Conta: aceite, token do convite e storages do Invest (menos os contadores de reenvio) */
-    prevRoute = null; curRoute = null;
+    prevRoute = null; curRoute = null; lastHash = null; origem = null;
     if (opts && opts.aviso) setAviso(opts.aviso);
     replaceHash(DEFAULT_ROUTE);
     handle();
@@ -153,8 +155,9 @@ export function createRouter({ root, api, views, cfg }) {
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
     const view = views[r ? r.view : 'naoEncontrada'];
     mount(root, spinner());
+    if (lastHash !== hash) { if (!(LEGAIS.includes(lastHash) && LEGAIS.includes(hash))) origem = lastHash; lastHash = hash; }
     if (curRoute !== hash) { prevRoute = curRoute; curRoute = privada ? hash : null; }
-    const ctx = { root, route: hash, voltarPara: () => { const p = safeReturn(prevRoute); return p && p !== hash ? p : '#/painel'; }, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
+    const ctx = { root, route: hash, origem: () => origem, voltarPara: () => { const p = safeReturn(prevRoute); return p && p !== hash ? p : '#/painel'; }, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
     cleanup = view.render(ctx) || null;
     if (!view.ownFocus) focusH1(root);
   }

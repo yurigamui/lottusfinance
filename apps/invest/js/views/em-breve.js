@@ -1,12 +1,10 @@
-/* Telas provisórias: rotas das seções 1.8 e da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209i';
-import { getToken } from '../lib/token.js?v=20261209i';
+/* Telas provisórias: rotas da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209j';
+import { getToken } from '../lib/token.js?v=20261209j';
 
 const TITULOS = {
   '#/painel': 'Painel',
   '#/criar': 'Criar conta',
-  '#/termos': 'Termos e Privacidade',
-  '#/privacidade': 'Privacidade',
 };
 
 export const emBreve = {
