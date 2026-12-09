@@ -1,5 +1,5 @@
 -- Partners · Debêntures: pagamento só dos juros (pagar o rendimento e manter as debêntures) · Seção 1 (banco de dados) do lote 6.
--- NÃO APLICADA. Aplicar só em branch/banco local e, em produção, apenas com OK explícito do Yuri. Reversão: supabase/rollback/20261211_resgate_juros_reverter.sql.
+-- APLICADA em produção em 09/12/2026 com OK explícito do Yuri (conferência pós-aplicação: 29 resgates intactos, 0 juros, RLS ligado, grants corretos, _lot_pu_of = _lot_pu em todos os aportes pagos). Reversão: supabase/rollback/20261211_resgate_juros_reverter.sql.
 -- Especificação: docs/agente/partners/spec-resgate-juros.md · desenho: docs/agente/partners/desenho-resgate-juros.md · testes: scripts/partners-local/_juros_test.sql.
 --
 -- PROBLEMA

@@ -29,3 +29,9 @@ Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o 
 2. Consultar os alertas de segurança e desempenho do Supabase (advisors) depois das migrações.
 3. Decisões do Yuri: CNPJ completo nos anexos (P-LOT2-03); anexos em PDF exigem edge function (P-LOT2-01).
 4. Série (D-LOT4-02): Maestro decide P-LOT4-10 (diária) e P-LOT4-11 (corpos de `partner_acct_event_save`/`partner_acct_events`); depois `verificador` e `auditor-dados`; só então pedir OK do Yuri para aplicar.
+
+## 09/12/2026 · Resgate de juros (lote 6)
+- Migração `20261211100000_partners_resgate_juros.sql` APLICADA em produção com OK do Yuri (Seção 1 verificada: verificador + auditor-dados; teste local 125/125).
+- Conferência pós-aplicação (leitura): 29 resgates intactos, 0 juros, RLS ligado na tabela nova, grants corretos (4 RPCs para authenticated; internas sem acesso de anon/authenticated), `_lot_pu_of` = `_lot_pu` em todos os aportes pagos, patch do boletim presente. Advisors: só os avisos genéricos de sempre.
+- Front (Seção 2) verificado com ressalvas, commit d9afae1 na branch; modo "Valor" removido (P-JUROS-16). PUBLICAR O FRONT é do Yuri.
+- Próximo passo: Yuri publica o front; depois testar de ponta a ponta com um pagamento real de pequeno valor (criar, ver na Tesouraria e Contabilidade, excluir) e conferir campos de `partner_positions`/`partner_redemption_preview` (P-JUROS-02). Até lá não há nenhum juros gravado, então nada muda para o usuário.
