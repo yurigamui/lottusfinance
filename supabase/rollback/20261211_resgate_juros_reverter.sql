@@ -1,6 +1,8 @@
 -- Reverte 20261211100000_partners_resgate_juros.sql: funções voltam ao corpo de produção lido em 09/12/2026 e os objetos novos são removidos.
 -- RECUSA reverter se existir pagamento de juros gravado (dado financeiro): nesse caso decidir com o Yuri (exportar e excluir pelo sistema) antes.
 -- Rodar dentro de uma transação (begin; ...; commit;). Os rótulos de juros somem das listas; a contabilidade volta ao que era na próxima abertura da Contabilidade.
+begin;
+lock table public.debenture_redemptions, public.debenture_subscriptions in share row exclusive mode;
 do $$ begin
   if exists (select 1 from public.debenture_redemptions where kind = 'juros') then
     raise exception 'rollback_bloqueado: existem pagamentos de juros gravados (debenture_redemptions.kind = juros)';
@@ -540,8 +542,21 @@ begin
         from public.debenture_redemptions r join public.debenture_series s on s.id = r.series_id where r.investor_id = a.investor_id and r.status <> 'cancelled'), '[]'::jsonb));
 end $function$;
 
+-- boletim de resgate: remove só o trecho que a migração acrescentou (preserva qualquer outra mudança feita depois no corpo da função)
+do $$
+declare v_def text; v_old text := $o$ if r.kind = 'juros' then raise exception 'interest_no_boletim'; end if;$o$; v_cnt int;
+begin
+  v_def := pg_get_functiondef('public.partner_boletim_text(text,uuid)'::regprocedure);
+  v_cnt := (length(v_def) - length(replace(v_def, v_old, ''))) / length(v_old);
+  if v_cnt <> 1 then raise exception 'rollback: trecho de boletim encontrado % vez(es) (esperado 1)', v_cnt; end if;
+  execute replace(v_def, v_old, '');
+end $$;
 -- objetos novos (as funções acima já não os usam)
 drop trigger if exists debenture_subscriptions_lot_guard on public.debenture_subscriptions;
+drop trigger if exists debenture_valuations_interest_guard on public.debenture_valuations;
+drop trigger if exists debenture_series_interest_guard on public.debenture_series;
+drop function if exists public._val_interest_guard();
+drop function if exists public._series_interest_guard();
 drop trigger if exists debenture_redemptions_juros_sum on public.debenture_redemptions;
 drop function if exists public.partner_interest_preview(uuid, uuid, date, numeric);
 drop function if exists public.partner_interest_create(jsonb);
@@ -564,5 +579,6 @@ drop function if exists public._sub_lot_guard();
 drop index if exists public.debenture_redemptions_juros_dia_uq;
 alter table public.debenture_redemptions drop constraint if exists debenture_redemptions_kind_shape;
 alter table public.debenture_redemptions drop constraint if exists debenture_redemptions_kind_check;
-alter table public.debenture_redemptions add constraint debenture_redemptions_quantity_check check (quantity > 0);   -- o nome original não foi lido; o CHECK é o mesmo
+alter table public.debenture_redemptions add constraint debenture_redemptions_quantity_check check (quantity > 0);   -- nome e definição originais conferidos em produção em 09/12/2026
 alter table public.debenture_redemptions drop column if exists kind;
+commit;

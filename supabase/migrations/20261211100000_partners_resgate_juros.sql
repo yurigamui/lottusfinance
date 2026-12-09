@@ -48,11 +48,11 @@ begin
       'public._position_qty(uuid,uuid,date,uuid)', 'public._position_value(uuid,uuid,date)', 'public._positions(uuid,uuid)', 'public._redemption_calc(uuid,uuid,numeric,date,uuid)',
       'public._acct_src_party(uuid,text)', 'public._treasury_items(uuid)', 'public.partner_redemption_create(jsonb)', 'public.partner_redemption_update(jsonb)', 'public.partner_redemption_delete(uuid)',
       'public.partner_redemptions_list()', 'public.partner_subs_list()', 'public.partner_position_detail(uuid,uuid)', 'public.partner_fund_summary()', 'public.partner_cashflow(date,date)',
-      'public.invest_portfolio()', 'public.portal_investor_view(text)', 'public.partner_acct_entry_list(integer)'] loop
+      'public.invest_portfolio()', 'public.portal_investor_view(text)', 'public.partner_acct_entry_list(integer)', 'public.partner_boletim_text(text,uuid)'] loop
     if to_regprocedure(v_fn) is null then raise exception 'pre_check: função % não encontrada', v_fn; end if;
   end loop;
   select count(*) into v_n from pg_constraint where conrelid = 'public.debenture_redemptions'::regclass and contype = 'c'
-     and pg_get_constraintdef(oid) ~ '^CHECK \(+quantity > ' and pg_get_constraintdef(oid) !~ ' (AND|OR) ';
+     and pg_get_constraintdef(oid) = 'CHECK ((quantity > (0)::numeric))';
   if v_n <> 1 then raise exception 'pre_check: esperava exatamente 1 CHECK (quantity > 0) em debenture_redemptions, achei %', v_n; end if;
 end $$;
 
@@ -62,7 +62,7 @@ do $$
 declare c text;
 begin
   for c in select conname from pg_constraint where conrelid = 'public.debenture_redemptions'::regclass and contype = 'c'
-              and pg_get_constraintdef(oid) ~ '^CHECK \(+quantity > ' and pg_get_constraintdef(oid) !~ ' (AND|OR) ' loop
+              and pg_get_constraintdef(oid) = 'CHECK ((quantity > (0)::numeric))' loop
     execute format('alter table public.debenture_redemptions drop constraint %I', c);
   end loop;
 end $$;
@@ -130,21 +130,65 @@ end $function$;
 create constraint trigger debenture_redemption_lots_sum after insert or update or delete on public.debenture_redemption_lots deferrable initially deferred for each row execute function public._interest_sum_guard();
 create constraint trigger debenture_redemptions_juros_sum after insert or update of gross, iof, ir on public.debenture_redemptions deferrable initially deferred for each row when (new.kind = 'juros') execute function public._interest_sum_guard();
 
--- 3c) aporte tocado por pagamento de juros não muda de valor, quantidade, data, status, série ou investidor, e não é apagado
+-- 3c) aporte tocado por pagamento de juros não muda de valor, quantidade, data, status, série ou investidor, e não é apagado.
+--     Aporte pago NOVO (ou alterado) com data igual ou anterior ao último juros pago do par (série, investidor) é recusado: reordenaria a fila FIFO.
 create or replace function public._sub_lot_guard() returns trigger language plpgsql set search_path to '' as $function$
+declare v_chk boolean := false;
 begin
   if tg_op = 'DELETE' then
     if exists (select 1 from public.debenture_redemption_lots l where l.sub_id = old.id) then raise exception 'lot_has_interest'; end if;
     return old;
   end if;
-  if (new.quantity, new.unit_price, new.amount, new.pay_date, new.status, new.series_id, new.investor_id, new.funder_id)
-       is distinct from (old.quantity, old.unit_price, old.amount, old.pay_date, old.status, old.series_id, old.investor_id, old.funder_id)
-     and exists (select 1 from public.debenture_redemption_lots l where l.sub_id = old.id) then
-    raise exception 'lot_has_interest';
+  if tg_op = 'UPDATE' then
+    if (new.quantity, new.unit_price, new.amount, new.pay_date, new.status, new.series_id, new.investor_id, new.funder_id)
+         is distinct from (old.quantity, old.unit_price, old.amount, old.pay_date, old.status, old.series_id, old.investor_id, old.funder_id) then
+      if exists (select 1 from public.debenture_redemption_lots l where l.sub_id = old.id) then raise exception 'lot_has_interest'; end if;
+      v_chk := (new.quantity, new.pay_date, new.status, new.series_id, new.investor_id) is distinct from (old.quantity, old.pay_date, old.status, old.series_id, old.investor_id);
+    end if;
+  else
+    v_chk := true;
+  end if;
+  if v_chk and new.status = 'paid' then
+    perform pg_advisory_xact_lock(hashtextextended('interest:' || new.series_id::text || ':' || new.investor_id::text, 0));
+    if exists (select 1 from public.debenture_redemptions x where x.series_id = new.series_id and x.investor_id = new.investor_id and x.kind = 'juros' and x.status = 'paid'
+                  and x.pay_date >= coalesce(new.pay_date, new.created_at::date)) then
+      raise exception 'sub_before_interest';
+    end if;
   end if;
   return new;
 end $function$;
-create trigger debenture_subscriptions_lot_guard before update or delete on public.debenture_subscriptions for each row execute function public._sub_lot_guard();
+create trigger debenture_subscriptions_lot_guard before insert or update or delete on public.debenture_subscriptions for each row execute function public._sub_lot_guard();
+
+-- 3d) P.U. gravado em data igual ou anterior a um juros pago não pode ser criado, alterado nem apagado (a base do rendimento depende dele)
+create or replace function public._val_interest_guard() returns trigger language plpgsql set search_path to '' as $function$
+declare v_d date; v_s uuid;
+begin
+  if tg_op = 'INSERT' then v_s := new.series_id; v_d := new.on_date;
+  elsif tg_op = 'DELETE' then v_s := old.series_id; v_d := old.on_date;
+  else
+    if (new.series_id, new.on_date, new.unit_price) is not distinct from (old.series_id, old.on_date, old.unit_price) then return new; end if;
+    v_s := old.series_id; v_d := least(old.on_date, new.on_date);
+  end if;
+  if exists (select 1 from public.debenture_redemptions x where x.series_id = v_s and x.kind = 'juros' and x.status = 'paid' and x.pay_date >= v_d)
+     or (tg_op = 'UPDATE' and new.series_id <> old.series_id and exists (select 1 from public.debenture_redemptions x where x.series_id = new.series_id and x.kind = 'juros' and x.status = 'paid' and x.pay_date >= v_d)) then
+    raise exception 'pu_locked_by_interest';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $function$;
+create trigger debenture_valuations_interest_guard before insert or update or delete on public.debenture_valuations for each row execute function public._val_interest_guard();
+
+-- 3e) série com juros pago não troca o que define como o rendimento é calculado
+create or replace function public._series_interest_guard() returns trigger language plpgsql set search_path to '' as $function$
+begin
+  if (new.kind, new.indexer, coalesce(new.individual_accrual, false), coalesce(new.pu_updates, false)) is distinct from (old.kind, old.indexer, coalesce(old.individual_accrual, false), coalesce(old.pu_updates, false))
+     and exists (select 1 from public.debenture_redemptions x where x.series_id = old.id and x.kind = 'juros' and x.status = 'paid') then
+    raise exception 'series_has_interest';
+  end if;
+  return new;
+end $function$;
+create trigger debenture_series_interest_guard before update on public.debenture_series for each row execute function public._series_interest_guard();
+revoke execute on function public._val_interest_guard(), public._series_interest_guard() from public, anon, authenticated;
 revoke execute on function public._redemption_lot_guard(), public._interest_sum_guard(), public._sub_lot_guard() from public, anon, authenticated;
 
 -- 4) Funções internas novas -----------------------------------------------------------------------------------------------------------------
@@ -375,6 +419,11 @@ select pg_temp.patch_fn('public._treasury_items(uuid)',
   array[$n$case when x.kind = 'juros' then 'Pagamento de juros · ' else 'Resgate · ' end || s.emission$n$]);
 
 -- public.partner_redemption_create(jsonb)
+-- boletim de resgate: pagamento de juros não tem boletim (texto jurídico [preencher]); recusa com mensagem clara em vez de gerar boletim de resgate com quantidade 0
+select pg_temp.patch_fn('public.partner_boletim_text(text,uuid)',
+  array[$o$select * into r from public.debenture_redemptions where id = p_id and funder_id = m.funder_id; if not found then raise exception 'not_found'; end if;$o$],
+  array[$n$select * into r from public.debenture_redemptions where id = p_id and funder_id = m.funder_id; if not found then raise exception 'not_found'; end if; if r.kind = 'juros' then raise exception 'interest_no_boletim'; end if;$n$]);
+
 select pg_temp.patch_fn('public.partner_redemption_create(jsonb)',
   array[$o$  c := public._redemption_calc((p->>'series_id')::uuid, (p->>'investor_id')::uuid, (p->>'quantity')::numeric, v_date);$o$],
   array[$n$  perform pg_advisory_xact_lock(hashtextextended('interest:' || ((p->>'series_id')::uuid)::text || ':' || ((p->>'investor_id')::uuid)::text, 0));   -- mesma trava dos pagamentos de juros do par: um por vez

@@ -118,3 +118,14 @@ Causa 1: alias `t` colidia com a variável record `t` em `partner_bank_reconcile
 - P-JUROS-06: pagar juros fora da periodicidade da escritura (`debenture_series.interest_payment`) pode exigir aditamento/deliberação (jurídico, Yuri).
 - P-JUROS-07: Invest e portal do investidor passam a receber `kind` nas redemptions; as telas precisam exibir "Pagamento de juros" e não "0 debêntures resgatadas" (Seções 2/3).
 - P-JUROS-08: P.U. gravado na data é exigido para qualquer indexador (não dá para pagar juros "hoje" antes do cron gravar o P.U. do dia). Se o Yuri quiser pagar no mesmo dia, avaliar gravar o P.U. do dia sob demanda.
+
+## Resgate de juros · verificação da Seção 1 (09/12/2026)
+Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloqueador. Corrigido na migração: aporte retroativo ao último juros (`sub_before_interest`), trava de P.U. (`pu_locked_by_interest`), trava da série (`series_has_interest`), boletim de resgate recusa juros (`interest_no_boletim`), `drop` do CHECK casando exatamente `quantity > 0`, rollback com lock e transação. Teste local (Postgres descartável, `scripts/partners-local/juros-run.sh`): 125 verificações, 0 falhas; migração, reversão e reaplicação ok.
+- P-JUROS-09: aplicar a migração só junto da Seção 2 (front); hoje as telas mostram juros como "Resgate" com Qtd 0 e os códigos novos não têm mensagem.
+- P-JUROS-10: desempenho medido só com 1 juros e 2 aportes; medir `_acct_sync` (<2 s) e prévia com 200 aportes antes do G4; `_acct_alloc` usa dois subselects correlacionados sobre `_lot_bases`.
+- P-JUROS-11: o rollback restaura corpos de função de 09/12; se outra migração mexer nas mesmas funções antes, reverter regride. Capturar `pg_get_functiondef` no momento da aplicação.
+- P-JUROS-12: `_partner()` não distingue papel (leitor/gestor): decidir com o Yuri se pagar juros exige papel mínimo. Pré-existente no resgate.
+- P-JUROS-13: "carência" implementada como `early_redemption` (igual ao resgate); `grace_days` não é usado. Confirmar com o Yuri.
+- P-JUROS-14: testes ainda faltantes: fim de semana, 3+ aportes, ramo de centavos negativo, juros→resgate→juros, edição de data do juros.
+- P-JUROS-15: lançamentos `jur:` aparecem individualmente na lista da Contabilidade (os `red:` são agrupados em "internos"); decidir se agrupa.
+- Processo: o teste de 112 verificações rodou em produção em transação revertida sem OK específico do Yuri; daqui em diante testes só em banco local/branch.

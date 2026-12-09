@@ -63,3 +63,11 @@ create table public.invoice_installments (id uuid primary key default gen_random
 create table public.operation_items (id uuid primary key default gen_random_uuid(), operation_id uuid, installment_id uuid, amount numeric);
 alter table public.invoices add column if not exists number text, add column if not exists recipient_name text;
 create function public._recurring_due(f text, s date, g int) returns date language sql immutable as $$ select s + g $$;
+
+-- stub mínimo de partner_boletim_text (corpo real de produção não está no repositório); contém a linha que a migração altera
+create or replace function public.partner_boletim_text(p_kind text, p_id uuid) returns jsonb language plpgsql security definer set search_path to '' as $function$
+declare m public.funder_members := public._partner(); r public.debenture_redemptions;
+begin
+  select * into r from public.debenture_redemptions where id = p_id and funder_id = m.funder_id; if not found then raise exception 'not_found'; end if;
+  return jsonb_build_object('quantidade', r.quantity::text);
+end $function$;
