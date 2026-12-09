@@ -105,3 +105,6 @@
 - P-LOT7-04: texto da NC sem escriturador (13 trechos) é decisão do Yuri/jurídico.
 - P-LOT7-05: o código de `partner_operation_undo_payment`, `_series_autovalue*`, `_series_pu`, `_lot_pu`, `_series_fill`, `partner_dashboard*` e os gatilhos de operations não estão em migrações do repositório.
 - P-LOT7-06: Seção A de modelos de contrato (catálogo/busca de variáveis) ficou como WIP commitado, interrompida por limite de uso do subagente; passa por revisão do desenvolvedor e do verificador antes de seguir.
+
+## P-LOT8-01 · Conciliação: erro "record t is not assigned yet" e data da taxa do Pix (09/12/2026)
+Causa 1: alias `t` colidia com a variável record `t` em `partner_bank_reconcile` (ramo operacao, da migração 20261209150000). Causa 2: tarifa da conciliação usava `created_at` (dia do lançamento). Correção pronta em `20261210150000` (testada em transação revertida: conciliou operação a pagar → paga; tarifa de operação paga em 16/10 passou a mostrar 16/10). Aguardando OK do Yuri para aplicar.

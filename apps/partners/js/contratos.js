@@ -52,7 +52,7 @@
       const draft = { ...t, title: f.title.value, body: ta.value };
       const pop = B.pdfPopup(`Prévia · ${title}`, bytes, `previa-${String(t.kind || 'modelo').replace(/[^a-z0-9_-]/gi, '')}.pdf`, '<button class="btn" type="button" data-back>Voltar ao modelo</button>');
       let done = false;
-      const back = () => { if (done) return; done = true; document.removeEventListener('keydown', onKey); editor(draft, canEdit, reload); };
+      const back = () => { if (done) return; done = true; document.removeEventListener('keydown', onKey); editor(draft, canEdit, reload); const tx = document.querySelector('#modal-root textarea[name=body]'); if (tx) tx.focus(); };
       const onKey = (ev) => { if (ev.key === 'Escape') setTimeout(back, 0); };
       document.addEventListener('keydown', onKey);
       const root = document.getElementById('modal-root');
