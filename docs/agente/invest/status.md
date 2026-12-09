@@ -1,6 +1,6 @@
 # STATUS: Lottus Invest · atualizado em 09/12/2026
 
-Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: nenhuma · Seção atual: 1.6 Conta e sair
+Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: nenhuma · Seção atual: 1.7 Sem acesso
 
 Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, informe de rendimentos) vira uma plataforma de consulta v1. Banco lido só em leitura; nada alterado.
 
@@ -13,7 +13,7 @@ Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, inform
 | 1 Acesso e conta | 1.3 Entrar | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.4 Vincular | sim | sim | sim | Aprovada com ressalvas (M1 vai à 1.8) | 1 |
 | 1 Acesso e conta | 1.5 Recuperar senha | sim | sim | sim | Aprovada com ressalvas | 2 |
-| 1 Acesso e conta | 1.6 Conta e sair | sim | em curso | não | | |
+| 1 Acesso e conta | 1.6 Conta e sair | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.7 Sem acesso · 1.8 Termos | não | não | não | | |
 
 ## Migração de acesso (20261211100000_invest_acesso_convite_termos.sql)

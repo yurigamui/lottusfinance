@@ -22,3 +22,11 @@
 - Espaço no fim da senha é aceito (igual criar/entrar; gerenciadores e frases-senha). Spec corrigida.
 - 429 não oferece "Tentar de novo" (contagem de 60 s e trava já impedem); 5xx limpa formulário; rede mantém o digitado. Spec corrigida.
 - Troca de senha por recuperação encerra a sessão em todos os dispositivos (`signOut` global): o Auth não revoga sessões ao trocar a senha e recuperar a conta costuma ser a resposta a acesso indevido. Mensagem informa o usuário.
+
+## 09/12/2026 · 1.6 Conta e sair (Maestro)
+- Desativar a verificação em duas etapas sempre exige o código atual (também garante aal2).
+- Cancelar a inscrição ou sair com a chave à mostra faz `unenroll` do fator não verificado (melhor esforço).
+- Falha do logout global (rede/5xx) mantém a sessão com "Tentar de novo"; 401/403/404 contam como sessão já inválida.
+- "Voltar" da Conta só devolve `#/painel` ou rota privada anterior da lista branca.
+- Saída pela Conta limpa tudo do Invest (estado, aceite, token do convite, storages `lottus.invest.*`, exceto contadores de reenvio/recuperação). Ordem: `signOut` primeiro, depois limpeza (senão o logout não chega ao servidor).
+- P1 (decisão do Maestro, aplicar na 1.7): "Sair" da tela sem-acesso variante padrão limpa tudo como a Conta; na variante "e-mail diferente", "Sair e entrar com outro e-mail" mantém o token do convite na aba (é o que o usuário precisa para reusar o convite).
