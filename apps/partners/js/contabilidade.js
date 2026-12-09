@@ -511,9 +511,30 @@
       const codeOf = (l) => (l.account_id ? (chart.accounts.find((x) => x.id === l.account_id) || {}).code : '') || (l.code || '—');
       const sideCell = (e, side) => { const ls = e.lines.filter((l) => (l.side === 'D' ? 'D' : 'C') === side); return ls.length ? ls.map((l) => `<div>${esc(l.account || codeOf(l))}${num(l.pct) < 100 ? ` <span class="muted">(${String(num(l.pct)).replace('.', ',')}%)</span>` : ''}</div>`).join('') : '<span class="muted">—</span>'; };
       const list = events.filter((e) => e.active);
+      const TAG = { pagamento: 'warning', recebimento: 'success', apropriacao: '' };
+      const rowOf = (e) => `<tr><td><b>${esc(e.name)}</b></td><td><span class="tag ${TAG[e.kind] || ''}">${esc(EVENT_KIND[e.kind] || e.kind)}</span></td><td class="small">${sideCell(e, 'D')}</td><td class="small">${sideCell(e, 'C')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`;
       pane.innerHTML = `${pills}<div class="card">${head('Eventos contábeis', 'Cada movimentação avulsa escolhe um evento, que decide quais contas são movimentadas. “Banco” usa a conta bancária escolhida na movimentação.', adm ? '<button class="btn" id="newev">Novo evento</button>' : '')}
-        <table><thead><tr><th>Evento</th><th>Tipo</th><th>Débito</th><th>Crédito</th><th></th></tr></thead><tbody>
-        ${list.length ? list.map((e) => `<tr><td><b>${esc(e.name)}</b></td><td>${esc(EVENT_KIND[e.kind] || e.kind)}</td><td class="small">${sideCell(e, 'D')}</td><td class="small">${sideCell(e, 'C')}</td><td class="num">${adm ? `<button class="btn ghost sm" data-ev="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">Nenhum evento cadastrado ainda.</td></tr>'}</tbody></table></div>`;
+        <div class="ops-bar ev-bar" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+          <input class="input search" id="evq" type="search" placeholder="Buscar por nome ou conta" aria-label="Buscar evento contábil por nome ou conta" autocomplete="off">
+          <select class="input" id="evk" aria-label="Filtrar por tipo" style="width:auto;min-width:150px"><option value="">Todos os tipos</option>${Object.entries(EVENT_KIND).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+          <select class="input" id="evb" aria-label="Filtrar por linha Banco" style="width:auto;min-width:160px"><option value="">Com ou sem Banco</option><option value="1">Com linha Banco</option><option value="0">Sem linha Banco</option></select>
+          <span class="small muted" id="evn" role="status" aria-live="polite"></span></div>
+        <div class="table-wrap"><table><thead><tr><th>Evento</th><th>Tipo</th><th>Débito</th><th>Crédito</th><th></th></tr></thead><tbody id="evb-body"></tbody></table></div></div>`;
+      const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+      const drawEv = () => {
+        const qv = norm(pane.querySelector('#evq').value.trim()), kv = pane.querySelector('#evk').value, bv = pane.querySelector('#evb').value;
+        const hit = list.filter((e) => (!kv || e.kind === kv)
+          && (bv === '' || (bv === '1') === e.lines.some((l) => !l.account_id))
+          && (!qv || norm(e.name + ' ' + (EVENT_KIND[e.kind] || '') + ' ' + e.lines.map((l) => (l.account || '') + ' ' + (l.code || '') + ' ' + codeOf(l)).join(' ')).includes(qv)));
+        pane.querySelector('#evb-body').innerHTML = hit.length ? hit.map(rowOf).join('')
+          : `<tr><td colspan="5" class="muted">${list.length ? 'Nenhum evento encontrado com esses filtros. <button type="button" class="linkbtn" id="evclr">Limpar filtros</button>' : 'Nenhum evento cadastrado ainda.'}</td></tr>`;
+        pane.querySelector('#evn').textContent = list.length ? `${hit.length} de ${list.length} eventos` : '';
+        const clr = pane.querySelector('#evclr');
+        if (clr) clr.onclick = () => { pane.querySelector('#evq').value = ''; pane.querySelector('#evk').value = ''; pane.querySelector('#evb').value = ''; drawEv(); };
+        pane.querySelectorAll('[data-ev]').forEach((b) => (b.onclick = () => eventModal(events.find((e) => e.id === b.dataset.ev), analytic, again)));
+      };
+      ['#evq', '#evk', '#evb'].forEach((id) => pane.querySelector(id).addEventListener(id === '#evq' ? 'input' : 'change', drawEv));
+      drawEv();
     } else {
       pane.innerHTML = `${pills}<div class="card">${head('Plano de contas', `${chart.accounts.length} contas · ${chart.accounts.filter((a) => a.active).length} ativas`, adm ? '<span class="u-g8 row"><button class="btn" id="newacc">Nova conta</button></span>' : '')}
         <table><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th><th></th></tr></thead><tbody>
