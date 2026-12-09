@@ -5,7 +5,7 @@
 -- Esta migração: (1) _series_autovalue passa a preencher a partir da primeira data útil SEM linha (não só hoje): lacunas se fecham sozinhas, inclusive aportes retroativos;
 -- (2) _series_pu, quando não existe nenhuma linha até a data, calcula pelo índice (P.U. inicial x fator do início até a data) em vez de congelar no P.U. inicial;
 -- (3) fecha agora as lacunas existentes (só séries abertas com indexador automático). Cada aporte rende a partir da própria data: P.U.(data) / P.U.(data do aporte).
--- Corpos de produção idênticos, exceto os trechos marcados "MUDA". NÃO APLICADA. Reversão: supabase/rollback/20261210_pu_sem_lacunas_reverter.sql
+-- Corpos de produção idênticos, exceto os trechos marcados "MUDA". APLICADA em produção em 09/12/2026 com OK do Yuri. Reversão: supabase/rollback/20261210_pu_sem_lacunas_reverter.sql
 create or replace function public._series_autovalue(p_series uuid, p_backfill boolean default false)
  returns integer
  language plpgsql

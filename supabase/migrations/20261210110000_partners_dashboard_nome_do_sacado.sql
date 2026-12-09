@@ -2,7 +2,7 @@
 -- Hoje o nome vem só da nota (invoices.recipient_name); sem nome na nota o dashboard mostrava o CNPJ.
 -- Nova ordem do nome: nota > cadastro de sacados do fundo (se o nome cadastrado não for o próprio CNPJ) > cadastro da empresa (quando o sacado é o próprio cedente) > CNPJ.
 -- Muda só essa expressão, em partner_dashboard(p_months) e partner_dashboard_range(p_from, p_to); substituição de texto sobre o corpo de produção (falha se o trecho não existir exatamente uma vez).
--- NÃO APLICADA. Reversão: supabase/rollback/20261210_dashboard_nome_do_sacado_reverter.sql
+-- APLICADA em produção em 09/12/2026 com OK do Yuri. Reversão: supabase/rollback/20261210_dashboard_nome_do_sacado_reverter.sql
 do $mig$
 declare d text; f record;
   v_old constant text := $q$coalesce(max(i.recipient_name), i.recipient_cnpj)$q$;

@@ -3,7 +3,7 @@
 -- tratam isso como aprovação nova: _operation_documents_gate (exige documentos assinados: documents_missing) e _operation_series_gate (exige série:
 -- series_required / series_full). Operações pagas sem documentos no sistema ou sem série não podiam ser estornadas.
 -- Muda só a condição dos dois gatilhos: não valem quando a origem é 'paid'. Corpos de produção idênticos nas demais linhas.
--- NÃO APLICADA. Reversão: supabase/rollback/20261210_estorno_sem_regate_reverter.sql
+-- APLICADA em produção em 09/12/2026 com OK do Yuri. Reversão: supabase/rollback/20261210_estorno_sem_regate_reverter.sql
 create or replace function public._operation_documents_gate()
  returns trigger language plpgsql security definer set search_path to ''
 as $function$

@@ -77,3 +77,6 @@
 - D-LOT7-04 (item 4): escriturador opcional na NC (cadastro e checklist). O modelo da NC cita o escriturador em 13 trechos: sem escriturador esses trechos saem como `[a preencher]` (aviso no checklist). Texto jurídico alternativo é decisão do Yuri/jurídico.
 - D-LOT7-05 (item 5): e-mail opcional no cadastro de representantes; `validRep` não exige e-mail; o e-mail é pedido numa janela no envio para assinatura (`B.askSignerEmails`), só de quem não tem. Boletim do investidor também.
 - D-LOT7-06 (item 6): botão "Baixar prévia em PDF" no editor de modelos. (item 7): coluna "Tipo" (Manual/Automática) no histórico de valorização, derivada da nota "Automático · …".
+
+## D-LOT8-01 · Lote 5 aplicado em produção (09/12/2026, OK do Yuri)
+Migrações `20261210100000` (estorno sem regate de aprovação), `20261210110000` (nome do sacado no dashboard) e `20261210120000` (P.U. sem lacunas) aplicadas. Verificado em leitura: corpos com os trechos novos, grants sem anon/authenticated, 6ª Série com P.U. de 03 a 09/12 sem lacunas. Falta: Yuri publicar o front (series.js, cadastros.js, manual.js, docsmk.js, contratos.js) e testar o estorno na tela.
