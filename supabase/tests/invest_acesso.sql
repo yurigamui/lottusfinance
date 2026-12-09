@@ -58,7 +58,10 @@ select pg_temp.t('invite_get: malformado = null', public.invest_invite_get('abc'
 select pg_temp.t('invite_get: expirado = null', public.invest_invite_get((select tok from tk where k = 'eva')) is null);
 select pg_temp.t('invite_get: já usado = null', public.invest_invite_get((select tok from tk where k = 'usado')) is null);
 select pg_temp.t('invite_get: legado sem validade continua válido', public.invest_invite_get((select tok from tk where k = 'gil')) ->> 'name' = 'Gil');
-select pg_temp.t('invite_get: malformado não grava consulta', (select count(*) from public.invest_invite_hits) = 5 and not exists (select 1 from public.invest_invite_hits where token_hash = public._sha256('abc')));
+select pg_temp.t('invite_get: token bem formado mas inexistente não grava consulta (tabela não cresce por anon)', not exists (select 1 from public.invest_invite_hits where token_hash = public._sha256((select tok from tk where k = 'nada'))));
+select pg_temp.t('invite_get: 500 tokens inventados não criam linha', (select count(public.invest_invite_get('iv_' || lpad(to_hex(g), 48, '0'))) from generate_series(1, 500) g) = 0 and (select count(*) from public.invest_invite_hits) = 4);
+select pg_temp.t('índices: token_hash em invest_invites e uma versão ativa por tipo', to_regclass('public.invest_invites_token_hash_idx') is not null and to_regclass('public.invest_legal_versions_one_active') is not null);
+select pg_temp.t('invite_get: malformado não grava consulta', (select count(*) from public.invest_invite_hits) = 4 and not exists (select 1 from public.invest_invite_hits where token_hash = public._sha256('abc')));
 do $$ declare i int; r jsonb; begin
   for i in 1..9 loop perform public.invest_invite_get((select tok from tk where k = 'caio')); end loop;   -- 9 consultas; a 10ª ainda vale
   r := public.invest_invite_get((select tok from tk where k = 'caio'));

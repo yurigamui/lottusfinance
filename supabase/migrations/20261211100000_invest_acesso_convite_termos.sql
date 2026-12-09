@@ -58,6 +58,10 @@ do $$ begin
   end if;
 end $$;
 
+-- ---------- índices ----------
+create index if not exists invest_invites_token_hash_idx on public.invest_invites (token_hash);   -- produção só tinha a PK (party_id)
+create unique index if not exists invest_legal_versions_one_active on public.invest_legal_versions (kind) where active;   -- uma versão ativa por tipo
+
 -- ---------- 1. convite público ----------
 create or replace function public.invest_invite_get(p_token text)
  returns jsonb
@@ -69,6 +73,8 @@ declare v_hash text; v_hits int; r record;
 begin
   if p_token is null or p_token !~ '^iv_[0-9a-f]{48}$' then return null; end if;   -- formato inválido: nada é gravado
   v_hash := public._sha256(p_token);
+  -- só conta consulta de token que EXISTE: token inventado não grava nada (a tabela de contagem não cresce por anon).
+  if not exists (select 1 from public.invest_invites where token_hash = v_hash) then return null; end if;
   insert into public.invest_invite_hits as h (token_hash, window_start, hits)
     values (v_hash, date_trunc('hour', now()), 1)
     on conflict (token_hash, window_start) do update set hits = h.hits + 1
@@ -220,3 +226,15 @@ grant execute on function public.invest_accept_terms(text, text) to authenticate
 revoke all on function public._invest_pending_legal(uuid) from public, anon, authenticated;   -- interna: recebe id de usuário
 revoke all on function public._invest_hits_purge() from public, anon, authenticated;
 grant execute on function public._invest_hits_purge() to service_role;
+
+-- ---------- limpeza agendada (padrão do repositório: só se o pg_cron existir; 2 execuções = 1 job) ----------
+-- Reversão: select cron.unschedule('lottus-invest-hits-purge');
+do $cron$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    if exists (select 1 from cron.job where jobname = 'lottus-invest-hits-purge') then
+      execute $q$select cron.unschedule('lottus-invest-hits-purge')$q$;
+    end if;
+    execute $q$select cron.schedule('lottus-invest-hits-purge', '17 3 * * *', 'select public._invest_hits_purge()')$q$;
+  end if;
+end $cron$;

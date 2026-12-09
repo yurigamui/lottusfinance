@@ -1,1 +1,2 @@
 | 26/11/2026 | Aceitar a altura maior dos cartões em ≤640 px com ≤25 itens (M1) | Paginação de 25 derruba a altura com volume real; tabelas com rolagem lateral foram a causa dos cortes | Maestro | Remover campos dos cartões |
+| 09/12/2026 | Contagem do limite do convite só grava token que existe; índice em `invest_invites(token_hash)`; uma versão ativa de termos por tipo (índice único parcial); purge agendado na migração | Verificação ciclo 1 (M1, M2, índice ausente em produção) | Maestro |

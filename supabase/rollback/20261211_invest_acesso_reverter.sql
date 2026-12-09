@@ -2,6 +2,14 @@
 -- ATENÇÃO: apaga invest_acceptances (aceites de termos) e invest_invite_hits: exportar antes se já houver dados.
 -- convites com claimed_at gravado e vínculos em invest_accounts NÃO são desfeitos.
 -- As funções voltam aos corpos de PRODUÇÃO lidos por pg_get_functiondef em 09/12/2026 (antes de aplicar, salvar de novo e conferir se algo mudou).
+do $c$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    if exists (select 1 from cron.job where jobname = 'lottus-invest-hits-purge') then
+      execute $q$select cron.unschedule('lottus-invest-hits-purge')$q$;
+    end if;
+  end if;
+end $c$;
+drop index if exists public.invest_invites_token_hash_idx;
 drop function if exists public.invest_accept_terms(text, text);
 drop function if exists public.invest_legal_pending();
 drop function if exists public._invest_pending_legal(uuid);
