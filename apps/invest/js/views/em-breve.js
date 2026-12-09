@@ -1,6 +1,7 @@
-/* Telas provisórias: rotas das seções 1.2 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209b';
-import { getToken } from '../lib/token.js?v=20261209b';
+/* Telas provisórias: rotas das seções 1.3 a 1.8, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209c';
+import { getToken } from '../lib/token.js?v=20261209c';
+import { takeAviso } from '../lib/aviso.js?v=20261209c';
 
 const TITULOS = {
   '#/entrar': 'Entrar',
@@ -19,7 +20,10 @@ export const emBreve = {
     /* com convite na aba: volta ao convite; sem convite: vai à entrada (e, estando nela, ao convite, que tem saída) */
     const comConvite = !!getToken();
     const [rotulo, href] = comConvite || ctx.route === '#/entrar' ? ['Voltar ao convite', '#/convite'] : ['Entrar', '#/entrar'];
+    /* aviso do link do e-mail (confirmado / link vencido): uma vez só, no alerta do topo de #/entrar (a seção 1.3 herda este lugar) */
+    const av = ctx.route === '#/entrar' ? takeAviso() : null;
     mount(ctx.root, pagina(cartao('Esta etapa ainda não está disponível',
+      av ? h('p', { class: 'iv-alert ' + av.tipo, role: av.tipo === 'ok' ? 'status' : 'alert' }, av.texto) : null,
       h('p', { class: 'iv-lead' }, 'Ela será liberada em breve.'),
       h('div', { class: 'iv-actions' }, link('btn lg block', href, rotulo))), { single: true }));
   },

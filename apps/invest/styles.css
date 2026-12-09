@@ -20,6 +20,8 @@
   --warning-tint: #f6ead8;
   --danger: #b3261e;
   --danger-tint: #f7e1df;
+  --success: #2e7a57;
+  --success-tint: #e3f1ea;
   --shadow: 0 1px 2px rgba(43, 35, 33, 0.04), 0 4px 20px rgba(43, 35, 33, 0.04);
   --focus: 0 0 0 3px rgba(199, 48, 83, 0.5);
   color-scheme: light dark;
@@ -45,6 +47,8 @@
     --warning-tint: #3d3122;
     --danger: #f08a7e;
     --danger-tint: #432826;
+  --success: #6fc59b;
+  --success-tint: #23382e;
     --shadow: none;
     --focus: 0 0 0 3px rgba(224, 103, 131, 0.7);
   }
@@ -108,6 +112,7 @@ p { margin: 0; }
 .iv-data strong { font-weight: 700; }
 .iv-alert { padding: 10px 14px; border-radius: 12px; font-weight: 600; background: var(--danger-tint); color: var(--danger); }
 .iv-alert.warn { background: var(--warning-tint); color: var(--warning); }
+.iv-alert.ok { background: var(--success-tint); color: var(--success); }
 .iv-actions { display: grid; gap: 10px; }
 .iv-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .iv-center { justify-self: center; }
@@ -129,10 +134,42 @@ p { margin: 0; }
   .iv-single .iv-side { background: transparent; min-height: 0; padding: 0; }
   .iv-single .iv-brand { justify-content: center; }
 }
+/* ---------- Formulários (1.2): copiados do Sign com o prefixo iv- ---------- */
+.iv-form { display: grid; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-weight: 700; font-size: 13px; color: var(--muted); }
+.input { width: 100%; min-height: 48px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; outline: none; }
+.input:focus { border-color: var(--rosa); box-shadow: var(--focus); }
+.input[readonly] { background: var(--field); color: var(--ink); }
+.input[aria-invalid='true'] { border-color: var(--danger); }
+.help { font-size: 12.5px; color: var(--muted); }
+.ferr { font-size: 12.5px; color: var(--danger); font-weight: 600; }
+.iv-emailfull { font-size: 13px; color: var(--muted); }
+.iv-form :is(.input, .btn, .iv-toggle, input[type='checkbox']) { scroll-margin-block: 24px; }
+.iv-pw { position: relative; }
+.iv-pw .input { padding-right: 96px; }
+.iv-toggle { position: absolute; right: 0; top: 0; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 12px; }
+.iv-toggle:hover { color: var(--ink); }
+.iv-count { font-size: 12.5px; color: var(--danger); font-weight: 600; }
+.iv-count:empty { display: none; }
+.iv-check { display: flex; gap: 12px; align-items: flex-start; }
+.iv-check input { width: 24px; height: 24px; margin: 10px 0 0; flex: none; accent-color: var(--rosa); }
+.iv-check label { flex: 1; min-height: 44px; display: block; padding: 10px 0; font-size: 13.5px; color: var(--ink); font-weight: 400; }
+.iv-check a { overflow-wrap: normal; display: inline-block; padding: 12px 2px; margin: -12px 0; }
+.iv-msg:empty { display: none; }
+.iv-alert.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.iv-alert.row .btn { min-height: 44px; }
+.iv-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.btn[aria-busy='true'] { opacity: 0.7; }
+.btn[aria-busy='true']::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+.btn[aria-disabled='true'] { opacity: 0.75; cursor: not-allowed; }
+.btn[aria-disabled='true']:hover { opacity: 0.75; }
 /* zoom de 200% em 320 px (cerca de 160 px de largura útil) */
 @media (max-width: 240px) {
   .iv-page { padding-left: 8px; padding-right: 8px; }
   .iv-card { padding: 12px 8px; }
+  .iv-check { flex-direction: column; gap: 0; }
+  .iv-check input { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; }

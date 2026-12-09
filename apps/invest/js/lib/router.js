@@ -1,13 +1,14 @@
 /* Lottus Invest: roteador por hash. Guarda de rota, normalização do token do convite e foco/título a cada tela. */
-import { mount, spinner, focusH1 } from './ui.js?v=20261209b';
-import { isInviteToken } from './fmt.js?v=20261209b';
-import { setToken, clearToken } from './token.js?v=20261209b';
+import { mount, spinner, focusH1 } from './ui.js?v=20261209c';
+import { isInviteToken } from './fmt.js?v=20261209c';
+import { setToken, clearToken } from './token.js?v=20261209c';
+import { setAviso, setRecuperacao, avisoDoHash } from './aviso.js?v=20261209c';
 
-/* view: nome da view; pub: rota pública. Rotas das seções 1.2 a 1.8 ainda são "em breve". */
+/* view: nome da view; pub: rota pública. Rotas das seções 1.3 a 1.8 ainda são "em breve". */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'emBreve', pub: true },
-  '#/criar': { view: 'emBreve', pub: true },
+  '#/criar': { view: 'criar', pub: true },
   '#/recuperar': { view: 'emBreve', pub: true },
   '#/nova-senha': { view: 'emBreve', pub: true },
   '#/termos': { view: 'emBreve', pub: true },
@@ -27,7 +28,7 @@ export function isAuthHash(raw) {
 const base = () => location.pathname + location.search;
 const replaceHash = (hash) => history.replaceState(null, '', base() + hash);
 
-export function createRouter({ root, api, views }) {
+export function createRouter({ root, api, views, cfg }) {
   let seq = 0;
   let cleanup = null;
 
@@ -42,6 +43,15 @@ export function createRouter({ root, api, views }) {
     replaceHash('#/convite');
   }
 
+  /* Link do e-mail do Auth (#access_token=...&type=signup, #error_code=otp_expired, type=recovery). Lê SÓ type e erro, ANTES de apagar;
+     o aviso fica em memória e aparece uma vez em #/entrar. Os tokens não são lidos, guardados nem registrados, e nenhuma sessão nasce do hash
+     (o usuário entra com e-mail e senha; detectSessionInUrl é false). */
+  function takeAuthHash() {
+    const k = avisoDoHash(location.hash);
+    if (k === 'recuperacao') setRecuperacao(); else setAviso(k);
+    replaceHash(DEFAULT_ROUTE);
+  }
+
   function currentHash() {
     const raw = (location.hash || '').split('?')[0];
     if (raw === '' || raw === '#' || raw === '#/') return DEFAULT_ROUTE;
@@ -49,7 +59,7 @@ export function createRouter({ root, api, views }) {
   }
 
   async function handle() {
-    if (isAuthHash(location.hash)) { replaceHash(DEFAULT_ROUTE); } /* o hash do Auth é apagado da barra e nunca é rota */
+    if (isAuthHash(location.hash)) { takeAuthHash(); } /* o hash do Auth é lido (só type/erro), apagado da barra e nunca é rota */
     takeInviteToken();
     let hash = currentHash();
     if (hash === null) hash = DEFAULT_ROUTE;
@@ -64,7 +74,7 @@ export function createRouter({ root, api, views }) {
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
     const view = views[r ? r.view : 'naoEncontrada'];
     mount(root, spinner());
-    const ctx = { root, route: hash, api, go };
+    const ctx = { root, route: hash, api, go, cfg };
     cleanup = view.render(ctx) || null;
     if (!view.ownFocus) focusH1(root);
   }

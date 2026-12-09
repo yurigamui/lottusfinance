@@ -1,10 +1,8 @@
 /* Seção 1.1: Convite. Mostra quem foi convidado e por qual fundo, sem oferta, taxa ou valor.
    Nome, e-mail e fundo vêm do servidor e entram só como nós de texto. */
-import { h, mount, setTitle, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209b';
-import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261209b';
-
-/* resultado por token só em memória (voltar de outra tela não gasta o limite de consultas); erro nunca é guardado */
-const cache = new Map();
+import { h, mount, setTitle, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209c';
+import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261209c';
+import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261209c';
 
 export const convite = {
   ownFocus: true,
@@ -45,13 +43,12 @@ export const convite = {
     async function carregar(forcar) {
       const tok = getToken();
       if (!tok) { indisponivel(); return; }
-      const hit = !forcar && cache.get(tok);
+      const hit = !forcar && peekConvite(tok);
       if (hit) { hit.status === 'ok' ? sucesso(hit.invite) : indisponivel(); return; }
       carregando();
-      const r = await ctx.api.inviteGet(tok);
+      const r = await obterConvite(ctx.api, tok, forcar);
       if (dead) return;
       if (r.status === 'error') { erro(); return; }
-      cache.set(tok, r);
       if (r.status === 'ok') sucesso(r.invite); else indisponivel();
     }
 

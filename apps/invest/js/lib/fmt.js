@@ -6,3 +6,12 @@ export const isInviteToken = (v) => typeof v === 'string' && INVITE_TOKEN_RE.tes
 
 /* texto vindo do servidor: só string não vazia; qualquer outra coisa vira '' */
 export const str = (v) => (typeof v === 'string' ? v : '');
+
+/* ---- e-mail e senha (adaptado do Sign; a regra que vale é a do servidor) ---- */
+export const LIMITS = { email: 254, passwordMin: 10 };
+export const normEmail = (v) => String(v == null ? '' : v).trim().toLowerCase();
+export function isEmail(v) {
+  const s = String(v || '');
+  return s.length > 0 && s.length <= LIMITS.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+}
+export const passwordMissing = (v) => Math.max(0, LIMITS.passwordMin - String(v || '').length);

@@ -108,6 +108,8 @@ const H1_OK = 'Você foi convidado(a)';
 const H1_NO = 'Convite indisponível';
 const H1_ERR = 'Não foi possível abrir o convite';
 const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_CRIAR = 'Criar conta'; // seção 1.2
+const H1_PRECISA = 'Para criar a conta é preciso um convite do fundo';
 const focusedTag = (p) => p.evaluate(() => (document.activeElement ? document.activeElement.tagName : ''));
 
 async function section(name, fn) {
@@ -180,11 +182,11 @@ const CONTRASTE = () => {
     check('AC10 a RPC não foi pedida pela URL com o token', d.rpc.every((r) => !r.url.includes('iv_')));
     // volta: Criar conta e Voltar
     await p.click('text=Criar conta');
-    await d.h1(H1_SOON);
+    await d.h1(H1_CRIAR);
     await p.goBack();
     await d.h1(H1_OK);
     check('AC1 Voltar mostra #/convite, sem o token', await p.evaluate(() => location.hash) === '#/convite' && !p.url().includes('iv_'));
-    check('voltar do "em breve" não gasta nova consulta (cache da aba)', d.rpc.length === 1, d.rpc.length);
+    check('voltar de #/criar não gasta nova consulta (cache da aba)', d.rpc.length === 1, d.rpc.length);
     // F5 (AC4)
     await p.reload();
     await d.h1(H1_OK);
@@ -306,9 +308,9 @@ const CONTRASTE = () => {
     check('convite válido: Criar conta, Já tenho conta e Termos com os destinos da especificação', JSON.stringify(hrefs) === JSON.stringify([['Criar conta', '#/criar'], ['Já tenho conta', '#/entrar'], ['Termos e Privacidade', '#/termos']]), hrefs);
     for (const [rot, dest] of [['Criar conta', '#/criar'], ['Já tenho conta', '#/entrar'], ['Termos e Privacidade', '#/termos']]) {
       await d.page.click(`#invest a:has-text("${rot}")`);
-      await d.h1(H1_SOON);
-      const back = await d.page.locator('#invest a.btn').first();
-      check(`"${rot}" leva a ${dest} (em breve, com volta ao convite)`, await d.page.evaluate(() => location.hash) === dest && await back.innerText() === 'Voltar ao convite' && await back.getAttribute('href') === '#/convite');
+      await d.h1(dest === '#/criar' ? H1_CRIAR : H1_SOON);
+      const back = dest === '#/criar' ? d.page.locator('#invest a.iv-link:has-text("Voltar ao convite")') : d.page.locator('#invest a.btn').first();
+      check(`"${rot}" leva a ${dest} (${dest === '#/criar' ? 'formulário' : 'em breve'}, com volta ao convite)`, await d.page.evaluate(() => location.hash) === dest && await back.innerText() === 'Voltar ao convite' && await back.getAttribute('href') === '#/convite');
       await back.click(); await d.h1(H1_OK);
       check(`volta de ${dest} reabre o convite (token da aba)`, (await d.text()).includes(VALID.name));
     }
@@ -336,7 +338,7 @@ const CONTRASTE = () => {
       const hash = await x.page.evaluate(() => location.hash);
       const btn = x.page.locator('#invest a.btn').first();
       const [rot, href] = [await btn.innerText(), await btn.getAttribute('href')];
-      const esperado = r === '#/inexistente' ? 'Página não encontrada' : H1_SOON;
+      const esperado = r === '#/inexistente' ? 'Página não encontrada' : r === '#/criar' ? H1_PRECISA : H1_SOON;
       check(`rota "${r || '(raiz)'}" -> ${hash}: "${h1}" com saída "${rot}" -> ${href}`, h1 === esperado && !!href && (r !== '#/conta' || hash === '#/entrar') && (r !== '' || hash === '#/entrar'));
       await btn.click();
       await x.page.waitForFunction(() => document.querySelector('#invest h1'));
@@ -361,7 +363,7 @@ const CONTRASTE = () => {
     const ruim = [];
     for (const w of [...WIDTHS, 160]) {
       const d = await open({ w, h: w >= 1024 ? 900 : 800, respond: () => ({ json: LONG }) });
-      const estados = [['convite-longo', '#/convite/' + TOKEN, H1_OK], ['em-breve', '#/criar', H1_SOON]];
+      const estados = [['convite-longo', '#/convite/' + TOKEN, H1_OK], ['em-breve', '#/entrar', H1_SOON]];
       for (const [nome, hash, h1] of estados) {
         await d.setHash(hash).catch(() => {});
         if (nome === 'convite-longo') await d.go(hash);
@@ -414,17 +416,17 @@ const CONTRASTE = () => {
     check('foco visível em cada parada (sombra de foco aplicada)', ordem.every((o) => o[1] && o[2]), ordem);
     await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab');
     await p.keyboard.press('Enter');
-    await d.h1(H1_SOON);
+    await d.h1(H1_CRIAR);
     check('Enter em "Criar conta" navega; h1 da nova tela recebe o foco', await p.evaluate(() => location.hash) === '#/criar' && await focusedTag(p) === 'H1');
     await p.keyboard.press('Tab');
-    check('na tela "em breve" o Tab vai ao botão de volta', await p.evaluate(() => document.activeElement.textContent) === 'Voltar ao convite');
-    await p.keyboard.press('Enter'); await d.h1(H1_OK);
+    check('no formulário o Tab vai ao primeiro campo (e-mail do convite)', await p.evaluate(() => document.activeElement.id) === 'email');
+    await d.setHash('#/convite'); await d.h1(H1_OK);
     const alvos = await p.$$eval('#invest a, #invest button', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.width), Math.round(r.height)]; }).filter((x) => x[1] < 44 || x[2] < 44));
     check('AC9 alvos >= 44 x 44 px no convite', alvos.length === 0, alvos);
     const tit = [];
     tit.push(await p.title());
     await d.setHash('#/termos'); await d.h1(H1_SOON); tit.push(await p.title());
-    await d.setHash('#/criar'); await d.h1(H1_SOON); tit.push(await p.title());
+    await d.setHash('#/criar'); await d.h1(H1_CRIAR); tit.push(await p.title());
     await d.setHash('#/entrar'); await d.h1(H1_SOON); tit.push(await p.title());
     await d.close();
     const dn = await open({ respond: () => ({ json: null }) }); await dn.go('#/convite/' + TOKEN); await dn.h1(H1_NO); tit.push(await dn.page.title());
