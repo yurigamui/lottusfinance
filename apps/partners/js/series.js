@@ -194,6 +194,7 @@
   const { today } = B;
   const qty = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   const pu = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 12 });
+  const pu8 = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });   // P.U. nas telas de resgate: até 6 casas (só exibição), para caber no cartão
   const pu2 = (v) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 
@@ -755,7 +756,7 @@
             if (my !== seq) return;
             last = { kind: 'resgate', p, d, q: qv };
             const rest = Math.max(0, Number((q - qv).toFixed(6)));
-            prevResult(c, 'R$ ' + pu(c.pu), { qBefore: q, qAfter: rest, vBefore: Number(card.value), vAfter: rest === 0 ? 0 : Math.max(0, Number(card.value) - Number(c.gross)) }, rest === 0 ? 'A posição será encerrada.' : '');
+            prevResult(c, 'R$ ' + pu8(c.pu), { qBefore: q, qAfter: rest, vBefore: Number(card.value), vAfter: rest === 0 ? 0 : Math.max(0, Number(card.value) - Number(c.gross)) }, rest === 0 ? 'A posição será encerrada.' : '');
           }
           if (!busy) ok.disabled = false;
         } catch (e) {
@@ -816,7 +817,7 @@
     const view = () => {
       host.innerHTML = (j
         ? `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), 'Pagamento de juros')}${kpi('Valor bruto', brl(x.gross), 'Debêntures mantidas')}</div>`
-        : `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), `${qty(x.quantity)} debêntures`)}${kpi('Valor bruto', brl(x.gross), 'P.U. R$ ' + pu(x.unit_price))}</div>`)
+        : `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), `${qty(x.quantity)} debêntures`)}${kpi('Valor bruto', brl(x.gross), 'P.U. R$ ' + pu8(x.unit_price))}</div>`)
         + `<div class="u-mt14">${line('Situação', `<span class="tag ${st[1]}">${st[0]}</span>`)}${line('Tipo', kindTag(x))}${line('Data', esc(date(when)))}${line('Custo das debêntures', brl(x.cost || 0))}${line('Rendimento', brl(x.gain))}${line('IOF', brl(x.iof))}${line('Imposto de renda', brl(x.ir))}${line('Líquido', brl(x.net))}${j ? line('Rendimento volta a contar de', esc(date(x.pay_date))) : ''}</div>`
         + (j && Array.isArray(x.lots) && x.lots.length ? `<h3 class="sec-h">Por integralização</h3><div class="table-wrap"><table class="deb"><thead><tr><th class="num">Idade</th><th class="num">Rendimento pago</th><th class="num">IOF</th><th class="num">IR</th></tr></thead><tbody>${x.lots.map((l) => `<tr><td class="num">${esc(Number(l.age_days))} dias</td><td class="num">${brl(l.paid)}</td><td class="num">${brl(l.iof)}</td><td class="num">${brl(l.ir)}</td></tr>`).join('')}</tbody></table></div>` : '')
         + (lockMsg ? `<div class="rj-notice u-mt14" id="rd-lock" role="status">${esc(lockMsg)}</div>` : '');

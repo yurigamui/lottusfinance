@@ -1787,9 +1787,9 @@ dl.pc dt, dl.pc dd { margin: 0; }
 .rj-empty { padding: 24px 0; }
 .rj-prev { min-height: 120px; align-content: start; }
 .rj-prev[aria-busy="true"] { opacity: 0.7; }
-.pv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .pv-grid > div { display: grid; gap: 2px; min-width: 0; }
-.pv-grid b { white-space: nowrap; font-size: 16px; }
+.pv-grid b { display: block; white-space: nowrap; font-size: 16px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .pv-grid .pv-net b { font-size: 20px; }
 .pv-after { display: grid; gap: 4px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; }
 .pv-after b { overflow-wrap: anywhere; }

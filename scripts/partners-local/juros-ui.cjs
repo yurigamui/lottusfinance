@@ -63,7 +63,7 @@ function rpcReply(w, fn, a) {
       if (a.p_series === 's3') throw new Error('not_redeemable');
       if (a.p_date > TODAY) throw new Error('date_in_future');
       const gross = Math.round(a.p_qty * 1095.41 * 100) / 100, gain = Math.round((gross - a.p_qty * 1000) * 100) / 100, ir = Math.round(gain * 0.225 * 100) / 100;
-      return { pu: 1095.41, gross, gain, iof: 0, ir, net: gross - ir };
+      return { pu: 1095.419534668012, gross, gain, iof: 0, ir, net: gross - ir };
     }
     case 'partner_interest_preview': {
       const c = cardOf(w, a); if (!c.interest_supported) return { supported: false, reason: c.reason, date: a.p_date };
@@ -177,7 +177,7 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
     ok(/Informe a quantidade/.test(await txt(pg, '#rf-qty-err')), 'quantidade zero: "Informe a quantidade"');
     await pg.fill('#rf-qty', '20'); await settle(pg);
     const prev1 = (await txt(pg, '#rcalc')).replace(/ /g, ' ');
-    ok(/P\.U\.\s*R\$ 1\.095,41/.test(prev1) && /Valor bruto\s*R\$ 21\.908,20/.test(prev1) && /Líquido ao investidor/.test(prev1) && /Posição depois do resgate/.test(prev1), 'quantidade: prévia com P.U., bruto, rendimento, IOF, IR, líquido e posição depois');
+    ok(/P\.U\.\s*R\$ 1\.095,419535(?!\d)/.test(prev1) && /Valor bruto\s*R\$ 21\.908,20/.test(prev1) && /Líquido ao investidor/.test(prev1) && /Posição depois do resgate/.test(prev1), 'quantidade: prévia com P.U., bruto, rendimento, IOF, IR, líquido e posição depois');
     ok(/120 → 100 debêntures/.test(prev1) && /R\$ 131\.450,20 → R\$ 109\.542,00/.test(prev1), 'quantidade: posição depois (120 → 100; valor antes → depois)');
     ok(await pg.locator('[data-act=ok]').isEnabled(), 'quantidade válida: botão habilitado');
     ok(!/Calculando/.test(prev1), 'prévia pronta');
