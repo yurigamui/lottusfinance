@@ -98,9 +98,9 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
     await pg.goto(origin + '/#/debentures/series'); await pg.waitForSelector('table.deb tbody tr', { state: 'attached', timeout: 8000 }); await pg.waitForTimeout(500);
     if (process.env.DBGUI) console.log(await pg.evaluate(() => { const r = document.querySelector('table.deb tbody tr'); const b = r.getBoundingClientRect(); return JSON.stringify([b.width, b.height, getComputedStyle(r).display, getComputedStyle(r).visibility, getComputedStyle(r).opacity, getComputedStyle(r.closest('table')).display, r.closest('table').getBoundingClientRect().height, r.parentElement.getAttribute('class')]); }));
     const cellOf = (r) => pg.textContent(`table.deb tbody tr:nth-child(${r}) td:nth-child(7)`);
-    ok(/^Valorização mensal\s*Valorizar/.test((await cellOf(1)).trim()), 'tabela: legenda "Valorização mensal" na coluna de ações, ao lado do botão Valorizar');
+    ok(!/Valorização/.test(await cellOf(1)) && /^Valorizar/.test((await cellOf(1)).trim()), 'tabela: sem a legenda "Valorização mensal" (só os botões de ação)');
     ok(await pg.locator('table.deb thead th').count() === 7, 'tabela: nenhuma coluna nova (7 colunas)');
-    ok(/Valorização trimestral · evento próprio/.test(await cellOf(2)), 'tabela: série com evento mostra "evento próprio"');
+    ok(!/evento próprio/.test(await cellOf(2)), 'tabela: sem legenda "evento próprio"');
     ok(!/Valorização/.test(await cellOf(3)), 'tabela: cota de FIDC sem legenda');
     ok(!(await hscroll(pg)), 'tabela: sem rolagem horizontal da página');
     // legenda: nenhuma palavra quebrada no meio, no máximo 3 linhas, linha da tabela sem altura excessiva
