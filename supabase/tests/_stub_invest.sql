@@ -50,3 +50,7 @@ end $f$;
 revoke all on function public.invest_invite_get(text), public.invest_claim(text), public.invest_me(), public.invest_portfolio() from public;
 grant execute on function public.invest_invite_get(text) to anon, authenticated;
 grant execute on function public.invest_claim(text), public.invest_me(), public.invest_portfolio() to authenticated;
+-- Migração 2 (aal2): auth.jwt() simulado lê o setting 'test.aal' (vazio = claim ausente) e auth.mfa_factors reproduz as colunas usadas.
+create or replace function auth.jwt() returns jsonb language sql stable as $$
+  select case when coalesce(current_setting('test.aal', true), '') = '' then '{}'::jsonb else jsonb_build_object('aal', current_setting('test.aal', true)) end $$;
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null, factor_type text not null);

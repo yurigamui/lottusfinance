@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209k';
+const V = '20261213a';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -116,6 +116,13 @@ const OK_VAZIO = { json: {} };
 const ME_OK = { json: { name: NOME, funds: [FUNDO], pending_legal: [] } };
 const ERRO_RPC = (msg, status = 400) => ({ status, json: { code: 'P0001', details: null, hint: null, message: msg } });
 
+// O servidor real devolve { terms?, privacy?, pending_legal } (migração 2): só as chaves enviadas, mais o que ainda falta. O simulado completa a resposta de sucesso que o teste não detalhou.
+const aceiteServidor = (r, b) => {
+  if (!r || r.abort || r.hang || (r.status && r.status >= 300) || !r.json || typeof r.json !== 'object' || Array.isArray(r.json) || 'pending_legal' in r.json) return r;
+  const j = { ...(b.p_terms_version ? { terms: b.p_terms_version } : {}), ...(b.p_privacy_version ? { privacy: b.p_privacy_version } : {}), pending_legal: [] };
+  return { ...r, json: j };
+};
+
 // ---------- abertura de página com Supabase simulado ----------
 const everyUrl = []; const everyConsole = []; const everyReferer = []; const everyPost = []; const strayAll = [];
 let browser; let ORIGIN; let SHOTS;
@@ -160,7 +167,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); }
-    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, d.acceptFn(d.calls.accept.length, body())); }
+    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, aceiteServidor(d.acceptFn(d.calls.accept.length, body()), body())); }
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -219,7 +226,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
   /* abre a Conta já carregada: h1, e-mail e os dois blocos assíncronos prontos */
   d.irConta = async () => { await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto(); };
   d.pronto = () => page.waitForFunction(() => { const t = document.getElementById('invest').innerText; return !!document.querySelector('#invest .iv-sec') && (t.includes('Ativar verificação') || t.includes('Desativar verificação') || t.includes('Não foi possível carregar')) && !document.querySelector('#invest .spinner'); }, null, { timeout: 6000, polling: 50 });
-  d.btn = (t) => page.locator(`#invest button:text-is("${t}")`);
+  d.btn = (t) => page.locator('#invest button').filter({ hasText: new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }); // botão com seta: o texto está em span.btn-t, então text-is acharia o span
   d.modalBtn = (t) => page.locator(`.iv-modal button:text-is("${t}")`);
   return d;
 }
@@ -244,7 +251,7 @@ const MEDIR = () => {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-    if (el.classList.contains('skip-link')) continue;
+    if (el.classList.contains('skip-link') || el.classList.contains('sr-only')) continue;
     const b = el.getBoundingClientRect();
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');
@@ -389,15 +396,19 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
     check('AC2 só os Termos publicados: aceite continua bloqueado (nunca se aceita o que não se pode ler)', await u.page.locator('#aceite').isDisabled() && await btnAceitar(u).isDisabled() && (await u.alertText()).includes(T_INDISP) && (await hrefsLer(u.page)).length === 1);
     await u.close();
 
-    // só um tipo pendente: o outro usa a versão de config
+    // só um tipo pendente: o rótulo e o aceite só falam do que está pendente (a versão de config.js não entra)
     const um = await open({ me: comPend([{ kind: 'terms', version: '2027-01' }]), cfgOver: CFG_VER }); await irAceite(um);
-    check('AC2 só os Termos pendentes: lista 1 item; o rótulo usa a versão de config para a Política', (await um.page.locator('#invest .iv-docs li').count()) === 1 && await label(um) === LABEL('2027-01', '2026-12'), await label(um));
+    check('AC2 só os Termos pendentes: lista 1 item; o rótulo cita só os Termos, com a versão do servidor', (await um.page.locator('#invest .iv-docs li').count()) === 1 && await label(um) === 'Li e aceito os Termos de uso (versão 2027-01).', await label(um));
     await um.close();
-    // só um tipo pendente e nenhuma versão do outro: não dá para aceitar
+    // só um tipo pendente e config.js sem versões: aceitar é possível (I-032: a versão do outro tipo não é mais exigida)
     const sv = await open({ me: comPend([{ kind: 'terms', version: '2027-01' }]), cfgOver: CFG_OK }); await irAceite(sv);
-    check('AC2 só os Termos pendentes e sem versão da Política: aceite bloqueado e sem "[preencher]"', await btnAceitar(sv).isDisabled() && !/preencher/i.test(await sv.text()));
-    check('AC2 B-3 sem versão válida do outro tipo (textos todos publicados): mensagem "Não foi possível registrar o aceite agora. Tente novamente mais tarde.", sem a de "texto indisponível", "Sair" ativo', (await sv.alertText()).includes('Não foi possível registrar o aceite agora. Tente novamente mais tarde.') && !(await sv.text()).includes(T_INDISP) && await sv.btn('Sair').isEnabled(), await sv.alertText());
+    await marcar(sv);
+    check('AC2 só os Termos pendentes e config.js sem versão da Política: o aceite habilita, sem "[preencher]" e sem aviso', await btnAceitar(sv).isEnabled() && !/preencher/i.test(await sv.text()) && (await sv.alertText()) === '', await sv.alertText());
     await sv.close();
+    // versão do servidor inválida (vazia): falha real, não dá para aceitar, mensagem própria
+    const sw = await open({ me: comPend([{ kind: 'terms', version: ' ' }]), cfgOver: CFG_OK }); await irAceite(sw);
+    check('AC2 B-3 versão do servidor vazia (textos publicados): mensagem "Não foi possível registrar o aceite agora. Tente novamente mais tarde.", sem a de "texto indisponível", aceite bloqueado, "Sair" ativo', (await sw.alertText()).includes('Não foi possível registrar o aceite agora. Tente novamente mais tarde.') && !(await sw.text()).includes(T_INDISP) && await sw.page.locator('#aceite').isDisabled() && await sw.btn('Sair').isEnabled(), await sw.alertText());
+    await sw.close();
   });
 
   // ===== AC3 =====
@@ -778,6 +789,76 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
     // B5: README
     const rd = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     check('AC9 B5 README: sem a frase "até as seções 1.6 a 1.8 existirem" e sem "Vazio mostra [preencher]"; cita 1.8, termsUrl https e termos.test', !/até as seções 1\.6 a 1\.8/.test(rd) && !/Vazio mostra `\[preencher\]`/.test(rd) && /1\.8/.test(rd) && /https:\/\//.test(rd) && /termos\.test\.cjs/.test(rd));
+  });
+
+  // ===== AC11 =====
+  await section('AC11: migração 2: aal2 no servidor (mfa_required), aceite parcial e terms_pending', async () => {
+    const VERIF = [fator(FATOR, 'verified')];
+    const CODIGO = 'Código de verificação';
+    const codigo = async (d) => { await d.h1(CODIGO); await d.page.fill('#codigo', COD_OK); await d.btn('Confirmar').click(); };
+    const corpoDe = (d, i) => JSON.parse(d.calls.accept[i].body);
+    const chaves = (o) => JSON.stringify(Object.keys(o).sort());
+    const CFG_X = { ...CFG_OK, termsVersion: 'config-T', privacyVersion: 'config-P' };
+
+    // aceite parcial: só Termos pendentes -> só p_terms_version, com a versão do servidor (nunca a de config.js)
+    const pt = await open({ me: comPend([{ kind: 'terms', version: '2027-01' }]), cfgOver: CFG_X }); await irAceite(pt); await aceitar(pt); await pt.h1(H1_SOON);
+    check('AC11 só Termos pendentes: 1 aceite com só p_terms_version (versão do servidor, não a de config.js)', pt.calls.accept.length === 1 && chaves(corpoDe(pt, 0)) === '["p_terms_version"]' && corpoDe(pt, 0).p_terms_version === '2027-01', pt.calls.accept.map((r) => r.body));
+    check('AC11 só Termos pendentes: usa o pending_legal do retorno (0 invest_legal_pending) e vai ao painel', pt.calls.legal.length === 0 && await pt.hash() === '#/painel');
+    await pt.close();
+    // só Política pendente
+    const pp = await open({ me: comPend([{ kind: 'privacy', version: '2027-02' }]), cfgOver: CFG_X }); await irAceite(pp);
+    check('AC11 só Política pendente: rótulo cita só a Política com a versão do servidor', await label(pp) === 'Li e aceito a Política de Privacidade (versão 2027-02).', await label(pp));
+    await aceitar(pp); await pp.h1(H1_SOON);
+    check('AC11 só Política pendente: 1 aceite com só p_privacy_version', pp.calls.accept.length === 1 && chaves(corpoDe(pp, 0)) === '["p_privacy_version"]' && corpoDe(pp, 0).p_privacy_version === '2027-02', pp.calls.accept.map((r) => r.body));
+    await pp.close();
+    // os dois pendentes: as duas versões do servidor
+    const pb = await open({ me: comPend(PEND2), cfgOver: CFG_X }); await irAceite(pb); await aceitar(pb); await pb.h1(H1_SOON);
+    check('AC11 os dois pendentes: as duas versões do servidor', pb.calls.accept.length === 1 && chaves(corpoDe(pb, 0)) === '["p_privacy_version","p_terms_version"]' && corpoDe(pb, 0).p_terms_version === '2027-01' && corpoDe(pb, 0).p_privacy_version === '2027-01');
+    await pb.close();
+    // retorno com pendência restante: o front não chama invest_legal_pending; mostra o aceite do que falta
+    const pr = await open({ me: comPend(PEND2), cfgOver: CFG_X, accept: () => ({ json: { terms: '2027-01', pending_legal: [{ kind: 'privacy', version: '2027-03' }] } }) }); await irAceite(pr); await aceitar(pr);
+    await pr.page.waitForFunction(() => document.getElementById('invest').innerText.includes('Versão 2027-03'), null, { timeout: 6000 });
+    check('AC11 retorno com pending_legal não vazio: nova lista com o que falta, sem invest_legal_pending, caixa desmarcada', pr.calls.legal.length === 0 && pr.calls.accept.length === 1 && !(await pr.page.isChecked('#aceite')) && await label(pr) === 'Li e aceito a Política de Privacidade (versão 2027-03).', await label(pr));
+    await pr.close();
+    // retorno sem pending_legal válido: erro de rede com "Tentar de novo" (o aceite é idempotente)
+    const pm = await open({ me: comPend(PEND2), cfgOver: CFG_X, accept: () => ({ json: { terms: '2027-01', privacy: '2027-01', pending_legal: 'x' } }) }); await irAceite(pm); await aceitar(pm);
+    await pm.page.waitForSelector('#invest [role=alert] .btn');
+    check('AC11 retorno fora do formato: erro com "Tentar de novo", nada limpo', (await pm.alertText()).includes(T_REDE) && await pm.hash() === '#/termos', await pm.alertText());
+    await pm.close();
+    // pending_legal vazio: 0 chamadas de aceite (F5 em #/termos com tudo em dia: informativo)
+    const pv = await open({ cfgOver: CFG_X, legal: () => ({ json: [] }) }); await pv.go('#/termos'); await pv.h1(H1_TERMOS);
+    check('AC11 pending vazio: informativo, 1 invest_legal_pending e 0 invest_accept_terms', pv.calls.accept.length === 0 && pv.calls.legal.length === 1 && await pv.page.locator('#aceite').count() === 0);
+    await pv.close();
+
+    // mfa_required em invest_legal_pending (F5 em #/termos): passo do código e depois a lista de aceite
+    let l; const lg = await open({ factors: VERIF, cfgOver: CFG_X, legal: () => (l.calls.verify.length ? { json: PEND2 } : ERRO_RPC('mfa_required')) }); l = lg;
+    await lg.go('#/termos'); await codigo(lg); await lg.page.waitForSelector('#aceite');
+    check('AC11 mfa_required em invest_legal_pending: passo do código, 1 verificação, repete a chamada (2) e mostra o aceite', lg.calls.verify.length === 1 && lg.calls.legal.length === 2 && await label(lg) === LABEL('2027-01', '2027-01'), [lg.calls.verify.length, lg.calls.legal.length]);
+    await lg.close();
+    // mfa_required em invest_accept_terms: código, repete o aceite já marcado (sem pedir de novo), vai ao painel
+    let a; const ac = await open({ factors: VERIF, me: comPend(PEND2), cfgOver: CFG_X, accept: (n) => (a.calls.verify.length ? { json: {} } : ERRO_RPC('mfa_required')) }); a = ac;
+    await irAceite(ac); await aceitar(ac); await codigo(ac); await ac.h1(H1_SOON);
+    check('AC11 mfa_required em invest_accept_terms: código, aceite repetido com o mesmo corpo (2 chamadas) e painel', ac.calls.verify.length === 1 && ac.calls.accept.length === 2 && ac.calls.accept[0].body === ac.calls.accept[1].body && await ac.hash() === '#/painel', [ac.calls.verify.length, ac.calls.accept.length, await ac.hash()]);
+    check('AC11 mfa_required: o código não fica em URL, storage nem console; sem erro de JS', !(await allText(ac.page)).includes(COD_OK) && !(await stor(ac.page)).local.includes(COD_OK) && ac.errosReais().length === 0, ac.errosReais());
+    await ac.close();
+    // código errado: continua no passo, sem repetir o aceite
+    let w; const wr = await open({ factors: VERIF, me: comPend(PEND2), cfgOver: CFG_X, accept: () => ERRO_RPC('mfa_required') }); w = wr;
+    await irAceite(wr); await aceitar(wr); await wr.h1(CODIGO); await wr.page.fill('#codigo', '000000'); await wr.btn('Confirmar').click();
+    await wr.page.waitForFunction((t) => document.getElementById('invest').innerText.includes(t), T_ERRADO, { timeout: 6000 });
+    check('AC11 código errado: mensagem, continua no passo do código, aceite não repetido (1 chamada)', wr.calls.accept.length === 1 && await wr.hash() === '#/termos', wr.calls.accept.length);
+    await wr.close();
+
+    // terms_pending devolvido no aceite: recarrega os pendentes (1 invest_legal_pending) e mostra o aceite com "versão mudou"
+    const tp = await open({ me: comPend(PEND), cfgOver: CFG_VER, accept: (n) => (n === 1 ? ERRO_RPC('terms_pending') : { json: {} }), legal: () => ({ json: PEND2 }) }); await irAceite(tp); await aceitar(tp);
+    await tp.page.waitForFunction((t) => document.getElementById('invest').innerText.includes(t), T_MUDOU, { timeout: 6000 });
+    check('AC11 terms_pending no aceite: recarrega os pendentes (1 invest_legal_pending) e volta ao modo aceite', tp.calls.legal.length === 1 && tp.calls.accept.length === 1 && await tp.hash() === '#/termos' && await label(tp) === LABEL('2027-01', '2027-01'), await label(tp));
+    await tp.close();
+    // terms_pending vindo de invest_me (RPC de dado de uma parte futura): #/termos em modo aceite, destino guardado
+    let tmx; const tm = await open({ me: () => (tmx.calls.accept.length ? ME_OK : ERRO_RPC('terms_pending')), cfgOver: CFG_X, legal: () => ({ json: PEND2 }) }); tmx = tm; await tm.go('#/conta'); await tm.page.waitForSelector('#aceite');
+    check('AC11 terms_pending em invest_me (Conta): vai a #/termos em modo aceite, 1 invest_legal_pending', await tm.hash() === '#/termos' && tm.calls.legal.length === 1, [await tm.hash(), tm.calls.legal.length]);
+    await aceitar(tm); await tm.page.waitForFunction(() => location.hash === '#/conta', null, { timeout: 6000 });
+    check('AC11 depois do aceite volta à Conta (destino guardado)', await tm.hash() === '#/conta' && tm.calls.accept.length === 1);
+    await tm.close();
   });
 
   // ===== AC10 =====

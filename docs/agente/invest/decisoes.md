@@ -30,3 +30,16 @@
 - "Voltar" da Conta só devolve `#/painel` ou rota privada anterior da lista branca.
 - Saída pela Conta limpa tudo do Invest (estado, aceite, token do convite, storages `lottus.invest.*`, exceto contadores de reenvio/recuperação). Ordem: `signOut` primeiro, depois limpeza (senão o logout não chega ao servidor).
 - P1 (decisão do Maestro, aplicar na 1.7): "Sair" da tela sem-acesso variante padrão limpa tudo como a Conta; na variante "e-mail diferente", "Sair e entrar com outro e-mail" mantém o token do convite na aba (é o que o usuário precisa para reusar o convite).
+
+## 10/12/2026 · Migração 2 aplicada em produção
+`20261212100000_invest_aal2_termos_parciais` aplicada (autorização geral do Yuri + "Pode seguir"; verificador: segura). Antes: 0 contas/aceites/versões, hashes iguais à migração 1. Depois: anon só `invest_invite_get`; helpers sem anon/authenticated; 4 RPCs só authenticated; `DEFAULT NULL` nos 2 parâmetros; índice novo presente, antigo removido. Resolve I-032 e I-034; I-035 pronta (guarda de termos para as RPCs de dado). A-01/I-024 só fecha quando as RPCs legadas (`invest_interest/offers/portfolio/redeem_request`, sem aal2/termos) forem substituídas ou protegidas: gate da Parte 2 (I-037). Não publicar termos nem vincular contas reais antes disso (M1/M2).
+
+## 10/12/2026 · Refatoração visual etapa A, casco de autenticação (Desenvolvedor)
+- Casco novo `div.auth.iv-page` (painel `aside.auth-side` + `div.auth-main` + `footer.auth-foot` dentro do `.iv-page`), igual a Partners/Wealth/Admin; formulário sem cartão (`section.auth-card.iv-card`, sem classe `.card`). Opção `single` removida de `pagina()`; `cartaoI(icone, titulo, ...)` e `cartaoX({icone, largo}, ...)` criados em `ui.js`; ícones por DOM em `js/lib/icones.js`.
+- Copy do painel lateral (aguarda OK do Yuri): título "Lottus Invest"; subtítulo "Consulte os seus investimentos." (sem oferta, taxa, valor ou rentabilidade).
+- Rodapé: "Lottus Invest" + link "Termos e Privacidade". O desenho pedia `[preencher]` para dado não confirmado (razão social e CNPJ), mas a regra da 1.7 (AC5) e do projeto é que `[preencher]` nunca apareça na tela; por isso a linha de razão social/CNPJ NÃO foi exibida e ficou registrada como pendência (P-VIS-01). A frase "Para criar a conta é preciso um convite do fundo." (Entrar sem convite) foi para o rodapé.
+- Divergências deliberadas do Partners (design, achado 4): borda do campo em `--line-strong`; olho de 44 px; botão desabilitado a 0,75; sem `white-space:nowrap` no botão; `<h1>` no título; sem `aria-live`; tema segue o sistema (Partners força claro).
+- Subtítulo do painel é `div` (não `p`) para o teste de convite (`#invest p` primeiro = frase do convite) continuar valendo; o painel é `aria-hidden`.
+- Blob decorativo do painel é fundo do `::after` (não passa da borda: sem "cortado" nas medições). Animação do modal só com `transform` (com opacidade o contraste medido no primeiro quadro dava falso negativo).
+- Botão principal com seta: texto em `span.btn-t`; `busy()` e `rotulo()` escrevem nele. "Sair de todos os dispositivos" ficou `.btn.danger` e o modal recebeu `perigo`.
+- Testes ajustados só onde o DOM mudou de propósito: a medição de corte ignora `.sr-only` (texto do olho) e `d.btn` de termos usa filtro por texto (o `text-is` achava o span do rótulo). Versão de cache `?v=20261213a` em tudo.

@@ -676,7 +676,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const pu = el.querySelector('#payundo');
     if (pu) pu.onclick = async () => {
       const ok = await B.confirmAction({ title: 'Estornar pagamento', text: 'A operação volta para "Aprovada" e o lançamento contábil do pagamento é removido. Depois você pode registrar o pagamento de novo, com a data correta. Só é possível se ainda não houver recebimentos.', confirmLabel: 'Estornar' });
-      if (!ok) return;
+      if (ok == null) return;
       try { await rpc('partner_operation_undo_payment', { p_op: id }); toast('Pagamento estornado.'); B.reload(); } catch (e) { toast(B.message(e), true); }
     };
     const pm = el.querySelector('#paymanual');

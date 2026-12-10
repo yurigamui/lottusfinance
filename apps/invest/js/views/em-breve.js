@@ -1,6 +1,6 @@
 /* Telas provisórias: rotas da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { getToken } from '../lib/token.js?v=20261209k';
+import { h, mount, setTitle, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=20261213a';
+import { getToken } from '../lib/token.js?v=20261213a';
 
 const TITULOS = {
   '#/painel': 'Painel',
@@ -21,16 +21,16 @@ export const emBreve = {
       const [rotulo, href] = getToken() ? ['Voltar ao convite', '#/convite'] : ['Entrar', '#/entrar'];
       acoes = [link('btn lg block', href, rotulo)];
     }
-    mount(ctx.root, pagina(cartao(titulo, corpo,
-      h('div', { class: 'iv-actions' }, ...acoes)), { single: true }));
+    mount(ctx.root, pagina(cartaoI('controle', titulo, corpo,
+      h('div', { class: 'iv-actions' }, ...acoes))));
   },
 };
 
 export const naoEncontrada = {
   render(ctx) {
     setTitle('Página não encontrada');
-    mount(ctx.root, pagina(cartao('Página não encontrada',
+    mount(ctx.root, pagina(cartaoI('lock', 'Página não encontrada',
       h('p', { class: 'iv-lead' }, 'Não encontramos esta página.'),
-      h('div', { class: 'iv-actions' }, link('btn lg block', '#/entrar', 'Ir para o início'))), { single: true }));
+      h('div', { class: 'iv-actions' }, link('btn lg block', '#/entrar', 'Ir para o início')))));
   },
 };
