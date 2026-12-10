@@ -1,7 +1,7 @@
 /* Seção 1.3: passo do código de verificação (MFA opcional, aplicativo autenticador). Só aparece quando o usuário tem um fator TOTP verificado
    e a sessão ainda está em aal1. Usa mfa.challengeAndVerify. O código só existe no campo: nunca em storage, URL ou console, e é apagado depois do uso. */
-import { h, focusEl, cartao } from '../lib/ui.js?v=20261209k';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209k';
+import { h, focusEl, cartao, mount, setTitle, focusH1, pagina } from '../lib/ui.js?v=20261212a';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261212a';
 
 const T = {
   curto: 'Digite o código de 6 dígitos.',
@@ -60,4 +60,15 @@ export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
     m.flash, form,
     h('div', { class: 'iv-links' }, h('button', { class: 'iv-link', type: 'button', onclick: () => onOutro() }, recuperacao ? 'Cancelar' : 'Usar outro e-mail')));
   return { card, stop: () => { morto = true; } };
+}
+
+/* Passo do código a pedido do servidor (I-024): uma RPC respondeu 'mfa_required' (sessão aal1 de quem tem fator verificado).
+   Ocupa a tela, pede o código e, no sucesso (sessão aal2), chama onOk() para a tela repetir a chamada que falhou. "Usar outro e-mail" encerra a sessão local.
+   Devolve { stop() } (a tela chama no cleanup). */
+export function mostrarCodigo(ctx, { onOk }) {
+  const c = cartaoCodigo({ api: ctx.api, onOk, onOutro: () => ctx.sair() });
+  setTitle('Código de verificação');
+  mount(ctx.root, pagina(c.card, { single: true }));
+  focusH1(ctx.root);
+  return c;
 }

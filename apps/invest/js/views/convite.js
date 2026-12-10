@@ -1,8 +1,8 @@
 /* Seção 1.1: Convite. Mostra quem foi convidado e por qual fundo, sem oferta, taxa ou valor.
    Nome, e-mail e fundo vêm do servidor e entram só como nós de texto. */
-import { h, mount, setTitle, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261209k';
-import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261209k';
+import { h, mount, setTitle, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261212a';
+import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261212a';
+import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261212a';
 
 export const convite = {
   ownFocus: true,

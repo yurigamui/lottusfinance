@@ -2,10 +2,10 @@
    Resposta única: e-mail existente, inexistente ou não confirmado levam à mesma tela "Verifique seu e-mail" (a tela nem repete o e-mail digitado).
    Só rede, limite e erro do servidor mostram erro. 60 s entre envios e 3 por hora por navegador (lib/reenvio.js, chave própria); trava de 3 s por carga.
    Tudo o que vem do Auth entra por nó de texto (textContent). Nada é registrado em console. */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209k';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209k';
-import { criarReenvio, restanteMs, atingiuLimite, registrarEnvio, KEY_RECUPERAR, TXT as RT } from '../lib/reenvio.js?v=20261209k';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261212a';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261212a';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261212a';
+import { criarReenvio, restanteMs, atingiuLimite, registrarEnvio, KEY_RECUPERAR, TXT as RT } from '../lib/reenvio.js?v=20261212a';
 
 const T = {
   rede: RT.rede,

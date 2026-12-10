@@ -2,12 +2,13 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209k';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209k';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209k';
-import { setAviso } from '../lib/aviso.js?v=20261209k';
-import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209k';
-import { abrirModal } from '../lib/modal.js?v=20261209k';
+import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261212a';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261212a';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261212a';
+import { setAviso } from '../lib/aviso.js?v=20261212a';
+import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261212a';
+import { abrirModal } from '../lib/modal.js?v=20261212a';
+import { mostrarCodigo } from './codigo.js?v=20261212a';
 
 const T = {
   carregando: 'Carregando…',
@@ -32,7 +33,7 @@ export const conta = {
     let dead = false; let email = '';
     let pendente = null; /* id do fator TOTP ainda não verificado, enquanto a chave está na tela */
     let pendentesAntigos = []; /* sobras de tentativas anteriores, removidas antes de uma nova inscrição */
-    let reenvio = null; let modal = null;
+    let reenvio = null; let modal = null; let codigo = null;
 
     const boxConta = h('div', { class: 'iv-bloco' }, spinner());
     const boxSenha = h('div', { class: 'iv-bloco' });
@@ -63,6 +64,9 @@ export const conta = {
         if (!vivo()) return;
         if (r.kind === 'sessao') { await sessaoPerdida(); return; }
         if (r.kind === 'forbidden') { setSemAcesso('padrao'); ctx.replace('#/sem-acesso'); return; }
+        /* sessão aal1 de quem tem fator verificado: passo do código; no sucesso a tela é refeita e invest_me se repete (I-024) */
+        if (r.kind === 'mfa_required') { codigo = mostrarCodigo(ctx, { onOk: () => { if (!dead) ctx.replace('#/conta'); } }); return; }
+        if (r.kind === 'terms_pending') { setTermos([], '#/conta'); ctx.replace('#/termos'); return; } /* aceite pendente: tela de aceite, que volta à Conta */
         if (r.kind !== 'ok') {
           mount(boxConta, dados(), h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, T.leitura),
             h('button', { class: 'btn secondary', type: 'button', onclick: carregarConta }, 'Tentar de novo'))));
@@ -288,6 +292,7 @@ export const conta = {
 
     return () => {
       dead = true;
+      if (codigo) { codigo.stop(); codigo = null; }
       if (modal) { modal.fechar(); modal = null; }
       if (reenvio) reenvio.stop();
       const id = pendente; pendente = null;

@@ -1,6 +1,6 @@
 /* Telas provisórias: rotas da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { getToken } from '../lib/token.js?v=20261209k';
+import { h, mount, setTitle, pagina, cartao, link } from '../lib/ui.js?v=20261212a';
+import { getToken } from '../lib/token.js?v=20261212a';
 
 const TITULOS = {
   '#/painel': 'Painel',

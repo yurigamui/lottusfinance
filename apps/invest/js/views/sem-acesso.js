@@ -2,14 +2,15 @@
    Variantes: padrão, e-mail diferente (convite em cache de outro e-mail, só e-mail mascarado) e precisa de convite (sem sessão).
    A tela vinda do vínculo (1.4) ou da Conta (1.6) já traz a variante em memória e não chama o servidor; F5 ou link direto revalida com invest_me (1 chamada).
    O servidor nunca diz a causa real: os textos são fixos. Tudo o que vem de fora entra por nó de texto (textContent). Nada é registrado em console. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209k';
-import { getToken } from '../lib/token.js?v=20261209k';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209k';
-import { getSemAcesso, setSemAcesso, setPerfil, limparSemAcesso } from '../lib/estado.js?v=20261209k';
-import { setAviso } from '../lib/aviso.js?v=20261209k';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209k';
-import { alertBox } from '../lib/campos.js?v=20261209k';
-import { abrirModal } from '../lib/modal.js?v=20261209k';
+import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261212a';
+import { getToken } from '../lib/token.js?v=20261212a';
+import { peekConvite } from '../lib/convite-dados.js?v=20261212a';
+import { getSemAcesso, setSemAcesso, setPerfil, limparSemAcesso, setTermos } from '../lib/estado.js?v=20261212a';
+import { setAviso } from '../lib/aviso.js?v=20261212a';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261212a';
+import { alertBox } from '../lib/campos.js?v=20261212a';
+import { abrirModal } from '../lib/modal.js?v=20261212a';
+import { mostrarCodigo } from './codigo.js?v=20261212a';
 
 const T = {
   carregando: 'Verificando seu acesso…',
@@ -30,7 +31,7 @@ export const contatoValido = (v) => typeof v === 'string' && v.length <= 254 && 
 export const semAcesso = {
   ownFocus: true,
   render(ctx) {
-    let dead = false; let modal = null; let ocupado = false;
+    let dead = false; let modal = null; let ocupado = false; let codigo = null;
     const contato = ctx.cfg && ctx.cfg.contatoFundo;
 
     const show = (card) => {
@@ -92,6 +93,9 @@ export const semAcesso = {
       voo = false;
       if (dead) return;
       if (r.kind === 'sessao') { setAviso('sessao'); await ctx.sair({ keepReturn: true }); return; }
+      /* sessão aal1 de quem tem fator verificado: passo do código e, no sucesso, repete invest_me (I-024) */
+      if (r.kind === 'mfa_required') { codigo = mostrarCodigo(ctx, { onOk: () => { if (!dead) revalidar(); } }); return; }
+      if (r.kind === 'terms_pending') { setTermos([], '#/painel'); ctx.replace('#/termos'); return; } /* aceite pendente: tela de aceite */
       if (r.kind === 'ok') { setPerfil(r.me); limparSemAcesso(); ctx.replace('#/painel'); return; }
       if (r.kind !== 'forbidden') { erroRede(r.servidor); return; }
       /* e-mail diferente só se o convite em cache da aba ainda existir e o e-mail dele diferir do da sessão */
@@ -124,6 +128,6 @@ export const semAcesso = {
       revalidar();
     })();
 
-    return () => { dead = true; if (modal) { modal.fechar(); modal = null; } };
+    return () => { dead = true; if (codigo) { codigo.stop(); codigo = null; } if (modal) { modal.fechar(); modal = null; } };
   },
 };
