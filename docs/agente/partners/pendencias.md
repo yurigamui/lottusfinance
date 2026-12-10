@@ -143,3 +143,11 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-VAL-02: troca de lastro roda antes de nota/aditivo (não transacional); pergunta de aditivo aparece mesmo quando só o lastro muda.
 - P-VAL-03: `loadAt` com falha mostra "Não há debêntures alocadas" (engana); bloco Série (lastro) some em silêncio se a RPC falhar.
 - P-VAL-04: migração 20261212100000 não é idempotente (reaplicar aborta, seguro); conferir `pg_get_functiondef` antes de aplicar.
+
+## Marca (Etapa A: banco) — 10/12/2026
+- Migração `20261213100000_partners_marca.sql` + rollback: proposta, testada em Postgres local (49/49 em `scripts/partners-local/marca-run.sh`), NÃO aplicada em produção (precisa de OK do Yuri).
+- Premissas lidas em produção (somente leitura): `_partner_admin()` levanta 'forbidden'; `funder_changes.action` sem CHECK; `storage.objects.metadata` tem size/mimetype; bucket `partner-brand` não existe; `funder_brand` não existe.
+- P-MARCA-07: arquivos de logo órfãos (o front remove pela API do Storage ao trocar/restaurar; sem job de limpeza).
+- P-MARCA-08: `partners_brand_can_write` (helper das policies) é executável por `authenticated`; decisão do arquiteto, confirmar com auditor-dados.
+- P-MARCA-09: textos novos da tela a aprovar (emblema, contraste do destaque, e-mail/telefone inválidos, erro de leitura/gravação parcial); emblema mínimo 64 px a confirmar.
+- Q1–Q4 da spec (crédito "Operado por", logo em documentos de assinatura, rodapé jurídico, remetente) bloqueiam só as Etapas B/C.

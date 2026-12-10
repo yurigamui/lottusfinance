@@ -67,3 +67,17 @@ Estado: construído, NÃO verificado.
 | Periodicidade Manual | Adicionar / Remover data | `partner_series_acct_point_add` / `_remove` (salvam na hora e recalculam) |
 | Configurações › Contabilidade › Eventos | Novo evento › Tipo Apropriação | `partner_acct_event_save` com `kind='apropriacao'` (sem linha Banco) |
 Seções compartilhadas afetadas: Contabilidade (lançamentos `sub:` e `val:`, Eventos, Movimentações), Debêntures › Posições/Resgates (leem a mesma `_acct_sync`), Tesouraria (usa `_acct_post`). Reverificar todas depois de aplicar.
+
+## Configurações › Marca (Etapa A: banco e Storage, proposta de 10/12/2026)
+Estado: migração PROPOSTA (`supabase/migrations/20261213100000_partners_marca.sql`), NÃO aplicada, NÃO verificada. Front não construído.
+
+| Item | Detalhe |
+| --- | --- |
+| Escreve a marca | só `partners_brand_save` / `partners_brand_reset` (admin do fundo, `_partner_admin()`), gravando `funder_brand` e `funder_changes` (`brand_saved`, `brand_reset`). Upload de logo: Storage `partner-brand/<funder_id>/<uuid>.<png|jpg|jpeg>` (policies de insert/delete só do admin da pasta) |
+| Lê a marca | `partners_brand_get` (qualquer membro; devolve `can_edit`); `_brand_of(funder_id)` (interna, service_role) para e-mails e documentos; logo por URL pública `<SUPABASE_URL>/storage/v1/object/public/partner-brand/<caminho>` |
+| Consumidores futuros (outras seções) | topo/sidebar e login do Partners (tema: variáveis CSS a partir de `color_primary`, `color_accent`, `color_primary_dark`); e-mails (precisa de overload novo de `_email_html` que receba a marca, a atual é IMMUTABLE e fixa; chamadores em Sign, Wealth e Partners não podem mudar de assinatura); rodapé/contato; nome do remetente (`email_from_name` em `_send_email*`, a decidir) |
+| Dependências | `funders` (FK, cascade), `funder_members`, `_partner()`, `_partner_admin()`, `funder_changes` (sem CHECK de action, a confirmar), Storage (`storage.buckets`/`objects`), CSP de `apps/partners/_headers` (`img-src` já inclui host Supabase; conferir que cobre `/storage/v1/object/public/partner-brand/`) |
+| Padrão | sem linha em `funder_brand` = marca Lottus (`#c73053`, `#2b2321`, logo `img/logo-rosa.png`, `show_powered_by` true); toda tela deve tratar `logo_*_path` nulo |
+| Não toca | `w_group_brand` e bucket `brand` (Wealth); `_email_html` atual; tabelas de contabilidade/debêntures |
+| Reverificar depois de aplicar | login e painel do Partners (tema e CSP, 320 px a monitor grande), qualquer e-mail que passe a usar a marca (e-mail padrão sem marca continua idêntico), Sign/Wealth se `_email_html` ganhar overload, RLS/grants de `funder_brand` e de `storage.objects` (policies novas não podem abrir outros buckets), advisors de segurança |
+| Pendências | apagar arquivos de logo órfãos (front remove pela API ao trocar/resetar; sem job no banco); cor escura derivada = mistura de 35% com branco (confirmar com o designer); URL pública base em e-mails (config); `display_name` padrão quando vazio (nome do fundo em `funders`, coluna a confirmar) |
