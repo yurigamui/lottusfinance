@@ -501,7 +501,7 @@
   async function positionsTab(el, me, host) {
     const [subsAll, series, reds, cols] = await Promise.all([rpc('partner_subs_list'), rpc('partner_series_list'), rpc('partner_redemptions_list'), rpc('partner_collections_list').catch(() => [])]);
     const puOf = {}; series.forEach((z) => { puOf[z.id] = Number(z.current_pu); });
-    const redQ = {}; reds.filter((r) => r.status === 'paid').forEach((r) => { const k = r.document + '|' + r.series; redQ[k] = (redQ[k] || 0) + Number(r.quantity); });
+    const redQ = {}; reds.filter((r) => r.status === 'paid' && r.kind !== 'juros').forEach((r) => { const k = r.document + '|' + r.series; redQ[k] = (redQ[k] || 0) + Number(r.quantity); });
     const lots = subsAll.map((x) => ({ ...x, quantity: Number(x.quantity || 0) }));
     lots.filter((x) => x.status === 'paid').sort((a, b) => String(a.pay_date || a.created_at).localeCompare(String(b.pay_date || b.created_at))).forEach((x) => { const k = x.document + '|' + x.series, take = Math.min(redQ[k] || 0, x.quantity); redQ[k] = (redQ[k] || 0) - take; x.remaining = x.quantity - take; });
     lots.forEach((x) => { if (x.status === 'pending') x.remaining = x.quantity; if (x.status === 'cancelled') x.remaining = 0; x.curPu = x.cur_pu != null ? Number(x.cur_pu) : puOf[x.series_id]; x.value = x.status === 'pending' ? Number(x.amount) : x.remaining * (x.curPu || Number(x.unit_price)); x.closed = x.status === 'cancelled' || (x.status === 'paid' && x.remaining === 0); });
@@ -557,62 +557,286 @@
 
   /* ---------------- Resgates ---------------- */
   const RST = { pending: ['Efetivado', 'success'], paid: ['Efetivado', 'success'], cancelled: ['Cancelado', ''] };
+  const isJ = (x) => !!x && x.kind === 'juros';
+  const kindOf = (x) => (isJ(x) ? 'juros' : 'resgate');
+  const kindTag = (x) => (isJ(x) ? '<span class="tag brand" title="Pagamento de juros">Juros<span class="sr-only"> (pagamento de juros)</span></span>' : '<span class="tag" title="Resgate">Resgate</span>');
+  const dayOfR = (x) => String(x.pay_date || x.created_at || '').slice(0, 10);
+  const posKey = (x) => String(x.document || '') + '|' + String(x.series || '');
+
+  /* Mensagem de um motivo/erro do servidor. A regra de resgate antecipado ganha a data de liberação (vem do cartão da posição). */
+  const reasonMsg = (e, card, name) => {
+    const raw = typeof e === 'string' ? e : (e && e.message) || '';
+    if (/early_redemption_blocked|not_redeemable/.test(raw)) {
+      const m = card && card.maturity ? ` O resgate fica liberado a partir de ${date(card.maturity)}.` : '';
+      return `A série ${name} não permite resgate antecipado.${m} Escolha outra data ou outro tipo.`;
+    }
+    return B.message(e);
+  };
+
+  const MODES = [['qty', 'Quantidade'], ['interest', 'Só rendimentos'], ['all', 'Tudo']];
+  const MODE_HELP = {
+    qty: 'Resgata essa quantidade de debêntures pelo valor da data escolhida.',
+    value: 'Informe o valor bruto. O sistema calcula a quantidade de debêntures.',
+    interest: 'Paga só o rendimento e mantém as debêntures. O rendimento volta a contar do zero a partir da data do pagamento.',
+    all: 'Resgata toda a posição.',
+  };
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   async function newRedemption(done, pre) {
     pre = pre || {};
-    const pos = await rpc('partner_positions');
-    if (!pos.length) { toast('Ainda não há posição para resgatar.'); return; }
-    const box = B.drawer({ title: 'Novo resgate', subtitle: 'Resgate das debêntures de um investidor. IR e IOF são calculados sobre o rendimento. O resgate já vale ao criar; o pagamento ao investidor fica na Tesouraria.',
-      body: `<form id="rf" novalidate>
-        <div class="fsec"><h3>Posição</h3><select class="input" name="pos">${pos.map((x, i) => `<option value="${i}">${esc(x.investor)} · ${esc(serie(x.series))} (${qty(x.quantity)} debêntures)</option>`).join('')}</select></div>
-        <div class="fgrid"><div class="field"><label>Quantidade</label><input class="input" name="qty" inputmode="decimal" data-req="Informe a quantidade" placeholder="0"></div>
-          <div class="field"><label>Data do resgate</label><input class="input" name="on_date" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div></div>
-        <label class="u-mt6 switch-row"><input type="checkbox" name="all"><span class="switch" aria-hidden="true"></span><span><b>Resgatar tudo</b></span></label>
-        <div class="sumcard" id="rcalc" hidden></div><div class="error-box" id="rf-err" hidden></div></form>`,
+    const opener = document.activeElement;
+    const box = B.drawer({ title: 'Novo resgate', subtitle: 'Resgate ou pagamento de juros das debêntures de um investidor. IR e IOF incidem sobre o rendimento. O resgate vale ao criar; o pagamento ao investidor fica na Tesouraria.',
+      body: '<div id="rb"></div>',
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok" disabled>Criar resgate</button>' });
-    const f = box.querySelector('#rf'), calc = box.querySelector('#rcalc'), err = box.querySelector('#rf-err'), ok = box.querySelector('[data-act=ok]');
-    let timer, last = null;
-    const pi = pos.findIndex((x) => x.series_id === pre.series_id && x.investor_id === pre.investor_id);
-    const refresh = () => {
-      clearTimeout(timer); last = null; ok.disabled = true;
-      timer = setTimeout(async () => {
-        const p = pos[f.pos.value], q = f.all.checked ? Number(p.quantity) : Number(String(f.qty.value).replace(/[^\d,]/g, '').replace(',', '.')), d = B.mask.iso(f.on_date);
-        if (f.all.checked) f.qty.value = qty(p.quantity);
-        if (!(q > 0) || !d) { calc.hidden = true; return; }
+    const host = box.querySelector('#rb'), ok = box.querySelector('[data-act=ok]'), cancel = box.querySelector('[data-act=cancel]');
+    cancel.onclick = () => closeModal();
+    /* foco preso na gaveta e devolvido a quem abriu */
+    box.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Tab') return;
+      const els = [...box.querySelectorAll(FOCUSABLE)].filter((e) => e.offsetParent !== null);
+      if (!els.length) return;
+      const a = els[0], z = els[els.length - 1];
+      if (ev.shiftKey && (document.activeElement === a || !box.contains(document.activeElement))) { ev.preventDefault(); z.focus(); }
+      else if (!ev.shiftKey && document.activeElement === z) { ev.preventDefault(); a.focus(); }
+    });
+    const rootEl = document.getElementById('modal-root');
+    const mo = new MutationObserver(() => { if (!box.isConnected) { mo.disconnect(); if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus(); } });
+    mo.observe(rootEl, { childList: true });
+
+    let pos = [];
+    const loadPos = async () => {
+      ok.hidden = false; ok.disabled = true; cancel.textContent = 'Cancelar';
+      host.innerHTML = `<div class="small muted" role="status">Carregando posições…</div><div class="rj-skel" aria-hidden="true"></div>`;
+      try { pos = await rpc('partner_positions'); } catch (_) {
+        host.innerHTML = '<div class="error-box" role="alert">Não foi possível carregar as posições. Tente de novo.</div><div class="u-mt12"><button type="button" class="btn secondary" id="rb-retry">Tentar de novo</button></div>';
+        host.querySelector('#rb-retry').onclick = loadPos; host.querySelector('#rb-retry').focus(); return;
+      }
+      if (!pos.length) {
+        host.innerHTML = '<div class="rj-empty"><p class="u-m0"><b>Ainda não há posição para resgatar.</b></p><p class="muted">Quando houver uma integralização efetivada, ela aparece aqui.</p></div>';
+        ok.hidden = true; cancel.textContent = 'Fechar'; cancel.focus(); return;
+      }
+      build();
+    };
+
+    function build() {
+      host.innerHTML = `<form id="rf" novalidate>
+        <div class="error-box" id="rf-err" role="alert" hidden></div>
+        <div class="fsec"><h3 id="rf-ph">Posição</h3>
+          <select class="input" id="rf-pos" name="pos" aria-labelledby="rf-ph">${pos.map((x, i) => `<option value="${i}">${esc(x.investor)} · ${esc(serie(x.series))} (${qty(x.quantity)} debêntures)</option>`).join('')}</select>
+          <div class="sumcard" id="rf-card" aria-busy="true"></div></div>
+        <div class="fsec"><h3 id="rf-th">Tipo de resgate</h3>
+          <div class="seg" role="radiogroup" aria-labelledby="rf-th" id="rf-seg">${MODES.map(([v, l]) => `<button type="button" role="radio" data-m="${v}" aria-checked="false" tabindex="-1">${l}</button>`).join('')}</div>
+          <div class="help" id="rf-help"></div><div class="help rj-why" id="rf-why"></div>
+          <div id="rf-fields" class="rj-fields">
+            <div class="field" id="g-qty"><label for="rf-qty">Quantidade de debêntures</label><input class="input" id="rf-qty" name="qty" inputmode="decimal" placeholder="0" aria-describedby="rf-qty-err" autocomplete="off"><div class="ferr" id="rf-qty-err" role="alert"></div></div>
+            <div class="field" id="g-all"><label for="rf-allq">Quantidade</label><input class="input" id="rf-allq" readonly aria-readonly="true"></div>
+            <div id="g-int"><label class="switch-row"><input type="checkbox" role="switch" name="all_int" id="rf-allint" checked><span class="switch" aria-hidden="true"></span><span><b>Pagar todo o rendimento disponível</b></span></label>
+              <div class="field" id="g-amt" hidden><label for="rf-amt">Valor bruto a pagar (R$)</label>${B.affix('<input class="input" id="rf-amt" name="amount" data-mask="money" placeholder="0,00" aria-describedby="rf-amt-err">', { pre: 'R$' })}<div class="ferr" id="rf-amt-err" role="alert"></div></div></div>
+            <div class="field"><label for="rf-date" id="rf-datel">Data do resgate</label><input class="input" id="rf-date" name="on_date" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
+          </div></div>
+        <div class="fsec"><h3>Prévia</h3><div class="sumcard rj-prev" id="rcalc" aria-live="polite"></div></div></form>`;
+      B.mask.attach(host);
+      const f = host.querySelector('#rf'), card$ = host.querySelector('#rf-card'), prev = host.querySelector('#rcalc'), err = host.querySelector('#rf-err');
+      const seg = host.querySelector('#rf-seg'), why = host.querySelector('#rf-why'), help = host.querySelector('#rf-help');
+      const qtyEl = f.querySelector('#rf-qty'), amtEl = f.querySelector('#rf-amt'), allInt = f.querySelector('#rf-allint'), dateEl = f.querySelector('#rf-date');
+      let mode = 'qty', card = null, cardKey = '', seq = 0, last = null, timer = null, touched = false, busy = false;
+      const curPos = () => pos[Number(f.pos.value)];
+      const sName = () => { const p = curPos(); return p ? serie(p.series) : ''; };
+      const off = (m) => (m === 'interest' && !!card && card.interest_supported === false && card.reason === 'series_not_supported');
+      const fieldErr = (el, msg) => {
+        const e = f.querySelector('#' + el.id + '-err'); if (e) e.textContent = msg || '';
+        el.classList.toggle('bad', !!msg); if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+      };
+      const showErr = (msg) => { err.hidden = false; err.textContent = msg; err.scrollIntoView({ block: 'nearest' }); };
+      const hideErr = () => { err.hidden = true; err.textContent = ''; };
+
+      const renderCard = (state, e) => {
+        const p = curPos();
+        card$.setAttribute('aria-busy', String(state === 'loading'));
+        if (state === 'error') {
+          card$.innerHTML = `<div class="error-box" role="alert">${esc(B.message(e) || 'Não foi possível carregar a posição.')}</div><div><button type="button" class="btn secondary sm" id="rf-cretry">Tentar de novo</button></div>`;
+          card$.querySelector('#rf-cretry').onclick = () => { cardKey = ''; schedule(0); };
+          return;
+        }
+        const c = state === 'ok' && card ? card : null, v = (x) => (c ? x : '—');
+        const mc = (l, val, sub) => `<div class="mini-card"><dt class="small muted">${l}</dt><dd class="mini-v">${val}</dd>${sub ? `<dd class="small muted">${sub}</dd>` : ''}</div>`;
+        card$.innerHTML = `<div class="pc-title"><b>Posição de ${esc(p.investor)} · ${esc(serie(p.series))}</b></div>
+          <dl class="mini-row pc">${mc('Quantidade', v(c && qty(c.quantity)), 'debêntures')}${mc('Aplicado', v(c && brl(c.invested)), 'Principal')}${mc('Valor atual', v(c && brl(c.value)), c ? 'em ' + esc(date(c.date)) : 'calculando…')}${mc('Rendimento acumulado', v(c && brl(c.accrued)), 'Disponível para pagar')}${mc('Rendimento já pago', v(c && brl(c.interest_paid)), c ? (Number(c.interest_paid) > 0 ? 'Pago até hoje' + (c.last_interest_date ? ' · último em ' + esc(date(c.last_interest_date)) : '') : 'Nenhum pagamento ainda') : '')}</dl>`;
+      };
+
+      const updateSeg = () => {
+        seg.querySelectorAll('button').forEach((b) => {
+          const m = b.dataset.m, on = m === mode, dis = off(m);
+          b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
+          b.classList.toggle('dis', dis);
+          if (dis) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-describedby', 'rf-why'); } else { b.removeAttribute('aria-disabled'); b.removeAttribute('aria-describedby'); }
+        });
+        why.innerHTML = [off('interest') ? esc(B.message('series_not_supported')) : ''].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
+        help.textContent = MODE_HELP[mode];
+        f.querySelector('#g-qty').hidden = mode !== 'qty';
+        f.querySelector('#g-all').hidden = mode !== 'all';
+        f.querySelector('#g-int').hidden = mode !== 'interest';
+        f.querySelector('#g-amt').hidden = mode !== 'interest' || allInt.checked;
+        f.querySelector('#rf-datel').textContent = mode === 'interest' ? 'Data do pagamento' : 'Data do resgate';
+        ok.textContent = mode === 'interest' ? 'Pagar juros' : 'Criar resgate';
+        const all = f.querySelector('#rf-allq'); all.value = card ? qty(card.quantity) + ' debêntures' : '—';
+      };
+      const setMode = (m, focus) => {
+        if (off(m) || m === mode) { if (focus) seg.querySelector(`[data-m="${mode}"]`).focus(); return; }
+        mode = m; updateSeg(); if (focus) seg.querySelector(`[data-m="${m}"]`).focus(); schedule(0);
+      };
+      seg.querySelectorAll('button').forEach((b) => (b.onclick = () => { if (b.getAttribute('aria-disabled') === 'true') { why.scrollIntoView({ block: 'nearest' }); return; } setMode(b.dataset.m, false); }));
+      seg.addEventListener('keydown', (ev) => {
+        const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }; if (!keys[ev.key]) return;
+        ev.preventDefault();
+        const ms = MODES.map((x) => x[0]); let i = ms.indexOf(mode);
+        for (let n = 0; n < ms.length; n++) { i = (i + keys[ev.key] + ms.length) % ms.length; if (!off(ms[i])) { setMode(ms[i], true); return; } }
+      });
+
+      const prevSet = (html, busy) => { prev.innerHTML = html; prev.setAttribute('aria-busy', String(!!busy)); };
+      const prevIdle = (t) => prevSet(`<div class="small muted">${esc(t)}</div>`);
+      const prevNotice = (t, hint) => prevSet(`<div class="rj-notice" role="status"><b>${esc(t)}</b>${hint ? `<div class="small muted">${esc(hint)}</div>` : ''}</div>`);
+      const prevError = (msg) => {
+        prevSet(`<div class="error-box" role="alert">${esc(msg)}</div><div><button type="button" class="btn secondary sm" id="rf-recalc">Calcular de novo</button></div>`);
+        prev.querySelector('#rf-recalc').onclick = () => schedule(0);
+      };
+      const item = (l, v, cls) => `<div class="${cls || ''}"><span class="small muted">${l}</span><b>${v}</b></div>`;
+      const prevResult = (c, puTxt, after, note) => {
+        prevSet(`<span class="sr-only">Prévia atualizada. Líquido ao investidor ${esc(brl(c.net))}.</span>
+          <div class="pv-grid">${item('P.U.', puTxt)}${item('Valor bruto', brl(c.gross))}${item('Rendimento', brl(c.gain != null ? c.gain : c.gross))}${item('IOF', brl(c.iof))}${item('IR', brl(c.ir))}${item('Líquido ao investidor', brl(c.net), 'pv-net')}</div>
+          <div class="pv-after"><div class="small muted"><b>Posição depois do resgate</b></div>
+            <div>Quantidade <b>${esc(qty(after.qBefore))} → ${esc(qty(after.qAfter))} debêntures</b>${after.qBefore === after.qAfter ? ' <span class="small muted">(sem alteração)</span>' : ''}</div>
+            <div>Valor da posição <b>${esc(brl(after.vBefore))} → ${esc(brl(after.vAfter))}</b></div></div>
+          ${note ? `<div class="small muted pv-note">${note}</div>` : ''}`);
+      };
+
+      async function recalc() {
+        const my = ++seq; last = null; ok.disabled = true; hideErr();
+        const p = curPos(); if (!p) return;
+        const d = B.mask.iso(dateEl);
+        if (!d) { prevIdle('Informe a data no formato dd/mm/aaaa para ver a prévia.'); return; }
+        prevSet('<div class="small muted" role="status">Calculando…</div>', true);
+        const key = `${p.series_id}|${p.investor_id}|${d}`;
+        if (key !== cardKey) {
+          renderCard('loading');
+          try { card = await rpc('partner_position_card', { p_series: p.series_id, p_investor: p.investor_id, p_date: d }); } catch (e) {
+            if (my !== seq) return; card = null; cardKey = ''; renderCard('error', e); updateSeg();
+            prevIdle('A prévia aparece depois que a posição carregar.'); return;
+          }
+          if (my !== seq) return;
+          cardKey = key; renderCard('ok');
+          if (mode === 'interest' && off('interest')) mode = 'qty';
+          updateSeg();
+        }
+        const q = Number(card.quantity), setDis = (b) => { qtyEl.disabled = b; allInt.disabled = b; amtEl.disabled = b; };
+        if (!(q > 0)) { setDis(true); prevNotice('Esta posição não tem debêntures para resgatar.', 'Escolha outra posição ou outra data.'); return; }
+        setDis(false);
         try {
-          const c = await rpc('partner_redemption_preview', { p_series: p.series_id, p_investor: p.investor_id, p_qty: q, p_date: d });
-          last = { p, q, d }; err.hidden = true; calc.hidden = false; ok.disabled = false;
-          calc.innerHTML = `<div><span class="small muted">P.U.</span><b>R$ ${pu(c.pu)}</b></div><div><span class="small muted">Valor bruto</span><b>${brl(c.gross)}</b></div><div><span class="small muted">Rendimento</span><b>${brl(c.gain)}</b></div>
-            <div><span class="small muted">IOF</span><b>${brl(c.iof)}</b></div><div><span class="small muted">IR</span><b>${brl(c.ir)}</b></div><div><span class="small muted">Líquido ao investidor</span><b>${brl(c.net)}</b></div>`;
-        } catch (e) { calc.hidden = true; err.hidden = false; err.textContent = B.message(e); }
-      }, 300);
-    };
-    ['input', 'change'].forEach((ev) => f.addEventListener(ev, refresh));
-    if (pi >= 0) { f.pos.value = String(pi); if (pre.quantity) f.qty.value = pre.quantity; refresh(); }
-    box.querySelector('[data-act=cancel]').onclick = () => closeModal();
-    ok.onclick = async (ev) => {
-      if (!last) return;
-      try { await run(ev.currentTarget, () => rpc('partner_redemption_create', { p: { series_id: last.p.series_id, investor_id: last.p.investor_id, quantity: last.q, date: last.d } }), 'Resgate criado'); closeModal(); done(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
-    };
+          if (mode === 'interest') {
+            if (card.interest_supported === false) { prevNotice(reasonMsg(card.reason, card, sName())); return; }
+            if (!(Number(card.accrued) > 0)) { prevNotice(`Esta posição ainda não tem rendimento para pagar. O rendimento acumulado é ${brl(card.accrued)} em ${date(card.date)}.`, 'Escolha outra data ou outro tipo de resgate.'); return; }
+            let amt = null; fieldErr(amtEl, '');
+            if (!allInt.checked) {
+              amt = B.mask.parse(amtEl.value);
+              if (!(amt > 0)) { if (touched) fieldErr(amtEl, 'Informe o valor bruto a pagar.'); prevIdle('Informe o valor para ver a prévia.'); return; }
+              if (amt > Number(card.accrued)) { fieldErr(amtEl, `O valor passa do rendimento disponível (${brl(card.accrued)}).`); prevIdle('Corrija o valor para ver a prévia.'); return; }
+            }
+            const c = await rpc('partner_interest_preview', { p_series: p.series_id, p_investor: p.investor_id, p_date: d, p_amount: amt });
+            if (my !== seq) return;
+            if (!c || c.supported === false) { prevNotice(reasonMsg(c && c.reason, card, sName())); return; }
+            last = { kind: 'interest', p, d, amt };
+            const b = c.before || {}, a = c.after || {};
+            prevResult(c, '—', { qBefore: Number(b.quantity), qAfter: Number(a.quantity), vBefore: Number(b.value), vAfter: Number(a.value) },
+              `Todo o valor pago é rendimento: IR e IOF incidem sobre ele.${c.exempt ? ' Isento de IR e IOF: pessoa física em série isenta.' : ''} ${Number(a.accrued) > 0 ? 'Rendimento que sobra para pagar: ' + esc(brl(a.accrued)) + '.' : 'O rendimento volta a contar a partir de ' + esc(date(c.date || d)) + ', sobre o principal.'}`);
+          } else {
+            let qv;
+            fieldErr(qtyEl, '');
+            if (mode === 'all') qv = q;
+            else {
+              const raw = String(qtyEl.value).replace(/[^\d,]/g, '').replace(',', '.'); qv = Number(raw);
+              if (!raw || !(qv > 0)) { if (touched) fieldErr(qtyEl, 'Informe a quantidade'); prevIdle('Informe a quantidade para ver a prévia.'); return; }
+              if (qv > q) { fieldErr(qtyEl, `A quantidade não pode passar de ${qty(q)} debêntures`); prevIdle('Corrija a quantidade para ver a prévia.'); return; }
+            }
+            const c = await rpc('partner_redemption_preview', { p_series: p.series_id, p_investor: p.investor_id, p_qty: qv, p_date: d });
+            if (my !== seq) return;
+            last = { kind: 'resgate', p, d, q: qv };
+            const rest = Math.max(0, Number((q - qv).toFixed(6)));
+            prevResult(c, 'R$ ' + pu(c.pu), { qBefore: q, qAfter: rest, vBefore: Number(card.value), vAfter: rest === 0 ? 0 : Math.max(0, Number(card.value) - Number(c.gross)) }, rest === 0 ? 'A posição será encerrada.' : '');
+          }
+          if (!busy) ok.disabled = false;
+        } catch (e) {
+          if (my !== seq) return;
+          if (/no_interest_available/.test(e && e.message || '')) { prevNotice(`Esta posição ainda não tem rendimento para pagar. O rendimento acumulado é ${brl(card && card.accrued)} em ${date(d)}.`, 'Escolha outra data ou outro tipo de resgate.'); return; }
+          prevError(reasonMsg(e, card, sName()) || 'Não foi possível calcular o resgate. Confira os dados e tente de novo.');
+        }
+      }
+      function schedule(ms) {
+        clearTimeout(timer); last = null; ok.disabled = true; seq++;
+        prevSet('<div class="small muted" role="status">Calculando…</div>', true);
+        timer = setTimeout(recalc, ms == null ? 300 : ms);
+      }
+      f.addEventListener('submit', (ev) => ev.preventDefault());
+      f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT' && ev.target.type !== 'checkbox') { ev.preventDefault(); if (!ok.disabled) ok.click(); } });
+      f.pos.addEventListener('change', () => { card = null; cardKey = ''; touched = false; fieldErr(qtyEl, ''); fieldErr(amtEl, ''); renderCard('loading'); updateSeg(); schedule(0); });
+      qtyEl.addEventListener('input', () => { touched = true; schedule(); });
+      qtyEl.addEventListener('blur', () => { touched = true; if (!qtyEl.value.trim() && mode === 'qty') schedule(0); });
+      amtEl.addEventListener('input', () => { touched = true; schedule(); });
+      amtEl.addEventListener('blur', () => { touched = true; });
+      allInt.addEventListener('change', () => { f.querySelector('#g-amt').hidden = allInt.checked; fieldErr(amtEl, ''); if (!allInt.checked) amtEl.focus(); schedule(0); });
+      dateEl.addEventListener('input', () => schedule());
+      dateEl.addEventListener('change', () => schedule(0));
+
+      ok.onclick = async () => {
+        if (!last || ok.disabled || busy) return;
+        const l = last; hideErr(); ok.disabled = true; busy = true;
+        try {
+          if (l.kind === 'interest') {
+            const body = { series_id: l.p.series_id, investor_id: l.p.investor_id, date: l.d };
+            if (l.amt != null) body.amount = l.amt;
+            await rpc('partner_interest_create', { p: body }); toast('Pagamento de juros criado');
+          } else {
+            await rpc('partner_redemption_create', { p: { series_id: l.p.series_id, investor_id: l.p.investor_id, quantity: l.q, date: l.d } }); toast('Resgate criado');
+          }
+          closeModal(); done();
+        } catch (e) { busy = false; showErr(reasonMsg(e, card, sName()) || 'Não foi possível criar o resgate. Nada foi gravado.'); ok.disabled = false; }
+      };
+
+      const pi = pos.findIndex((x) => x.series_id === pre.series_id && x.investor_id === pre.investor_id);
+      if (pi >= 0) { f.pos.value = String(pi); if (pre.quantity) { qtyEl.value = String(pre.quantity).replace('.', ','); touched = true; } }
+      renderCard('loading'); updateSeg(); schedule(0);
+      f.pos.focus();
+    }
+    loadPos();
   }
 
-  function redemptionDrawer(x, again) {
-    const st = RST[x.status] || [x.status, ''];
+  function redemptionDrawer(x, again, lockMsg) {
+    const j = isJ(x), st = RST[x.status] || [x.status, ''];
     const kpi = B.mini;
     const line = B.dline;
-    const box = B.drawer({ title: x.investor, subtitle: `${esc(serie(x.series))} · resgate de ${esc(date(x.pay_date || x.created_at))}`,
+    const when = x.pay_date || x.created_at;
+    const box = B.drawer({ title: x.investor, subtitle: `${esc(serie(x.series))} · ${j ? 'pagamento de juros' : 'resgate'} de ${esc(date(when))}`,
       body: `<div id="rd"></div>`,
-      foot: '<button class="btn secondary" data-act="close">Fechar</button><button class="btn danger" data-act="del">Excluir</button><button class="btn secondary" data-act="edit">Editar</button><button class="btn" data-act="bol">Boletim</button>' });
+      foot: `<button class="btn secondary" data-act="close">Fechar</button><button class="btn danger" data-act="del">Excluir</button><button class="btn secondary" data-act="edit">Editar</button>${j ? '' : '<button class="btn" data-act="bol">Boletim</button>'}` });
     const q = (a) => box.querySelector(`[data-act=${a}]`), host = box.querySelector('#rd');
     const view = () => {
-      host.innerHTML = `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), `${qty(x.quantity)} debêntures`)}${kpi('Valor bruto', brl(x.gross), 'P.U. R$ ' + pu(x.unit_price))}</div>
-        <div class="u-mt14">${line('Situação', `<span class="tag ${st[1]}">${st[0]}</span>`)}${line('Data', esc(date(x.pay_date || x.created_at)))}${line('Custo das debêntures', brl(x.cost || 0))}${line('Rendimento', brl(x.gain))}${line('IOF', brl(x.iof))}${line('Imposto de renda', brl(x.ir))}${line('Líquido', brl(x.net))}</div>`;
+      host.innerHTML = (j
+        ? `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), 'Pagamento de juros')}${kpi('Valor bruto', brl(x.gross), 'Debêntures mantidas')}</div>`
+        : `<div class="mini-row">${kpi('Líquido ao investidor', brl(x.net), `${qty(x.quantity)} debêntures`)}${kpi('Valor bruto', brl(x.gross), 'P.U. R$ ' + pu(x.unit_price))}</div>`)
+        + `<div class="u-mt14">${line('Situação', `<span class="tag ${st[1]}">${st[0]}</span>`)}${line('Tipo', kindTag(x))}${line('Data', esc(date(when)))}${line('Custo das debêntures', brl(x.cost || 0))}${line('Rendimento', brl(x.gain))}${line('IOF', brl(x.iof))}${line('Imposto de renda', brl(x.ir))}${line('Líquido', brl(x.net))}${j ? line('Rendimento volta a contar de', esc(date(x.pay_date))) : ''}</div>`
+        + (j && Array.isArray(x.lots) && x.lots.length ? `<h3 class="sec-h">Por integralização</h3><div class="table-wrap"><table class="deb"><thead><tr><th class="num">Idade</th><th class="num">Rendimento pago</th><th class="num">IOF</th><th class="num">IR</th></tr></thead><tbody>${x.lots.map((l) => `<tr><td class="num">${esc(Number(l.age_days))} dias</td><td class="num">${brl(l.paid)}</td><td class="num">${brl(l.iof)}</td><td class="num">${brl(l.ir)}</td></tr>`).join('')}</tbody></table></div>` : '')
+        + (lockMsg ? `<div class="rj-notice u-mt14" id="rd-lock" role="status">${esc(lockMsg)}</div>` : '');
     };
     view();
+    if (lockMsg) { ['del', 'edit'].forEach((a) => { q(a).disabled = true; q(a).setAttribute('aria-describedby', 'rd-lock'); }); }
     q('close').onclick = () => closeModal();
-    q('bol').onclick = () => B.boletimPopup('resgate', x.id, x, again).catch((e) => toast(B.message(e), true));
+    if (!j) q('bol').onclick = () => B.boletimPopup('resgate', x.id, x, again).catch((e) => toast(B.message(e), true));
     q('edit').onclick = () => {
-      host.innerHTML = `<form id="ef" novalidate><div class="fgrid"><div class="field"><label>Quantidade</label><input class="input" name="qty" inputmode="decimal" value="${esc(x.quantity)}"></div>
+      host.innerHTML = j
+        ? `<form id="ef" novalidate><div class="fgrid"><div class="field"><label for="ef-amt">Valor bruto a pagar (R$)</label>${B.affix(`<input class="input" id="ef-amt" name="amount" data-mask="money" placeholder="0,00" value="${esc(B.mask.fmtMoney(x.gross))}">`, { pre: 'R$' })}</div>
+          <div class="field"><label for="ef-date">Data do pagamento</label><input class="input" id="ef-date" name="on_date" data-mask="date" value="${esc(B.mask.toBr(x.pay_date || today()))}"></div></div>
+          <div class="small muted u-mt10">IR e IOF são recalculados pela data e pelo valor. O rendimento volta a contar da nova data.</div><div class="error-box u-mt10" id="ef-err" role="alert" hidden></div>
+          <div class="u-mt12"><button type="button" class="btn secondary sm" data-x>Cancelar</button> <button type="button" class="btn sm" data-ok>Salvar</button></div></form>`
+        : `<form id="ef" novalidate><div class="fgrid"><div class="field"><label>Quantidade</label><input class="input" name="qty" inputmode="decimal" value="${esc(x.quantity)}"></div>
         <div class="field"><label>Data do resgate</label><input class="input" name="on_date" data-mask="date" value="${esc(B.mask.toBr(x.pay_date || today()))}"></div></div>
         <div class="small muted">IR e IOF são recalculados pela data e pela quantidade.</div><div class="error-box" id="ef-err" hidden></div>
         <div class="u-mt12"><button type="button" class="btn secondary sm" data-x>Cancelar</button> <button type="button" class="btn sm" data-ok>Salvar</button></div></form>`;
@@ -620,7 +844,18 @@
       const f = host.querySelector('#ef'), err = host.querySelector('#ef-err');
       f.querySelector('[data-x]').onclick = view;
       f.querySelector('[data-ok]').onclick = async (ev) => {
-        const qn = Number(String(f.qty.value).replace(/[^\d,.]/g, '').replace(',', '.')), d = B.mask.iso(f.on_date);
+        err.hidden = true; err.textContent = '';
+        const d = B.mask.iso(f.on_date);
+        if (j) {
+          const amt = B.mask.parse(f.amount.value);
+          if (!(amt > 0) || !d) { err.hidden = false; err.textContent = 'Informe o valor e a data.'; return; }
+          try {
+            await run(ev.currentTarget, () => rpc('partner_interest_update', { p: { id: x.id, date: d, amount: amt } }), 'Pagamento de juros salvo');
+            closeModal(); again();
+          } catch (e) { err.hidden = false; err.textContent = B.message(e); }
+          return;
+        }
+        const qn = Number(String(f.qty.value).replace(/[^\d,.]/g, '').replace(',', '.'));
         if (!(qn > 0) || !d) { err.hidden = false; err.textContent = 'Informe a quantidade e a data.'; return; }
         try {
           await run(ev.currentTarget, async () => {
@@ -631,29 +866,39 @@
       };
     };
     q('del').onclick = async () => {
-      const ok = await B.confirmAction({ title: 'Excluir resgate', text: x.status === 'paid' ? 'Este resgate já foi pago. Ao excluir, as debêntures voltam para a posição do investidor. Não dá para desfazer.' : 'As debêntures continuam na posição do investidor. Não dá para desfazer.', confirmLabel: 'Excluir', danger: true });
+      const ok = await B.confirmAction(j
+        ? { title: 'Excluir pagamento de juros', text: 'O rendimento volta a contar da data do pagamento anterior. Se o valor já foi pago ao investidor na Tesouraria, confira lá. Não dá para desfazer.', confirmLabel: 'Excluir', danger: true }
+        : { title: 'Excluir resgate', text: x.status === 'paid' ? 'Este resgate já foi pago. Ao excluir, as debêntures voltam para a posição do investidor. Não dá para desfazer.' : 'As debêntures continuam na posição do investidor. Não dá para desfazer.', confirmLabel: 'Excluir', danger: true });
       if (ok == null) return;
-      try { await run(q('del'), () => rpc('partner_redemption_delete', { p_id: x.id }), 'Resgate excluído'); closeModal(); again(); } catch (_) { /* já avisado */ }
+      try { await run(q('del'), () => rpc('partner_redemption_delete', { p_id: x.id }), j ? 'Pagamento de juros excluído' : 'Resgate excluído'); closeModal(); again(); } catch (_) { /* já avisado */ }
     };
   }
 
-  let redF = { q: '', series: '', from: '', to: '' };
+  let redF = { q: '', series: '', from: '', to: '', kind: '' };
   async function redemptionsTab(el, me, host) {
     const list = await rpc('partner_redemptions_list');
     const live = list.filter((x) => x.status !== 'cancelled');
-    const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const dayOf = (x) => String(x.pay_date || x.created_at || '').slice(0, 10);
+    const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const dayOf = dayOfR;
     const seriesNames = [...new Set(live.map((x) => x.series))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
     const filtered = () => {
       const q = fold(redF.q).trim(), qd = redF.q.replace(/\D/g, '');
-      return live.filter((x) => (!q || fold(x.investor).includes(q) || (qd && String(x.document || '').includes(qd))) && (!redF.series || x.series === redF.series) && (!redF.from || dayOf(x) >= redF.from) && (!redF.to || dayOf(x) <= redF.to));
+      return live.filter((x) => (!q || fold(x.investor).includes(q) || (qd && String(x.document || '').includes(qd))) && (!redF.series || x.series === redF.series) && (!redF.kind || kindOf(x) === redF.kind) && (!redF.from || dayOf(x) >= redF.from) && (!redF.to || dayOf(x) <= redF.to));
     };
-    const nAct = () => (redF.q ? 1 : 0) + (redF.series ? 1 : 0) + (redF.from || redF.to ? 1 : 0);
+    const nAct = () => (redF.q ? 1 : 0) + (redF.series ? 1 : 0) + (redF.kind ? 1 : 0) + (redF.from || redF.to ? 1 : 0);
+    /* Só o último movimento da posição (investidor + série) pode ser alterado ou excluído quando há juros no meio: o servidor confere; aqui só se explica o motivo. */
+    const lockOf = (x) => {
+      const k = posKey(x), xd = dayOf(x);
+      const later = live.find((e) => e.id !== x.id && posKey(e) === k && (isJ(x) ? dayOf(e) >= xd : isJ(e) && dayOf(e) > xd));
+      if (!later) return '';
+      return isJ(x) ? 'Este não é o último movimento desta posição. Para editar ou excluir, exclua antes os movimentos mais recentes (resgates ou pagamentos de juros).' : 'Há pagamento de juros depois deste resgate. Exclua antes o pagamento de juros para editar ou excluir o resgate.';
+    };
     host.innerHTML = `<div class="row between" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><div></div>
         <button type="button" class="btn secondary sm" id="rr-filt" aria-expanded="false">Filtros <span class="tag brand" id="rr-badge" hidden></span></button></div>
       <div class="card" id="rr-panel" hidden style="margin-bottom:12px"><div class="fgrid">
         <div class="field"><label>Investidor ou CPF/CNPJ</label><input class="input" name="q" type="search" placeholder="Buscar" value="${esc(redF.q)}"></div>
         <div class="field"><label>Série</label><select class="input" name="series"><option value="">Todas as séries</option>${seriesNames.map((n) => `<option value="${esc(n)}" ${n === redF.series ? 'selected' : ''}>${esc(serie(n))}</option>`).join('')}</select></div>
+        <div class="field"><label>Tipo</label><select class="input" name="kind"><option value="">Todos</option><option value="resgate" ${redF.kind === 'resgate' ? 'selected' : ''}>Resgate</option><option value="juros" ${redF.kind === 'juros' ? 'selected' : ''}>Pagamento de juros</option></select></div>
         <div class="field"><label>Período</label><input class="input" id="rr-per" placeholder="Selecione o período"></div></div>
         <div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="linkbtn" id="rr-clear">Limpar filtros</button></div></div>
       <div id="rr-list"></div>`;
@@ -662,23 +907,24 @@
     const draw = () => {
       shown = filtered();
       const sm = (k) => shown.reduce((t, x) => t + Number(x[k] || 0), 0);
+      const nRes = shown.filter((x) => !isJ(x)).length;
       const bd = host.querySelector('#rr-badge'); bd.hidden = !nAct(); bd.textContent = nAct();
       const pg = B.ui.pager('red', shown, { unit: shown.length === 1 ? 'resgate' : 'resgates', sig: JSON.stringify(redF),
-        cols: [dayOf, (x) => x.investor, (x) => x.series, (x) => Number(x.quantity), (x) => Number(x.unit_price || 0), (x) => Number(x.gross), (x) => Number(x.iof), (x) => Number(x.ir), (x) => Number(x.net), (x) => (RST[x.status] || [x.status])[0]] });
-      host.querySelector('#rr-list').innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb"><thead><tr><th>Data</th><th>Investidor</th><th>Série</th><th class="num">Qtd.</th><th class="num">P.U.</th><th class="num">Bruto</th><th class="num">IOF</th><th class="num">IR</th><th class="num">Líquido</th><th>Situação</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => { const st = RST[x.status] || [x.status, '']; return `<tr><td>${esc(date(x.pay_date || x.created_at))}</td><td><b>${esc(x.investor)}</b></td><td>${esc(serie(x.series))}</td><td class="num">${qty(x.quantity)}</td><td class="num">${x.unit_price ? 'R$ ' + pu(x.unit_price) : '—'}</td><td class="num">${brl(x.gross)}</td><td class="num">${brl(x.iof)}</td><td class="num">${brl(x.ir)}</td><td class="num"><b>${brl(x.net)}</b></td><td><span class="tag ${st[1]}">${st[0]}</span></td><td class="num"><button class="btn ghost sm" data-rv="${esc(x.id)}">Ver mais</button></td></tr>`; }).join('')}</tbody>
-        <tfoot><tr><td colspan="3">Total${nAct() ? ' (filtrado)' : ''}</td><td class="num">${qty(sm('quantity'))}</td><td></td><td class="num">${brl(sm('gross'))}</td><td class="num">${brl(sm('iof'))}</td><td class="num">${brl(sm('ir'))}</td><td class="num">${brl(sm('net'))}</td><td colspan="2"></td></tr></tfoot></table></div>${pg.bar}</div>`
+        cols: [dayOf, (x) => x.investor, (x) => kindOf(x), (x) => x.series, (x) => Number(x.quantity), (x) => Number(x.unit_price || 0), (x) => Number(x.gross), (x) => Number(x.iof), (x) => Number(x.ir), (x) => Number(x.net), (x) => (RST[x.status] || [x.status])[0]] });
+      host.querySelector('#rr-list').innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb"><thead><tr><th>Data</th><th>Investidor</th><th>Tipo</th><th>Série</th><th class="num">Qtd.</th><th class="num">P.U.</th><th class="num">Bruto</th><th class="num">IOF</th><th class="num">IR</th><th class="num">Líquido</th><th>Situação</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((x) => { const st = RST[x.status] || [x.status, '']; return `<tr><td>${esc(date(x.pay_date || x.created_at))}</td><td><b>${esc(x.investor)}</b></td><td>${kindTag(x)}</td><td>${esc(serie(x.series))}</td><td class="num">${isJ(x) ? '—' : qty(x.quantity)}</td><td class="num">${!isJ(x) && x.unit_price ? 'R$ ' + pu(x.unit_price) : '—'}</td><td class="num">${brl(x.gross)}</td><td class="num">${brl(x.iof)}</td><td class="num">${brl(x.ir)}</td><td class="num"><b>${brl(x.net)}</b></td><td><span class="tag ${st[1]}">${st[0]}</span></td><td class="num"><button class="btn ghost sm" data-rv="${esc(x.id)}">Ver mais</button></td></tr>`; }).join('')}</tbody>
+        <tfoot><tr><td colspan="4">Total${nAct() ? ' (filtrado)' : ''}</td><td class="num">${nRes ? qty(sm('quantity')) : '—'}</td><td></td><td class="num">${brl(sm('gross'))}</td><td class="num">${brl(sm('iof'))}</td><td class="num">${brl(sm('ir'))}</td><td class="num">${brl(sm('net'))}</td><td colspan="2"></td></tr></tfoot></table></div>${pg.bar}</div>`
         : `<div class="card">${empty(nAct() ? 'Nenhum resgate com esses filtros.' : 'Nenhum resgate ainda. Crie o primeiro em "Novo resgate".')}</div>`;
       B.ui.pagerBind(host, 'red', draw);
-      host.querySelectorAll('[data-rv]').forEach((b) => (b.onclick = () => redemptionDrawer(list.find((x) => x.id === b.dataset.rv), again)));
+      host.querySelectorAll('[data-rv]').forEach((b) => (b.onclick = () => { const x = list.find((y) => y.id === b.dataset.rv); redemptionDrawer(x, again, lockOf(x)); }));
     };
-    el._export = () => csv('resgates', ['Data', 'Investidor', 'CPF/CNPJ', 'Série', 'Quantidade', 'P.U.', 'Bruto', 'Rendimento', 'IOF', 'IR', 'Líquido', 'Situação', 'Pago em'],
-      shown.map((x) => [x.created_at.slice(0, 10), x.investor, x.document, serie(x.series), x.quantity, x.unit_price != null ? num(x.unit_price) : '', num(x.gross), num(x.gain), num(x.iof), num(x.ir), num(x.net), (RST[x.status] || [x.status])[0], x.pay_date || '']));
+    el._export = () => csv('resgates', ['Data', 'Investidor', 'Tipo', 'CPF/CNPJ', 'Série', 'Quantidade', 'P.U.', 'Bruto', 'Rendimento', 'IOF', 'IR', 'Líquido', 'Situação', 'Pago em'],
+      shown.map((x) => [x.created_at.slice(0, 10), x.investor, isJ(x) ? 'Juros' : 'Resgate', x.document, serie(x.series), isJ(x) ? 0 : x.quantity, x.unit_price != null ? num(x.unit_price) : '', num(x.gross), num(x.gain), num(x.iof), num(x.ir), num(x.net), (RST[x.status] || [x.status])[0], x.pay_date || '']));
     const again = () => redemptionsTab(el, me, host);
     let tmr = null;
     const per = B.mask.rangePicker(host.querySelector('#rr-per'), { get: () => ({ from: redF.from, to: redF.to }), set: (f, t2) => { redF.from = f; redF.to = t2; draw(); } });
     host.querySelectorAll('#rr-panel [name]').forEach((inp) => { const h = () => { redF[inp.name] = inp.value; clearTimeout(tmr); tmr = setTimeout(draw, inp.name === 'q' ? 200 : 0); }; inp.addEventListener('input', h); inp.addEventListener('change', h); });
-    host.querySelector('#rr-clear').onclick = () => { redF = { q: '', series: '', from: '', to: '' }; host.querySelectorAll('#rr-panel [name]').forEach((i) => { i.value = ''; }); per.refresh(); draw(); };
+    host.querySelector('#rr-clear').onclick = () => { redF = { q: '', series: '', from: '', to: '', kind: '' }; host.querySelectorAll('#rr-panel [name]').forEach((i) => { i.value = ''; }); per.refresh(); draw(); };
     host.querySelector('#rr-filt').onclick = (e) => { panel.hidden = !panel.hidden; e.currentTarget.setAttribute('aria-expanded', String(!panel.hidden)); };
     draw();
     const n = el.querySelector('#new'); if (n) n.onclick = () => newRedemption(again);
