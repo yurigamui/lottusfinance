@@ -1,5 +1,5 @@
 -- Partners · Valorizar série "Por valor (R$)": o valor é dividido pelas debêntures em posição na data.
--- NÃO APLICADA. Aplicar só com OK explícito do Yuri. Reversão: supabase/rollback/20261212_pu_at_debentures_na_data_reverter.sql.
+-- APLICADA em produção em 2026-12-10 com OK do Yuri. Reversão: supabase/rollback/20261212_pu_at_debentures_na_data_reverter.sql.
 -- PROBLEMA: a tela de valorização precisa saber quantas debêntures da série estão em posição na data para converter o valor total (R$) em variação por debênture.
 -- O QUE MUDA: partner_series_pu_at passa a devolver também 'qty' = debêntures integralizadas (aportes pagos até a data) menos as resgatadas (resgates comuns pagos até a data).
 --   Só acrescenta uma chave ao JSON; nada mais muda. Alteração por substituição exata de trecho (aborta se o trecho não existir exatamente uma vez).
