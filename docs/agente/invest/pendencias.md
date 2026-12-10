@@ -45,3 +45,5 @@
 | P-VIS-03 | Etapa B (casca interna: sidenav, topbar; Conta e Painel migram) junto com a Parte 2. Sugestão: verificador em `scripts/check.mjs` que compare os valores do bloco de login copiados entre apps | Baixa | Desenvolvedor/Designer | Refatoração visual A |
 
 - 10/12 · Visual etapa A VERIFICADA (com ressalvas). I-038 checkbox do aceite 24 px (M1); I-039 anel de foco 2,3:1 no claro (B1, token compartilhado: tratar com os outros apps); I-040 "?" órfão do modal em 160 px (B2). P-VIS-01/02: OK do Yuri para rodapé e subtítulo. P-VIS-03: etapa B (casca interna) na Parte 2.
+
+- 10/12 · Parte 2: decisões do Yuri em aberto (padrão de trabalho = recomendação da ficha): P2-02 cotas FIDC no Invest; P2-03 definição de "rendimento" (juros pagos, IR/IOF; rótulo bruto/líquido); P2-05 mostrar taxa/indexador; P2-13 textos (vazio, aviso, atraso, nota do painel). Sem elas, a tela não mostra taxa nem cotas e usa só texto aprovado.
