@@ -1,15 +1,16 @@
 /* Lottus Invest: campos de formulário (adaptado de apps/sign/js/views/campo-senha.js, com classes iv-).
    A senha só vive no value do input: quem chama apaga depois do uso. Texto de erro só por textContent. */
-import { h, setKids } from './ui.js?v=20261212a';
+import { h, setKids } from './ui.js?v=20261213a';
+import { icone as iconeSvg } from './icones.js?v=20261213a';
 
-export function field({ id, label, type, autocomplete, help, value, maxlength, extra, readonly, inputmode, pattern }) {
+export function field({ id, label, type, autocomplete, help, value, maxlength, extra, readonly, inputmode, pattern, icone, cls }) {
   const err = h('div', { class: 'ferr', id: id + '-err', role: 'alert', hidden: true });
   const helpEl = help ? h('div', { class: 'help', id: id + '-help' }, help) : null;
   const input = h('input', {
-    class: 'input', id, name: id, type: type || 'text', autocomplete, value: value || '', maxlength, readonly: !!readonly,
+    class: 'input' + (cls ? ' ' + cls : ''), id, name: id, type: type || 'text', autocomplete, value: value || '', maxlength, readonly: !!readonly,
     autocapitalize: 'off', spellcheck: 'false', inputmode, pattern, 'aria-describedby': help ? id + '-help' : null,
   });
-  return { id, input, err, helpEl, base: help ? id + '-help' : '', label, extra };
+  return { id, input, err, helpEl, base: help ? id + '-help' : '', label, extra, icone };
 }
 
 export function fieldNode(f, inner) {
@@ -27,27 +28,36 @@ export function setErr(f, msg) {
   return !!msg;
 }
 
-export function textField(o) { const f = field(o); f.node = fieldNode(f); return f; }
+/* com ícone: o campo ganha o selo à esquerda (decorativo); sem ícone, o campo simples */
+const comIcone = (f, ...mais) => (f.icone ? h('div', { class: 'input-ico' }, iconeSvg(f.icone), f.input, ...mais) : (mais.length ? h('div', { class: 'input-ico' }, f.input, ...mais) : null));
+export function textField(o) { const f = field(o); f.node = fieldNode(f, comIcone(f)); return f; }
 
-/* senha com botão Mostrar/Ocultar (aria-pressed, alvo de 44 px) */
+/* senha com botão Mostrar/Ocultar: ícone de olho + texto só para leitor de tela; aria-pressed; alvo de 44 px. Sem aria-label (o nome vem do texto) */
 export function pwField(id, label, autocomplete, help, extra, maxlength) {
-  const f = field({ id, label, type: 'password', autocomplete, help, extra, maxlength });
-  const btn = h('button', { class: 'iv-toggle', type: 'button', 'aria-controls': id, 'aria-pressed': 'false' }, 'Mostrar');
+  const f = field({ id, label, type: 'password', autocomplete, help, extra, maxlength, icone: 'lock' });
+  const txt = h('span', { class: 'sr-only' }, 'Mostrar');
+  const btn = h('button', { class: 'iv-toggle pw-toggle', type: 'button', 'aria-controls': id, 'aria-pressed': 'false' }, iconeSvg('eye'), txt);
   btn.addEventListener('click', () => {
     const show = f.input.type === 'password';
     f.input.type = show ? 'text' : 'password';
-    btn.textContent = show ? 'Ocultar' : 'Mostrar';
+    txt.textContent = show ? 'Ocultar' : 'Mostrar';
     btn.setAttribute('aria-pressed', show ? 'true' : 'false');
   });
-  f.node = fieldNode(f, h('div', { class: 'iv-pw' }, f.input, btn));
+  f.node = fieldNode(f, comIcone(f, btn));
   f.toggle = btn;
   return f;
+}
+
+/* troca só o texto do botão (o span .btn-t, quando existe), sem apagar o ícone */
+export function rotulo(btn, texto) {
+  const t = btn.querySelector('.btn-t');
+  if (t) t.textContent = texto; else btn.textContent = texto;
 }
 
 /* botão ocupado: aria-busy sem desabilitar (o foco do teclado fica; o clique repetido é barrado por quem chama) */
 export function busy(btn, on, label) {
   if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
-  if (label) btn.textContent = label;
+  if (label) rotulo(btn, label);
 }
 
 /* região de mensagens: a única com anúncio automático (alerta e status criados vazios, antes do conteúdo) */

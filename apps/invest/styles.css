@@ -1,5 +1,5 @@
-/* Lottus Invest: tokens e componentes copiados do Sign (dívida registrada: não há design system compartilhado).
-   Mobile-first (min-width), sem larguras fixas, tema claro/escuro pelo sistema. */
+/* Lottus Invest: tokens e casco de autenticação no mesmo desenho de Partners, Wealth e Admin (valores copiados; dívida registrada: não há design system compartilhado).
+   Mobile-first nos componentes, sem larguras fixas, tema claro/escuro pelo sistema (diferença deliberada: as outras plataformas forçam o claro). */
 
 :root {
   --bg: #f5f2eb;
@@ -83,59 +83,74 @@ p { margin: 0; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 10px 20px; border-radius: 12px; border: 1px solid transparent; cursor: pointer;
-  font-weight: 700; font-size: 15.5px; background: var(--action); color: var(--on-action); text-decoration: none; text-align: center;
+  font-weight: 700; font-size: 15.5px; line-height: 1.3; background: var(--action); color: var(--on-action); text-decoration: none; text-align: center;
   transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 .btn:hover { opacity: 0.88; }
 .btn.secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 .btn.secondary:hover { background: var(--hover); opacity: 1; }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
+.btn.danger:hover { background: var(--danger-tint); opacity: 1; }
 .btn.block { width: 100%; }
 .btn.lg { min-height: 52px; }
+.btn .ico { width: 18px; height: 18px; flex: none; }
+.btn-t { min-width: 0; }
 
 .spinner { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--rosa); animation: spin 0.8s linear infinite; margin: 24px auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- Estrutura (mobile-first) ---------- */
+/* ---------- Casco de autenticação ---------- */
+.ico { width: 20px; height: 20px; flex: none; }
 .iv-root { min-height: 100vh; min-height: 100dvh; }
 .iv-root:focus { outline: none; }
-.iv-page {
-  width: 100%; max-width: 480px; margin: 0 auto; display: grid; gap: 16px; align-content: start;
-  padding: calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+.auth {
+  min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 0.9fr) minmax(0, 1.1fr); padding: 14px; gap: 14px;
 }
 .iv-page, .iv-page * { min-width: 0; overflow-wrap: anywhere; }
-.iv-side, .iv-main { display: grid; gap: 16px; align-content: start; }
-.iv-brand { display: flex; align-items: center; }
-.iv-brand img { height: 28px; width: auto; max-width: 100%; }
-.iv-card { padding: 20px 16px; display: grid; gap: 16px; }
+.auth-side {
+  position: relative; overflow: hidden; border-radius: 32px; padding: 44px; display: flex; flex-direction: column; gap: 28px;
+  background-color: #2b2321; color: #f5f2eb;
+  background-image: radial-gradient(60% 60% at 100% 0%, rgba(199, 48, 83, 0.45), transparent 70%), radial-gradient(50% 50% at 0% 100%, rgba(199, 48, 83, 0.18), transparent 70%);
+}
+.auth-side::after { content: ''; position: absolute; inset: 0; background: url(img/mark-creme.png) no-repeat right -90px top 22% / 340px 340px; opacity: 0.05; pointer-events: none; } /* fundo posicionado, não elemento que passa da borda: sem rolagem nem corte nas medições */
+.auth-logo { display: block; width: 150px; height: auto; max-width: 100%; }
+.auth-side-copy { margin-top: auto; display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1; }
+.auth-side-copy h2 { margin: 0; font-size: clamp(36px, 4vw, 52px); letter-spacing: -0.04em; line-height: 1.05; font-weight: 800; }
+.auth-side-sub { color: #cdbfb6; font-size: 16px; max-width: 30ch; }
+.auth-main {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: calc(32px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.auth-logo-sm { display: none; width: 130px; }
+.auth-logo-sm img { display: block; width: 100%; height: auto; }
+.auth-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 18px; }
+.auth-card.wide { max-width: 560px; }
+.auth-title { font-size: clamp(26px, 8vw, 32px); letter-spacing: -0.035em; font-weight: 800; line-height: 1.15; }
+.auth-badge { width: 48px; height: 48px; border-radius: 16px; background: var(--rosa-tint); color: var(--rosa); display: grid; place-items: center; }
+.auth-badge .ico { width: 24px; height: 24px; }
+.auth-foot { width: 100%; max-width: 360px; font-size: 12.5px; color: var(--muted); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.auth-foot-p { margin: 0 0 4px; }
+.auth-foot .iv-link { font-size: 12.5px; }
 .iv-lead { color: var(--muted); font-size: 14.5px; }
 .iv-data { color: var(--ink); }
 .iv-data strong { font-weight: 700; }
+.iv-info { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
 .iv-alert { padding: 10px 14px; border-radius: 12px; font-weight: 600; background: var(--danger-tint); color: var(--danger); }
 .iv-alert.warn { background: var(--warning-tint); color: var(--warning); }
 .iv-alert.ok { background: var(--success-tint); color: var(--success); }
 .iv-alert.info { background: var(--rosa-tint); color: var(--ink); font-weight: 500; }
 .iv-actions { display: grid; gap: 10px; }
-.iv-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.iv-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 8px; color: var(--muted); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; text-align: center; }
+.iv-link:hover { color: var(--ink); }
 .iv-center { justify-self: center; }
 button.iv-link { background: transparent; border: 0; cursor: pointer; font-family: inherit; }
 .iv-check-session { display: grid; gap: 12px; justify-items: center; padding: 48px 16px; }
-.iv-foot { display: flex; justify-content: center; }
 
-@media (min-width: 768px) {
-  .iv-page { padding-top: 48px; }
-  .iv-card { padding: 28px; }
-  .iv-brand img { height: 32px; }
-}
-@media (min-width: 1100px) {
-  .iv-page {
-    max-width: 1040px; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: center;
-    min-height: 100vh; min-height: 100dvh; align-content: center; padding-top: 32px;
-  }
-  .iv-side { align-self: stretch; align-content: center; justify-items: center; background: var(--rosa-tint); border-radius: 24px; min-height: 420px; padding: 24px; }
-  .iv-brand img { height: 44px; }
-  .iv-single { grid-template-columns: minmax(0, 480px); justify-content: center; }
-  .iv-single .iv-side { background: transparent; min-height: 0; padding: 0; }
-  .iv-single .iv-brand { justify-content: center; }
+@media (max-width: 900px) {
+  .auth { grid-template-columns: minmax(0, 1fr); padding: 0; }
+  .auth-side { display: none; }
+  .auth-logo-sm { display: block; }
+  .auth-main { min-height: 100vh; min-height: 100dvh; justify-content: flex-start; padding-top: calc(48px + env(safe-area-inset-top)); }
 }
 /* ---------- Formulários (1.2): copiados do Sign com o prefixo iv- ---------- */
 .iv-form { display: grid; gap: 14px; }
@@ -149,10 +164,14 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .ferr { font-size: 12.5px; color: var(--danger); font-weight: 600; }
 .iv-emailfull { font-size: 13px; color: var(--muted); }
 .iv-form :is(.input, .btn, .iv-toggle, input[type='checkbox']) { scroll-margin-block: 24px; }
-.iv-pw { position: relative; }
-.iv-pw .input { padding-right: 96px; }
-.iv-toggle { position: absolute; right: 0; top: 0; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 12px; }
-.iv-toggle:hover { color: var(--ink); }
+.input-ico { position: relative; }
+.input-ico > .ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
+.input-ico .input { padding-left: 42px; min-height: 50px; }
+.input-ico:has(.iv-toggle) .input { padding-right: 52px; }
+.input.input-code { padding-left: 14px; padding-right: 14px; text-align: center; font-size: 22px; letter-spacing: 0.3em; font-weight: 700; }
+.iv-toggle { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 12px; display: grid; place-items: center; }
+.iv-toggle .ico { width: 18px; height: 18px; }
+.iv-toggle:hover, .iv-toggle[aria-pressed='true'] { background: var(--field); color: var(--ink); }
 .iv-count { font-size: 12.5px; color: var(--danger); font-weight: 600; }
 .iv-count:empty { display: none; }
 .iv-check { display: flex; gap: 12px; align-items: flex-start; }
@@ -162,8 +181,9 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .iv-msg:empty { display: none; }
 .iv-alert.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .iv-alert.row .btn { min-height: 44px; }
-.iv-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.iv-links { display: flex; flex-direction: column; align-items: center; gap: 0; }
 .btn[aria-busy='true'] { opacity: 0.7; }
+.btn[aria-busy='true'] .ico { display: none; }
 .btn[aria-busy='true']::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
 .btn[aria-disabled='true'] { opacity: 0.75; cursor: not-allowed; }
 .btn[aria-disabled='true']:hover { opacity: 0.75; }
@@ -178,11 +198,13 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .iv-qr { justify-self: center; width: 176px; max-width: 100%; height: auto; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
 .iv-rot { font-weight: 700; font-size: 13px; color: var(--muted); }
 .iv-secret { display: block; padding: 11px 14px; border-radius: 12px; background: var(--field); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
-.iv-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(23, 18, 16, 0.6); overflow-y: auto; overflow-x: hidden; }
-.iv-modal { width: 100%; min-width: 0; max-width: 420px; overflow-wrap: anywhere; display: grid; gap: 14px; padding: 20px 16px; border-radius: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3); }
+.iv-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(23, 18, 16, 0.45); backdrop-filter: blur(3px); overflow-y: auto; overflow-x: hidden; }
+.iv-modal { width: 100%; min-width: 0; max-width: 420px; overflow-wrap: anywhere; display: grid; gap: 14px; padding: 20px 16px; border-radius: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25); animation: modal-in 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes modal-in { from { transform: translateY(8px) scale(0.98); } to { transform: none; } } /* só transform: com opacidade o contraste medido no 1º quadro seria falso */
 .iv-modal-t { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
 .iv-modal-acoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .iv-modal-acoes .btn { padding-left: 10px; padding-right: 10px; }
+.iv-modal .iv-lead { font-size: 14.5px; }
 @media (min-width: 480px) { .iv-modal-acoes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .iv-modal { padding: 24px; } }
 /* ---------- Termos e Privacidade (1.8) ---------- */
 .iv-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -190,14 +212,21 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .iv-docs .iv-link { justify-self: start; padding-left: 0; }
 /* zoom de 200% em 320 px (cerca de 160 px de largura útil) */
 @media (max-width: 240px) {
-  .iv-page { padding-left: 8px; padding-right: 8px; }
-  .iv-card { padding: 12px 8px; }
+  .auth-main { padding-left: 8px; padding-right: 8px; gap: 16px; }
+  .auth-title { font-size: 22px; }
+  .auth-badge { width: 40px; height: 40px; border-radius: 14px; }
+  .input-ico > .ico { left: 10px; }
+  .input-ico .input { padding-left: 38px; }
+  .input-ico:has(.iv-toggle) .input { padding-right: 48px; }
+  .input.input-code { font-size: 18px; letter-spacing: 0.15em; padding-left: 8px; padding-right: 8px; }
+  .btn { padding-left: 10px; padding-right: 10px; }
   .iv-modal-back { padding: 8px; }
   .iv-modal { padding: 12px 10px; }
   .iv-check { flex-direction: column; gap: 0; }
   .iv-check input { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .iv-modal { animation: none !important; }
   *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; }
 }
 

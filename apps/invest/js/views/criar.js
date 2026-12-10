@@ -2,13 +2,13 @@
    Estados: carregando, erro de rede, "Precisa de convite", formulário e "Verifique seu e-mail".
    A senha só existe no campo e no corpo do signUp: nunca em log, storage, URL ou DOM depois do envio.
    Tudo o que vem do servidor ou do Auth entra por nó de texto (textContent). */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261212a';
-import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261212a';
-import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261212a';
-import { normEmail, isEmail, passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261212a';
-import { setErr, pwField, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261212a';
-import { registrarAceite } from '../lib/aceite.js?v=20261212a';
-import { criarReenvio, TXT as RT } from '../lib/reenvio.js?v=20261212a';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, linkSeta, link } from '../lib/ui.js?v=20261213a';
+import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261213a';
+import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261213a';
+import { normEmail, isEmail, passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261213a';
+import { setErr, pwField, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261213a';
+import { registrarAceite } from '../lib/aceite.js?v=20261213a';
+import { criarReenvio, TXT as RT } from '../lib/reenvio.js?v=20261213a';
 
 const T = {
   rede: RT.rede,
@@ -38,14 +38,14 @@ export const criar = {
       focusH1(ctx.root);
     };
 
-    const carregando = () => show('Abrindo seu convite…', cartao('Abrindo seu convite…', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' })));
+    const carregando = () => show('Abrindo seu convite…', cartaoI('mail', 'Abrindo seu convite…', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' })));
 
     /* variante da futura seção 1.7: sem convite na aba ou convite indisponível */
-    const precisa = () => show('Precisa de convite', cartao('Para criar a conta é preciso um convite do fundo',
+    const precisa = () => show('Precisa de convite', cartaoI('lock', 'Para criar a conta é preciso um convite do fundo',
       h('p', { class: 'iv-lead' }, 'Abra o link que você recebeu por e-mail. Se você já tem uma conta, entre.'),
       h('div', { class: 'iv-actions' }, link('btn lg block', '#/entrar', 'Entrar'))));
 
-    const erroRede = () => show('Não foi possível abrir o convite', cartao('Não foi possível abrir o convite',
+    const erroRede = () => show('Não foi possível abrir o convite', cartaoI('lock', 'Não foi possível abrir o convite',
       h('p', { class: 'iv-alert', role: 'alert' }, T.rede),
       h('div', { class: 'iv-actions' }, h('button', { class: 'btn lg block', type: 'button', onclick: () => carregar(true) }, 'Tentar de novo'))));
 
@@ -54,7 +54,7 @@ export const criar = {
       const m = makeMsgs();
       /* 60 s entre envios e 3 por hora por navegador; falha de rede/500 não consome tentativa (lib/reenvio.js) */
       const r = criarReenvio({ api: ctx.api, m, getEmail: () => email });
-      show('Verifique seu e-mail', cartao('Verifique seu e-mail',
+      show('Verifique seu e-mail', cartaoI('mail', 'Verifique seu e-mail',
         h('p', { class: 'iv-lead' }, 'Se este e-mail puder ser usado, enviamos um link de confirmação para ', h('strong', null, email),
           '. Abra o e-mail e depois volte para entrar. Se abrir em outro aparelho, tudo bem: entre com o mesmo e-mail e senha.'),
         h('div', { class: 'iv-actions' }, r.btn, link('btn lg block', '#/entrar', 'Entrar'), link('iv-link iv-center', '#/convite', 'Voltar ao convite')),
@@ -71,7 +71,7 @@ export const criar = {
       const m = makeMsgs();
       /* e-mail longo não cabe no campo: o texto completo aparece abaixo, quebrando linha */
       const completo = inv.email.length > 28 ? h('p', { class: 'iv-emailfull', 'aria-hidden': 'true' }, inv.email) : null;
-      const fEmail = textField({ id: 'email', label: 'E-mail do convite', type: 'email', autocomplete: 'username', help: 'Não pode ser alterado', value: inv.email, maxlength: LIMITS.email, readonly: true, extra: completo });
+      const fEmail = textField({ id: 'email', label: 'E-mail do convite', type: 'email', autocomplete: 'username', help: 'Não pode ser alterado', icone: 'mail', value: inv.email, maxlength: LIMITS.email, readonly: true, extra: completo });
       const falta = h('span', { class: 'iv-count' });
       const senha = pwField('senha', 'Senha', 'new-password', 'Mínimo de 10 caracteres.', falta, LIMITS.passwordMaxBytes);
 
@@ -87,7 +87,7 @@ export const criar = {
       });
       cb.addEventListener('change', () => { if (cb.checked) setErr(aceite, ''); });
 
-      const submit = h('button', { class: 'btn lg block', type: 'submit' }, 'Criar conta');
+      const submit = btnSeta('Criar conta', { type: 'submit' });
       [senha.input, senha.toggle, cb, submit].forEach(keepVisible);
       let enviando = false;
 

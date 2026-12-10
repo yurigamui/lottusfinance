@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261212a';
+const V = '20261213a';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -226,7 +226,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
   /* abre a Conta já carregada: h1, e-mail e os dois blocos assíncronos prontos */
   d.irConta = async () => { await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto(); };
   d.pronto = () => page.waitForFunction(() => { const t = document.getElementById('invest').innerText; return !!document.querySelector('#invest .iv-sec') && (t.includes('Ativar verificação') || t.includes('Desativar verificação') || t.includes('Não foi possível carregar')) && !document.querySelector('#invest .spinner'); }, null, { timeout: 6000, polling: 50 });
-  d.btn = (t) => page.locator(`#invest button:text-is("${t}")`);
+  d.btn = (t) => page.locator('#invest button').filter({ hasText: new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$') }); // botão com seta: o texto está em span.btn-t, então text-is acharia o span
   d.modalBtn = (t) => page.locator(`.iv-modal button:text-is("${t}")`);
   return d;
 }
@@ -251,7 +251,7 @@ const MEDIR = () => {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-    if (el.classList.contains('skip-link')) continue;
+    if (el.classList.contains('skip-link') || el.classList.contains('sr-only')) continue;
     const b = el.getBoundingClientRect();
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');

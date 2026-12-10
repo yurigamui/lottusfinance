@@ -4,14 +4,14 @@
    enviando SÓ os kinds pendentes e a versão que o servidor informou (aceite parcial; config.js não é fonte de versão do aceite).
    mfa_required (sessão aal1 com fator verificado) leva ao passo do código e repete a chamada; terms_pending no aceite recarrega os pendentes.
    Nenhum texto jurídico é escrito aqui. Dado do servidor entra só por nó de texto. Nada é registrado em console; nada novo vai a storage ou URL. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261212a';
-import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso } from '../lib/estado.js?v=20261212a';
-import { limparAceite } from '../lib/aceite.js?v=20261212a';
-import { setAviso } from '../lib/aviso.js?v=20261212a';
-import { alertBox, busy } from '../lib/campos.js?v=20261212a';
-import { abrirModal } from '../lib/modal.js?v=20261212a';
-import { safeReturn } from '../lib/router.js?v=20261212a';
-import { mostrarCodigo } from './codigo.js?v=20261212a';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=20261213a';
+import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso } from '../lib/estado.js?v=20261213a';
+import { limparAceite } from '../lib/aceite.js?v=20261213a';
+import { setAviso } from '../lib/aviso.js?v=20261213a';
+import { alertBox, busy } from '../lib/campos.js?v=20261213a';
+import { abrirModal } from '../lib/modal.js?v=20261213a';
+import { safeReturn } from '../lib/router.js?v=20261213a';
+import { mostrarCodigo } from './codigo.js?v=20261213a';
 
 const T = {
   titulo: 'Termos e Privacidade',
@@ -64,7 +64,7 @@ export const termos = {
     const show = (card, titulo) => {
       if (dead) return;
       setTitle(titulo || T.titulo);
-      mount(ctx.root, pagina(card, { single: true }));
+      mount(ctx.root, pagina(card));
       focusH1(ctx.root);
     };
     const erroBox = (servidor, retry) => h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, servidor ? T.servidor : T.rede),
@@ -82,7 +82,7 @@ export const termos = {
     function informativo(aviso, mfa) {
       const d = DOCS[kindAqui]; const outra = DOCS[kindAqui === 'terms' ? 'privacy' : 'terms'];
       const url = urlDe(cfg, kindAqui); const ver = visivel(cfg[d.versao]);
-      show(cartao(d.titulo,
+      show(cartaoI('documentos', d.titulo,
         aviso || null,
         ver ? h('p', { class: 'iv-lead' }, 'Versão ' + ver) : null,
         url ? null : h('p', { class: 'iv-lead', role: 'status' }, T.naoPublicado),
@@ -157,7 +157,7 @@ export const termos = {
         });
       });
 
-      show(cartao(T.titulo,
+      show(cartaoI('documentos', T.titulo,
         h('p', { class: 'iv-lead' }, T.intro),
         lista,
         podeEnviar ? null : h('div', { class: 'iv-msg', role: 'alert' }, alertBox('warn', h('span', null, todosLegiveis ? T.semVersao : T.indisponivel))),
@@ -178,7 +178,7 @@ export const termos = {
     async function recarregar(depoisDeMudar) {
       if (voo || dead) return;
       voo = true;
-      show(cartao(T.titulo, h('p', { class: 'iv-lead', role: 'status' }, T.carregando), spinner()));
+      show(cartaoI('documentos', T.titulo, h('p', { class: 'iv-lead', role: 'status' }, T.carregando), spinner()));
       const r = await ctx.api.legalPending();
       voo = false;
       if (dead) return;
@@ -187,7 +187,7 @@ export const termos = {
       if (r.kind === 'mfa_required') { pedirCodigo(() => recarregar(depoisDeMudar)); return; } /* depois do aal2 repete invest_legal_pending */
       if (r.kind !== 'ok') {
         const retry = () => recarregar(depoisDeMudar);
-        if (depoisDeMudar) { show(cartao(T.titulo, h('p', { class: 'iv-lead' }, T.intro), erroBox(r.servidor, retry), h('div', { class: 'iv-actions' }, sairSimples()))); return; }
+        if (depoisDeMudar) { show(cartaoI('documentos', T.titulo, h('p', { class: 'iv-lead' }, T.intro), erroBox(r.servidor, retry), h('div', { class: 'iv-actions' }, sairSimples()))); return; }
         informativo(erroBox(r.servidor, retry));
         return;
       }

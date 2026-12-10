@@ -3,16 +3,16 @@
    O aceite envia SÓ os kinds pendentes de pending_legal (aceite parcial); sem pendência não há chamada. mfa_required (sessão aal1 com fator verificado) leva ao passo do código e repete a etapa que falhou.
    O servidor é idempotente: F5, Voltar e reabrir não duplicam vínculo; o aceite sai da aba depois de gravado, então não se repete.
    Resultado do servidor só entra na tela por nó de texto. Nada é registrado em console; nome, e-mail, fundos e tokens ficam só em memória. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261212a';
-import { getToken, clearToken } from '../lib/token.js?v=20261212a';
-import { peekConvite } from '../lib/convite-dados.js?v=20261212a';
-import { getAceite, limparAceite } from '../lib/aceite.js?v=20261212a';
-import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261212a';
-import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261212a';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261212a';
-import { alertBox } from '../lib/campos.js?v=20261212a';
-import { safeReturn } from '../lib/router.js?v=20261212a';
-import { mostrarCodigo } from './codigo.js?v=20261212a';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, linkSeta, spinner, link } from '../lib/ui.js?v=20261213a';
+import { getToken, clearToken } from '../lib/token.js?v=20261213a';
+import { peekConvite } from '../lib/convite-dados.js?v=20261213a';
+import { getAceite, limparAceite } from '../lib/aceite.js?v=20261213a';
+import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261213a';
+import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261213a';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261213a';
+import { alertBox } from '../lib/campos.js?v=20261213a';
+import { safeReturn } from '../lib/router.js?v=20261213a';
+import { mostrarCodigo } from './codigo.js?v=20261213a';
 
 const T = {
   carregando: 'Vinculando sua conta ao seu cadastro…',
@@ -90,15 +90,15 @@ export const vincular = {
     const show = (titulo, card) => {
       if (dead) return;
       setTitle(titulo);
-      mount(ctx.root, pagina(card, { single: true }));
+      mount(ctx.root, pagina(card));
       focusH1(ctx.root);
     };
 
     function carregando() {
-      show('Vinculando conta', cartao(T.carregando, spinner(), rodape()));
+      show('Vinculando conta', cartaoI('auditoria', T.carregando, spinner(), rodape()));
     }
     function erroRede(retry) {
-      show('Vincular conta', cartao('Vincular conta',
+      show('Vincular conta', cartaoI('lock', 'Vincular conta',
         h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, T.rede),
           h('button', { class: 'btn secondary', type: 'button', onclick: retry }, 'Tentar de novo'))),
         rodape()));
@@ -107,8 +107,8 @@ export const vincular = {
       const raw = ctx.takeReturn();
       const destino = safeReturn(raw) || PAINEL; /* lista branca de novo: nada fora dela passa */
       const aviso = aceiteErro ? h('div', { class: 'iv-msg', role: 'alert' }, alertBox('warn', h('span', null, T.aceite))) : null;
-      show('Conta vinculada', cartao(T.ok, aviso,
-        h('div', { class: 'iv-actions' }, link('btn lg block', destino, destino === PAINEL ? 'Ir para o painel' : 'Continuar')),
+      show('Conta vinculada', cartaoI('auditoria', T.ok, aviso,
+        h('div', { class: 'iv-actions' }, linkSeta(destino, destino === PAINEL ? 'Ir para o painel' : 'Continuar')),
         rodape()));
       /* avança sozinho em 3 s; com aviso do aceite fica na tela até o clique, para dar tempo de ler */
       if (!aceiteErro) timer = setTimeout(() => { if (!dead) ctx.replace(destino); }, AUTO_MS);

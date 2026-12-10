@@ -1,7 +1,7 @@
 /* Seção 1.3: passo do código de verificação (MFA opcional, aplicativo autenticador). Só aparece quando o usuário tem um fator TOTP verificado
    e a sessão ainda está em aal1. Usa mfa.challengeAndVerify. O código só existe no campo: nunca em storage, URL ou console, e é apagado depois do uso. */
-import { h, focusEl, cartao, mount, setTitle, focusH1, pagina } from '../lib/ui.js?v=20261212a';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261212a';
+import { h, focusEl, cartaoI, btnSeta, mount, setTitle, focusH1, pagina } from '../lib/ui.js?v=20261213a';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261213a';
 
 const T = {
   curto: 'Digite o código de 6 dígitos.',
@@ -19,7 +19,7 @@ export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
   let ocupado = false; let morto = false; let factor = null;
   const m = makeMsgs();
   /* maxlength 14 (não 6): "123 456" colado ou preenchido pelo teclado chega inteiro; o filtro reduz a 6 dígitos */
-  const cod = textField({ id: 'codigo', label: 'Código de 6 dígitos', autocomplete: 'one-time-code', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 14 });
+  const cod = textField({ id: 'codigo', label: 'Código de 6 dígitos', autocomplete: 'one-time-code', cls: 'input-code', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 14 });
   cod.input.addEventListener('paste', (ev) => {
     const t = ev.clipboardData ? ev.clipboardData.getData('text') : '';
     if (!t) return;
@@ -32,7 +32,7 @@ export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
     if (v !== cod.input.value) cod.input.value = v;
     if (cod.err.textContent) setErr(cod, '');
   });
-  const btn = h('button', { class: 'btn lg block', type: 'submit' }, 'Confirmar');
+  const btn = btnSeta('Confirmar', { type: 'submit' });
   [cod.input, btn].forEach(keepVisible);
 
   const run = async () => {
@@ -55,7 +55,7 @@ export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
   };
   const form = h('form', { class: 'iv-form', novalidate: true, 'aria-label': 'Código de verificação' }, cod.node, m.err, btn);
   form.addEventListener('submit', (ev) => { ev.preventDefault(); run(); });
-  const card = cartao('Código de verificação',
+  const card = cartaoI('controle', 'Código de verificação',
     h('p', { class: 'iv-lead' }, 'Digite o código de 6 dígitos do seu aplicativo autenticador.'),
     m.flash, form,
     h('div', { class: 'iv-links' }, h('button', { class: 'iv-link', type: 'button', onclick: () => onOutro() }, recuperacao ? 'Cancelar' : 'Usar outro e-mail')));
@@ -68,7 +68,7 @@ export function cartaoCodigo({ api, onOk, onOutro, recuperacao }) {
 export function mostrarCodigo(ctx, { onOk }) {
   const c = cartaoCodigo({ api: ctx.api, onOk, onOutro: () => ctx.sair() });
   setTitle('Código de verificação');
-  mount(ctx.root, pagina(c.card, { single: true }));
+  mount(ctx.root, pagina(c.card));
   focusH1(ctx.root);
   return c;
 }
