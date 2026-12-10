@@ -167,6 +167,8 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .btn[aria-busy='true']::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
 .btn[aria-disabled='true'] { opacity: 0.75; cursor: not-allowed; }
 .btn[aria-disabled='true']:hover { opacity: 0.75; }
+.btn:disabled { opacity: 0.75; cursor: not-allowed; } /* 1.8: desabilitado precisa parecer desabilitado (claro e escuro) */
+.btn:disabled:hover { opacity: 0.75; }
 /* ---------- Conta (1.6) ---------- */
 .iv-sec { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .iv-bloco { display: grid; gap: 12px; }

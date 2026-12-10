@@ -2,15 +2,15 @@
    Sequência: invest_claim (com o convite da aba, ou sem token pelo e-mail confirmado) -> invest_me -> invest_accept_terms (só se houver aceite pendente e compatível).
    O servidor é idempotente: F5, Voltar e reabrir não duplicam vínculo; o aceite sai da aba depois de gravado, então não se repete.
    Resultado do servidor só entra na tela por nó de texto. Nada é registrado em console; nome, e-mail, fundos e tokens ficam só em memória. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209j';
-import { getToken, clearToken } from '../lib/token.js?v=20261209j';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209j';
-import { getAceite, limparAceite } from '../lib/aceite.js?v=20261209j';
-import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261209j';
-import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261209j';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209j';
-import { alertBox } from '../lib/campos.js?v=20261209j';
-import { safeReturn } from '../lib/router.js?v=20261209j';
+import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209k';
+import { getToken, clearToken } from '../lib/token.js?v=20261209k';
+import { peekConvite } from '../lib/convite-dados.js?v=20261209k';
+import { getAceite, limparAceite } from '../lib/aceite.js?v=20261209k';
+import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261209k';
+import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261209k';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261209k';
+import { alertBox } from '../lib/campos.js?v=20261209k';
+import { safeReturn } from '../lib/router.js?v=20261209k';
 
 const T = {
   carregando: 'Vinculando sua conta ao seu cadastro…',

@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209j';
+const V = '20261209k';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -603,7 +603,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC11 Recuperar > "Voltar a entrar" leva a #/entrar', await e.hash() === '#/entrar');
     await e.page.goBack(); await e.h1(H1_REC);
     await e.page.click('#invest a:has-text("Termos e Privacidade")'); await e.page.waitForFunction(() => document.querySelector('#invest h1').textContent !== 'Recuperar senha');
-    check('AC11 rodapé "Termos e Privacidade" leva a #/termos (com saída própria)', await e.hash() === '#/termos' && await e.page.locator('#invest a.btn').count() === 1);
+    check('AC11 rodapé "Termos e Privacidade" leva a #/termos (1.8) com saída "Voltar" para #/recuperar (origem)', await e.hash() === '#/termos' && await e.page.locator('#invest .iv-links a').count() === 1 && await e.page.locator('#invest .iv-links a').innerText() === 'Voltar' && await e.page.locator('#invest .iv-links a').getAttribute('href') === '#/recuperar');
     await e.close();
     const v = await open(); await v.irVerifique();
     check('AC11 "Verifique seu e-mail": Reenviar, "Voltar a entrar" (#/entrar) e "Usar outro e-mail" presentes', await v.page.locator('#invest .iv-actions a:has-text("Voltar a entrar")').getAttribute('href') === '#/entrar' && await v.page.locator('#invest button:has-text("Usar outro e-mail")').count() === 1);

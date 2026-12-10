@@ -2,13 +2,13 @@
    Modo informativo: título, versão (só se publicada) e o acesso ao texto jurídico, que vive FORA do código (config.termsUrl e privacyUrl, https).
    Modo aceite (só em #/termos): há versão pendente e sessão válida; lista o que falta, pede o aceite e grava por invest_accept_terms.
    Nenhum texto jurídico é escrito aqui. Dado do servidor entra só por nó de texto. Nada é registrado em console; nada novo vai a storage ou URL. */
-import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209j';
-import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso } from '../lib/estado.js?v=20261209j';
-import { limparAceite } from '../lib/aceite.js?v=20261209j';
-import { setAviso } from '../lib/aviso.js?v=20261209j';
-import { alertBox, busy } from '../lib/campos.js?v=20261209j';
-import { abrirModal } from '../lib/modal.js?v=20261209j';
-import { safeReturn } from '../lib/router.js?v=20261209j';
+import { h, mount, setTitle, focusH1, pagina, cartao, spinner, link } from '../lib/ui.js?v=20261209k';
+import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso } from '../lib/estado.js?v=20261209k';
+import { limparAceite } from '../lib/aceite.js?v=20261209k';
+import { setAviso } from '../lib/aviso.js?v=20261209k';
+import { alertBox, busy } from '../lib/campos.js?v=20261209k';
+import { abrirModal } from '../lib/modal.js?v=20261209k';
+import { safeReturn } from '../lib/router.js?v=20261209k';
 
 const T = {
   titulo: 'Termos e Privacidade',
@@ -17,6 +17,8 @@ const T = {
   ler: 'Ler o texto completo',
   lerAba: 'Ler o texto completo (abre em nova aba)',
   intro: 'Para continuar, leia os textos abaixo e confirme o aceite.',
+  semVersao: 'Não foi possível registrar o aceite agora. Tente novamente mais tarde.',
+  entrarMfa: 'Concluir a verificação',
   indisponivel: 'O texto ainda não está disponível. Tente novamente mais tarde.',
   mudou: 'A versão dos textos mudou. Releia e aceite de novo.',
   rede: 'Não foi possível concluir agora. Verifique sua conexão.',
@@ -37,9 +39,13 @@ const visivel = (v) => (typeof v === 'string' && v.trim() && !/preencher/i.test(
 /* link externo: só https com host, sem usuário e senha; relativo, javascript:, data: e http: viram '' */
 export function urlHttps(u) {
   if (typeof u !== 'string' || /preencher/i.test(u) || u.length > 2048) return '';
+  const t = u.trim();
+  if (!/^https:\/\/[^/\s]/i.test(t)) return ''; /* rejeita https:///x e vazio depois do esquema */
   try {
-    const x = new URL(u.trim());
-    return x.protocol === 'https:' && x.hostname && !x.username && !x.password ? x.href : '';
+    const x = new URL(t);
+    /* domínio com ponto (localhost, nome sem ponto e IP numérico não valem) */
+    const hostOk = /^(?!\d+(\.\d+)+$)[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(x.hostname);
+    return x.protocol === 'https:' && hostOk && !x.username && !x.password ? x.href : '';
   } catch (e) { return ''; }
 }
 const urlDe = (cfg, kind) => (DOCS[kind] ? urlHttps(cfg && cfg[DOCS[kind].url]) : '');
@@ -70,7 +76,7 @@ export const termos = {
     }
 
     /* ---------- modo informativo ---------- */
-    function informativo(aviso) {
+    function informativo(aviso, mfa) {
       const d = DOCS[kindAqui]; const outra = DOCS[kindAqui === 'terms' ? 'privacy' : 'terms'];
       const url = urlDe(cfg, kindAqui); const ver = visivel(cfg[d.versao]);
       show(cartao(d.titulo,
@@ -79,6 +85,7 @@ export const termos = {
         url ? null : h('p', { class: 'iv-lead', role: 'status' }, T.naoPublicado),
         h('div', { class: 'iv-actions' },
           url ? botaoLer(url, 'btn lg block') : null,
+          mfa ? link('btn lg block', '#/entrar', T.entrarMfa) : null,
           link('btn secondary lg block', outra.rota, 'Ver ' + (kindAqui === 'terms' ? 'Política de Privacidade' : 'Termos de uso'))),
         h('div', { class: 'iv-links' }, link('iv-link', voltarHref(), 'Voltar'))), d.titulo); /* título da aba por documento */
     }
@@ -144,7 +151,7 @@ export const termos = {
       show(cartao(T.titulo,
         h('p', { class: 'iv-lead' }, T.intro),
         lista,
-        podeEnviar ? null : h('div', { class: 'iv-msg', role: 'alert' }, alertBox('warn', h('span', null, T.indisponivel))),
+        podeEnviar ? null : h('div', { class: 'iv-msg', role: 'alert' }, alertBox('warn', h('span', null, todosLegiveis ? T.semVersao : T.indisponivel))),
         h('div', { class: 'field' }, caixa),
         flash, msgs,
         h('div', { class: 'iv-actions' }, btn, bSair),
@@ -192,6 +199,11 @@ export const termos = {
       const s = await ctx.api.getSession();
       if (dead) return;
       if (!s) { limparEstado(); informativo(); return; } /* sem sessão: nada pendente a mostrar; estado velho não sobrevive */
+      /* só a sessão completa (senha e, se houver, o código de duas etapas) chega ao aceite: 'mfa' cai no informativo com saída para concluir a verificação */
+      const nivel = await ctx.api.acesso();
+      if (dead) return;
+      if (nivel === 'nenhum') { limparEstado(); informativo(); return; }
+      if (nivel === 'mfa') { limparTermos(); informativo(null, true); return; }
       const st = getTermos();
       if (st && st.pendentes.length) { aceite(''); return; }
       recarregar(false);

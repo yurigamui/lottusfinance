@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209j';
+const V = '20261209k';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -337,7 +337,7 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
       await b.close();
     }
     // URLs inválidas: ignoradas (nenhum link; texto neutro)
-    const ruins = ['javascript:alert(1)', 'http://juridico.exemplo.com.br/termos', 'data:text/html,x', '/termos.html', 'termos.html', '//juridico.exemplo.com.br/t', '[preencher]', 'https://usuario:senha@juridico.exemplo.com.br/t', 'ftp://x.com/t', 'https://', ' '];
+    const ruins = ['javascript:alert(1)', 'http://juridico.exemplo.com.br/termos', 'data:text/html,x', '/termos.html', 'termos.html', '//juridico.exemplo.com.br/t', '[preencher]', 'https://usuario:senha@juridico.exemplo.com.br/t', 'ftp://x.com/t', 'https:///x', 'https://localhost/t', 'https://intranet/t', 'https://127.0.0.1/t', 'https://exemplo./t', 'https://.com/t', 'https://', ' '];
     for (const ruim of ruins) {
       const x = await open({ semSessao: true, cfgOver: { termsUrl: ruim, termsVersion: '[preencher]' } }); await x.go('#/termos'); await x.h1(H1_TERMOS);
       const t = await x.text();
@@ -396,6 +396,7 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
     // só um tipo pendente e nenhuma versão do outro: não dá para aceitar
     const sv = await open({ me: comPend([{ kind: 'terms', version: '2027-01' }]), cfgOver: CFG_OK }); await irAceite(sv);
     check('AC2 só os Termos pendentes e sem versão da Política: aceite bloqueado e sem "[preencher]"', await btnAceitar(sv).isDisabled() && !/preencher/i.test(await sv.text()));
+    check('AC2 B-3 sem versão válida do outro tipo (textos todos publicados): mensagem "Não foi possível registrar o aceite agora. Tente novamente mais tarde.", sem a de "texto indisponível", "Sair" ativo', (await sv.alertText()).includes('Não foi possível registrar o aceite agora. Tente novamente mais tarde.') && !(await sv.text()).includes(T_INDISP) && await sv.btn('Sair').isEnabled(), await sv.alertText());
     await sv.close();
   });
 
@@ -507,6 +508,22 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
       check(`AC4 ${nome}: "Tentar de novo" = 1 chamada e leva ao aceite`, x.calls.legal.length === 2, x.calls.legal.length);
       await x.close();
     }
+    // M-1: sessão aal1 com fator verificado (falta o código): nunca chega ao aceite nem chama as RPCs
+    const mf = await open({ factors: [fator(FATOR, 'verified')], aal: 'aal1', me: comPend(PEND), cfgOver: CFG_VER, legal: () => ({ json: PEND }) });
+    await mf.go('#/termos'); await mf.h1(H1_TERMOS);
+    check('AC4 M-1 aal1 + fator verificado, F5 em #/termos: informativo, 0 invest_legal_pending, 0 invest_accept_terms, sem caixa de aceite', mf.calls.legal.length === 0 && mf.calls.accept.length === 0 && await mf.page.locator('#aceite').count() === 0, [mf.calls.legal.length, mf.calls.accept.length]);
+    check('AC4 M-1 o informativo traz "Concluir a verificação" -> #/entrar', await hrefDe(mf.page, 'Concluir a verificação') === '#/entrar');
+    await mf.page.click('#invest a:text-is("Concluir a verificação")'); await mf.page.waitForTimeout(400);
+    check('AC4 M-1 o link leva a #/entrar (a entrada pede o código)', await mf.hash() === '#/entrar' && mf.calls.accept.length === 0);
+    await mf.close();
+    const ms = await open({ factors: [fator(FATOR, 'verified')], aal: 'aal1', cfgOver: CFG_VER });
+    await ms.go('#/privacidade'); await ms.h1(H1_PRIV); await semear(ms.page, PEND, '#/painel'); await ms.setHash('#/termos'); await ms.h1(H1_TERMOS);
+    check('AC4 M-1 estado de aceite semeado (como vindo da 1.4) com mfa pendente: informativo, estado apagado, 0 chamadas', await ms.page.locator('#aceite').count() === 0 && (await estadoTermos(ms.page)) === null && ms.calls.legal.length === 0 && ms.calls.accept.length === 0);
+    await ms.close();
+    // com o fator verificado e a sessão aal2 o aceite funciona
+    const m2 = await open({ factors: [fator(FATOR, 'verified')], aal: 'aal2', cfgOver: CFG_VER, legal: () => ({ json: PEND }) }); await m2.go('#/termos'); await m2.page.waitForSelector('#aceite');
+    check('AC4 M-1 sessão aal2: aceite normal (1 invest_legal_pending)', m2.calls.legal.length === 1);
+    await m2.close();
     // #/privacidade nunca é aceite, mesmo com estado
     const pv = await open({ me: comPend(PEND), cfgOver: CFG_VER }); await irAceite(pv); await pv.setHash('#/privacidade'); await pv.h1(H1_PRIV);
     check('AC4 #/privacidade com pendência na aba: informativa (sem caixa de aceite)', await pv.page.locator('#aceite').count() === 0);
@@ -673,6 +690,21 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
         if (scheme === 'dark' && (nome === 'aceite' || nome === 'info-com-texto')) await x.page.screenshot({ path: path.join(SHOTS, `escuro-${nome}.png`), fullPage: true });
         await x.close();
       }
+    }
+    // M-2: desabilitado tem aparência própria, medida pelo estilo computado, em claro e escuro, e continua com contraste AA
+    for (const scheme of ['light', 'dark']) {
+      const x = await open({ scheme, ...aceitoBase }); await irAceite(x);
+      const lerEst = () => x.page.evaluate(() => { const b = [...document.querySelectorAll('#invest button')].find((e) => e.textContent.startsWith('Aceitar')); const cs = getComputedStyle(b);
+        const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/)[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return m; };
+        const bgPage = parse(getComputedStyle(b.closest('.card') || document.body).backgroundColor); const bg = parse(cs.backgroundColor); const fg = parse(cs.color); const o = Number(cs.opacity);
+        const mix = (c, d) => [0, 1, 2].map((i) => c[i] * o + d[i] * (1 - o));
+        const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+        const ca = mix(fg, bgPage); const cb = mix(bg, bgPage); const l1 = lum(ca); const l2 = lum(cb);
+        return { op: cs.opacity, cursor: cs.cursor, dis: b.disabled, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) }; });
+      const off = await lerEst(); await marcar(x); await x.page.mouse.move(0, 0); await x.page.waitForTimeout(400); const on = await lerEst();
+      check(`AC8 M-2 (${scheme}) botão desabilitado: opacidade 0,75 e cursor not-allowed; habilitado: opacidade 1 e cursor diferente`, off.dis && off.op === '0.75' && off.cursor === 'not-allowed' && !on.dis && on.op === '1' && on.cursor !== 'not-allowed', [off, on]);
+      check(`AC8 M-2 (${scheme}) o botão desabilitado mantém contraste >= 4,5:1 mesmo com a opacidade (${off.ratio.toFixed(2)})`, off.ratio >= 4.5, off);
+      await x.close();
     }
     // só teclado, modo aceite
     const k = await open(aceitoBase); const p = k.page; await irAceite(k);

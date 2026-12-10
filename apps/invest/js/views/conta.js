@@ -2,12 +2,12 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209j';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209j';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209j';
-import { setAviso } from '../lib/aviso.js?v=20261209j';
-import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209j';
-import { abrirModal } from '../lib/modal.js?v=20261209j';
+import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209k';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209k';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209k';
+import { setAviso } from '../lib/aviso.js?v=20261209k';
+import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209k';
+import { abrirModal } from '../lib/modal.js?v=20261209k';
 
 const T = {
   carregando: 'Carregando…',
