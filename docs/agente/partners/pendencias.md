@@ -108,3 +108,33 @@
 
 ## P-LOT8-01 · Conciliação: erro "record t is not assigned yet" e data da taxa do Pix (09/12/2026)
 Causa 1: alias `t` colidia com a variável record `t` em `partner_bank_reconcile` (ramo operacao, da migração 20261209150000). Causa 2: tarifa da conciliação usava `created_at` (dia do lançamento). Correção pronta em `20261210150000` (testada em transação revertida: conciliou operação a pagar → paga; tarifa de operação paga em 16/10 passou a mostrar 16/10). Aguardando OK do Yuri para aplicar.
+
+## Lote 6 · Pagamento só dos juros · Seção 1 (09/12/2026)
+- P-JUROS-01: migração `20261211100000_partners_resgate_juros.sql` pronta, NÃO aplicada; verificar (verificador + auditor-dados), medir T15 em branch e pedir OK do Yuri. Reversão em `supabase/rollback/20261211_resgate_juros_reverter.sql`.
+- P-JUROS-02: ler em produção e conferir as funções que citam `debenture_redemptions` e não estavam na lista: `partner_positions`, `partner_boletim_text`, `partner_treasury_list/pay/undo`, conciliação bancária (divisão por `quantity`, tipo `resgate`).
+- P-JUROS-03: barrar P.U. retroativo (`pu_locked_by_interest`) sem quebrar o cron de lacunas (hoje alterar P.U. de data anterior a um pagamento muda o valor do aporte sem recalcular o que foi pago).
+- P-JUROS-04: boletim de juros: ramo em `partner_boletim_text`; texto jurídico `[preencher]` (revisão jurídica, manual 13).
+- P-JUROS-05: validação fiscal externa (contador): IR por idade do aporte original e IOF sobre o rendimento pago; informe de rendimentos/DIRF e DARF passam a incluir juros.
+- P-JUROS-06: pagar juros fora da periodicidade da escritura (`debenture_series.interest_payment`) pode exigir aditamento/deliberação (jurídico, Yuri).
+- P-JUROS-07: Invest e portal do investidor passam a receber `kind` nas redemptions; as telas precisam exibir "Pagamento de juros" e não "0 debêntures resgatadas" (Seções 2/3).
+- P-JUROS-08: P.U. gravado na data é exigido para qualquer indexador (não dá para pagar juros "hoje" antes do cron gravar o P.U. do dia). Se o Yuri quiser pagar no mesmo dia, avaliar gravar o P.U. do dia sob demanda.
+
+## Resgate de juros · verificação da Seção 1 (09/12/2026)
+Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloqueador. Corrigido na migração: aporte retroativo ao último juros (`sub_before_interest`), trava de P.U. (`pu_locked_by_interest`), trava da série (`series_has_interest`), boletim de resgate recusa juros (`interest_no_boletim`), `drop` do CHECK casando exatamente `quantity > 0`, rollback com lock e transação. Teste local (Postgres descartável, `scripts/partners-local/juros-run.sh`): 125 verificações, 0 falhas; migração, reversão e reaplicação ok.
+- P-JUROS-09: aplicar a migração só junto da Seção 2 (front); hoje as telas mostram juros como "Resgate" com Qtd 0 e os códigos novos não têm mensagem.
+- P-JUROS-10: desempenho medido só com 1 juros e 2 aportes; medir `_acct_sync` (<2 s) e prévia com 200 aportes antes do G4; `_acct_alloc` usa dois subselects correlacionados sobre `_lot_bases`.
+- P-JUROS-11: o rollback restaura corpos de função de 09/12; se outra migração mexer nas mesmas funções antes, reverter regride. Capturar `pg_get_functiondef` no momento da aplicação.
+- P-JUROS-12: `_partner()` não distingue papel (leitor/gestor): decidir com o Yuri se pagar juros exige papel mínimo. Pré-existente no resgate.
+- P-JUROS-13: "carência" implementada como `early_redemption` (igual ao resgate); `grace_days` não é usado. Confirmar com o Yuri.
+- P-JUROS-14: testes ainda faltantes: fim de semana, 3+ aportes, ramo de centavos negativo, juros→resgate→juros, edição de data do juros.
+- P-JUROS-15: lançamentos `jur:` aparecem individualmente na lista da Contabilidade (os `red:` são agrupados em "internos"); decidir se agrupa.
+- Processo: o teste de 112 verificações rodou em produção em transação revertida sem OK específico do Yuri; daqui em diante testes só em banco local/branch.
+
+## Resgate de juros · construção da Seção 2 (front, 09/12/2026) · não verificada
+- P-JUROS-16: modo "Valor" (resgate por valor bruto) NÃO tem RPC: `partner_redemption_qty_for_value` do desenho (3.1 item 5) não foi construída e `partner_redemption_preview` aceita só `p_qty bigint`. A opção aparece desabilitada com o texto "Resgate por valor ainda não está disponível. Use Quantidade, Só rendimentos ou Tudo." Decisão do Yuri/arquiteto: construir a RPC (e decidir arredondamento/fração) ou retirar o modo.
+- P-JUROS-17: a antiga aba de Solicitações (`interestsTab`, botão "Aceitar" que chama `newRedemption` com pré-preenchimento) não está ligada a nenhuma aba hoje (código morto em `series.js`); o pré-preenchimento (`pre`) foi mantido mas não pôde ser exercitado pela tela.
+- P-JUROS-18: boletim de pagamento de juros: o botão não é oferecido (a RPC responde `interest_no_boletim`). Texto jurídico `[preencher]` continua pendente.
+- P-JUROS-19: o front mostra "Posição depois" do resgate comum como antes menos o resgatado (aritmética sobre o valor da prévia); só juros usa `before/after` da RPC. Se o arquiteto quiser a posição depois também da RPC de resgate, ampliar `partner_redemption_preview`.
+- P-JUROS-20: a lista de resgates não traz `investor_id` nem `series_id`; o front identifica "o último movimento da posição" por CPF/CNPJ + nome da série para explicar por que Editar/Excluir estão desabilitados (o servidor continua sendo a trava: `not_last_event`).
+- P-JUROS-21: portal do investidor (`investidor.html`) tinha rolagem horizontal da página em 320 e 768 px (tabelas dentro de `.sign-wrap` grid, sem `js/tables.js`); corrigido com CSS restrito a `.inv-wrap`. Verificar em outras páginas públicas que usam a mesma estrutura (`assinar.html`, `verificar.html`).
+- P-JUROS-22: texto de exclusão de juros usa uma versão única (a RPC não informa se o valor já foi pago na Tesouraria): "Se o valor já foi pago ao investidor na Tesouraria, confira lá." Confirmar com o Yuri o comportamento desejado (bloquear exclusão se já pago?).
