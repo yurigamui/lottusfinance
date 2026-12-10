@@ -457,6 +457,10 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         const ced = parties.find((q) => String(q.cnpj).replace(/\D/g, '') === String(c.cnpj).replace(/\D/g, ''));
         const bk = ced && ced.bank && ced.bank.account_number ? ced.bank : null;
         const accLabel = bk ? `${bk.bank_name || bk.bank_code || 'Banco'} · Ag ${bk.branch || '—'} · Conta ${bk.account_number}${bk.account_digit ? '-' + bk.account_digit : ''}` : '';
+        /* Lastro: série de debênture da operação (editável enquanto a operação não estiver paga, liquidada, recusada ou cancelada) */
+        const sv = await rpc('partner_operation_series', { p_id: id }).catch(() => null);
+        const serLocked = ['paid', 'settled', 'rejected', 'cancelled'].includes(x.status || o.status);
+        const serHtml = sv && sv.series && sv.series.length ? `<div class="fsec"><h3>Série (lastro)</h3><div class="field"><label for="es-series">Debênture de lastro da operação</label><select class="input" id="es-series" ${serLocked ? 'disabled' : ''}>${sv.current ? '' : '<option value="">Escolha a série…</option>'}${sv.series.map((q) => `<option value="${esc(q.id)}" ${q.id === (sv.current || '') ? 'selected' : ''} ${!q.fits && q.id !== sv.current ? 'disabled' : ''}>${esc(q.label)} · livre ${brl(q.available)}${q.fits || q.id === sv.current ? '' : ' (não comporta)'}</option>`).join('')}</select><div class="help">${serLocked ? 'Operação já encerrada: o lastro não pode mais ser trocado.' : 'A troca vale na hora e não gera aditivo.'}</div></div></div>` : '';
         const accOpts = [...(accLabel ? [accLabel] : []), ...(t.payment_account && t.payment_account !== accLabel ? [t.payment_account] : [])];
         let rt = t.rate_type === 'misto' ? 'pos' : (t.rate_type || 'pre'), gl = Array.isArray(t.guarantees_list) ? t.guarantees_list.map((g) => ({ ...g })) : [];
         const opt = (list, cur) => list.map((x) => `<option value="${esc(Array.isArray(x) ? x[0] : x)}" ${String(cur || '').toLowerCase() === String(Array.isArray(x) ? x[0] : x).toLowerCase() ? 'selected' : ''}>${esc(Array.isArray(x) ? x[1] : x)}</option>`).join('');
@@ -473,7 +477,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             <div class="fsec"><h3>Conta de pagamento</h3><select class="input" name="payment_account"><option value="">Selecione…</option>${opt(accOpts, t.payment_account)}</select><a class="linkbtn" href="#/cadastros/cedente" id="acc-add">+ Adicionar conta</a>${bk ? '' : '<div class="help">O cedente ainda não tem conta cadastrada.</div>'}</div>`;
         const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
         const box = B.drawer({ title: 'Editar operação', subtitle: 'Condições, parcelas e liberações num só lugar.',
-          body: `<form id="tf" novalidate>${condHtml}${parcHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
+          body: `<form id="tf" novalidate>${serHtml}${condHtml}${parcHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
           foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
         B.formInit(box); B.mask.attach(box);
         const f = box.querySelector('#tf'), tr = trancheSection(box);
@@ -530,16 +534,18 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           }
           const trr = tr.get(); if (trr && trr.error) return bad(trr.error);
           if (trr && trr.list) reasons.push('Liberações');
-          if (!reasons.length) { B.closeModal(); return; }
+          const serSel = box.querySelector('#es-series'), serChanged = !!(serSel && !serSel.disabled && serSel.value && serSel.value !== ((sv && sv.current) || ''));
+          if (!reasons.length && !serChanged) { B.closeModal(); return; }
           const reason = 'Alteração de: ' + reasons.join(', ');
           const doParc = changes.length || adds.length;
           try {
             const r = await run(ev.currentTarget, async () => {
               let out = null;
+              if (serChanged) await rpc('partner_set_operation_series', { p_id: id, p_series: serSel.value });
               if (terms || (trr && trr.list)) await rpc('partner_op_note_update', { p_op: id, p: { terms: terms || {}, aditivo: aditivo && !doParc, reason, tranches: trr && trr.list ? trr.list : undefined } });
               if (doParc) out = await rpc('partner_op_amend', { p_op: id, p: { reason, aditivo, changes, adds } });
               return out;
-            }, aditivo ? 'Aditivo gerado' : 'Alterações salvas');
+            }, aditivo && reasons.length ? 'Aditivo gerado' : 'Alterações salvas');
             B.closeModal(); if (r && r.reissue) toast && toast(`${r.reissue} boleto(s) já emitido(s) precisam ser reemitidos.`); B.reload();
           } catch (e) { bad(B.message(e)); }
         };

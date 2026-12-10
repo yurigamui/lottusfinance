@@ -10,18 +10,19 @@
   /* Digitação natural: 500000 vira 500.000; a vírgula abre os centavos; ao sair completa ,00 */
   const fmtMoney = (n, dec = 2, min = dec) => (n == null || n === '' || isNaN(Number(n)) ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: dec }));
   const parse = (v) => { const n = Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
-  function money(el, dec = 2, min = dec) {
+  function money(el, dec = 2, min = dec, signed = false) {
     const run = () => {
+      const sg = signed && /^\s*-/.test(el.value) ? '-' : '';
       let v = el.value.replace(/[^\d,]/g, '');
       const c = v.indexOf(',');
       let int = (c < 0 ? v : v.slice(0, c)).replace(/^0+(?=\d)/, ''), d = c < 0 ? null : v.slice(c + 1).replace(/,/g, '').slice(0, dec);
-      if (c < 0 && !int) { el.value = ''; return; }
+      if (c < 0 && !int) { el.value = sg; return; }
       int = (int || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      el.value = d === null || !dec ? int : `${int},${d}`;
+      el.value = sg + (d === null || !dec ? int : `${int},${d}`);
     };
-    el.inputMode = 'decimal'; el.autocomplete = 'off';
+    el.inputMode = signed ? 'text' : 'decimal'; el.autocomplete = 'off';
     el.addEventListener('input', run);
-    el.addEventListener('blur', () => { if (el.value && dec) { const n = parse(el.value); el.value = fmtMoney(n, dec, min); } });
+    el.addEventListener('blur', () => { if (el.value && dec) { if (signed && !/\d/.test(el.value)) { el.value = ''; return; } const n = parse(el.value); el.value = fmtMoney(n, dec, min); } });
     if (el.value) { el.value = fmtMoney(parse(el.value), dec, min); }
   }
   const only = (el, re, fmt) => { el.autocomplete = 'off'; const run = () => { el.value = fmt(el.value.replace(re, '')); }; el.addEventListener('input', run); if (el.value) run(); };
@@ -167,7 +168,7 @@
   }
 
   const docMask = (el) => only(el, /[^0-9a-zA-Z]/g, (v) => { const d = v.replace(/\D/g, ''); return /^\d*$/.test(v) && d.length <= 11 ? d.slice(0, 11).replace(/^(\d{3})(\d{0,3})(\d{0,3})(\d{0,2}).*/, (m, a, b, c, d2) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d2 ? '-' + d2 : '')) : v.toUpperCase().slice(0, 14).replace(/^(.{2})(.{0,3})(.{0,3})(.{0,4})(.{0,2}).*/, (m, a, b, c, d3, e) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d3 ? '/' + d3 : '') + (e ? '-' + e : '')); });
-  const KINDS = { doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, date: dateMask };
+  const KINDS = { doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), smoney: (e) => money(e, 2, 2, true), srate: (e) => money(e, 2, 2, true), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, date: dateMask };
   function attach(root) {
     (root || document).querySelectorAll('[data-mask]').forEach((el) => { if (el.__masked) return; el.__masked = true; (KINDS[el.dataset.mask] || (() => {}))(el); });
   }

@@ -232,15 +232,15 @@
         <div class="fsec"><h3>Alteração</h3>
           <div class="fgrid"><div class="field"><label>Data da valorização</label><input class="input" name="on_date" data-mask="date" data-req="Informe a data" value="${esc(B.mask.toBr(today()))}"></div></div>
           ${B.seg('mode', MODES, MODES[0][0])}
-          <div id="dirw" class="u-mt10">${B.seg('dir', [['up', 'Valorizar (+)'], ['down', 'Desvalorizar (−)']], 'up')}</div>
-          <div class="fgrid"><div class="field" id="valw"></div></div>
+          <div class="fgrid"><div class="field" id="valw"></div>
+            <div class="field"><label>Observação (opcional)</label><input class="input" name="note" maxlength="120" placeholder="Ex.: ajuste conforme laudo do administrador"></div></div>
           <div id="idxpu" hidden></div>
           <div class="sumcard" id="newpu" hidden></div>
-          <div class="field"><label>Observação (opcional)</label><input class="input" name="note" maxlength="120" placeholder="Ex.: ajuste conforme laudo do administrador"></div></div>
+          </div>
         ${hist.length ? '<div class="fsec" id="hist"></div>' : ''}
         <div class="error-box" id="vf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
-    const f = box.querySelector('#vf'), err = box.querySelector('#vf-err'), np = box.querySelector('#newpu'), vw = box.querySelector('#valw'), dw = box.querySelector('#dirw');
+    const f = box.querySelector('#vf'), err = box.querySelector('#vf-err'), np = box.querySelector('#newpu'), vw = box.querySelector('#valw');
     const histBox = box.querySelector('#hist');
     if (histBox) {
       const hf = { from: '', to: '' };
@@ -266,15 +266,15 @@
       };
       drawHist();
     }
-    const LAB = { pct: ['Variação', { suf: '%' }], amt: ['Variação por debênture', { pre: 'R$' }], pu: ['Novo P.U.', { pre: 'R$' }] };
+    const LAB = { pct: ['Variação', { suf: '%' }], amt: ['Valor da variação (R$ total)', { pre: 'R$' }], pu: ['Novo P.U.', { pre: 'R$' }] };
     const drawVal = () => {
       const isIdx = f.mode.value === 'idx';
-      box.querySelector('#idxpu').hidden = !isIdx; vw.parentElement.hidden = isIdx; dw.style.display = 'none';
+      box.querySelector('#idxpu').hidden = !isIdx; vw.hidden = isIdx;
       if (isIdx) { np.hidden = true; vw.innerHTML = ''; showIdx(); return; }
       const [l, opt] = LAB[f.mode.value];
-      vw.innerHTML = `<label>${l}</label>${B.affix(`<input class="input" name="val" data-mask="${f.mode.value === 'pct' ? 'rate' : 'money'}" data-req="Informe o valor" placeholder="0,00">`, opt)}`;
+      vw.innerHTML = `<label>${l}</label>${B.affix(`<input class="input" name="val" data-mask="${f.mode.value === 'pct' ? 'srate' : f.mode.value === 'amt' ? 'smoney' : 'money'}" data-req="Informe o valor" placeholder="${f.mode.value === 'pu' ? '0,00' : '0,00 (use − para desvalorizar)'}">`, opt)}`;
       B.mask.attach(vw); B.formInit(vw); f.val.addEventListener('input', upd);
-      dw.style.display = f.mode.value === 'pu' ? 'none' : ''; upd();
+      upd();
     };
     const showIdx = () => {};
     const loadAt = async () => {
@@ -283,26 +283,31 @@
       try { at = await rpc('partner_series_pu_at', { p_series: s.id, p_date: d }); at.date = d; base = Number(at.pu) || base; box.querySelector('#curpu').firstElementChild.innerHTML = `<span class="small muted">P.U. na data</span><b>R$ ${pu2(base)}</b>`; if (f.mode.value === 'idx') showIdx(); else upd(); } catch (_) { /* mantém o P.U. atual */ }
     };
     f.on_date.addEventListener('input', () => { if (f.on_date.value.length === 10) loadAt(); });
+    const qtyDay = () => (at && at.date === B.mask.iso(f.on_date) && Number(at.qty) > 0 ? Number(at.qty) : 0);
     const calc = () => {
-      const x = B.mask.parse(f.val ? f.val.value : '') || 0, sg = f.dir.value === 'down' ? -1 : 1;
-      const v = f.mode.value === 'pct' ? base * (1 + sg * x / 100) : f.mode.value === 'amt' ? base + sg * x : x;
+      const x = B.mask.parse(f.val ? f.val.value : '') || 0, m = f.mode.value;
+      if (m === 'amt') { const q = qtyDay(); if (!(q > 0)) return NaN; return Math.round((base + x / q) * 1e8) / 1e8; }
+      const v = m === 'pct' ? base * (1 + x / 100) : x;
       return Math.round(v * 1e8) / 1e8;
     };
     const upd = () => {
-      const x = B.mask.parse(f.val ? f.val.value : '');
-      if (!(x > 0)) { np.hidden = true; return; }
-      const v = calc(), diff = v - base;
+      const x = B.mask.parse(f.val ? f.val.value : ''), m = f.mode.value;
+      if (!(m === 'pu' ? x > 0 : x !== 0)) { np.hidden = true; return; }
       np.hidden = false;
-      np.innerHTML = `<div><span class="small muted">Novo P.U.</span><b>R$ ${pu2(v)}</b></div><div><span class="small muted">${diff < 0 ? 'Desvalorização' : 'Valorização'}</span><b>${diff < 0 ? '−' : '+'}R$ ${pu2(Math.abs(diff))} (${diff < 0 ? '−' : '+'}${(Math.abs(diff) / base * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%)</b></div>`;
+      if (m === 'amt' && !(qtyDay() > 0)) { np.innerHTML = '<div><span class="small muted">Debêntures na data</span><b>Nenhuma debênture alocada nesta data</b></div>'; return; }
+      const v = calc(), diff = v - base;
+      const div = m === 'amt' ? `<div><span class="small muted">Debêntures na data</span><b>${qty(qtyDay())}</b></div><div><span class="small muted">Por debênture</span><b>${diff < 0 ? '−' : '+'}R$ ${pu2(Math.abs(diff))}</b></div>` : '';
+      np.innerHTML = `${div}<div><span class="small muted">Novo P.U.</span><b>R$ ${pu2(v)}</b></div><div><span class="small muted">${diff < 0 ? 'Desvalorização' : 'Valorização'}</span><b>${diff < 0 ? '−' : '+'}R$ ${pu2(Math.abs(diff))} (${diff < 0 ? '−' : '+'}${(Math.abs(diff) / base * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%)</b></div>`;
     };
-    f.dir.addEventListener('change', upd); f.mode.addEventListener('change', drawVal);
+    f.mode.addEventListener('change', drawVal);
     drawVal(); loadAt();
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
       const d = B.mask.iso(f.on_date), isIdx = f.mode.value === 'idx', x = isIdx ? 1 : B.mask.parse(f.val.value);
       let bad = false;
       if (!d || d > today()) { B.fieldError(f.on_date, 'Use uma data até hoje'); bad = true; }
-      if (!isIdx && !(x > 0)) { B.fieldError(f.val, 'Informe o valor'); bad = true; }
+      if (!isIdx && !(f.mode.value === 'pu' ? x > 0 : x !== 0)) { B.fieldError(f.val, 'Informe o valor'); bad = true; }
+      if (!isIdx && f.mode.value === 'amt' && !(qtyDay() > 0)) { err.hidden = false; err.textContent = 'Não há debêntures alocadas nesta data para dividir o valor.'; bad = true; }
       if (isIdx && !(at && at.date === d && at.index_pu > 0)) { err.hidden = false; err.textContent = 'Aguarde o cálculo do índice para esta data.'; bad = true; }
       else if (isIdx && at.index_until && at.index_until < d) { err.hidden = false; err.textContent = `O índice só está disponível até ${date(at.index_until)}. Escolha uma data até lá ou informe o valor.`; bad = true; }
       if (bad) return;
