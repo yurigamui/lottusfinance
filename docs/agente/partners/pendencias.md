@@ -138,3 +138,8 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-JUROS-20: a lista de resgates não traz `investor_id` nem `series_id`; o front identifica "o último movimento da posição" por CPF/CNPJ + nome da série para explicar por que Editar/Excluir estão desabilitados (o servidor continua sendo a trava: `not_last_event`).
 - P-JUROS-21: portal do investidor (`investidor.html`) tinha rolagem horizontal da página em 320 e 768 px (tabelas dentro de `.sign-wrap` grid, sem `js/tables.js`); corrigido com CSS restrito a `.inv-wrap`. Verificar em outras páginas públicas que usam a mesma estrutura (`assinar.html`, `verificar.html`).
 - P-JUROS-22: texto de exclusão de juros usa uma versão única (a RPC não informa se o valor já foi pago na Tesouraria): "Se o valor já foi pago ao investidor na Tesouraria, confira lá." Confirmar com o Yuri o comportamento desejado (bloquear exclusão se já pago?).
+
+- P-VAL-01 (verificador edce375): confirmar valores reais de status da operação usados no bloqueio do lastro em portal.js (`paid/settled/rejected/cancelled`); servidor é a barreira final.
+- P-VAL-02: troca de lastro roda antes de nota/aditivo (não transacional); pergunta de aditivo aparece mesmo quando só o lastro muda.
+- P-VAL-03: `loadAt` com falha mostra "Não há debêntures alocadas" (engana); bloco Série (lastro) some em silêncio se a RPC falhar.
+- P-VAL-04: migração 20261212100000 não é idempotente (reaplicar aborta, seguro); conferir `pg_get_functiondef` antes de aplicar.

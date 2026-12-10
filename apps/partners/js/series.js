@@ -225,7 +225,7 @@
     const hist = await rpc('partner_series_valuations', { p_series: s.id });
     let base = Number(s.current_pu), at = null;
     const auto = ['cdi', 'cdi_plus', 'ipca', 'ipca_plus', 'pre'].includes(s.indexer);
-    const MODES = (auto ? [['idx', 'Pelo índice']] : []).concat([['pct', 'Por %'], ['amt', 'Por valor (R$)'], ['pu', 'Novo P.U.']]);
+    const MODES = (auto ? [['idx', 'Pelo índice']] : []).concat([['pct', 'Por %'], ['amt', 'Por valor (R$ total)'], ['pu', 'Novo P.U.']]);
     const box = B.drawer({ title: `Valorizar ${serie(s.emission, s.series)}`, subtitle: auto ? 'Escolha a data: o P.U. pode ser calculado pelo índice até ela ou informado por você. Vale até a próxima alteração.' : 'Valorize ou desvalorize o P.U. em uma data. Vale até a próxima alteração; cada integralização valoriza a partir da própria data.',
       body: `<form id="vf" novalidate>
         <div class="sumcard" id="curpu"><div><span class="small muted">P.U. na data</span><b>R$ ${pu2(base)}</b></div><div><span class="small muted">${s.pu_date ? 'Última valorização' : 'Origem'}</span><b>${s.pu_date ? date(s.pu_date) : 'P.U. inicial'}</b></div></div>
