@@ -195,6 +195,8 @@ begin
   return public._invest_pending_legal(v_uid);
 end $function$;
 
+-- (12/12/2026) linha acrescentada só para a reaplicação local após a migração 20261212100000, cujo invest_accept_terms tem defaults (create or replace não os remove). Sem efeito em produção, onde esta migração não é reaplicada.
+drop function if exists public.invest_accept_terms(text, text);
 create or replace function public.invest_accept_terms(p_terms_version text, p_privacy_version text)
  returns jsonb
  language plpgsql

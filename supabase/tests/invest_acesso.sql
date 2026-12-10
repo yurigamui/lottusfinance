@@ -139,7 +139,7 @@ select pg_temp.t('accept_terms: versão inativa ou inexistente = version_unavail
   and pg_temp.err($q$select public.invest_accept_terms('t-teste', 'nao-existe')$q$) = 'version_unavailable' and pg_temp.err($q$select public.invest_accept_terms(null, null)$q$) = 'version_unavailable'
   and (select count(*) from public.invest_acceptances) = 0);
 select set_config('t.r', public.invest_accept_terms('t-teste', 'p-teste')::text, false);
-select pg_temp.t('accept_terms: grava e devolve as versões', current_setting('t.r')::jsonb = '{"terms":"t-teste","privacy":"p-teste"}'::jsonb and (select count(*) from public.invest_acceptances) = 2);
+select pg_temp.t('accept_terms: grava e devolve as versões', (current_setting('t.r')::jsonb - 'pending_legal') = '{"terms":"t-teste","privacy":"p-teste"}'::jsonb and (select count(*) from public.invest_acceptances) = 2);
 select pg_temp.t('accept_terms: idempotente (2ª vez sem erro e sem duplicar)', public.invest_accept_terms('t-teste', 'p-teste') is not null and (select count(*) from public.invest_acceptances) = 2);
 select pg_temp.t('legal_pending some após aceitar; invest_me acompanha', public.invest_legal_pending() = '[]'::jsonb and public.invest_me() -> 'pending_legal' = '[]'::jsonb);
 select pg_temp.as_user('11000000-0000-0000-0000-000000000002');
