@@ -136,6 +136,9 @@ savepoint antes;
 do $$ begin
   if (select count(*) from public.invest_acceptances) <> 5 or (select count(*) from public.invest_accounts) <> 5 then raise exception 'reaplicar perdeu dados'; end if;
 end $$;
+-- Parte 2: invest_painel chama os helpers e a trava do rollback da migração 2 aborta enquanto ela existir; o rollback do gate (idempotente) vem antes, como manda a ordem de reversão.
+\set rbp :ROOT '/supabase/rollback/20261213_invest_painel_gate_reverter.sql'
+\i :rbp
 \i :rb
 do $$ begin
   if to_regprocedure('public._invest_require_aal2()') is not null or to_regprocedure('public._invest_require_terms()') is not null or to_regclass('public.invest_invites_open_email_idx') is not null then raise exception 'rollback não removeu os helpers/índice'; end if;
