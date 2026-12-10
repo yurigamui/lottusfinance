@@ -573,12 +573,11 @@
     return B.message(e);
   };
 
-  const MODES = [['qty', 'Quantidade'], ['interest', 'Só rendimentos'], ['all', 'Tudo']];
+  const MODES = [['qty', 'Quantidade'], ['interest', 'Rendimentos']];
   const MODE_HELP = {
     qty: 'Resgata essa quantidade de debêntures pelo valor da data escolhida.',
     value: 'Informe o valor bruto. O sistema calcula a quantidade de debêntures.',
     interest: 'Paga só o rendimento e mantém as debêntures. O rendimento volta a contar do zero a partir da data do pagamento.',
-    all: 'Resgata toda a posição.',
   };
   const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -628,8 +627,7 @@
           <div class="seg" role="radiogroup" aria-labelledby="rf-th" id="rf-seg">${MODES.map(([v, l]) => `<button type="button" role="radio" data-m="${v}" aria-checked="false" tabindex="-1">${l}</button>`).join('')}</div>
           <div class="help" id="rf-help"></div><div class="help rj-why" id="rf-why"></div>
           <div id="rf-fields" class="rj-fields">
-            <div class="field" id="g-qty"><label for="rf-qty">Quantidade de debêntures</label><input class="input" id="rf-qty" name="qty" inputmode="decimal" placeholder="0" aria-describedby="rf-qty-err" autocomplete="off"><div class="ferr" id="rf-qty-err" role="alert"></div></div>
-            <div class="field" id="g-all"><label for="rf-allq">Quantidade</label><input class="input" id="rf-allq" readonly aria-readonly="true"></div>
+            <div class="field" id="g-qty"><label for="rf-qty">Quantidade de debêntures</label><input class="input" id="rf-qty" name="qty" inputmode="decimal" placeholder="0" aria-describedby="rf-qty-err" autocomplete="off"><div class="ferr" id="rf-qty-err" role="alert"></div><div class="u-mt10"><button type="button" class="btn secondary sm" id="rf-qtyall">Tudo</button></div></div>
             <div id="g-int"><label class="switch-row"><input type="checkbox" role="switch" name="all_int" id="rf-allint" checked><span class="switch" aria-hidden="true"></span><span><b>Pagar todo o rendimento disponível</b></span></label>
               <div class="field" id="g-amt" hidden><label for="rf-amt">Valor bruto a pagar (R$)</label>${B.affix('<input class="input" id="rf-amt" name="amount" data-mask="money" placeholder="0,00" aria-describedby="rf-amt-err">', { pre: 'R$' })}<div class="ferr" id="rf-amt-err" role="alert"></div></div></div>
             <div class="field"><label for="rf-date" id="rf-datel">Data do resgate</label><input class="input" id="rf-date" name="on_date" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
@@ -638,7 +636,7 @@
       B.mask.attach(host);
       const f = host.querySelector('#rf'), card$ = host.querySelector('#rf-card'), prev = host.querySelector('#rcalc'), err = host.querySelector('#rf-err');
       const seg = host.querySelector('#rf-seg'), why = host.querySelector('#rf-why'), help = host.querySelector('#rf-help');
-      const qtyEl = f.querySelector('#rf-qty'), amtEl = f.querySelector('#rf-amt'), allInt = f.querySelector('#rf-allint'), dateEl = f.querySelector('#rf-date');
+      const qtyEl = f.querySelector('#rf-qty'), amtEl = f.querySelector('#rf-amt'), allInt = f.querySelector('#rf-allint'), dateEl = f.querySelector('#rf-date'), allBtn = f.querySelector('#rf-qtyall');
       let mode = 'qty', card = null, cardKey = '', seq = 0, last = null, timer = null, touched = false, busy = false;
       const curPos = () => pos[Number(f.pos.value)];
       const sName = () => { const p = curPos(); return p ? serie(p.series) : ''; };
@@ -661,7 +659,7 @@
         const c = state === 'ok' && card ? card : null, v = (x) => (c ? x : '—');
         const mc = (l, val, sub) => `<div class="mini-card"><dt class="small muted">${l}</dt><dd class="mini-v">${val}</dd>${sub ? `<dd class="small muted">${sub}</dd>` : ''}</div>`;
         card$.innerHTML = `<div class="pc-title"><b>Posição de ${esc(p.investor)} · ${esc(serie(p.series))}</b></div>
-          <dl class="mini-row pc">${mc('Quantidade', v(c && qty(c.quantity)), 'debêntures')}${mc('Aplicado', v(c && brl(c.invested)), 'Principal')}${mc('Valor atual', v(c && brl(c.value)), c ? 'em ' + esc(date(c.date)) : 'calculando…')}${mc('Rendimento acumulado', v(c && brl(c.accrued)), 'Disponível para pagar')}${mc('Rendimento já pago', v(c && brl(c.interest_paid)), c ? (Number(c.interest_paid) > 0 ? 'Pago até hoje' + (c.last_interest_date ? ' · último em ' + esc(date(c.last_interest_date)) : '') : 'Nenhum pagamento ainda') : '')}</dl>`;
+          <dl class="mini-row pc">${mc('Quantidade', v(c && qty(c.quantity)), 'debêntures')}${mc('Aplicado', v(c && brl(c.invested)), 'Principal')}${mc('Valor atual', v(c && brl(c.value)), c ? 'em ' + esc(date(c.date)) : 'calculando…')}${mc('Rendimento acumulado', v(c && brl(c.accrued)), 'Disponível para pagar')}</dl>`;
       };
 
       const updateSeg = () => {
@@ -674,12 +672,10 @@
         why.innerHTML = [off('interest') ? esc(B.message('series_not_supported')) : ''].filter(Boolean).map((t) => `<div>${t}</div>`).join('');
         help.textContent = MODE_HELP[mode];
         f.querySelector('#g-qty').hidden = mode !== 'qty';
-        f.querySelector('#g-all').hidden = mode !== 'all';
         f.querySelector('#g-int').hidden = mode !== 'interest';
         f.querySelector('#g-amt').hidden = mode !== 'interest' || allInt.checked;
         f.querySelector('#rf-datel').textContent = mode === 'interest' ? 'Data do pagamento' : 'Data do resgate';
         ok.textContent = mode === 'interest' ? 'Pagar juros' : 'Criar resgate';
-        const all = f.querySelector('#rf-allq'); all.value = card ? qty(card.quantity) + ' debêntures' : '—';
       };
       const setMode = (m, focus) => {
         if (off(m) || m === mode) { if (focus) seg.querySelector(`[data-m="${mode}"]`).focus(); return; }
@@ -704,9 +700,9 @@
       const prevResult = (c, puTxt, after, note) => {
         prevSet(`<span class="sr-only">Prévia atualizada. Líquido ao investidor ${esc(brl(c.net))}.</span>
           <div class="pv-grid">${item('P.U.', puTxt)}${item('Valor bruto', brl(c.gross))}${item('Rendimento', brl(c.gain != null ? c.gain : c.gross))}${item('IOF', brl(c.iof))}${item('IR', brl(c.ir))}${item('Líquido ao investidor', brl(c.net), 'pv-net')}</div>
-          <div class="pv-after"><div class="small muted"><b>Posição depois do resgate</b></div>
+          ${after ? `<div class="pv-after"><div class="small muted"><b>Posição depois do resgate</b></div>
             <div>Quantidade <b>${esc(qty(after.qBefore))} → ${esc(qty(after.qAfter))} debêntures</b>${after.qBefore === after.qAfter ? ' <span class="small muted">(sem alteração)</span>' : ''}</div>
-            <div>Valor da posição <b>${esc(brl(after.vBefore))} → ${esc(brl(after.vAfter))}</b></div></div>
+            <div>Valor da posição <b>${esc(brl(after.vBefore))} → ${esc(brl(after.vAfter))}</b></div></div>` : ''}
           ${note ? `<div class="small muted pv-note">${note}</div>` : ''}`);
       };
 
@@ -728,7 +724,7 @@
           if (mode === 'interest' && off('interest')) mode = 'qty';
           updateSeg();
         }
-        const q = Number(card.quantity), setDis = (b) => { qtyEl.disabled = b; allInt.disabled = b; amtEl.disabled = b; };
+        const q = Number(card.quantity), setDis = (b) => { qtyEl.disabled = b; allBtn.disabled = b; allInt.disabled = b; amtEl.disabled = b; };
         if (!(q > 0)) { setDis(true); prevNotice('Esta posição não tem debêntures para resgatar.', 'Escolha outra posição ou outra data.'); return; }
         setDis(false);
         try {
@@ -746,13 +742,11 @@
             if (!c || c.supported === false) { prevNotice(reasonMsg(c && c.reason, card, sName())); return; }
             last = { kind: 'interest', p, d, amt };
             const b = c.before || {}, a = c.after || {};
-            prevResult(c, '—', { qBefore: Number(b.quantity), qAfter: Number(a.quantity), vBefore: Number(b.value), vAfter: Number(a.value) },
-              `Todo o valor pago é rendimento: IR e IOF incidem sobre ele.${c.exempt ? ' Isento de IR e IOF: pessoa física em série isenta.' : ''} ${Number(a.accrued) > 0 ? 'Rendimento que sobra para pagar: ' + esc(brl(a.accrued)) + '.' : 'O rendimento volta a contar a partir de ' + esc(date(c.date || d)) + ', sobre o principal.'}`);
+            prevResult(c, '—', null, c.exempt ? 'Isento de IR e IOF: pessoa física em série isenta.' : '');
           } else {
             let qv;
             fieldErr(qtyEl, '');
-            if (mode === 'all') qv = q;
-            else {
+            {
               const raw = String(qtyEl.value).replace(/[^\d,]/g, '').replace(',', '.'); qv = Number(raw);
               if (!raw || !(qv > 0)) { if (touched) fieldErr(qtyEl, 'Informe a quantidade'); prevIdle('Informe a quantidade para ver a prévia.'); return; }
               if (qv > q) { fieldErr(qtyEl, `A quantidade não pode passar de ${qty(q)} debêntures`); prevIdle('Corrija a quantidade para ver a prévia.'); return; }
@@ -786,6 +780,7 @@
       dateEl.addEventListener('input', () => schedule());
       dateEl.addEventListener('change', () => schedule(0));
 
+      allBtn.onclick = () => { if (!card) return; qtyEl.value = String(Number(card.quantity)).replace('.', ','); touched = true; qtyEl.focus(); schedule(0); };
       ok.onclick = async () => {
         if (!last || ok.disabled || busy) return;
         const l = last; hideErr(); ok.disabled = true; busy = true;
