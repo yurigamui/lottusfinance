@@ -1,5 +1,5 @@
 -- Invest · Parte 2 (Painel) · seções 2.1 e 2.2: gate das RPCs legadas e RPC de leitura invest_painel
--- *** NÃO APLICADA *** (proposta do Arquiteto, 10/12/2026; produção só com OK explícito do Yuri; ainda não verificada pelo Verificador).
+-- APLICADA em produção em 10/12/2026 (verificada: verificacao-2-1-2-2.md; auditada: auditoria-2-1-2-2.md; conferência pós-aplicação de grants). Rollback em supabase/rollback/.
 -- ORDEM: depois de 20261212100000_invest_aal2_termos_parciais.sql (já em produção e INALTERADA aqui). Idempotente (create or replace / if not exists / revoke / grant).
 -- Origem: docs/agente/invest/ficha-parte-2-painel.md (RN2.1.1 a RN2.1.8, RN2.2.1 a RN2.2.10, Anexo do Maestro) e pendências I-024 (parcial), I-035, I-037.
 --

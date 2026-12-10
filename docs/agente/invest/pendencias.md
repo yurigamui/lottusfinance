@@ -49,3 +49,5 @@
 - 10/12 · Parte 2: decisões do Yuri em aberto (padrão de trabalho = recomendação da ficha): P2-02 cotas FIDC no Invest; P2-03 definição de "rendimento" (juros pagos, IR/IOF; rótulo bruto/líquido); P2-05 mostrar taxa/indexador; P2-13 textos (vazio, aviso, atraso, nota do painel). Sem elas, a tela não mostra taxa nem cotas e usa só texto aprovado.
 
 - 10/12 · I-041 desempenho de `invest_painel` (M1 da 2.1/2.2): medir em branch com corpos reais; plano: limitar a um fundo por chamada se >300 ms. I-042 teste de aporte pendente em cota (B1) e do 2º fundo em truncamento (B2). I-043 corrigir README de migrações ("NÃO APLICADA" da 20261212100000).
+
+- 10/12 · I-037 FECHADA (legadas revogadas). I-041 desempenho: medido 135 ms em produção (escala atual); reavaliar com crescimento. I-044 (B3 do auditor): série vencida com posição aberta não aparece em "próximos": decidir com o Yuri (aviso `maturity_overdue`). I-045 front precisa de estado "sem acesso" para conta só em fundo inativo.

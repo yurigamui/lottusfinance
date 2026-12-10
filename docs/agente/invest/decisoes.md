@@ -43,3 +43,6 @@
 - Blob decorativo do painel é fundo do `::after` (não passa da borda: sem "cortado" nas medições). Animação do modal só com `transform` (com opacidade o contraste medido no primeiro quadro dava falso negativo).
 - Botão principal com seta: texto em `span.btn-t`; `busy()` e `rotulo()` escrevem nele. "Sair de todos os dispositivos" ficou `.btn.danger` e o modal recebeu `perigo`.
 - Testes ajustados só onde o DOM mudou de propósito: a medição de corte ignora `.sr-only` (texto do olho) e `d.btn` de termos usa filtro por texto (o `text-is` achava o span do rótulo). Versão de cache `?v=20261213a` em tudo.
+
+## 10/12/2026 · Migração 2.1/2.2 aplicada em produção
+`20261213100000_invest_painel_gate` aplicada (autorização geral do Yuri; verificador e auditor com ressalvas, sem bloqueio). Efeito: `invest_interest`, `invest_offers`, `invest_redeem_request`, `invest_portfolio` sem execute para clientes (v1 só consulta; I-037 fechada); `invest_painel(p_funder)` criada (aal2 + termos + vínculo, lista branca de chaves, cotas fora). Conferido: anon só `invest_invite_get`; authenticated executa `invest_painel` e as 4 RPCs da Parte 1; helpers sem acesso. Desempenho medido em produção: 135 ms (1 investidor). Reverter: `supabase/rollback/20261213_invest_painel_gate_reverter.sql` (antes do rollback da migração 2).
