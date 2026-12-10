@@ -43,3 +43,5 @@
 | P-VIS-01 | Rodapé do casco: razão social e CNPJ da Lottus `[preencher]` (não exibidos; `[preencher]` não pode aparecer na tela). Incluir quando o Yuri confirmar | Baixa | Yuri | Refatoração visual A |
 | P-VIS-02 | OK do Yuri para o subtítulo "Consulte os seus investimentos." e para o rodapé | Média | Yuri | Refatoração visual A |
 | P-VIS-03 | Etapa B (casca interna: sidenav, topbar; Conta e Painel migram) junto com a Parte 2. Sugestão: verificador em `scripts/check.mjs` que compare os valores do bloco de login copiados entre apps | Baixa | Desenvolvedor/Designer | Refatoração visual A |
+
+- 10/12 · Visual etapa A VERIFICADA (com ressalvas). I-038 checkbox do aceite 24 px (M1); I-039 anel de foco 2,3:1 no claro (B1, token compartilhado: tratar com os outros apps); I-040 "?" órfão do modal em 160 px (B2). P-VIS-01/02: OK do Yuri para rodapé e subtítulo. P-VIS-03: etapa B (casca interna) na Parte 2.

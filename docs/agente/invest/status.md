@@ -34,3 +34,4 @@ Migração 2 APLICADA em produção. Próximo passo exato: refatoração visual 
 
 ## 10/12/2026 · Refatoração visual etapa A (casco de autenticação) CONSTRUÍDA, não verificada
 Feito pelo desenvolvedor; 8 suítes, `check.mjs` e smoke passam. Próximo passo exato: `verificador` (contexto limpo, checklist da Fase 4, com `design-estilo-unificado.md` como especificação) e, se aprovada, OK do Yuri para copy; depois ficha da Parte 2 e etapa B.
+- Visual etapa A verificada (aprovada com ressalvas). Próximo passo exato: ficha da Parte 2 (Painel) com `idealizador`; RPCs legadas (I-037) tratadas na Parte 2.
