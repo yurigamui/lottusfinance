@@ -46,3 +46,6 @@
 
 ## 10/12/2026 · Migração 2.1/2.2 aplicada em produção
 `20261213100000_invest_painel_gate` aplicada (autorização geral do Yuri; verificador e auditor com ressalvas, sem bloqueio). Efeito: `invest_interest`, `invest_offers`, `invest_redeem_request`, `invest_portfolio` sem execute para clientes (v1 só consulta; I-037 fechada); `invest_painel(p_funder)` criada (aal2 + termos + vínculo, lista branca de chaves, cotas fora). Conferido: anon só `invest_invite_get`; authenticated executa `invest_painel` e as 4 RPCs da Parte 1; helpers sem acesso. Desempenho medido em produção: 135 ms (1 investidor). Reverter: `supabase/rollback/20261213_invest_painel_gate_reverter.sql` (antes do rollback da migração 2).
+
+## 10/12/2026 · Design da casca interna e do Painel (2.3 a 2.7) aceito
+Aceitas as divergências propostas pelo designer: sem `role=status` nos avisos; aviso de aporte pendente sem ação (sem destino existente); sem "Ver mais" nas posições (contrato sem paginação; pendência ao arquiteto); rótulo visível na sidenav; sem botão "Voltar" na Conta; seletor de fundo só em `#/painel`; `--focus-forte` dentro da casca (candidato a token compartilhado, I-039). Textos D1 a D9 dependentes do Yuri/jurídico ficam `null` e fora da tela (`textos-painel.js`). Rendimento/juros pagos fora da tela até P2-03.
