@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209k';
+const V = '20261213a';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -199,7 +199,7 @@ const MEDIR = () => {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-    if (el.classList.contains('skip-link')) continue;
+    if (el.classList.contains('skip-link') || el.classList.contains('sr-only')) continue;
     const b = el.getBoundingClientRect();
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');

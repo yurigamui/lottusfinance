@@ -2,14 +2,14 @@
    Estados: verificando sessão (no roteador), formulário, enviando, erros (credenciais, limite, rede, genérico), e-mail não confirmado, código, avisos do topo,
    armazenamento bloqueado. E-mail inexistente e senha errada têm a mesma tela. A senha só existe no campo e no corpo da chamada: apagada depois de erro e de sucesso.
    Tudo o que vem do servidor ou do Auth entra por nó de texto (textContent). */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { getToken } from '../lib/token.js?v=20261209k';
-import { peekConvite } from '../lib/convite-dados.js?v=20261209k';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261209k';
-import { setErr, pwField, textField, busy, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261209k';
-import { takeAviso, takeNaoConfirmado } from '../lib/aviso.js?v=20261209k';
-import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=20261209k';
-import { cartaoCodigo } from './codigo.js?v=20261209k';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, link } from '../lib/ui.js?v=20261213a';
+import { getToken } from '../lib/token.js?v=20261213a';
+import { peekConvite } from '../lib/convite-dados.js?v=20261213a';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261213a';
+import { setErr, pwField, textField, busy, rotulo, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261213a';
+import { takeAviso, takeNaoConfirmado } from '../lib/aviso.js?v=20261213a';
+import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=20261213a';
+import { cartaoCodigo } from './codigo.js?v=20261213a';
 
 const T = {
   login: 'E-mail ou senha incorretos.',
@@ -36,11 +36,11 @@ export const entrar = {
       if (reenvio) reenvio.stop(); reenvio = null;
       if (codigo) codigo.stop(); codigo = null;
     };
-    const show = (doc, card) => {
+    const show = (doc, card, rodape) => {
       if (dead) return;
       clean();
       setTitle(doc);
-      mount(ctx.root, pagina(card));
+      mount(ctx.root, pagina(card, { rodape }));
       focusH1(ctx.root);
     };
 
@@ -53,7 +53,7 @@ export const entrar = {
     function confirmar(email) {
       const m = makeMsgs();
       const r = criarReenvio({ api: ctx.api, m, getEmail: () => email });
-      show('Confirme seu e-mail', cartao('Confirme seu e-mail',
+      show('Confirme seu e-mail', cartaoI('mail', 'Confirme seu e-mail',
         h('p', { class: 'iv-lead' }, 'Confirme seu e-mail para continuar. Enviamos um link para ', h('strong', null, email), '.'),
         h('div', { class: 'iv-actions' }, r.btn,
           h('button', { class: 'iv-link iv-center', type: 'button', onclick: () => formulario({ email: '', focarEmail: true }) }, 'Usar outro e-mail')),
@@ -80,12 +80,12 @@ export const entrar = {
       /* e-mail longo não cabe no campo: o texto completo aparece abaixo, quebrando linha (só para quem enxerga; o campo já é lido pelo leitor de tela) */
       const completo = h('p', { class: 'iv-emailfull', 'aria-hidden': 'true', hidden: true });
       const mostrarCompleto = (v) => { completo.textContent = v.length > 28 ? v : ''; completo.hidden = v.length <= 28; };
-      const fEmail = textField({ id: 'email', label: 'E-mail', type: 'email', autocomplete: 'username', inputmode: 'email', value: inicial, maxlength: LIMITS.email, extra: completo });
+      const fEmail = textField({ id: 'email', label: 'E-mail', type: 'email', autocomplete: 'username', inputmode: 'email', icone: 'mail', value: inicial, maxlength: LIMITS.email, extra: completo });
       fEmail.input.addEventListener('input', () => mostrarCompleto(fEmail.input.value));
       mostrarCompleto(inicial || '');
       const senha = pwField('senha', 'Senha', 'current-password');
       [fEmail, senha].forEach((f) => f.input.addEventListener('input', () => { if (f.err.textContent) setErr(f, ''); }));
-      const submit = h('button', { class: 'btn lg block', type: 'submit' }, 'Entrar');
+      const submit = btnSeta('Entrar', { type: 'submit' });
       [fEmail.input, senha.input, senha.toggle, submit].forEach(keepVisible);
       let enviando = false; let travado = false;
 
@@ -95,9 +95,9 @@ export const entrar = {
         const fim = Date.now() + ESPERA_FALHAS_S * 1000; /* pelo relógio, não pela contagem de ticks (abas em segundo plano atrasam timers) */
         const tick = () => {
           const s = Math.ceil((fim - Date.now()) / 1000);
-          if (s > 0) { submit.textContent = `Tente em ${s} s`; return; }
+          if (s > 0) { rotulo(submit, `Tente em ${s} s`); return; }
           clearInterval(timer); timer = null; travado = false;
-          submit.removeAttribute('aria-disabled'); submit.textContent = 'Entrar';
+          submit.removeAttribute('aria-disabled'); rotulo(submit, 'Entrar');
           showOk(m, T.liberado);
         };
         tick();
@@ -162,10 +162,9 @@ export const entrar = {
         ...topo,
         !ctx.api.armazenamentoOk() ? h('p', { class: 'iv-alert warn', role: 'status' }, T.storage) : null,
         emailConvite && inicial === emailConvite ? h('p', { class: 'iv-alert info', role: 'status' }, 'Entre com ', h('strong', null, emailConvite), ' para usar o convite.') : null,
-        form, links,
-        tok ? null : h('p', { class: 'iv-lead' }, 'Para criar a conta é preciso um convite do fundo.'));
+        form, links);
       const manter = reenvio; reenvio = null; /* o botão de reenvio do aviso sobrevive ao clean() deste desenho */
-      show('Entrar', card);
+      show('Entrar', card, tok ? null : h('p', { class: 'auth-foot-p' }, 'Para criar a conta é preciso um convite do fundo.'));
       reenvio = manter;
       if (focarEmail) focusEl(fEmail.input);
     }

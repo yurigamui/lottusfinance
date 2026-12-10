@@ -117,7 +117,9 @@ export async function getSession() {
   try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session : null; } catch (e) { return null; }
 }
 
-/* nível de garantia do MFA lido do próprio JWT (sem rede): { current, next } ou null */
+/* nível de garantia do MFA lido do próprio JWT (sem rede): { current, next } ou null.
+   Só UX (decide cedo se mostra o passo do código). A barreira real é do servidor: invest_me, invest_legal_pending e invest_accept_terms respondem
+   'mfa_required' a sessão aal1 de quem tem fator verificado (I-024), e as telas levam ao passo do código e repetem a chamada. */
 export async function mfaNivel() {
   try {
     const r = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -173,8 +175,10 @@ export async function resend(email) {
 
 /* ---------- vínculo (seção 1.4) ---------- */
 /* Chamadas com a sessão (cliente `sb`). Nenhuma recebe id de usuário. O servidor responde só com a mensagem do erro (forbidden, invite_unavailable,
-   email_not_confirmed, version_unavailable). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
-const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable'];
+   email_not_confirmed, version_unavailable, mfa_required, terms_pending). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
+const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable', 'mfa_required', 'terms_pending'];
+/* erros que as telas tratam à parte: o passo do código (aal2) e o aceite pendente */
+const EXTRA = ['mfa_required', 'terms_pending'];
 function rpcKind(e) {
   const msg = String(e && e.message ? e.message : '').trim();
   if (MSGS.includes(msg)) return msg;
@@ -191,17 +195,17 @@ async function rpcSessao(nome, args) {
   return { kind: 'ok', data: res.data };
 }
 
-/* invest_claim(p_token?): { kind } = 'ok' | 'invite_unavailable' | 'email_not_confirmed' | 'forbidden' | 'sessao' | 'rede'. Sem token, vale o vínculo por e-mail (RN6). */
+/* invest_claim(p_token?): { kind } = 'ok' | 'invite_unavailable' | 'email_not_confirmed' | 'forbidden' | 'sessao' | 'rede' (o servidor não exige aal2 aqui; mfa_required e terms_pending passam adiante por segurança). Sem token, vale o vínculo por e-mail (RN6). */
 export async function claim(token) {
   const r = await rpcSessao('invest_claim', token ? { p_token: token } : {});
   if (r.kind !== 'ok') return { kind: r.kind === 'version_unavailable' ? 'rede' : r.kind };
   return { kind: 'ok' };
 }
 
-/* invest_me(): { kind: 'ok', me: { name, funds, pending: [{kind, version}] } } | { kind } = 'forbidden' | 'sessao' | 'rede'. E-mail do servidor não é guardado. */
+/* invest_me(): { kind: 'ok', me: { name, funds, pending: [{kind, version}] } } | { kind } = 'forbidden' | 'sessao' | 'mfa_required' | 'terms_pending' | 'rede'. E-mail do servidor não é guardado. */
 export async function me() {
   const r = await rpcSessao('invest_me', {});
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { kind: 'rede' };
   const funds = Array.isArray(d.funds) ? d.funds.filter((x) => typeof x === 'string') : [];
@@ -215,23 +219,37 @@ export async function me() {
   return { kind: 'ok', me: { name: typeof d.name === 'string' ? d.name : '', funds, pending } };
 }
 
-/* invest_accept_terms(terms, privacy), idempotente: { kind } = 'ok' | 'version_unavailable' | 'forbidden' | 'sessao' | 'rede' */
-export async function acceptTerms(terms, privacy) {
-  const r = await rpcSessao('invest_accept_terms', { p_terms_version: terms, p_privacy_version: privacy });
-  return { kind: r.kind, servidor: !!r.servidor };
+/* invest_accept_terms(p_terms_version?, p_privacy_version?), aceite parcial e idempotente. Recebe { terms, privacy } e envia SOMENTE as chaves informadas
+   (as versões vêm de pending_legal; nunca de config.js). Sem nenhuma versão não há chamada: { kind: 'version_unavailable' } sem rede.
+   { kind: 'ok', pending: [{kind, version}] (o pending_legal do retorno) } | { kind } = 'version_unavailable' | 'forbidden' | 'sessao' | 'mfa_required' | 'terms_pending' | 'rede' */
+export async function acceptTerms({ terms, privacy } = {}) {
+  const args = {};
+  if (typeof terms === 'string' && terms) args.p_terms_version = terms;
+  if (typeof privacy === 'string' && privacy) args.p_privacy_version = privacy;
+  if (!Object.keys(args).length) return { kind: 'version_unavailable' };
+  const r = await rpcSessao('invest_accept_terms', args);
+  if (r.kind !== 'ok') return { kind: r.kind, servidor: !!r.servidor };
+  const pend = parseLegal(r.data && typeof r.data === 'object' ? r.data.pending_legal : null);
+  return pend ? { kind: 'ok', pending: pend } : { kind: 'rede', servidor: false }; /* sem pending_legal válido: o aceite é idempotente, a tela repete */
 }
 
-/* invest_legal_pending() (seção 1.8): { kind: 'ok', pending: [{kind, version}] } | { kind } = 'forbidden' | 'sessao' | 'rede' (com servidor: true no 5xx). Nada é guardado aqui. */
+/* [{kind, version}] válido ou null */
+function parseLegal(arr) {
+  if (!Array.isArray(arr)) return null;
+  const out = [];
+  for (const x of arr) {
+    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return null;
+    out.push({ kind: x.kind, version: x.version });
+  }
+  return out;
+}
+
+/* invest_legal_pending() (seção 1.8): { kind: 'ok', pending: [{kind, version}] } | { kind } = 'forbidden' | 'sessao' | 'mfa_required' | 'rede' (com servidor: true no 5xx). Nada é guardado aqui. */
 export async function legalPending() {
   const r = await rpcSessao('invest_legal_pending', {});
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
-  if (!Array.isArray(r.data)) return { kind: 'rede' };
-  const pending = [];
-  for (const x of r.data) {
-    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return { kind: 'rede' };
-    pending.push({ kind: x.kind, version: x.version });
-  }
-  return { kind: 'ok', pending };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'mfa_required'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const pending = parseLegal(r.data);
+  return pending ? { kind: 'ok', pending } : { kind: 'rede' };
 }
 
 /* ---------- recuperar senha (seção 1.5) ---------- */
