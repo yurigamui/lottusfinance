@@ -157,13 +157,13 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
 
     // ---------- cartão, tipos, rótulos
     const items = await pg.locator('#rf-card .mini-card dt').allTextContents();
-    ok(items.join('|') === 'Quantidade|Aplicado|Valor atual|Rendimento acumulado|Rendimento já pago', 'cartão: cinco itens na ordem do desenho');
+    ok(items.join('|') === 'Quantidade|Aplicado|Valor atual|Rendimento acumulado', 'cartão: quatro itens (sem "Rendimento já pago")');
     const vals = (await pg.locator('#rf-card .mini-card dd.mini-v').allTextContents()).map((s) => s.replace(/ /g, ' '));
-    ok(vals.join('|') === '120|R$ 120.000,00|R$ 131.450,20|R$ 11.450,20|R$ 3.000,00', 'cartão: valores em pt-BR (' + vals.join(' | ') + ')');
+    ok(vals.join('|') === '120|R$ 120.000,00|R$ 131.450,20|R$ 11.450,20', 'cartão: valores em pt-BR (' + vals.join(' | ') + ')');
     ok(await pg.locator('#rf-card dl').count() === 1, 'cartão: lista de termos (dl) para leitor de tela');
     const segs = await pg.locator('#rf-seg button').allTextContents();
-    ok(segs.join('|') === 'Quantidade|Só rendimentos|Tudo', 'tipo: 3 opções, na ordem (modo Valor não é oferecido: sem RPC de conversão)');
-    ok(await pg.locator('#rf-seg[role=radiogroup] button[role=radio]').count() === 3 &&await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'tipo: radiogroup, Quantidade marcada');
+    ok(segs.join('|') === 'Quantidade|Rendimentos', 'tipo: 2 opções (Quantidade e Rendimentos); "Tudo" fica dentro da quantidade');
+    ok(await pg.locator('#rf-seg[role=radiogroup] button[role=radio]').count() === 2 &&await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'tipo: radiogroup, Quantidade marcada');
     ok(await pg.locator('#rf-seg [data-m=value]').count() === 0 && !/Resgate por valor/.test(await txt(pg, '#rf-why')), 'tipo: não há modo Valor nem texto "ainda não está disponível"');
     ok(await pg.textContent('[data-act=ok]') === 'Criar resgate', 'botão principal: "Criar resgate"');
     ok(/Informe a quantidade para ver a prévia/.test(await txt(pg, '#rcalc')) && await pg.locator('[data-act=ok]').isDisabled(), 'quantidade vazia: prévia pede a quantidade e botão desabilitado');
@@ -190,11 +190,11 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
     if (SHOTS) await shot(pg, 'novo-quantidade-previa', width);
     ok((await overflow(pg, '.drawer')).length === 0 && (!wide || !(await hscroll(pg))) && !(await hscroll(pg)), 'quantidade: sem corte nem rolagem horizontal' + ((await overflow(pg, '.drawer')).join(', ')));
 
-    // ---------- tudo
-    await pg.click('#rf-seg [data-m=all]'); await settle(pg);
-    const pAll = (await txt(pg, '#rcalc')).replace(/ /g, ' ');
-    ok(await pg.inputValue('#rf-allq') === '120 debêntures' && await pg.locator('#g-qty').isHidden(), 'tudo: quantidade somente leitura com a posição inteira');
-    ok(/120 → 0 debêntures/.test(pAll) && /R\$ 0,00/.test(pAll) && /A posição será encerrada\./.test(pAll), 'tudo: posição depois zerada e aviso de encerramento');
+    // ---------- tudo (botão dentro da quantidade)
+    await pg.click('#rf-qtyall'); await settle(pg);
+    const pAll = (await txt(pg, '#rcalc')).replace(/\s/g, ' ');
+    ok(await pg.inputValue('#rf-qty') === '120' && await pg.locator('#g-qty').isVisible(), 'tudo: o botão preenche a quantidade com a posição inteira');
+    ok(/120 → 0 debêntures/.test(pAll) && /R\$ 0,00/.test(pAll) && /A posição será encerrada\./.test(pAll), 'tudo: posição depois zerada e aviso de encerramento (' + pAll.slice(0, 60) + ')');
     ok(lastCall(w, 'partner_redemption_preview').args.p_qty === 120, 'tudo: prévia pede a quantidade inteira');
     if (SHOTS) await shot(pg, 'novo-tudo', width);
 
@@ -204,8 +204,8 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
     ok(await pg.textContent('[data-act=ok]') === 'Pagar juros' && /Data do pagamento/.test(await txt(pg, '#rf-datel')), 'só rendimentos: botão "Pagar juros" e data do pagamento');
     ok(await pg.isChecked('#rf-allint') && await pg.locator('#g-amt').isHidden(), 'só rendimentos: "Pagar todo o rendimento" ligado, sem campo de valor');
     ok(/P\.U\.\s*—/.test(pInt) && /Valor bruto\s*R\$ 11\.450,20/.test(pInt) && /Rendimento\s*R\$ 11\.450,20/.test(pInt) && /IR\s*R\$ 1\.717,53/.test(pInt) && /Líquido ao investidor\s*R\$ 9\.732,67/.test(pInt), 'só rendimentos: bruto = rendimento, IR e líquido da RPC (' + pInt.slice(0, 120) + ')');
-    ok(/120 → 120 debêntures/.test(pInt) && /sem alteração/.test(pInt) && /R\$ 131\.450,20 → R\$ 120\.000,00/.test(pInt), 'só rendimentos: quantidade igual e valor volta ao principal');
-    ok(/IR e IOF incidem sobre ele/.test(pInt) && /O rendimento volta a contar a partir de/.test(pInt), 'só rendimentos: notas de tributação e recomeço');
+    ok(!/Posição depois/.test(pInt) && !/sem alteração/.test(pInt) && !/R\$ 131\.450,20 → /.test(pInt), 'rendimentos: sem bloco "Posição depois do resgate"');
+    ok(!/IR e IOF incidem sobre ele/.test(pInt) && !/volta a contar/.test(pInt), 'rendimentos: sem as notas de tributação e recomeço');
     ok(lastCall(w, 'partner_interest_preview').args.p_amount === null, 'só rendimentos: p_amount nulo (todo o rendimento)');
     if (SHOTS) await shot(pg, 'novo-juros-total', width);
     ok((await overflow(pg, '.drawer')).length === 0 && !(await hscroll(pg)), 'só rendimentos: sem corte');
@@ -218,7 +218,7 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
     ok(/O valor passa do rendimento disponível \(R\$ 11\.450,20\)\./.test((await txt(pg, '#rf-amt-err')).replace(/ /g, ' ')) && await pg.locator('[data-act=ok]').isDisabled(), 'parcial acima: "O valor passa do rendimento disponível (R$ 11.450,20)." e botão desabilitado');
     await pg.fill('#rf-amt', '5.000,00'); await settle(pg);
     const pPar = (await txt(pg, '#rcalc')).replace(/ /g, ' ');
-    ok(lastCall(w, 'partner_interest_preview').args.p_amount === 5000 && /Valor bruto\s*R\$ 5\.000,00/.test(pPar) && /Rendimento que sobra para pagar: R\$ 6\.450,20/.test(pPar) && /R\$ 131\.450,20 → R\$ 126\.450,20/.test(pPar), 'parcial: p_amount 5000, valor depois = antes menos o pago, rendimento que sobra');
+    ok(lastCall(w, 'partner_interest_preview').args.p_amount === 5000 && /Valor bruto\s*R\$ 5\.000,00/.test(pPar) && !/Posição depois/.test(pPar), 'parcial: p_amount 5000 e sem bloco de posição depois');
     ok(await pg.locator('[data-act=ok]').isEnabled(), 'parcial válido: botão habilitado');
     if (SHOTS) await shot(pg, 'novo-juros-parcial', width);
     await pg.fill('#rf-amt', ''); await settle(pg);
@@ -262,26 +262,26 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
 
     // ---------- série sem suporte a juros
     await pick(pg, 1);
-    ok(await pg.getAttribute('#rf-seg [data-m=interest]', 'aria-disabled') === 'true' && /Pagamento só de juros indisponível nesta série/.test(await txt(pg, '#rf-why')), 'série sem suporte: "Só rendimentos" desabilitado com o motivo escrito');
+    ok(await pg.getAttribute('#rf-seg [data-m=interest]', 'aria-disabled') === 'true' && /Pagamento só de juros indisponível nesta série/.test(await txt(pg, '#rf-why')), 'série sem suporte: "Rendimentos" desabilitado com o motivo escrito');
     await pg.click('#rf-seg [data-m=interest]', { force: true }); await settle(pg);
     ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'série sem suporte: clicar na opção desabilitada não muda o tipo (sem beco: Quantidade/Tudo seguem)');
     await pg.fill('#rf-qty', '10'); await settle(pg);
     ok(await pg.locator('[data-act=ok]').isEnabled(), 'série sem suporte: resgate por quantidade continua possível');
     await pg.focus('#rf-seg [data-m=qty]'); await pg.keyboard.press('ArrowRight');
-    ok(await pg.getAttribute('#rf-seg [data-m=all]', 'aria-checked') === 'true', 'teclado: setas pulam as opções desabilitadas');
+    ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'teclado: seta pula a opção desabilitada e fica em Quantidade');
     await pg.keyboard.press('ArrowLeft');
-    ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'teclado: seta para a esquerda volta e pula a desabilitada');
+    ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'teclado: seta para a esquerda também fica em Quantidade');
     if (SHOTS) await shot(pg, 'novo-serie-sem-juros', width);
     // trocar de uma posição com juros ligados para outra sem suporte volta para Quantidade
     await pick(pg, 0); await pg.click('#rf-seg [data-m=interest]'); await settle(pg); await pick(pg, 1);
-    ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'trocar para série sem suporte estando em "Só rendimentos": volta para Quantidade');
+    ok(await pg.getAttribute('#rf-seg [data-m=qty]', 'aria-checked') === 'true', 'trocar para série sem suporte estando em "Rendimentos": volta para Quantidade');
 
     // ---------- série que não permite resgate antecipado
     await pick(pg, 2);
     await pg.fill('#rf-qty', '10'); await settle(pg);
     const blocked = (await txt(pg, '#rcalc')).replace(/ /g, ' ');
     ok(/não permite resgate antecipado/.test(blocked) && new RegExp('liberado a partir de ' + br('2027-06-30')).test(blocked) && await pg.locator('[data-act=ok]').isDisabled(), 'resgate antecipado bloqueado: aviso com data de liberação e botão desabilitado');
-    ok(await pg.locator('[data-act=cancel]').isEnabled() && await pg.locator('#rf-seg [data-m=all]').isEnabled(), 'resgate antecipado bloqueado: Cancelar e troca de tipo seguem funcionando');
+    ok(await pg.locator('[data-act=cancel]').isEnabled() && await pg.locator('#rf-seg [data-m=interest]').isEnabled(), 'resgate antecipado bloqueado: Cancelar e troca de tipo seguem funcionando');
     ok(await pg.locator('#rf-recalc').count() === 1, 'erro de cálculo: botão "Calcular de novo"');
     await pg.click('#rf-seg [data-m=interest]'); await settle(pg);
     ok(/não permite resgate antecipado/.test(await txt(pg, '#rcalc')) && await pg.locator('[data-act=ok]').isDisabled(), 'só rendimentos na série bloqueada: mesmo aviso (motivo da RPC), botão desabilitado');
@@ -333,7 +333,7 @@ const lastCall = (w, fn) => [...w.calls].reverse().find((c) => c.fn === fn);
     await pg.click('[data-act=cancel]'); w.positions = null;
     w.fail.partner_position_card = 'not_found'; await pg.click('#new'); await pg.waitForSelector('#rf-cretry');
     ok(/Não encontrado/.test(await txt(pg, '#rf-card')) && await pg.locator('[data-act=cancel]').isEnabled(), 'sem permissão/erro no cartão: mensagem do servidor e "Tentar de novo"');
-    w.fail = {}; await pg.click('#rf-cretry'); await settle(pg); ok((await pg.locator('#rf-card .mini-card').count()) === 5, 'cartão: "Tentar de novo" recupera');
+    w.fail = {}; await pg.click('#rf-cretry'); await settle(pg); ok((await pg.locator('#rf-card .mini-card').count()) === 4, 'cartão: "Tentar de novo" recupera');
     await pg.keyboard.press('Escape');
 
     ok(errs.length === 0, 'novo resgate: sem erro de JS nem violação de CSP' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
