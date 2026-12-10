@@ -11,10 +11,11 @@ q "$BIN/initdb -D $WORK/data -A trust -U postgres >/dev/null"
 q "$BIN/pg_ctl -D $WORK/data -o '-p $PORT -k $WORK' -l $WORK/log -w start >/dev/null"
 trap 'q "$BIN/pg_ctl -D $WORK/data -m fast stop >/dev/null" || true; rm -rf "$WORK"' EXIT
 export PGOPTIONS="-c client_min_messages=warning"
-P=(psql -X -q -v ON_ERROR_STOP=1 -h "$WORK" -p "$PORT" -U postgres -d postgres)
+P=(psql -X -q -v ON_ERROR_STOP=1 -v ROOT="$ROOT" -h "$WORK" -p "$PORT" -U postgres -d postgres)
 "${P[@]}" -f "$ROOT/supabase/tests/_stub_wealth.sql"
 "${P[@]}" -f "$ROOT/supabase/tests/_stub_admin_billing.sql"   # Admin: planos, preços e cobrança (reprodução mínima de produção)
 "${P[@]}" -f "$ROOT/supabase/tests/_stub_admin_sign.sql"      # Admin/Sign: assinaturas das RPCs de escrita da mensageria
+"${P[@]}" -f "$ROOT/supabase/tests/_stub_invest.sql"           # Invest: convites, vínculos e auth.uid() simulado
 # PG_ONLY="regex" (opcional) roda só migrações e testes cujo nome casa (ex.: PG_ONLY='admin|seguranca'); o padrão roda tudo.
 sel() { if [ -n "${PG_ONLY:-}" ]; then grep -E "$PG_ONLY" || true; else cat; fi; }
 MIGS=$(ls "$ROOT"/supabase/migrations/*.sql | sel); TESTS=$(ls "$ROOT"/supabase/tests/[!_]*.sql | sel)

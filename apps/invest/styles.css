@@ -1,0 +1,208 @@
+/* Lottus Invest: tokens e componentes copiados do Sign (dívida registrada: não há design system compartilhado).
+   Mobile-first (min-width), sem larguras fixas, tema claro/escuro pelo sistema. */
+
+:root {
+  --bg: #f5f2eb;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --soft: #faf8f4;
+  --field: #eae6df;
+  --hover: #f3efe8;
+  --ink: #2b2321;
+  --muted: #6b605a;
+  --line: #ece8e1;
+  --line-strong: #8a7f78;
+  --action: #2b2321;
+  --on-action: #ffffff;
+  --rosa: #c73053;
+  --rosa-tint: #f8e1e6;
+  --warning: #9a5a0c;
+  --warning-tint: #f6ead8;
+  --danger: #b3261e;
+  --danger-tint: #f7e1df;
+  --success: #25694a;
+  --success-tint: #e3f1ea;
+  --shadow: 0 1px 2px rgba(43, 35, 33, 0.04), 0 4px 20px rgba(43, 35, 33, 0.04);
+  --focus: 0 0 0 3px rgba(199, 48, 83, 0.5);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171210;
+    --surface: #221b19;
+    --card: #2b2321;
+    --soft: #2b2321;
+    --field: #3a302d;
+    --hover: #322926;
+    --ink: #f5f2eb;
+    --muted: #b5aba3;
+    --line: #3d3330;
+    --line-strong: #8a7f78;
+    --action: #f5f2eb;
+    --on-action: #2b2321;
+    --rosa: #e06783;
+    --rosa-tint: #4a2a31;
+    --warning: #e8b25d;
+    --warning-tint: #3d3122;
+    --danger: #f08a7e;
+    --danger-tint: #432826;
+  --success: #6fc59b;
+  --success-tint: #23382e;
+    --shadow: none;
+    --focus: 0 0 0 3px rgba(224, 103, 131, 0.7);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; }
+
+body {
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus); }
+button { font: inherit; color: inherit; }
+h1 { margin: 0; letter-spacing: -0.02em; line-height: 1.2; font-size: clamp(22px, 6vw, 28px); font-weight: 700; }
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; } /* foco programático do título: sem anel, o leitor de tela anuncia */
+p { margin: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link:focus { position: fixed; top: 8px; left: 8px; width: auto; height: auto; min-height: 44px; clip: auto; overflow: visible; padding: 12px 16px; border-radius: 12px; background: var(--action); color: var(--on-action); font-weight: 700; z-index: 100; border: 0; cursor: pointer; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 20px; border-radius: 12px; border: 1px solid transparent; cursor: pointer;
+  font-weight: 700; font-size: 15.5px; background: var(--action); color: var(--on-action); text-decoration: none; text-align: center;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn:hover { opacity: 0.88; }
+.btn.secondary { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn.secondary:hover { background: var(--hover); opacity: 1; }
+.btn.block { width: 100%; }
+.btn.lg { min-height: 52px; }
+
+.spinner { width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--rosa); animation: spin 0.8s linear infinite; margin: 24px auto; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- Estrutura (mobile-first) ---------- */
+.iv-root { min-height: 100vh; min-height: 100dvh; }
+.iv-root:focus { outline: none; }
+.iv-page {
+  width: 100%; max-width: 480px; margin: 0 auto; display: grid; gap: 16px; align-content: start;
+  padding: calc(20px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+.iv-page, .iv-page * { min-width: 0; overflow-wrap: anywhere; }
+.iv-side, .iv-main { display: grid; gap: 16px; align-content: start; }
+.iv-brand { display: flex; align-items: center; }
+.iv-brand img { height: 28px; width: auto; max-width: 100%; }
+.iv-card { padding: 20px 16px; display: grid; gap: 16px; }
+.iv-lead { color: var(--muted); font-size: 14.5px; }
+.iv-data { color: var(--ink); }
+.iv-data strong { font-weight: 700; }
+.iv-alert { padding: 10px 14px; border-radius: 12px; font-weight: 600; background: var(--danger-tint); color: var(--danger); }
+.iv-alert.warn { background: var(--warning-tint); color: var(--warning); }
+.iv-alert.ok { background: var(--success-tint); color: var(--success); }
+.iv-alert.info { background: var(--rosa-tint); color: var(--ink); font-weight: 500; }
+.iv-actions { display: grid; gap: 10px; }
+.iv-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.iv-center { justify-self: center; }
+button.iv-link { background: transparent; border: 0; cursor: pointer; font-family: inherit; }
+.iv-check-session { display: grid; gap: 12px; justify-items: center; padding: 48px 16px; }
+.iv-foot { display: flex; justify-content: center; }
+
+@media (min-width: 768px) {
+  .iv-page { padding-top: 48px; }
+  .iv-card { padding: 28px; }
+  .iv-brand img { height: 32px; }
+}
+@media (min-width: 1100px) {
+  .iv-page {
+    max-width: 1040px; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 48px; align-items: center;
+    min-height: 100vh; min-height: 100dvh; align-content: center; padding-top: 32px;
+  }
+  .iv-side { align-self: stretch; align-content: center; justify-items: center; background: var(--rosa-tint); border-radius: 24px; min-height: 420px; padding: 24px; }
+  .iv-brand img { height: 44px; }
+  .iv-single { grid-template-columns: minmax(0, 480px); justify-content: center; }
+  .iv-single .iv-side { background: transparent; min-height: 0; padding: 0; }
+  .iv-single .iv-brand { justify-content: center; }
+}
+/* ---------- Formulários (1.2): copiados do Sign com o prefixo iv- ---------- */
+.iv-form { display: grid; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-weight: 700; font-size: 13px; color: var(--muted); }
+.input { width: 100%; min-height: 48px; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--soft); color: var(--ink); font: inherit; font-size: 16px; outline: none; }
+.input:focus { border-color: var(--rosa); box-shadow: var(--focus); }
+.input[readonly] { background: var(--field); color: var(--ink); }
+.input[aria-invalid='true'] { border-color: var(--danger); }
+.help { font-size: 12.5px; color: var(--muted); }
+.ferr { font-size: 12.5px; color: var(--danger); font-weight: 600; }
+.iv-emailfull { font-size: 13px; color: var(--muted); }
+.iv-form :is(.input, .btn, .iv-toggle, input[type='checkbox']) { scroll-margin-block: 24px; }
+.iv-pw { position: relative; }
+.iv-pw .input { padding-right: 96px; }
+.iv-toggle { position: absolute; right: 0; top: 0; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 12px; }
+.iv-toggle:hover { color: var(--ink); }
+.iv-count { font-size: 12.5px; color: var(--danger); font-weight: 600; }
+.iv-count:empty { display: none; }
+.iv-check { display: flex; gap: 12px; align-items: flex-start; }
+.iv-check input { width: 24px; height: 24px; margin: 10px 0 0; flex: none; accent-color: var(--rosa); }
+.iv-check label { flex: 1; min-height: 44px; display: block; padding: 10px 0; font-size: 13.5px; color: var(--ink); font-weight: 400; }
+.iv-check a { overflow-wrap: normal; text-decoration: underline; font-weight: 600; } /* links no meio da frase: sem caixa extra (as caixas de 44 px se sobrepunham e o toque caía no link vizinho) */
+.iv-msg:empty { display: none; }
+.iv-alert.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.iv-alert.row .btn { min-height: 44px; }
+.iv-links { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.btn[aria-busy='true'] { opacity: 0.7; }
+.btn[aria-busy='true']::after { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; }
+.btn[aria-disabled='true'] { opacity: 0.75; cursor: not-allowed; }
+.btn[aria-disabled='true']:hover { opacity: 0.75; }
+.btn:disabled { opacity: 0.75; cursor: not-allowed; } /* 1.8: desabilitado precisa parecer desabilitado (claro e escuro) */
+.btn:disabled:hover { opacity: 0.75; }
+/* ---------- Conta (1.6) ---------- */
+.iv-sec { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+.iv-bloco { display: grid; gap: 12px; }
+.iv-h2 { margin: 0; font-size: 18px; line-height: 1.3; letter-spacing: -0.01em; }
+.iv-h3 { margin: 4px 0 0; font-size: 15px; line-height: 1.3; }
+.iv-dados { display: grid; gap: 4px; }
+.iv-qr { justify-self: center; width: 176px; max-width: 100%; height: auto; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
+.iv-rot { font-weight: 700; font-size: 13px; color: var(--muted); }
+.iv-secret { display: block; padding: 11px 14px; border-radius: 12px; background: var(--field); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: 0.04em; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+.iv-modal-back { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: rgba(23, 18, 16, 0.6); overflow-y: auto; overflow-x: hidden; }
+.iv-modal { width: 100%; min-width: 0; max-width: 420px; overflow-wrap: anywhere; display: grid; gap: 14px; padding: 20px 16px; border-radius: 24px; background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 8px 40px rgba(0, 0, 0, 0.3); }
+.iv-modal-t { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
+.iv-modal-acoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.iv-modal-acoes .btn { padding-left: 10px; padding-right: 10px; }
+@media (min-width: 480px) { .iv-modal-acoes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .iv-modal { padding: 24px; } }
+/* ---------- Termos e Privacidade (1.8) ---------- */
+.iv-docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.iv-docs li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.iv-docs .iv-link { justify-self: start; padding-left: 0; }
+/* zoom de 200% em 320 px (cerca de 160 px de largura útil) */
+@media (max-width: 240px) {
+  .iv-page { padding-left: 8px; padding-right: 8px; }
+  .iv-card { padding: 12px 8px; }
+  .iv-modal-back { padding: 8px; }
+  .iv-modal { padding: 12px 10px; }
+  .iv-check { flex-direction: column; gap: 0; }
+  .iv-check input { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation-duration: 2s !important; scroll-behavior: auto !important; }
+}
+
+/* Se o JavaScript falhar ou demorar, depois de 8 s aparece a saída (o roteador troca todo o conteúdo do <main> quando carrega). */
+.iv-fallback { margin: 8px auto 24px; max-width: 36ch; text-align: center; opacity: 0; visibility: hidden; animation: iv-show 0.01s 8s forwards; }
+.iv-fallback a, .iv-fallback-js a { display: inline-block; min-height: 44px; line-height: 44px; }
+.iv-fallback-js { margin: 24px auto; max-width: 36ch; text-align: center; }
+@keyframes iv-show { to { opacity: 1; visibility: visible; } }

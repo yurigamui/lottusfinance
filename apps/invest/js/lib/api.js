@@ -1,0 +1,385 @@
+/* Lottus Invest: acesso ao Supabase. Nada é registrado em console; senha, e-mail, tokens e sessão nunca saem daqui para log, DOM ou URL.
+   Dois clientes: `sb` guarda a sessão (localStorage, chave própria) e serve a entrada, a sessão e o MFA; `sa` nunca guarda sessão e serve as chamadas
+   anônimas (convite, cadastro, reenvio), para que um cadastro nunca escreva uma sessão no armazenamento compartilhado com as outras abas. */
+let sb = null;
+let sa = null;
+let store = null;
+let storageOk = false;
+let cfg = {};
+export const AUTH_KEY = 'lottus.invest.auth';
+
+function timedFetch(url, opts) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), Number(cfg.timeoutMs) || 15000);
+  const parent = opts && opts.signal;
+  if (parent) parent.addEventListener('abort', () => ctl.abort());
+  return fetch(url, Object.assign({}, opts, { signal: ctl.signal })).finally(() => clearTimeout(t));
+}
+
+/* localStorage se funcionar; senão memória da aba (a sessão vale só nesta aba e a tela avisa) */
+function pickStorage() {
+  try {
+    const k = '__lottus_probe';
+    window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k);
+    storageOk = true;
+    return window.localStorage;
+  } catch (e) {
+    storageOk = false;
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
+  }
+}
+
+const common = { global: { fetch: timedFetch } };
+/* detectSessionInUrl é sempre false: nenhuma sessão nasce do hash da URL (o link do e-mail só traz o usuário até aqui; ele entra com e-mail e senha) */
+const makeAuth = () => window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, Object.assign({ auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: AUTH_KEY, storage: store } }, common));
+const makeAnon = () => window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, Object.assign({ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'lottus.invest.anon' } }, common));
+
+export function initApi(config) {
+  cfg = config || {};
+  store = pickStorage();
+  sb = makeAuth();
+  sa = makeAnon();
+}
+
+/* false quando o navegador bloqueia o localStorage (a sessão fica só na aba) */
+export const armazenamentoOk = () => storageOk;
+/* há algo guardado em lottus.invest.auth? (evita requisição à toa quando não há sessão) */
+export function temSessaoGuardada() { try { return store.getItem(AUTH_KEY) != null; } catch (e) { return false; } }
+
+export const getConfig = () => cfg;
+
+/* invest_invite_get(p_token), pública. Devolve { status: 'ok', invite: { name, email, fund } } | { status: 'unavailable' } | { status: 'error' }.
+   null do servidor = indisponível (inválido, vencido, usado e limite excedido são indistinguíveis). */
+export async function inviteGet(token) {
+  let res;
+  try { res = await sa.rpc('invest_invite_get', { p_token: token }); } catch (e) { return { status: 'error' }; }
+  if (!res || res.error) return { status: 'error' };
+  const d = res.data;
+  if (d == null) return { status: 'unavailable' };
+  if (typeof d !== 'object' || Array.isArray(d)) return { status: 'unavailable' };
+  const name = typeof d.name === 'string' ? d.name.trim() : '';
+  const email = typeof d.email === 'string' ? d.email.trim() : '';
+  const fund = typeof d.fund === 'string' ? d.fund.trim() : '';
+  if (!name && !email && !fund) return { status: 'unavailable' };
+  return { status: 'ok', invite: { name, email, fund } };
+}
+
+/* Destino do link do e-mail: a entrada, nunca o convite (o token do convite não viaja pelo Auth). */
+const redirectTo = () => location.origin + '/#/entrar';
+
+/* Descarta qualquer sessão que o Auth tenha devolvido (confirmação de e-mail desligada no painel): encerra localmente
+   e, se o encerramento falhar, troca o cliente por um novo (a sessão vivia só na memória do cliente antigo). */
+async function dropSession() {
+  try { await sa.auth.signOut({ scope: 'local' }); } catch (e) { /* o cliente novo abaixo garante */ }
+  sa = makeAnon();
+}
+
+/* Classifica o erro do Auth sem expor a mensagem crua: limite | senha | existe | credenciais | naoconfirmado | codigo | rede | geral */
+export function classify(e) {
+  if (!e) return null;
+  const code = String(e.code || e.error_code || '');
+  const msg = String(e.message || '');
+  const st = e.status;
+  if (st === 429 || /over_\w*rate_limit|rate.?limit|too many/i.test(code + ' ' + msg)) return 'limite';
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(msg)) return 'credenciais';
+  if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg)) return 'naoconfirmado';
+  if (/^mfa_(verification|challenge)/.test(code) || code === 'mfa_verification_failed') return 'codigo';
+  if (code === 'weak_password' || /password should be|weak password|password is too/i.test(msg)) return 'senha';
+  if (code === 'user_already_exists' || /already registered|already been registered/i.test(msg)) return 'existe';
+  if (e.name === 'AuthRetryableFetchError' || st === 0 || st >= 500 || (!st && /fetch|network|abort|load failed/i.test(msg))) return 'rede';
+  return 'geral';
+}
+
+/* signUp: devolve { kind } com kind = 'ok' | 'sessao' | 'limite' | 'senha' | 'rede' | 'geral'. Nunca lança, nunca devolve a mensagem do Auth.
+   'existe' vira 'ok': a tela é a mesma de e-mail novo (sem enumeração de e-mail). A senha só vai no corpo desta chamada. */
+export async function signUp(email, password) {
+  let res;
+  try { res = await sa.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.data && res.data.session) { await dropSession(); return { kind: 'sessao' }; }
+  if (res && res.error) { const k = classify(res.error); return { kind: k === 'existe' ? 'ok' : k }; }
+  return { kind: 'ok' };
+}
+
+/* ---------- entrada (seção 1.3) ---------- */
+/* signInWithPassword: { kind } = 'ok' | 'credenciais' | 'naoconfirmado' | 'limite' | 'rede' | 'geral'. Nunca lança nem devolve a mensagem do Auth.
+   E-mail inexistente e senha errada chegam do Auth como o mesmo erro (invalid_credentials): a tela também é a mesma. */
+export async function signIn(email, password) {
+  let res;
+  try { res = await sb.auth.signInWithPassword({ email, password }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) { const k = classify(res.error); return { kind: ['credenciais', 'naoconfirmado', 'limite', 'rede'].includes(k) ? k : 'geral' }; }
+  if (!res || !res.data || !res.data.session) return { kind: 'geral' };
+  return { kind: 'ok' };
+}
+
+/* Sessão válida (não expirada; o cliente renova com o refresh token se preciso) ou null. Nunca expõe o token a quem chama além do objeto. */
+export async function getSession() {
+  try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session : null; } catch (e) { return null; }
+}
+
+/* nível de garantia do MFA lido do próprio JWT (sem rede): { current, next } ou null */
+export async function mfaNivel() {
+  try {
+    const r = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!r || r.error || !r.data) return null;
+    return { current: r.data.currentLevel, next: r.data.nextLevel };
+  } catch (e) { return null; }
+}
+export const mfaPendente = (n) => !!n && n.next === 'aal2' && n.current === 'aal1';
+
+/* 'ok' (sessão completa) | 'mfa' (senha certa, falta o código) | 'nenhum' */
+export async function acesso() {
+  const s = await getSession();
+  if (!s) return 'nenhum';
+  return mfaPendente(await mfaNivel()) ? 'mfa' : 'ok';
+}
+
+/* id do fator TOTP verificado do usuário (da própria sessão; sem a lista, 1 consulta ao Auth) ou null */
+export async function mfaFatorId() {
+  const s = await getSession();
+  let fs = s && s.user && Array.isArray(s.user.factors) ? s.user.factors : null;
+  if (!fs) {
+    try { const r = await sb.auth.mfa.listFactors(); fs = r && r.data && Array.isArray(r.data.totp) ? r.data.totp : []; } catch (e) { fs = []; }
+  }
+  const f = fs.find((x) => x && x.factor_type === 'totp' && x.status === 'verified');
+  return f ? f.id : null;
+}
+
+/* desafio e verificação do código: { kind } = 'ok' | 'codigo' | 'limite' | 'rede' | 'geral' */
+export async function mfaVerify(factorId, code) {
+  let res;
+  try { res = await sb.auth.mfa.challengeAndVerify({ factorId, code }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const k = classify(res.error);
+    if (k === 'limite' || k === 'rede' || k === 'codigo') return { kind: k };
+    return { kind: res.error.status === 400 || res.error.status === 422 ? 'codigo' : 'geral' };
+  }
+  return { kind: 'ok' };
+}
+
+/* encerra a sessão só neste navegador. Se o Auth não responder, a chave guardada é apagada à mão (a tela nunca fica presa à sessão). */
+export async function signOutLocal() {
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* apagado abaixo */ }
+  try { store.removeItem(AUTH_KEY); } catch (e) { /* sem armazenamento */ }
+}
+
+/* reenvio do e-mail de confirmação: { kind } = 'ok' | 'limite' | 'rede' | 'geral' */
+export async function resend(email) {
+  let res;
+  try { res = await sa.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo() } }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) { const k = classify(res.error); return { kind: k === 'existe' || k === 'senha' ? 'geral' : k }; }
+  return { kind: 'ok' };
+}
+
+/* ---------- vínculo (seção 1.4) ---------- */
+/* Chamadas com a sessão (cliente `sb`). Nenhuma recebe id de usuário. O servidor responde só com a mensagem do erro (forbidden, invite_unavailable,
+   email_not_confirmed, version_unavailable). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
+const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable'];
+function rpcKind(e) {
+  const msg = String(e && e.message ? e.message : '').trim();
+  if (MSGS.includes(msg)) return msg;
+  if (e && (e.status === 401 || /^PGRST30\d$/.test(String(e.code || '')) || /jwt/i.test(msg))) return 'sessao';
+  return 'rede';
+}
+async function rpcSessao(nome, args) {
+  let res;
+  try { res = await sb.rpc(nome, args); } catch (e) { return { kind: 'rede' }; }
+  if (!res) return { kind: 'rede' };
+  /* servidor: true quando o servidor respondeu 5xx (a tela usa o texto de "serviço com problema"; sem resposta é "conexão"). O kind continua 'rede'. */
+  if (res.error) { const k = rpcKind(res.error); return k === 'rede' && typeof res.status === 'number' && res.status >= 500 ? { kind: 'rede', servidor: true } : { kind: k }; }
+  if (typeof res.status === 'number' && (res.status < 200 || res.status > 299)) return res.status === 401 ? { kind: 'sessao' } : { kind: 'rede', servidor: res.status >= 500 }; /* erro sem corpo (502 do proxy): nunca conta como sucesso */
+  return { kind: 'ok', data: res.data };
+}
+
+/* invest_claim(p_token?): { kind } = 'ok' | 'invite_unavailable' | 'email_not_confirmed' | 'forbidden' | 'sessao' | 'rede'. Sem token, vale o vínculo por e-mail (RN6). */
+export async function claim(token) {
+  const r = await rpcSessao('invest_claim', token ? { p_token: token } : {});
+  if (r.kind !== 'ok') return { kind: r.kind === 'version_unavailable' ? 'rede' : r.kind };
+  return { kind: 'ok' };
+}
+
+/* invest_me(): { kind: 'ok', me: { name, funds, pending: [{kind, version}] } } | { kind } = 'forbidden' | 'sessao' | 'rede'. E-mail do servidor não é guardado. */
+export async function me() {
+  const r = await rpcSessao('invest_me', {});
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return { kind: 'rede' };
+  const funds = Array.isArray(d.funds) ? d.funds.filter((x) => typeof x === 'string') : [];
+  const pend = Array.isArray(d.pending_legal) ? d.pending_legal : null;
+  if (!pend) return { kind: 'rede' };
+  const pending = [];
+  for (const x of pend) {
+    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return { kind: 'rede' };
+    pending.push({ kind: x.kind, version: x.version });
+  }
+  return { kind: 'ok', me: { name: typeof d.name === 'string' ? d.name : '', funds, pending } };
+}
+
+/* invest_accept_terms(terms, privacy), idempotente: { kind } = 'ok' | 'version_unavailable' | 'forbidden' | 'sessao' | 'rede' */
+export async function acceptTerms(terms, privacy) {
+  const r = await rpcSessao('invest_accept_terms', { p_terms_version: terms, p_privacy_version: privacy });
+  return { kind: r.kind, servidor: !!r.servidor };
+}
+
+/* invest_legal_pending() (seção 1.8): { kind: 'ok', pending: [{kind, version}] } | { kind } = 'forbidden' | 'sessao' | 'rede' (com servidor: true no 5xx). Nada é guardado aqui. */
+export async function legalPending() {
+  const r = await rpcSessao('invest_legal_pending', {});
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (!Array.isArray(r.data)) return { kind: 'rede' };
+  const pending = [];
+  for (const x of r.data) {
+    if (!x || typeof x.kind !== 'string' || typeof x.version !== 'string') return { kind: 'rede' };
+    pending.push({ kind: x.kind, version: x.version });
+  }
+  return { kind: 'ok', pending };
+}
+
+/* ---------- recuperar senha (seção 1.5) ---------- */
+/* Destino do link de recuperação: a tela de nova senha. O Auth acrescenta o hash (#access_token=...&type=recovery). */
+const redirectRecuperar = () => location.origin + '/#/nova-senha';
+
+/* resetPasswordForEmail no cliente anônimo: { kind } = 'ok' | 'limite' | 'rede' | 'servidor' | 'geral'. Nunca lança nem devolve a mensagem do Auth.
+   Conta inexistente (user_not_found) e e-mail não confirmado viram 'ok': a tela é a mesma (sem enumeração de e-mail). */
+export async function pedirRecuperacao(email) {
+  let res;
+  try { res = await sa.auth.resetPasswordForEmail(email, { redirectTo: redirectRecuperar() }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const e = res.error; const code = String(e.code || e.error_code || ''); const msg = String(e.message || '');
+    if (code === 'user_not_found' || code === 'email_not_confirmed' || /user not found|email not confirmed/i.test(msg)) return { kind: 'ok' };
+    const k = classify(e);
+    if (k === 'rede') return { kind: e.status >= 500 ? 'servidor' : 'rede' }; /* 500 do Auth: erro de servidor; sem resposta: conexão */
+    return { kind: k === 'limite' ? k : 'geral' };
+  }
+  return { kind: 'ok' };
+}
+
+/* Sessão temporária da recuperação: cliente próprio, SÓ em memória (persistSession false, sem renovação, sem leitura do hash). Nunca toca lottus.invest.auth. */
+let sr = null;
+const makeTemp = () => window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, Object.assign({ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'lottus.invest.recup' } }, common));
+
+/* erros de setSession/updateUser: limite | rede | servidor | igual | senha | aal2 | vencido | geral */
+function classifyTroca(e) {
+  const code = String(e.code || e.error_code || ''); const msg = String(e.message || ''); const st = e.status;
+  /* o supabase-js troca o erro session_not_found por AuthSessionMissingError (sem code, status 400): sem esta checagem cairia em 'geral' */
+  if (e.name === 'AuthSessionMissingError' || code === 'session_not_found' || /session.?missing|session_not_found/i.test(msg)) return 'vencido';
+  if (code === 'same_password' || /different from the old|same as the old/i.test(msg)) return 'igual';
+  if (code === 'insufficient_aal' || /aal2/i.test(code + ' ' + msg)) return 'aal2';
+  const k = classify(e);
+  if (k === 'limite' || k === 'senha') return k;
+  if (k === 'rede') return st >= 500 ? 'servidor' : 'rede';
+  if (st === 401 || st === 403 || /session_not_found|session_expired|bad_jwt|invalid_jwt|refresh_token|jwt|expired|invalid token|not authenticated|missing sub/i.test(code + ' ' + msg)) return 'vencido';
+  return 'geral';
+}
+
+/* Cria a sessão temporária com os tokens do link (o Auth confere o token no servidor). { kind } = 'ok' | 'vencido' | 'rede' | 'servidor' | 'limite' | 'geral' */
+export async function iniciarRecuperacao(access, refresh) {
+  sr = makeTemp();
+  let res;
+  try { res = await sr.auth.setSession({ access_token: access, refresh_token: refresh }); } catch (e) { const k = classifyTroca(e); return { kind: k === 'geral' ? 'vencido' : k }; }
+  if (res && res.error) { const k = classifyTroca(res.error); return { kind: ['rede', 'servidor', 'limite'].includes(k) ? k : 'vencido' }; }
+  if (!res || !res.data || !res.data.session) return { kind: 'vencido' };
+  return { kind: 'ok' };
+}
+
+/* updateUser({ password }) na sessão temporária: { kind } = 'ok' | 'igual' | 'senha' | 'aal2' | 'vencido' | 'limite' | 'rede' | 'servidor' | 'geral' */
+export async function trocarSenha(password) {
+  if (!sr) return { kind: 'vencido' };
+  let res;
+  try { res = await sr.auth.updateUser({ password }); } catch (e) { return { kind: classifyTroca(e) }; }
+  if (res && res.error) return { kind: classifyTroca(res.error) };
+  if (!res || !res.data || !res.data.user) return { kind: 'geral' };
+  return { kind: 'ok' };
+}
+
+/* passo do código (MFA) na sessão temporária; mesma forma de mfaFatorId/mfaVerify, mas no cliente da recuperação */
+export async function recFatorId() {
+  if (!sr) return null;
+  let fs = null;
+  try { const { data } = await sr.auth.getSession(); fs = data && data.session && data.session.user && Array.isArray(data.session.user.factors) ? data.session.user.factors : null; } catch (e) { fs = null; }
+  if (!fs) {
+    try { const r = await sr.auth.mfa.listFactors(); fs = r && r.data && Array.isArray(r.data.totp) ? r.data.totp : []; } catch (e) { fs = []; }
+  }
+  const f = fs.find((x) => x && x.factor_type === 'totp' && x.status === 'verified');
+  return f ? f.id : null;
+}
+export async function recMfaVerify(factorId, code) {
+  if (!sr) return { kind: 'geral' };
+  let res;
+  try { res = await sr.auth.mfa.challengeAndVerify({ factorId, code }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const k = classify(res.error);
+    if (k === 'limite' || k === 'rede' || k === 'codigo') return { kind: k };
+    return { kind: res.error.status === 400 || res.error.status === 422 ? 'codigo' : 'geral' };
+  }
+  return { kind: 'ok' };
+}
+
+/* sucesso: encerra a sessão temporária em TODOS os dispositivos (scope global; falha tolerada, com tentativa local no lugar) e a sessão guardada neste navegador */
+export async function encerrarRecuperacao() {
+  const c = sr; sr = null;
+  if (c) {
+    let ok = false;
+    try { const r = await c.auth.signOut({ scope: 'global' }); ok = !(r && r.error); } catch (e) { ok = false; }
+    if (!ok) { try { await c.auth.signOut({ scope: 'local' }); } catch (e) { /* o cliente é descartado */ } }
+  }
+  await signOutLocal();
+}
+/* descarta a sessão temporária sem tocar na sessão guardada (sair da tela) */
+export function descartarRecuperacao() { sr = null; }
+
+/* ---------- conta (seção 1.6) ---------- */
+/* E-mail da sessão (só do JWT/objeto da sessão local, sem rede). Nunca é guardado fora da tela. */
+export async function emailSessao() {
+  const s = await getSession();
+  return s && s.user && typeof s.user.email === 'string' ? s.user.email : '';
+}
+
+/* encerra a sessão em todos os dispositivos. { kind } = 'ok' | 'rede' | 'servidor' | 'geral'. Falha NÃO apaga a sessão local (não sair pela metade).
+   O Auth trata 401/403/404 como "sessão já inválida" e devolve sucesso. */
+export async function signOutGlobal() {
+  let res;
+  try { res = await sb.auth.signOut({ scope: 'global' }); } catch (e) { return { kind: classify(e) === 'rede' ? 'rede' : 'geral' }; }
+  if (res && res.error) { const e = res.error; return { kind: classify(e) === 'rede' ? (e.status >= 500 ? 'servidor' : 'rede') : 'geral' }; } /* 500 do Auth: erro de servidor; sem resposta: conexão */
+  return { kind: 'ok' };
+}
+
+/* Fatores do usuário: { kind: 'ok', ativo: id do TOTP verificado | null, pendentes: [ids TOTP não verificados] } | { kind: 'rede' } */
+export async function mfaEstado() {
+  let r;
+  try { r = await sb.auth.mfa.listFactors(); } catch (e) { return { kind: 'rede' }; }
+  if (!r || r.error || !r.data || !Array.isArray(r.data.all)) return { kind: 'rede' };
+  const totp = r.data.all.filter((x) => x && x.factor_type === 'totp');
+  const ok = totp.find((x) => x.status === 'verified');
+  return { kind: 'ok', ativo: ok ? ok.id : null, pendentes: totp.filter((x) => x.status !== 'verified').map((x) => x.id) };
+}
+
+/* QR do Auth chega como data:image/svg+xml. Só aceita SVG e recodifica (um <img> não executa script; a CSP já tem img-src data:). Qualquer outra coisa: sem QR (a chave basta). */
+function qrSeguro(raw) {
+  if (typeof raw !== 'string' || !/^data:image\/svg\+xml/i.test(raw) || raw.length > 20000) return '';
+  const i = raw.indexOf(',');
+  let svg = '';
+  try { svg = decodeURIComponent(raw.slice(i + 1)); } catch (e) { svg = raw.slice(i + 1); }
+  return /^\s*<svg[\s>]/i.test(svg) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : '';
+}
+
+/* mfa.enroll TOTP: { kind: 'ok', id, secret, qr } | { kind } = 'limite' | 'rede' | 'geral'. A chave só volta a quem chamou (memória da tela). */
+export async function mfaIniciar() {
+  let res;
+  try { res = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Invest ' + Date.now(), issuer: 'Lottus Invest' }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) { const k = classify(res.error); return { kind: k === 'limite' || k === 'rede' ? k : 'geral' }; }
+  const d = res && res.data;
+  if (!d || typeof d.id !== 'string' || !d.totp || typeof d.totp.secret !== 'string' || !d.totp.secret) return { kind: 'geral' };
+  return { kind: 'ok', id: d.id, secret: d.totp.secret, qr: qrSeguro(d.totp.qr_code) };
+}
+
+/* mfa.unenroll: { kind } = 'ok' | 'aal2' | 'rede' | 'geral' */
+export async function mfaRemover(factorId) {
+  let res;
+  try { res = await sb.auth.mfa.unenroll({ factorId }); } catch (e) { return { kind: classify(e) || 'rede' }; }
+  if (res && res.error) {
+    const e = res.error; const code = String(e.code || e.error_code || '');
+    if (code === 'insufficient_aal' || /aal2/i.test(code + ' ' + String(e.message || ''))) return { kind: 'aal2' };
+    return { kind: classify(e) === 'rede' ? 'rede' : 'geral' };
+  }
+  return { kind: 'ok' };
+}
