@@ -475,7 +475,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
         check(`AC9 ${nome}: aviso "${aviso}" no alerta do topo (role=${role})`, await alerta.count() === 1 && (await alerta.innerText()).startsWith(aviso) && await p.locator('#invest .iv-msg').first().getAttribute('role') === role, await alerta.count());
         check(`AC9 ${nome}: o aviso aparece no topo do cartão, antes do formulário`, await p.evaluate(() => { const c = [...document.querySelector('#invest .iv-card').children]; const i = c.findIndex((e) => e.classList.contains('iv-msg')); return i >= 0 && i < c.findIndex((e) => e.tagName === 'FORM'); }));
       } else check(`AC9 ${nome}: nenhum aviso`, await alerta.count() === 0, await alerta.count());
-      const rec = await p.evaluate(() => import('/js/lib/recuperacao.js?v=20261209k').then((m) => m.temTokens()));
+      const rec = await p.evaluate(() => import('/js/lib/recuperacao.js?v=20261212a').then((m) => m.temTokens()));
       check(`AC9 ${nome}: nenhum token de recuperação sobra em memória depois da tela`, rec === false, rec);
       // uma vez só
       await d.setHash('#/convite'); await d.h1(H1_NO); await d.setHash('#/entrar'); await d.h1(H1_ENTRAR);
@@ -699,7 +699,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const versoes = new Set();
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
-    check('versão de cache única (?v=20261209k) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261209k'), [...versoes]);
+    check('versão de cache única (?v=20261212a) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261212a'), [...versoes]);
     const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('index.html pré-carrega todos os módulos novos (criar, aviso, campos, aceite, reenvio, convite-dados)', real.every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));

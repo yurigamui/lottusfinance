@@ -20,6 +20,7 @@ P=(psql -X -q -v ON_ERROR_STOP=1 -v ROOT="$ROOT" -h "$WORK" -p "$PORT" -U postgr
 sel() { if [ -n "${PG_ONLY:-}" ]; then grep -E "$PG_ONLY" || true; else cat; fi; }
 MIGS=$(ls "$ROOT"/supabase/migrations/*.sql | sel); TESTS=$(ls "$ROOT"/supabase/tests/[!_]*.sql | sel)
 for m in $MIGS; do echo "· aplicando $(basename "$m")"; "${P[@]}" -f "$m"; done
-for m in $MIGS; do "${P[@]}" -f "$m"; done   # idempotência
+# idempotência. invest_accept_terms(text,text) é dropada antes: a 2ª migração do Invest lhe dá defaults e create or replace da 1ª não os remove.
+for m in $MIGS; do "${P[@]}" -c "drop function if exists public.invest_accept_terms(text, text)"; "${P[@]}" -f "$m"; done
 echo "· migrações reaplicadas sem erro (idempotentes)"
 for t in $TESTS; do echo "· teste $(basename "$t")"; PGOPTIONS="" "${P[@]}" -t -f "$t" 2>&1 | sed 's/^psql:[^ ]* NOTICE:  /  /; s/^NOTICE:  /  /' | grep -v '^\s*$'; done

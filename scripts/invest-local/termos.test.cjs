@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261209k';
+const V = '20261212a';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -116,6 +116,13 @@ const OK_VAZIO = { json: {} };
 const ME_OK = { json: { name: NOME, funds: [FUNDO], pending_legal: [] } };
 const ERRO_RPC = (msg, status = 400) => ({ status, json: { code: 'P0001', details: null, hint: null, message: msg } });
 
+// O servidor real devolve { terms?, privacy?, pending_legal } (migração 2): só as chaves enviadas, mais o que ainda falta. O simulado completa a resposta de sucesso que o teste não detalhou.
+const aceiteServidor = (r, b) => {
+  if (!r || r.abort || r.hang || (r.status && r.status >= 300) || !r.json || typeof r.json !== 'object' || Array.isArray(r.json) || 'pending_legal' in r.json) return r;
+  const j = { ...(b.p_terms_version ? { terms: b.p_terms_version } : {}), ...(b.p_privacy_version ? { privacy: b.p_privacy_version } : {}), pending_legal: [] };
+  return { ...r, json: j };
+};
+
 // ---------- abertura de página com Supabase simulado ----------
 const everyUrl = []; const everyConsole = []; const everyReferer = []; const everyPost = []; const strayAll = [];
 let browser; let ORIGIN; let SHOTS;
@@ -160,7 +167,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); }
-    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, d.acceptFn(d.calls.accept.length, body())); }
+    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, aceiteServidor(d.acceptFn(d.calls.accept.length, body()), body())); }
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {

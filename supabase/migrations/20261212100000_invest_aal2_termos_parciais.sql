@@ -2,7 +2,7 @@
 -- NÃO APLICADA. Aplicar em produção só com OK explícito do Yuri (branch/banco local primeiro).
 -- Origem: docs/agente/invest/auditoria-parte-1-banco.md ("Migração futura proposta") e pendências I-024, I-032, I-034, I-035.
 -- O que faz:
---   (A) I-024. _invest_require_aal2(): quem tem fator TOTP 'verified' em auth.mfa_factors só chama RPC com JWT aal2; senão 'mfa_required'.
+--   (A) I-024. _invest_require_aal2(): quem tem QUALQUER fator 'verified' em auth.mfa_factors (sem filtrar o tipo, como _sign_aal_ok do Sign) só chama RPC com JWT aal2; senão 'mfa_required'.
 --       Falha fechada: claim 'aal' ausente no JWT vale aal1. Chamada na PRIMEIRA linha de invest_me, invest_legal_pending e invest_accept_terms.
 --       NÃO é chamada em invest_claim, de propósito: o vínculo acontece antes do passo do código (primeiro acesso por convite, e-mail confirmado)
 --       e a RPC só devolve contagens; bloquear aqui impediria quem já tem fator de vincular um convite novo. Quem não tem vínculo continua sem acesso a dado.
@@ -15,15 +15,16 @@
 --   (C) Índice parcial invest_invites (lower(btrim(email))) where claimed_at is null (ramo sem token do claim); remove invest_acceptances_user_idx
 --       (redundante: unique (user_id, kind, version) já atende a busca por user_id). invest_claim conta 'linked' pelo row_count real (get diagnostics);
 --       o resto do comportamento não muda.
---   (D) I-035. _invest_require_terms(): levanta 'terms_pending' quando _invest_pending_legal(auth.uid()) não é vazio ('forbidden' sem sessão).
+--   (D) I-035. _invest_require_terms(): falha FECHADO. 'forbidden' sem sessão; 'terms_unavailable' se não houver versão ativa para terms OU para privacy
+--       em invest_legal_versions; 'terms_pending' quando _invest_pending_legal(auth.uid()) não é vazio.
 --       NÃO é aplicada em invest_me, invest_legal_pending, invest_accept_terms nem invest_claim (a tela de aceite precisa delas).
 --       Fica pronta para as RPCs de DADO das Partes 2 a 5, que devem começar por: perform public._invest_require_aal2(); perform public._invest_require_terms();
---       Atenção (A-02): enquanto nenhuma versão ativa existir em invest_legal_versions, nada é pendente e a guarda passa. Publicar as versões é gate de release.
+--       Publicar as duas versões ativas é pré-requisito para as RPCs de dado das Partes 2 a 5 funcionarem.
 -- O que NÃO muda: tabelas e colunas, políticas/RLS, invest_invite_get, _invest_pending_legal, _invest_hits_purge, o job do pg_cron, formato de retorno de
 --   invest_me/invest_legal_pending/invest_claim, e os grants dos RPCs existentes (reafirmados abaixo). Nenhuma função recebe id de usuário.
 -- ORDEM: depois de 20261211100000_invest_acesso_convite_termos.sql (já em produção). Idempotente (create or replace / if not exists).
 -- Reverter: supabase/rollback/20261212_invest_aal2_termos_parciais_reverter.sql (o front que envia só um kind e trata mfa_required deve voltar antes ou junto).
--- Conferir em produção antes de aplicar: o formato do claim 'aal' do JWT ('aal1'/'aal2') e os valores de auth.mfa_factors.status/factor_type ('verified'/'totp').
+-- Conferir em produção antes de aplicar: o formato do claim 'aal' do JWT ('aal1'/'aal2') e o valor de auth.mfa_factors.status ('verified').
 
 -- ---------- (C) índices ----------
 create index if not exists invest_invites_open_email_idx on public.invest_invites (lower(btrim(email))) where claimed_at is null;
@@ -42,7 +43,7 @@ begin
   if v_uid is null then return; end if;   -- sem sessão: a RPC chamadora responde 'forbidden'
   v_aal := coalesce(nullif(auth.jwt() ->> 'aal', ''), 'aal1');   -- falha fechada: ausente = aal1
   if v_aal = 'aal2' then return; end if;
-  if exists (select 1 from auth.mfa_factors f where f.user_id = v_uid and f.status = 'verified' and f.factor_type = 'totp') then
+  if exists (select 1 from auth.mfa_factors f where f.user_id = v_uid and f.status = 'verified') then
     raise exception 'mfa_required';
   end if;
 end $function$;
@@ -58,6 +59,8 @@ as $function$
 declare v_uid uuid := auth.uid();
 begin
   if v_uid is null then raise exception 'forbidden'; end if;
+  if not exists (select 1 from public.invest_legal_versions where kind = 'terms' and active)
+     or not exists (select 1 from public.invest_legal_versions where kind = 'privacy' and active) then raise exception 'terms_unavailable'; end if;
   if public._invest_pending_legal(v_uid) <> '[]'::jsonb then raise exception 'terms_pending'; end if;
 end $function$;
 

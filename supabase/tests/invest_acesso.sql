@@ -178,6 +178,7 @@ select pg_temp.t('tabelas novas: RLS ligada e sem grant para anon/authenticated'
 \set mig :ROOT '/supabase/migrations/20261211100000_invest_acesso_convite_termos.sql'
 \set rb :ROOT '/supabase/rollback/20261211_invest_acesso_reverter.sql'
 savepoint antes_rollback;
+drop function if exists public.invest_accept_terms(text, text);   -- se a migração 2 estiver aplicada, a 1ª não remove os defaults dela
 \i :mig
 select pg_temp.t('migração reaplicada (3ª vez) sem erro e sem perder dados', (select count(*) from public.invest_acceptances) = 2 and (select count(*) from public.invest_accounts) = 4);
 \i :rb

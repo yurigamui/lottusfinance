@@ -56,7 +56,9 @@ select pg_temp.t('aal2: sem fator + aal ausente funciona', public.invest_me() ->
 select pg_temp.as_user('11000000-0000-0000-0000-000000000003', 'aal1');
 select pg_temp.t('aal2: fator unverified + aal1 funciona', public.invest_me() ->> 'name' = 'Caio' and public.invest_legal_pending() = '[]'::jsonb);
 select pg_temp.as_user('11000000-0000-0000-0000-000000000005', 'aal1');
-select pg_temp.t('aal2: fator verificado que não é TOTP não exige aal2', public.invest_me() ->> 'name' = 'Eva');
+select pg_temp.t('aal2: fator verificado de outro tipo (phone) + aal1 = mfa_required', pg_temp.err($q$select public.invest_me()$q$) = 'mfa_required');
+select pg_temp.as_user('11000000-0000-0000-0000-000000000005', 'aal2');
+select pg_temp.t('aal2: fator verificado de outro tipo + aal2 funciona', public.invest_me() ->> 'name' = 'Eva');
 select pg_temp.as_user(null, '');
 select pg_temp.t('aal2: sem sessão continua forbidden (não mfa_required)', pg_temp.err($q$select public.invest_me()$q$) = 'forbidden' and pg_temp.err($q$select public.invest_accept_terms('1','1')$q$) = 'forbidden');
 select pg_temp.as_user('11000000-0000-0000-0000-000000000004', 'aal1');
@@ -86,6 +88,12 @@ select pg_temp.t('parcial: chamada antiga com as duas versões continua funciona
   and current_setting('t.r')::jsonb -> 'pending_legal' = '[]'::jsonb and (select count(*) from public.invest_acceptances where user_id = '11000000-0000-0000-0000-000000000003') = 2);
 -- D. _invest_require_terms
 select pg_temp.as_user('11000000-0000-0000-0000-000000000002', 'aal1');
+update public.invest_legal_versions set active = false where kind = 'privacy' and version = 'p2';
+select pg_temp.t('require_terms: sem versão ativa de privacy = terms_unavailable (fecha)', pg_temp.err($q$select public._invest_require_terms()$q$) = 'terms_unavailable');
+update public.invest_legal_versions set active = true where kind = 'privacy' and version = 'p2';
+update public.invest_legal_versions set active = false where kind = 'terms' and version = 't2';
+select pg_temp.t('require_terms: sem versão ativa de terms = terms_unavailable (fecha)', pg_temp.err($q$select public._invest_require_terms()$q$) = 'terms_unavailable');
+update public.invest_legal_versions set active = true where kind = 'terms' and version = 't2';
 select pg_temp.t('require_terms: passa com tudo aceito', pg_temp.err($q$select public._invest_require_terms()$q$) = 'OK');
 update public.invest_legal_versions set active = false where kind = 'terms' and version = 't2';
 insert into public.invest_legal_versions (kind, version, active) values ('terms', 't3', true);

@@ -3,6 +3,15 @@
 -- ATENÇÃO: depois do rollback invest_accept_terms volta a exigir as DUAS versões e o aal2 deixa de ser checado no servidor (I-024 reaberta).
 -- O front que envia só um kind e trata mfa_required/terms_pending deve voltar antes ou junto. Aceites já gravados não são desfeitos.
 -- Ordem: reverter as RPCs de dados das Partes 2 a 5 (que chamam os helpers) antes de remover os helpers.
+-- Trava: aborta se alguma função fora das 6 conhecidas ainda chama os helpers (as RPCs das Partes 2 a 5 devem ser revertidas antes).
+do $g$
+declare v text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into v from pg_proc p
+  where p.pronamespace = 'public'::regnamespace and p.prosrc like '%\_invest\_require\_%'
+    and p.proname not in ('invest_me', 'invest_legal_pending', 'invest_accept_terms', 'invest_claim', '_invest_require_aal2', '_invest_require_terms');
+  if v is not null then raise exception 'rollback abortado: funcoes ainda dependem de _invest_require_*: %. Reverta-as antes.', v; end if;
+end $g$;
 create index if not exists invest_acceptances_user_idx on public.invest_acceptances (user_id);
 drop index if exists public.invest_invites_open_email_idx;
 
