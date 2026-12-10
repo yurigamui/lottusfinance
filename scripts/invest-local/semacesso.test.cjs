@@ -124,10 +124,10 @@ const IGNORA = /Failed to load resource: the server responded with a status of (
 
 // opts: w, h, scheme, aal ('aal1' | 'aal2'), factors (lista inicial), semSessao, sessaoExpirada, clock, reduced, seed ({ local, session }),
 //       me, getUser, enroll, verify, unenroll, logout, recover (funções (n, ...) => resposta)
-async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal, contato, claim, invite } = {}) {
+async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal, contato, claim, invite, legal } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const d = { ctx, factors: factors.slice(), calls: { me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [], claim: [], invite: [] }, errors: [], js: [], reqs: [], pages: [],
-    meFn: me || (() => ME_OK), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), claimFn: claim || (() => OK_VAZIO), inviteFn: invite || (() => ({ json: null })), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
+  const d = { ctx, factors: factors.slice(), calls: { legal: [], me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [], claim: [], invite: [] }, errors: [], js: [], reqs: [], pages: [],
+    meFn: me || (() => ME_OK), legalFn: legal || (() => ({ json: [] })), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), claimFn: claim || (() => OK_VAZIO), inviteFn: invite || (() => ({ json: null })), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
   const sess = sessao(d.aalAtual, d.factors, sessaoExpirada ? 1 : undefined);
   if (!semSessao) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); localStorage.setItem(x.k, x.v); for (const [k, v] of Object.entries(x.seed.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.seed.session || {})) sessionStorage.setItem(k, v); } }, { k: KEY_AUTH, v: JSON.stringify(sess), seed: seed || {} });
   else if (seed) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(x.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.session || {})) sessionStorage.setItem(k, v); } }, seed);
@@ -154,7 +154,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
-    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -652,6 +652,36 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       check('AC10 nenhuma migração alterada', !status.split('\n').some((l) => /supabase\/migrations/.test(l)));
       check('AC10 _headers (CSP) intacto: não foi alterado', !status.split('\n').some((l) => /apps\/invest\/_headers/.test(l)));
     }
+  });
+
+  // ===== AC11 =====
+  await section('AC11: migração 2: mfa_required e terms_pending na revalidação (invest_me)', async () => {
+    const VERIF = [fator(FATOR, 'verified')];
+    const PEND2 = [{ kind: 'terms', version: '2027-01' }, { kind: 'privacy', version: '2027-01' }];
+    // F5/link direto em #/sem-acesso revalida com invest_me; o servidor simulado responde mfa_required até o código ser verificado
+    let d; d = await open({ factors: VERIF, me: () => (d.calls.verify.length ? FORBIDDEN : ERRO_RPC('mfa_required')) });
+    await d.go('#/sem-acesso'); await d.h1('Código de verificação');
+    check('AC11 mfa_required: passo do código no lugar da tela (1 invest_me)', d.calls.me.length === 1 && !(await d.text()).includes(T_PADRAO), d.calls.me.length);
+    await d.page.fill('#codigo', COD_OK); await d.page.click('button[type=submit]'); await d.h1(H1_SEM);
+    check('AC11 depois do código: invest_me repetido (2) e a tela mostra "Sem acesso" (forbidden), 1 verificação', d.calls.verify.length === 1 && d.calls.me.length === 2 && (await d.text()).includes(T_PADRAO), [d.calls.verify.length, d.calls.me.length]);
+    check('AC11 o código não fica em URL, storage nem DOM; sem erro de JS', !(await d.page.evaluate(() => location.href + document.documentElement.outerHTML + JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).includes(COD_OK) && d.errosReais().length === 0, d.errosReais());
+    await d.close();
+    // depois do código o vínculo existe: vai ao painel
+    let p; p = await open({ factors: VERIF, me: () => (p.calls.verify.length ? ME_OK : ERRO_RPC('mfa_required')) });
+    await p.go('#/sem-acesso'); await p.h1('Código de verificação'); await p.page.fill('#codigo', COD_OK); await p.page.click('button[type=submit]'); await p.h1(H1_SOON);
+    check('AC11 depois do código com invest_me ok: vai a #/painel', await p.hash() === '#/painel' && p.calls.me.length === 2, [await p.hash(), p.calls.me.length]);
+    await p.close();
+    // código errado: continua no passo, sem nova chamada
+    const w = await open({ factors: VERIF, me: () => ERRO_RPC('mfa_required') }); await w.go('#/sem-acesso'); await w.h1('Código de verificação');
+    await w.page.fill('#codigo', '000000'); await w.page.click('button[type=submit]');
+    await w.page.waitForFunction((t) => document.getElementById('invest').innerText.includes(t), T_ERRADO, { timeout: 6000 });
+    check('AC11 código errado: mensagem exata, continua no passo, invest_me não repetido', w.calls.me.length === 1, w.calls.me.length);
+    await w.close();
+    // terms_pending: #/termos em modo aceite
+    const t = await open({ me: () => ERRO_RPC('terms_pending'), legal: () => ({ json: PEND2 }) });
+    await t.go('#/sem-acesso'); await t.page.waitForSelector('#aceite');
+    check('AC11 terms_pending: vai a #/termos em modo aceite (1 invest_legal_pending, 1 invest_me)', await t.hash() === '#/termos' && t.calls.legal.length === 1 && t.calls.me.length === 1, [await t.hash(), t.calls.legal.length]);
+    await t.close();
   });
 
   // ===== global =====

@@ -116,10 +116,10 @@ const IGNORA = /Failed to load resource: the server responded with a status of (
 
 // opts: w, h, scheme, aal ('aal1' | 'aal2'), factors (lista inicial), semSessao, sessaoExpirada, clock, reduced, seed ({ local, session }),
 //       me, getUser, enroll, verify, unenroll, logout, recover (funções (n, ...) => resposta)
-async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal } = {}) {
+async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal, legal } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const d = { ctx, factors: factors.slice(), calls: { me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [] }, errors: [], js: [], reqs: [], pages: [],
-    meFn: me || (() => ME_OK), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
+  const d = { ctx, factors: factors.slice(), calls: { legal: [], me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [] }, errors: [], js: [], reqs: [], pages: [],
+    meFn: me || (() => ME_OK), legalFn: legal || (() => ({ json: [] })), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
   const sess = sessao(d.aalAtual, d.factors, sessaoExpirada ? 1 : undefined);
   if (!semSessao) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); localStorage.setItem(x.k, x.v); for (const [k, v] of Object.entries(x.seed.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.seed.session || {})) sessionStorage.setItem(k, v); } }, { k: KEY_AUTH, v: JSON.stringify(sess), seed: seed || {} });
   else if (seed) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(x.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.session || {})) sessionStorage.setItem(k, v); } }, seed);
@@ -143,7 +143,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
-    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -771,6 +771,31 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       check('AC12 nenhuma migração alterada', !status.split('\n').some((l) => /supabase\/migrations/.test(l)));
       check('AC12 _headers (CSP) intacto: não foi alterado', !status.split('\n').some((l) => /apps\/invest\/_headers/.test(l)));
     }
+  });
+
+  // ===== AC13 =====
+  await section('AC13: migração 2: mfa_required e terms_pending em invest_me', async () => {
+    const VERIF = [fator(FATOR, 'verified')];
+    const PEND2 = [{ kind: 'terms', version: '2027-01' }, { kind: 'privacy', version: '2027-01' }];
+    // O front não barra (sessão com aal2 no JWT); o servidor simulado responde mfa_required até o código ser verificado, como a migração 2 faz com uma sessão aal1.
+    let d; d = await open({ factors: VERIF, me: () => (d.calls.verify.length ? ME_OK : ERRO_RPC('mfa_required')) });
+    await d.go('#/conta'); await d.h1('Código de verificação');
+    check('AC13 mfa_required em invest_me na Conta: passo do código (sem dados da conta na tela)', !(await d.text()).includes(NOME) && d.calls.me.length === 1, d.calls.me.length);
+    await d.page.fill('#codigo', COD_OK); await d.page.click('button[type=submit]'); await d.h1(H1_CONTA); await d.pronto();
+    check('AC13 depois do código: invest_me repetido (2), 1 verificação, nome e fundo na tela', d.calls.verify.length === 1 && d.calls.me.length === 2 && (await d.text()).includes(NOME) && (await d.text()).includes(FUNDO), [d.calls.verify.length, d.calls.me.length]);
+    check('AC13 o código não fica em URL, storage nem DOM; sem erro de JS', !(await d.page.evaluate(() => location.href + document.documentElement.outerHTML + JSON.stringify(localStorage) + JSON.stringify(sessionStorage))).includes(COD_OK) && d.errosReais().length === 0, d.errosReais());
+    await d.close();
+    // código errado: continua no passo e não chama invest_me de novo
+    const w = await open({ factors: VERIF, me: () => ERRO_RPC('mfa_required') }); await w.go('#/conta'); await w.h1('Código de verificação');
+    await w.page.fill('#codigo', '000000'); await w.page.click('button[type=submit]');
+    await w.page.waitForFunction((t) => document.getElementById('invest').innerText.includes(t), T_ERRADO, { timeout: 6000 });
+    check('AC13 código errado: mensagem exata, continua no passo, invest_me não repetido', w.calls.me.length === 1 && await w.hash() === '#/conta', w.calls.me.length);
+    await w.close();
+    // terms_pending: #/termos em modo aceite (o aceite em si é testado em termos.test.cjs)
+    const t = await open({ me: () => ERRO_RPC('terms_pending'), legal: () => ({ json: PEND2 }) });
+    await t.go('#/conta'); await t.page.waitForSelector('#aceite');
+    check('AC13 terms_pending em invest_me: vai a #/termos em modo aceite (1 invest_legal_pending, 1 invest_me)', await t.hash() === '#/termos' && t.calls.legal.length === 1 && t.calls.me.length === 1, [await t.hash(), t.calls.legal.length]);
+    await t.close();
   });
 
   // ===== global =====

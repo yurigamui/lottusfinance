@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Teste de navegador da seção Invest 1.4 (Vincular), AC1 a AC13.
+// Teste de navegador da seção Invest 1.4 (Vincular), AC1 a AC14.
 // Serve apps/invest com os cabeçalhos do _headers e SIMULA o Supabase por interceptação de rota
 // (Auth: token, user, logout; RPC: invest_invite_get, invest_claim, invest_me, invest_accept_terms).
 // Nenhuma requisição sai da máquina; nada toca produção. O relógio do Playwright (page.clock) evita esperar os 3 s do avanço automático.
@@ -106,6 +106,7 @@ const REFRESH = 'REFRESH-TOKEN-SESSAO-5566';
 const FATORES = [{ id: FATOR, friendly_name: 'App', factor_type: 'totp', status: 'verified', created_at: '2026-12-09T10:00:00Z', updated_at: '2026-12-09T10:00:00Z' }];
 const user = (factors) => ({ id: UID, aud: 'authenticated', role: 'authenticated', email: EMAIL, email_confirmed_at: '2026-12-09T10:00:00Z', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {}, identities: [], factors, created_at: '2026-12-09T10:00:00Z', updated_at: '2026-12-09T10:00:00Z' });
 const SESSAO_OK = { json: { access_token: ACC1, refresh_token: REFRESH, expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: user(undefined) } };
+const SESSAO_AAL2 = { json: { access_token: ACC2, refresh_token: REFRESH, expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: user(FATORES) } };
 const SESSAO_MFA = { json: { access_token: ACC1, refresh_token: REFRESH, expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: user(FATORES) } };
 const VERIFY_OK = { json: { access_token: ACC2, refresh_token: REFRESH + '-2', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: user(FATORES) } };
 const INVALIDAS = { status: 400, json: { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' } };
@@ -118,17 +119,24 @@ const REDE = { abort: true };
 const RESEND_OK = { json: {} };
 const NOVO = { json: { id: UID, aud: 'authenticated', role: '', email: EMAIL, identities: [{ id: 'a' }], app_metadata: {}, user_metadata: {}, created_at: '2026-12-09T10:00:00Z' } };
 
+// O servidor real devolve { terms?, privacy?, pending_legal } (migração 2): só as chaves enviadas, mais o que ainda falta. O simulado completa a resposta de sucesso que o teste não detalhou.
+const aceiteServidor = (r, b) => {
+  if (!r || r.abort || r.hang || (r.status && r.status >= 300) || !r.json || typeof r.json !== 'object' || Array.isArray(r.json) || 'pending_legal' in r.json) return r;
+  const j = { ...(b.p_terms_version ? { terms: b.p_terms_version } : {}), ...(b.p_privacy_version ? { privacy: b.p_privacy_version } : {}), pending_legal: [] };
+  return { ...r, json: j };
+};
+
 // ---------- abertura de página com Supabase simulado ----------
 const everyUrl = []; const everyConsole = []; const everyReferer = []; const everyPost = []; const strayAll = []; const everyErrors = [];
 let browser; let ORIGIN; let SHOTS;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IGNORA = /Failed to load resource: the server responded with a status of (4\d\d|5\d\d)|Failed to load resource: net::ERR_FAILED/;
 
-async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify, resend, rpc, claim, me, accept, pending, signup, noLocal, noSession, clock, reduced } = {}) {
+async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify, resend, rpc, claim, me, accept, legal, pending, signup, noLocal, noSession, clock, reduced } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const d = { ctx, calls: { claim: [], me: [], accept: [], token: [], refresh: [], user: [], challenge: [], verify: [], resend: [], signup: [], logout: [], rpc: [] }, errors: [], js: [], reqs: [], pages: [],
+  const d = { ctx, calls: { legal: [], claim: [], me: [], accept: [], token: [], refresh: [], user: [], challenge: [], verify: [], resend: [], signup: [], logout: [], rpc: [] }, errors: [], js: [], reqs: [], pages: [],
     loginFn: login || (() => SESSAO_OK), refreshFn: refresh || (() => ({ status: 400, json: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' } })),
-    verifyFn: verify || (() => VERIFY_OK), resendFn: resend || (() => RESEND_OK), rpcFn: rpc || (() => ({ json: VALID })), claimFn: claim || (() => ({ json: { linked: 1, accounts: 1 } })), meFn: me || (() => (pending ? meCom(d.aceitou ? [] : pending) : ME_OK)), acceptFn: accept || (() => { d.aceitou = true; return { json: { terms: 'v1', privacy: 'v1' } }; }), signupFn: signup || (() => NOVO) };
+    verifyFn: verify || (() => VERIFY_OK), resendFn: resend || (() => RESEND_OK), rpcFn: rpc || (() => ({ json: VALID })), claimFn: claim || (() => ({ json: { linked: 1, accounts: 1 } })), meFn: me || (() => (pending ? meCom(d.aceitou ? [] : pending) : ME_OK)), acceptFn: accept || (() => { d.aceitou = true; return { json: { terms: 'v1', privacy: 'v1' } }; }), signupFn: signup || (() => NOVO), legalFn: legal || (() => ({ json: [] })) };
   d.rpc = d.calls.rpc;
   if (noLocal) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('bloqueado'); } }); });
   if (noSession) await ctx.addInitScript(() => { Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('bloqueado'); } }); });
@@ -151,9 +159,9 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, rec)); }
-    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
-    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, d.acceptFn(d.calls.accept.length, rec)); }
+    if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, aceiteServidor(d.acceptFn(d.calls.accept.length, rec), JSON.parse(rec.body || '{}'))); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'refresh_token') { d.calls.refresh.push(rec); return answer(route, d.refreshFn(d.calls.refresh.length, rec)); }
@@ -680,6 +688,52 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       const fora = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(apps\/invest\/|scripts\/invest-local\/|docs\/agente\/invest\/)/.test(f));
       check('AC13 nada alterado fora de apps/invest, scripts/invest-local (e docs/agente/invest)', fora.length === 0, fora);
     }
+  });
+
+  // ===== AC14 =====
+  await section('AC14: migração 2: mfa_required (código e repetição), aceite parcial e terms_pending', async () => {
+    const COD = '123456';
+    const codigo = async (d) => { await d.h1(H1_CODIGO); await d.page.fill('#codigo', COD); await d.page.click('button[type=submit]'); };
+    const chaves = (r) => JSON.stringify(Object.keys(body(r)).sort());
+    // O login já entrega aal2 (o front não barra); o servidor simulado responde mfa_required até o código ser verificado, como a migração 2 faz com uma sessão aal1.
+    // mfa_required em invest_me: passo do código e depois repete invest_me (o claim não se repete)
+    let a; const am = await open({ login: () => SESSAO_AAL2, me: (n) => (a.calls.verify.length ? ME_OK : ERRO('mfa_required')) }); a = am;
+    await am.logar(); await codigo(am); await am.h1(H1_OKV);
+    check('AC14 mfa_required em invest_me: passo do código, 1 verificação, invest_me repetido (2) e claim só 1', am.calls.verify.length === 1 && am.calls.me.length === 2 && am.calls.claim.length === 1, [am.calls.verify.length, am.calls.me.length, am.calls.claim.length]);
+    check('AC14 mfa_required: o código não vai a URL, storage nem console; sem erro de JS', !(await allText(am.page)).includes(COD) && !(await stor(am.page)).local.includes(COD) && !(await stor(am.page)).session.includes(COD) && am.errosReais().length === 0, am.errosReais());
+    await am.close();
+    // "Usar outro e-mail" no passo do código: encerra a sessão e volta à entrada
+    const ao = await open({ login: () => SESSAO_AAL2, me: () => ERRO('mfa_required') }); await ao.logar(); await ao.h1(H1_CODIGO);
+    await ao.page.click('#invest button:text-is("Usar outro e-mail")'); await ao.h1(H1_ENTRAR);
+    check('AC14 "Usar outro e-mail" no passo do código: volta a #/entrar sem verificar nada', await ao.hash() === '#/entrar' && ao.calls.verify.length === 0);
+    await ao.close();
+    // mfa_required no aceite: repete só o aceite (claim 1, me 1) com o mesmo corpo
+    let c; const ac = await open({ login: () => SESSAO_AAL2, pending: pend('v1', 'v1'), accept: () => (c.calls.verify.length ? { json: {} } : ERRO('mfa_required')) }); c = ac;
+    await ac.irEntrar(); await ac.semearAceite({ terms: 'v1', privacy: 'v1' }); await ac.enviar(); await codigo(ac); await ac.h1(H1_OKV);
+    check('AC14 mfa_required no aceite: código, aceite repetido (2) com o mesmo corpo, sem repetir claim nem me', ac.calls.accept.length === 2 && ac.calls.accept[0].body === ac.calls.accept[1].body && ac.calls.claim.length === 1 && ac.calls.me.length === 1, [ac.calls.accept.length, ac.calls.claim.length, ac.calls.me.length]);
+    check('AC14 mfa_required no aceite: o aceite da aba sai depois de gravado', !(await sessKeys(ac.page)).includes(KEY_ACEITE));
+    await ac.close();
+    // aceite parcial: só Termos / só Política pendentes -> só o kind pendente, com a versão do servidor
+    for (const [nome, pe, esperado] of [['só Termos', pend('v2', null), '["p_terms_version"]'], ['só Política', pend(null, 'v3'), '["p_privacy_version"]'], ['os dois', pend('v2', 'v3'), '["p_privacy_version","p_terms_version"]']]) {
+      const x = await open({ pending: pe }); await x.irEntrar();
+      await x.semearAceite({ terms: pe.some((k) => k.kind === 'terms') ? 'v2' : 'v1', privacy: pe.some((k) => k.kind === 'privacy') ? 'v3' : 'v1' }); await x.enviar(); await x.h1(H1_OKV);
+      const b = x.calls.accept.length ? body(x.calls.accept[0]) : {};
+      check(`AC14 aceite parcial (${nome}): 1 chamada, só o(s) kind(s) pendente(s) e a versão do servidor`, x.calls.accept.length === 1 && chaves(x.calls.accept[0]) === esperado && (!b.p_terms_version || b.p_terms_version === 'v2') && (!b.p_privacy_version || b.p_privacy_version === 'v3'), x.calls.accept.map((r) => r.body));
+      await x.close();
+    }
+    // retorno do aceite com pendência restante: vai a #/termos sem nova chamada ao aceite
+    const rp = await open({ pending: pend('v1', 'v1'), accept: () => ({ json: { terms: 'v1', pending_legal: [{ kind: 'privacy', version: 'v9' }] } }) });
+    await rp.irEntrar(); await rp.semearAceite({ terms: 'v1', privacy: 'v1' }); await rp.enviar(); await rp.h1('Termos e Privacidade');
+    check('AC14 retorno do aceite com pendência: vai a #/termos (modo aceite), 1 aceite, sem painel', await rp.hash() === '#/termos' && rp.calls.accept.length === 1);
+    await rp.close();
+    // pending vazio: 0 chamadas de aceite (já coberto no AC7; aqui, com aceite semeado e sessão aal2)
+    const pv = await open({ login: () => SESSAO_AAL2 }); await pv.irEntrar(); await pv.semearAceite({ terms: 'v1', privacy: 'v1' }); await pv.enviar(); await pv.h1(H1_OKV);
+    check('AC14 pending vazio: 0 chamadas de aceite', pv.calls.accept.length === 0);
+    await pv.close();
+    // terms_pending em invest_me: #/termos em modo aceite (invest_legal_pending devolve o que falta)
+    const tp = await open({ me: () => ERRO('terms_pending'), legal: () => ({ json: pend('v2', 'v2') }) }); await tp.logar(); await tp.page.waitForSelector('#aceite');
+    check('AC14 terms_pending em invest_me: #/termos em modo aceite, 1 invest_legal_pending, 0 aceite', await tp.hash() === '#/termos' && tp.calls.legal.length === 1 && tp.calls.accept.length === 0, [await tp.hash(), tp.calls.legal.length]);
+    await tp.close();
   });
 
   // ===== global =====
