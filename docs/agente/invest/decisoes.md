@@ -30,3 +30,6 @@
 - "Voltar" da Conta só devolve `#/painel` ou rota privada anterior da lista branca.
 - Saída pela Conta limpa tudo do Invest (estado, aceite, token do convite, storages `lottus.invest.*`, exceto contadores de reenvio/recuperação). Ordem: `signOut` primeiro, depois limpeza (senão o logout não chega ao servidor).
 - P1 (decisão do Maestro, aplicar na 1.7): "Sair" da tela sem-acesso variante padrão limpa tudo como a Conta; na variante "e-mail diferente", "Sair e entrar com outro e-mail" mantém o token do convite na aba (é o que o usuário precisa para reusar o convite).
+
+## 10/12/2026 · Migração 2 aplicada em produção
+`20261212100000_invest_aal2_termos_parciais` aplicada (autorização geral do Yuri + "Pode seguir"; verificador: segura). Antes: 0 contas/aceites/versões, hashes iguais à migração 1. Depois: anon só `invest_invite_get`; helpers sem anon/authenticated; 4 RPCs só authenticated; `DEFAULT NULL` nos 2 parâmetros; índice novo presente, antigo removido. Resolve I-032 e I-034; I-035 pronta (guarda de termos para as RPCs de dado). A-01/I-024 só fecha quando as RPCs legadas (`invest_interest/offers/portfolio/redeem_request`, sem aal2/termos) forem substituídas ou protegidas: gate da Parte 2 (I-037). Não publicar termos nem vincular contas reais antes disso (M1/M2).

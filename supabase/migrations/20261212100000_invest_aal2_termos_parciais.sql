@@ -1,5 +1,5 @@
 -- Invest · Parte 1 (Acesso) · migração 2: aal2 no servidor, aceite parcial de termos, índice do claim e guarda de termos
--- NÃO APLICADA. Aplicar em produção só com OK explícito do Yuri (branch/banco local primeiro).
+-- APLICADA em produção em 10/12/2026 (backup lógico das 5 funções antes; conferido: grants, DEFAULT NULL, índices). Rollback em supabase/rollback/.
 -- Origem: docs/agente/invest/auditoria-parte-1-banco.md ("Migração futura proposta") e pendências I-024, I-032, I-034, I-035.
 -- O que faz:
 --   (A) I-024. _invest_require_aal2(): quem tem QUALQUER fator 'verified' em auth.mfa_factors (sem filtrar o tipo, como _sign_aal_ok do Sign) só chama RPC com JWT aal2; senão 'mfa_required'.

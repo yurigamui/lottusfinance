@@ -28,3 +28,6 @@ Publicação de `apps/invest` e Redirect URLs do Auth (I-019); textos legais, ve
 
 ## Parte 1 FECHADA (G5) em 10/12/2026
 Relatório: `relatorio-parte-1.md`; auditoria: `auditoria-parte-1-banco.md`; Mapa de Vínculos fechado. Próximo passo exato: (1) migração 2 (aal2 + aceite parcial + índice do claim + guarda de termos; teste local, verificação, backup, aplicar em produção, conferir); (2) Ficha da Parte 2 (Painel) com Idealizador, revisão do Arquiteto e do Designer; (3) seções da Parte 2 em sequência.
+
+## 10/12/2026
+Migração 2 APLICADA em produção. Próximo passo exato: refatoração visual (`design-estilo-unificado.md`) com `desenvolvedor`, depois `verificador`; em seguida ficha da Parte 2.
