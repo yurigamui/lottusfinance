@@ -1,10 +1,10 @@
 /* Lottus Invest: casca interna (seção 2.3). Sidenav, topbar com identidade e menu do avatar, conteúdo e rodapé.
    Persiste entre rotas privadas: montarCasca() só troca o conteúdo de .page quando a casca já está na tela. Tudo por DOM (textContent), nunca HTML em texto.
    O nome do investidor e o fundo entram só por nó de texto. Itens da sidenav só de rotas que existem (Painel e Conta). */
-import { h, setKids } from './ui.js?v=20261214a';
-import { icone } from './icones.js?v=20261214a';
-import { getPerfil } from './estado.js?v=20261214a';
-import { confirmarSaida } from './saida-ui.js?v=20261214a';
+import { h, setKids } from './ui.js?v=20261214b';
+import { icone } from './icones.js?v=20261214b';
+import { getPerfil } from './estado.js?v=20261214b';
+import { confirmarSaida } from './saida-ui.js?v=20261214b';
 
 let C = null; /* { root, shell, nav, orgName, orgSub, avatar, avatarTxt, menu, menuHead, profile, right, sel, page, off, aberto, modal } */
 
@@ -109,6 +109,8 @@ export function seletorFundos({ funds, selecionado, onChange, todos, rotulo }) {
   return sel;
 }
 export const temSeletor = () => !!(C && C.sel);
+/* mantém o select igual ao conteúdo mostrado (ex.: depois do retry com todos os fundos) */
+export function sincronizarSeletor(id) { const s = C && C.sel && C.sel.querySelector('select'); if (s) s.value = id || ''; }
 export function limparSeletor() { if (C && C.sel) { C.sel.remove(); C.sel = null; } }
 
 /* sair, 401 e rota fora da casca: remove os ouvintes do documento, fecha o menu e o modal de saída, esquece os nós */

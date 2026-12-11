@@ -15,7 +15,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261214a';
+const V = '20261214b';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_TOKEN = 'lottus.invest.convite';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -647,7 +647,10 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC12 só teclado: Tab percorre "Ir para o painel", "Sair" e o rodapé, com foco visível', JSON.stringify(ordem.map((o) => o[0])) === JSON.stringify(['Ir para o painel', 'Sair', 'Termos e Privacidade']) && ordem.every((o) => o[1] && o[2]), ordem);
     await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Enter'); await k.h1(H1_SOON);
     check('AC12 só teclado: Enter em "Ir para o painel" leva ao Painel e o h1 recebe o foco', await k.hash() === '#/painel' && await focusedTag(p) === 'H1');
-    await p.focus('#invest .nav-btn:has-text("Conta")'); await p.keyboard.press('Enter'); await k.h1(H1_CONTA); /* (2.3) o Painel tem sidenav: o foco vai ao item "Conta" e Enter abre #/conta */
+    /* ordem real de Tab (sem focus()): do h1 do Painel, Shift+Tab passa pelo avatar e chega ao item "Conta" da sidenav; Enter abre #/conta */
+    const volta = []; for (let i = 0; i < 4 && !volta.includes('Conta'); i++) { await p.keyboard.press('Shift+Tab'); volta.push(await p.evaluate(() => { const a = document.activeElement; return a.matches('.nav-btn') ? a.textContent.trim() : (a.getAttribute('aria-label') || a.className || a.tagName); })); }
+    check('AC12 só teclado: Shift+Tab a partir do h1 do Painel passa pelo avatar e chega em "Conta" (ordem real de Tab, sem focus())', volta.length === 2 && volta[1] === 'Conta', volta);
+    await p.keyboard.press('Enter'); await k.h1(H1_CONTA);
     check('AC12 só teclado: Tab + Enter em "Conta" (painel) abre #/conta (1.6)', await k.hash() === '#/conta');
     await p.click('#invest button:text-is("Sair"):visible'); await p.click('.iv-modal button:text-is("Sair"):visible'); await k.h1(H1_ENTRAR);
     check('AC12 "Sair" da Conta encerra a sessão', k.calls.logout.length === 1 && await k.hash() === '#/entrar');

@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261214a';
+const V = '20261214b';
 const KEY_AUTH = 'lottus.invest.auth';
 const WIDTHS = [160, 240, 320, 360, 390, 430, 768, 1024, 1100, 1280, 1440, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -512,10 +512,10 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     d = await open({ w: 320, modelo: M.tres }); p = d.page; await d.irPainel();
     const cards = await p.locator('ul.pos-cards li').evaluateAll((a) => a.map((li) => [li.querySelector('.pos-nome').textContent, ...[...li.querySelectorAll('dt')].map((e) => e.textContent)]));
     check('P5 320: cartões visíveis (Valor atual, Quantidade, P.U. atual, Vencimento por cartão) e tabela oculta', await p.locator('ul.pos-cards').isVisible() && !(await p.locator('table.tbl-pos').isVisible()) && cards.length === 3 && cards[0].slice(1).join('|') === 'Valor atual|Quantidade|P.U. atual|Vencimento', cards[0]);
-    await p.setViewportSize({ width: 761, height: 800 });
-    check('P5 761 px: tabela visível e cartões ocultos (limite em 760)', await p.locator('table.tbl-pos').isVisible() && !(await p.locator('ul.pos-cards').isVisible()));
-    await p.setViewportSize({ width: 760, height: 800 });
-    check('P5 760 px: cartões visíveis e tabela oculta', !(await p.locator('table.tbl-pos').isVisible()) && await p.locator('ul.pos-cards').isVisible());
+    await p.setViewportSize({ width: 821, height: 800 });
+    check('P5 821 px: tabela visível e cartões ocultos (limite em 820)', await p.locator('table.tbl-pos').isVisible() && !(await p.locator('ul.pos-cards').isVisible()));
+    await p.setViewportSize({ width: 820, height: 800 });
+    check('P5 820 px: cartões visíveis e tabela oculta', !(await p.locator('table.tbl-pos').isVisible()) && await p.locator('ul.pos-cards').isVisible());
     await d.close();
 
     // 50 posições: sem tarefa longa; sem rolagem horizontal; truncado informa
@@ -756,12 +756,114 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     check('P10 sidenav vertical de 84 px a partir de 761 px; horizontal em 760 px ou menos', [2560, 1280, 761].every((w) => geo[w].vertical && geo[w].w === 84) && [760, 421, 420, 241, 240, 160].every((w) => !geo[w].vertical), geo);
     check('P10 marca visível acima de 420 px e oculta em 420 px ou menos', geo[421].marca && !geo[420].marca && !geo[160].marca, [geo[421].marca, geo[420].marca]);
     check('P10 até 240 px: rótulo da sidenav só para leitor de tela e itens de 44x44; acima, rótulo visível de 12 px', !geo[240].txtVisivel && !geo[160].txtVisivel && geo[240].btn.every((b) => b[0] >= 44 && b[1] >= 44) && geo[241].txtVisivel && geo[160].btn.every((b) => b[0] >= 44 && b[1] >= 44), [geo[240], geo[241]]);
-    await p.setViewportSize({ width: 1100, height: 800 }); await p.waitForTimeout(50);
+    await p.setViewportSize({ width: 1181, height: 800 }); await p.waitForTimeout(50);
     const g1100 = await p.evaluate(() => getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length);
-    await p.setViewportSize({ width: 1099, height: 800 }); await p.waitForTimeout(50);
+    await p.setViewportSize({ width: 1180, height: 800 }); await p.waitForTimeout(50);
     const g1099 = await p.evaluate(() => getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length);
-    check('P10 duas colunas (Posições e Próximos) a partir de 1100 px; uma coluna abaixo', g1100 === 2 && g1099 === 1, [g1100, g1099]);
+    check('P10 duas colunas (Posições e Próximos) a partir de 1181 px; uma coluna abaixo', g1100 === 2 && g1099 === 1, [g1100, g1099]);
     await d.close();
+  });
+
+
+  // ===== P13: nenhum número, data ou cabeçalho quebra no meio (V-01 a V-04 do ciclo 1) =====
+  // linhas de texto de um elemento: tops distintos dos retângulos do conteúdo (1 = uma linha só)
+  const LINHAS = (sel) => {
+    const out = [];
+    for (const el of document.querySelectorAll(sel)) {
+      if (!el.getClientRects().length) continue;
+      const r = document.createRange(); r.selectNodeContents(el);
+      const tops = []; for (const b of r.getClientRects()) { if (b.width < 0.5) continue; if (!tops.some((t) => Math.abs(t - b.top) < 3)) tops.push(b.top); }
+      if (tops.length > 1) out.push(`${el.tagName.toLowerCase()}.${el.className || ''} "${el.textContent.trim().slice(0, 30)}" ${tops.length} linhas`);
+    }
+    return out;
+  };
+  const CEL = '.tbl-pos thead th, .tbl-pos td';
+  const VALOR = '.kpi-valor, .pos-card dd, .prox-num';
+  await section('P13: varredura 761 a 1300 px (passo 20): célula numérica, data ou cabeçalho com uma linha só; rótulo Fundo inteiro; sinal junto do valor; select volta a Todos', async () => {
+    const modelos = { 'um fundo': M.um, '2 fundos': M.dois, 'valores grandes e nome longo (1 fundo)': M.extremoUm, 'valores grandes e nome longo (2 fundos)': M.extremo };
+    for (const [nome, modelo] of Object.entries(modelos)) {
+      const d = await open({ w: 1280, modelo }); const p = d.page; await d.irPainel();
+      await p.evaluate(`window.__LINHAS = ${LINHAS.toString()}`);
+      const ruins = []; let visiveis = 0; let rolou = 0; let verificadas = 0;
+      for (let w = 761; w <= 1300; w += 20) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+        const r = await p.evaluate(([cel, val]) => {
+          const f = window.__LINHAS;
+          return { cel: f(cel), val: f(val), tabela: !!document.querySelector('.tbl-pos') && document.querySelector('.tbl-pos').getClientRects().length > 0, n: document.querySelectorAll('.tbl-pos thead th, .tbl-pos td').length, scroll: [...document.querySelectorAll('.table-wrap')].some((t) => t.scrollWidth > t.clientWidth + 1), sw: document.documentElement.scrollWidth > window.innerWidth, label: window.__LINHAS('.fundo-sel label'), cort: [...document.querySelectorAll('.kpi, .prox-item')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.scrollWidth}>${e.clientWidth}`) };
+        }, [CEL, VALOR]);
+        if (r.tabela) { visiveis++; verificadas += r.n; }
+        if (r.scroll) rolou++;
+        const lin = [...r.cel, ...r.val, ...r.label];
+        if (lin.length || r.sw || r.cort.length) ruins.push(`${w}px: ${r.sw ? 'rolagem horizontal da página; ' : ''}${r.cort.length ? r.cort.join(',') + ' cortada; ' : ''}${lin.slice(0, 3).join(' | ')}`);
+      }
+      check(`P13 ${nome}: de 761 a 1300 px nenhuma célula numérica, data ou cabeçalho, valor em R$ ou rótulo do seletor quebra (${visiveis} larguras com tabela, ${verificadas} células lidas; rolagem interna do .table-wrap em ${rolou})`, ruins.length === 0 && visiveis > 20 && verificadas > 0, ruins.slice(0, 6));
+      await d.close();
+    }
+    // o teste detecta o defeito: com a regra antiga (overflow-wrap:anywhere nas células) a varredura acha quebras
+    {
+      const d = await open({ w: 800, modelo: M.um }); const p = d.page; await d.irPainel();
+      await p.setViewportSize({ width: 861, height: 900 });
+      await p.evaluate(`window.__LINHAS = ${LINHAS.toString()}`);
+      const antes = await p.evaluate((c) => window.__LINHAS(c).length, CEL);
+      await p.evaluate(() => { const sh = new CSSStyleSheet(); sh.replaceSync('.iv-page .tbl-pos th, .iv-page .tbl-pos td { white-space: normal !important; overflow-wrap: anywhere !important; } .tbl-pos { width: 480px !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sh]; });
+      const depois = await p.evaluate((c) => window.__LINHAS(c).length, CEL);
+      check('P13 o teste de quebra FALHA quando as células voltam a quebrar (prova de sensibilidade)', antes === 0 && depois > 0, [antes, depois]);
+      await d.close();
+    }
+    // cartões de 160 a 820 px: valores, datas e quantidades inteiros (até 260 px só o número do valor pode quebrar, com sinal e R$ juntos)
+    for (const [nome, modelo] of [['3 posições', M.tres], ['extremo', M.extremoUm]]) {
+      const d = await open({ w: 800, modelo }); const p = d.page; await d.irPainel();
+      await p.evaluate(`window.__LINHAS = ${LINHAS.toString()}`);
+      const ruins = [];
+      for (const w of [160, 200, 240, 260, 261, 280, 320, 360, 420, 421, 600, 760, 800, 820]) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+        const r = await p.evaluate(([w]) => {
+          const f = window.__LINHAS;
+          const seletor = w <= 260 ? '.vlr-pre, .pos-card dd:not(:has(.vlr)), .prox-l2 time, .pos-card time' : '.vlr, .pos-card dd, .pos-card time, .prox-l2 time';
+          return { l: f(seletor), sw: document.documentElement.scrollWidth > window.innerWidth, cort: [...document.querySelectorAll('.pos-card, .kpi, .prox-item')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.scrollWidth}>${e.clientWidth}`) };
+        }, [w]);
+        if (r.l.length || r.sw || r.cort.length) ruins.push(`${w}px: ${r.sw ? 'rolagem; ' : ''}${r.cort.length ? r.cort.join(',') + ' cortada; ' : ''}${r.l.slice(0, 2).join(' | ')}`);
+      }
+      check(`P13 ${nome}: cartões, KPIs e próximos pagamentos de 160 a 820 px sem quebra de valor, data ou quantidade e sem corte`, ruins.length === 0, ruins.slice(0, 6));
+      await d.close();
+    }
+    // V-02: rótulo "Fundo" com nome muito longo e fundo curto
+    {
+      const d = await open({ w: 768, modelo: M.extremo }); const p = d.page; await d.irPainel();
+      await p.evaluate(`window.__LINHAS = ${LINHAS.toString()}`);
+      const ruins = [];
+      for (const w of [160, 240, 320, 560, 561, 768, 1024, 1280, 1920]) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+        const r = await p.evaluate(() => { const l = document.querySelector('.fundo-sel label').getBoundingClientRect(); const s = document.querySelector('#sel-fundo').getBoundingClientRect(); const c = document.querySelector('.fundo-sel').getBoundingClientRect(); return { lin: window.__LINHAS('.fundo-sel label').length, lw: Math.round(l.width), lh: Math.round(l.height), dentro: s.right <= c.right + 1 && s.left >= c.left - 1 && s.right <= window.innerWidth + 1, sw: document.documentElement.scrollWidth > window.innerWidth }; });
+        if (r.lin || r.lh > 24 || r.lw < 28 || !r.dentro || r.sw) ruins.push(`${w}px ${JSON.stringify(r)}`);
+      }
+      check('P13 rótulo "Fundo" em uma linha (altura <= 24 px, largura >= 28 px) e select dentro da caixa com nome de fundo muito longo, de 160 a 1920 px', ruins.length === 0, ruins);
+      await d.close();
+    }
+    // V-03: sinal "-" junto de "R$" e do número
+    {
+      const d = await open({ w: 800, modelo: M.extremoUm }); const p = d.page; await d.irPainel();
+      const ruins = [];
+      for (const w of [160, 200, 240, 320, 420, 600, 768, 1024, 1280]) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+        const r = await p.evaluate(() => [...document.querySelectorAll('.neg')].filter((e) => e.getClientRects().length).map((e) => { const pre = e.querySelector('.vlr-pre'); const rg = document.createRange(); rg.selectNodeContents(pre); const tops = new Set([...rg.getClientRects()].filter((b) => b.width > 0.5).map((b) => Math.round(b.top))); return { txt: pre.textContent, linhas: tops.size, sinalOk: pre.textContent.startsWith('-R$') }; }));
+        if (!r.length) ruins.push(`${w}px sem valor negativo visível`);
+        for (const x of r) if (x.linhas !== 1 || !x.sinalOk) ruins.push(`${w}px ${JSON.stringify(x)}`);
+      }
+      check('P13 valor negativo: "-R$" numa linha só em todas as larguras de 160 a 1280 px (sinal nunca fica sozinho)', ruins.length === 0, ruins.slice(0, 4));
+      await d.close();
+    }
+    // V-04: forbidden com id guardado, retry com null, select mostra "Todos os fundos"
+    {
+      const d = await open({ modelo: M.dois }); const p = d.page; await d.irPainel();
+      const ok = mundo(M.dois);
+      d.painelFn = (k, rec) => { let b = {}; try { b = JSON.parse(rec.body || '{}'); } catch (e) { b = {}; } return b.p_funder ? ERRO_RPC('forbidden') : ok(k, rec); };
+      await p.focus('#sel-fundo'); await p.selectOption('#sel-fundo', FB.id);
+      await p.waitForFunction(() => document.querySelector('.painel') && document.querySelector('.painel').getAttribute('aria-busy') !== 'true', null, { timeout: 8000 }); await d.pronto();
+      const val = await p.locator('#sel-fundo').inputValue(); const sub = await p.locator('.page-sub').innerText();
+      check('P13 V-04: forbidden com fundo guardado e retry sem filtro: o select volta a "Todos os fundos" e o subtítulo concorda', val === '' && /Todos os fundos/.test(sub) && await d.hash() === '#/painel', [val, sub, await d.hash()]);
+      await d.close();
+    }
   });
 
   // ===== P11: desempenho medido =====

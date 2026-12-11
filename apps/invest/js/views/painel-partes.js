@@ -1,15 +1,20 @@
 /* Lottus Invest, Painel: as quatro partes (Resumo 2.4, Posições 2.5, Próximos pagamentos 2.6, Avisos 2.7) e os esqueletos.
    Só monta DOM a partir do que o servidor devolveu (invest_painel): NÃO soma, não reordena e não recalcula nada. Todo texto do servidor entra por nó de texto.
    Texto que depende de aprovação (TX.* = null) não gera bloco. */
-import { h, focusEl } from '../lib/ui.js?v=20261214a';
-import { alertBox } from '../lib/campos.js?v=20261214a';
-import { TX } from '../lib/textos-painel.js?v=20261214a';
-import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=20261214a';
+import { h, focusEl } from '../lib/ui.js?v=20261214b';
+import { alertBox } from '../lib/campos.js?v=20261214b';
+import { TX } from '../lib/textos-painel.js?v=20261214b';
+import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=20261214b';
 
 const POR_VEZ_PROX = 10;
 const MAX_AVISOS = 3;
 const secao = (id, titulo, ...filhos) => h('section', { class: 'painel-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...filhos);
-const valor = (v, cls) => h('span', { class: (cls || '') + (negativo(v) ? ' neg' : '') }, moeda(v));
+function valor(v, cls, fmt) {
+  const s = (fmt || moeda)(v); const i = s.indexOf('\u00a0');
+  /* sinal + "R$" + espaço fixo ficam juntos (.vlr-pre); o número não quebra, exceto em 160-240 px */
+  return h('span', { class: ((cls || '') + ' vlr' + (negativo(v) ? ' neg' : '')).trim() },
+    i > 0 ? [h('span', { class: 'vlr-pre' }, s.slice(0, i + 1)), s.slice(i + 1)] : s);
+}
 const tempo = (v) => { const d = dataBr(v); return d ? h('time', { datetime: dataIso(v) }, d) : h('span', null, '—'); };
 
 /* erro só desta parte: não derruba o resto */
@@ -73,7 +78,7 @@ function cartoes(linhas) {
     h('dl', { class: 'pos-dl' },
       h('dt', null, TX.valorAtual), h('dd', { class: 'pos-valor' }, valor(p.value)),
       h('dt', null, TX.quantidade), h('dd', null, quantidade(p.quantity)),
-      h('dt', null, TX.puAtual), h('dd', null, pu(p.pu)),
+      h('dt', null, TX.puAtual), h('dd', null, valor(p.pu, '', pu)),
       h('dt', null, TX.vencimento), h('dd', null, celVenc(p.maturity))))));
 }
 
