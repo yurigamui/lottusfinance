@@ -1,4 +1,4 @@
--- Partners · Configurações › Marca (Etapa A: banco de dados e Storage) · PROPOSTA, NÃO APLICADA. Aplicar só em branch/local e, em produção, só com OK explícito do Yuri.
+-- Partners · Configurações › Marca (Etapa A: banco de dados e Storage) · APLICADA em produção em 11/12/2026 com OK do Yuri. Aplicar só em branch/local e, em produção, só com OK explícito do Yuri.
 -- Reversão: supabase/rollback/20261213_marca_reverter.sql. Mapa de vínculos: docs/agente/partners/mapa-de-vinculos.md (seção Marca).
 --
 -- PROBLEMA
