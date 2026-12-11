@@ -11,7 +11,8 @@ insert into storage.objects (bucket_id, name, metadata) values
  ('partner-brand','00000000-0000-0000-0000-0000000000f1/11111111-1111-1111-1111-111111111111.png','{"size":1000,"mimetype":"image/png"}'),
  ('partner-brand','00000000-0000-0000-0000-0000000000f1/22222222-2222-2222-2222-222222222222.png','{"size":600000,"mimetype":"image/png"}'),
  ('partner-brand','00000000-0000-0000-0000-0000000000f1/33333333-3333-3333-3333-333333333333.jpg','{"size":1000,"mimetype":"image/gif"}'),
- ('partner-brand','00000000-0000-0000-0000-0000000000f2/44444444-4444-4444-4444-444444444444.png','{"size":1000,"mimetype":"image/png"}');
+ ('partner-brand','00000000-0000-0000-0000-0000000000f2/44444444-4444-4444-4444-444444444444.png','{"size":1000,"mimetype":"image/png"}'),
+ ('partner-brand','00000000-0000-0000-0000-0000000000f1/77777777-7777-7777-7777-777777777777.png','{"size":300000,"mimetype":"image/png"}');
 -- 1) tabela sem acesso direto
 select public.t_chk((select relrowsecurity from pg_class where oid='public.funder_brand'::regclass), 'RLS ligado');
 select public.t_chk(not has_table_privilege('authenticated','public.funder_brand','select') and not has_table_privilege('anon','public.funder_brand','select'), 'sem grant de tabela');
@@ -39,6 +40,8 @@ select public.t_chk(public.t_err($q$select public.partners_brand_save('{"email_f
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary":"#c73053","color_accent":"red;} body{display:none"}')$q$) = 'invalid_color', 'injeção de CSS em cor');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"00000000-0000-0000-0000-0000000000f1/99999999-9999-9999-9999-999999999999.png"}')$q$) = 'logo_not_found', 'logo inexistente');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"00000000-0000-0000-0000-0000000000f1/22222222-2222-2222-2222-222222222222.png"}')$q$) = 'logo_too_large', 'logo > 512 KB');
+select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_mark_path":"00000000-0000-0000-0000-0000000000f1/77777777-7777-7777-7777-777777777777.png"}')$q$) = 'logo_too_large', 'emblema > 128 KB recusado no servidor');
+select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"00000000-0000-0000-0000-0000000000f1/77777777-7777-7777-7777-777777777777.png"}')$q$) = 'OK', 'logo clara de 300 KB aceita (limite 512 KB)');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"00000000-0000-0000-0000-0000000000f1/33333333-3333-3333-3333-333333333333.jpg"}')$q$) = 'logo_wrong_type', 'logo tipo errado (gif)');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"00000000-0000-0000-0000-0000000000f2/44444444-4444-4444-4444-444444444444.png"}')$q$) = 'invalid_logo', 'logo de outro fundo (pasta alheia)');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"logo_light_path":"../x.png"}')$q$) = 'invalid_logo', 'caminho inválido');

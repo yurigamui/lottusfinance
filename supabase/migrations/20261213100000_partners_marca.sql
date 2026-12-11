@@ -133,7 +133,7 @@ begin
       if v_paths[i] !~ v_re_path then raise exception 'invalid_logo'; end if;
       select o.metadata into v_o from storage.objects o where o.bucket_id = 'partner-brand' and o.name = v_paths[i];
       if not found then raise exception 'logo_not_found'; end if;
-      if coalesce((v_o.metadata->>'size')::bigint, 0) > 524288 then raise exception 'logo_too_large'; end if;
+      if coalesce((v_o.metadata->>'size')::bigint, 0) > (case when i = 3 then 131072 else 524288 end) then raise exception 'logo_too_large'; end if;   -- emblema (3º slot) ≤128 KB
       if coalesce(v_o.metadata->>'mimetype', '') not in ('image/png', 'image/jpeg') then raise exception 'logo_wrong_type'; end if;
     end if;
   end loop;

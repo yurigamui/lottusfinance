@@ -318,7 +318,7 @@
     }
 
     /* ---------- gravar (R11: sobe, grava e só então apaga os antigos) ---------- */
-    const removeFiles = async (paths) => { if (!paths.length) return; try { await sb.storage.from(BUCKET).remove(paths); } catch (_) { /* arquivo órfão não quebra a marca */ } };
+    const removeFiles = async (paths) => { if (!paths.length) return; try { const r = await sb.storage.from(BUCKET).remove(paths); if (r && r.error) console.warn('marca: arquivos antigos não removidos (P-MARCA-07)', paths); } catch (_) { console.warn('marca: arquivos antigos não removidos (P-MARCA-07)', paths); } /* arquivo órfão não quebra a marca */ };
     async function save() {
       if (busy || !can()) return;
       readForm();
