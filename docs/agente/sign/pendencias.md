@@ -268,3 +268,7 @@
 - A-B2 (baixo): `fund_collection_signers` sem índice `lower(email)`. A-B3: `sign_my_link` zera `attempts` sem teto/evento (pré-existente).
 - Parte 3 (auditoria): `sign_collection_get` (anon, por token) devolve o CPF completo de todos os signatários da coleta.
 - Baixos: ícone `check` repetido (Verificar), aviso do token por faixa (decisão), `from` com nome livre do remetente (LGPD, P2.8-08).
+
+## Alinhamento (AL) e certificado digital — pendências (11/12)
+- PD-AL-1..7 (ver seção AL): senha mín. 10 vs 8, `w_finish_signup` não verificado, aceite/versões/suporte `[preencher]`, `.otp`, seta no botão, ícones, smoke sem 1280/2560.
+- Certificado: Q1–Q11 da ficha (Q1 jurídico, Q2 Edge Function T-07/D-02 com OK do Yuri e custo `[preencher]`, Q3 J-03, Q8 DPO, Q10 raízes oficiais e fingerprints). Não testável aqui: cadeia ICP real, A1 de AC real, A3, OCSP/CRL reais, Edge em produção, PAdES em Adobe/ITI.

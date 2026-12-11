@@ -102,3 +102,7 @@
 
 ## 11/12 — Pedido do Yuri: Conta sem o cartão "Seus dados e a LGPD"
 - Cartão removido de `views/perfil.js` (pedido explícito). Some também o texto com `[preencher: DPO]` e `[preencher: Jurídico, J-02/P1-10]` da tela. As pendências jurídicas J-02/P1-10 e do canal do DPO **continuam abertas** (LGPD exige canal de titular em algum ponto do produto: política/termos); a spec 1.4 fica superada neste ponto. `t-perfil` 248/248.
+
+## 11/12 — Alinhamento ao modelo das plataformas e certificado digital
+- Seção AL (`secao-alinhamento-modelo-plataformas.md`): D-AL-1 sim (nome sai do cadastro, pedido uma vez no passo 1), D-AL-2 não agora (celular não entra no passo 1; vale AL-05), D-AL-3 sim (onboarding fora do shell). Pedido do Yuri: "mesmo modelo das outras plataformas" e "dados no mesmo estilo do cadastro".
+- Certificado digital: `ficha-certificado-digital.md` (C.1–C.9). Decisões do Maestro, técnicas e reversíveis, seguindo as recomendações do idealizador: SHA-1 recusado; só CAdES destacado na v1; A3 só pelo caminho externo; e-CNPJ fora; `unknown` na revogação não promove a Qualificada. Q1–Q10 ficam como "aguarda Yuri/DPO/jurídico" e nada disso é afirmado como válido juridicamente.
