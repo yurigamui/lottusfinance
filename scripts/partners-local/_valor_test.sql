@@ -1,0 +1,70 @@
+\set ON_ERROR_STOP off
+create table public.t_r (n serial, ok boolean, msg text);
+create function public.t_chk(c boolean, m text) returns void language plpgsql security definer as $$ begin insert into public.t_r (ok, msg) values (coalesce(c,false), m); end $$;
+create function public.t_err(q text) returns text language plpgsql security invoker as $$ begin execute q; return 'OK'; exception when others then return sqlerrm; end $$;
+create function public.t_op(n int, d date default null) returns jsonb language sql as $$ select public._op_updated_value(('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, d) $$;
+create function public.t_v(n int, d date default null) returns numeric language sql as $$ select (public.t_op(n, d)->>'value')::numeric $$;
+create function public.t_s(n int, d date default null) returns numeric language sql as $$ select public._series_integralized_value(('00000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, d) $$;
+set test.today = '2026-12-11'; set test.uid = '00000000-0000-0000-0000-0000000000c1';
+-- A) segurança e contrato
+select public.t_chk(not has_function_privilege('authenticated','public._op_updated_value(uuid,date)','execute') and not has_function_privilege('anon','public._op_updated_value(uuid,date)','execute') and has_function_privilege('service_role','public._op_updated_value(uuid,date)','execute'), 'A1 _op_updated_value só service_role');
+select public.t_chk(not has_function_privilege('authenticated','public._series_integralized_value(uuid,date)','execute') and has_function_privilege('service_role','public._series_integralized_value(uuid,date)','execute'), 'A2 _series_integralized_value só service_role');
+select public.t_chk(not has_function_privilege('authenticated','public._op_note(uuid)','execute') and not has_function_privilege('anon','public._op_note(uuid)','execute'), 'A3 _op_note sem acesso de authenticated/anon');
+select public.t_chk(has_function_privilege('authenticated','public.partner_operations(text)','execute') and not has_function_privilege('anon','public.partner_operations(text)','execute') and has_function_privilege('authenticated','public.partner_series_list()','execute') and not has_function_privilege('anon','public.partner_series_list()','execute'), 'A4 grants das duas funções existentes preservados');
+select public.t_chk((select p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""'] from pg_proc p where p.oid = 'public.partner_operations(text)'::regprocedure), 'A5 partner_operations segue SECURITY DEFINER, STABLE, search_path vazio');
+select public.t_chk((select bool_and(p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']) from pg_proc p where p.proname in ('_op_note','_op_updated_value','_series_integralized_value') and p.pronamespace = 'public'::regnamespace), 'A6 internas SECURITY DEFINER, STABLE, search_path vazio');
+select public.t_chk((select length(d) - length(replace(d, $$'updated'$$, '')) = 9 from (select pg_get_functiondef('public.partner_operations(text)'::regprocedure) d) x), 'A7 chave updated aparece uma vez no corpo');
+-- B) notas comerciais
+select public.t_chk(public.t_v(101) = 100000 and public.t_op(101)->>'kind' = 'nota_comercial' and public.t_op(101)->>'freq' = 'mensal', 'B1 pré mensal, juros pagos: valor = saldo (100000), freq mensal');
+select public.t_chk(public.t_v(102) = 101000, 'B2 mensal com parcela vencida e a pagar: saldo + parcela (101000)');
+select public.t_chk(public.t_v(103) = 102010 and public.t_v(103, '2026-12-14') = 102010 and public.t_v(103, '2026-12-15') = 103030.10 and public.t_v(103, '2026-11-14') = 101000, 'B3 mensal capitalizado: degraus em 15/11, 15/12; constante entre degraus');
+select public.t_chk(public.t_v(104, '2026-09-29') = 100000 and public.t_v(104, '2026-09-30') = 103030.10 and public.t_v(104) = 103030.10 and public.t_v(104, '2026-12-30') = 103030.10 and public.t_v(104, '2026-12-31') = 106152.62, 'B4 trimestral: 1º degrau no fim do trimestre; constante no meio; degrau seguinte');
+select public.t_chk(public.t_v(105) = 100000 and public.t_v(105, '2027-06-29') = 100000 and public.t_v(105, '2027-06-30') = 112000 and public.t_op(105)->>'freq' = 'no vencimento', 'B5 no vencimento: principal até o dia anterior; principal + juros no vencimento');
+select public.t_chk(public.t_v(106, '2026-12-09') = 1000 and public.t_v(106, '2026-12-10') = 1001 and public.t_v(106) = 1002 and public.t_v(106, '2026-12-12') = 1003, 'B6 diário: um degrau por dia');
+select public.t_chk(public.t_v(107) = 10302, 'B7 Price: saldo + parcela vencida a pagar (abertura + juros do período)');
+select public.t_chk(public.t_v(108, '2026-12-10') = 100000 and public.t_v(108, '2026-12-11') = 101000 and public.t_v(108, '2027-01-14') = 101000, 'B8 linhas de provisão (accrual) contam: o saldo cresce nelas (juros acruados) até a linha que paga');
+select public.t_chk(public.t_op(109)->>'reason' = 'sem_cronograma' and public.t_op(109)->'value' = 'null'::jsonb, 'B9 cronograma vazio: null + sem_cronograma');
+select public.t_chk(public.t_op(110)->>'reason' = 'erro' and public.t_op(110)->'value' = 'null'::jsonb, 'B10 RPC da nota falha: null + erro (não levanta exceção)');
+select public.t_chk(public.t_op(111)->>'kind' = 'nao_paga' and public.t_op(111)->'value' = 'null'::jsonb, 'B11 não paga (aprovada): null');
+select public.t_chk(public.t_op(112)->>'kind' = 'liquidada' and public.t_op(112)->'value' = 'null'::jsonb, 'B12 liquidada: null');
+-- C) fluxo futuro
+select public.t_chk(public.t_v(201) = (select round(principal + interest, 2) from public._ff_state(('00000000-0000-0000-0000-' || lpad('201', 12, '0'))::uuid, '2026-12-11')) and public.t_v(201) between 51000 and 52000 and public.t_op(201)->>'freq' = 'daily', 'C1 fluxo futuro = principal + juros de _ff_state (dia), diário');
+select public.t_chk(public.t_v(202) < public.t_v(201) and public.t_v(202) > 40000 and public.t_v(202) = (select round(principal + interest, 2) from public._ff_state(('00000000-0000-0000-0000-' || lpad('202', 12, '0'))::uuid, '2026-12-11')), 'C2 fluxo futuro com pagamento parcial: principal em aberto menor');
+select public.t_chk(public.t_v(201, '2026-12-12') > public.t_v(201, '2026-12-11'), 'C3 fluxo futuro cresce dia a dia');
+set test.no_index = '1';
+select public.t_chk(public.t_op(203)->>'reason' = 'index_unavailable' and public.t_op(203)->'value' = 'null'::jsonb and public.t_v(201) is not null, 'C4 índice indisponível (pós): null + index_unavailable, pré segue normal');
+select public.t_chk((select count(*) from public.partner_operations('all')) = 18 and (select count(*) from public.partner_operations('all') r where r->'updated'->>'reason' = 'index_unavailable') = 1, 'C5 índice indisponível não derruba a lista (18 operações do fundo A)');
+set test.no_index = '0';
+select public.t_chk(public.t_v(203) > 50000, 'C6 pós com índice disponível: valor');
+-- D) cessão, confissão
+select public.t_chk(public.t_op(301)->>'kind' = 'cessao' and public.t_op(301)->'value' = 'null'::jsonb and public.t_op(302)->>'kind' = 'cessao' and public.t_op(302)->'value' = 'null'::jsonb, 'D1 cessão (instrument nulo e cessao): null');
+select public.t_chk(public.t_op(303)->>'kind' = 'confissao_divida' and public.t_op(303)->'value' = 'null'::jsonb, 'D2 confissão: null');
+-- E) isolamento entre fundos
+select public.t_chk(public._op_updated_value('00000000-0000-0000-0000-000000000901') is null, 'E1 membro do fundo A não obtém valor de operação do fundo B');
+select public.t_chk(public._op_updated_value('00000000-0000-0000-0000-000000000999') is null, 'E2 operação inexistente: null');
+set test.uid = '00000000-0000-0000-0000-0000000000c3';
+select public.t_chk((select count(*) from public.partner_operations('all')) = 1 and (select (r->'updated'->>'value')::numeric from public.partner_operations('all') r) = 5050, 'E3 membro do fundo B vê só a sua operação, com valor 5050');
+select public.t_chk(public.t_v(101) is null and public.t_op(101) is null, 'E4 membro do fundo B chamando a função para operação do A: null');
+set test.uid = '';
+select public.t_chk(public.t_op(101) is null, 'E5 sem sessão: null');
+select public.t_chk(public.t_err($q$select * from public.partner_operations('all')$q$) = 'not_partner', 'E6 sem sessão partner_operations segue recusando (not_partner)');
+set test.uid = '00000000-0000-0000-0000-0000000000c1';
+-- F) contrato de partner_operations
+select public.t_chk((select count(*) from public.partner_operations('all') r where r ? 'updated') = 18, 'F1 toda operação do fundo tem a chave updated');
+select public.t_chk((select count(*) from public.partner_operations('declined') r where not r ? 'status' and r ? 'updated') = 0 and (select count(*) from public.partner_operations('declined') r where not r ? 'status') = 18, 'F2 ramificação de recusadas intacta (sem updated)');
+select public.t_chk((select (r->'updated'->>'value') is null from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000111'), 'F3 operação não paga: updated.value null na lista');
+select public.t_chk((select (r->'updated'->>'value')::numeric = 101000 from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000102'), 'F4 valor na lista = valor da função');
+-- G) debêntures
+select public.t_chk(public.t_s(501) = 15597.09, 'G1 série individual: 10x1050 + 5x(1050/1030x1000) = 15597,09 (pendente fora)');
+select public.t_chk(public.t_s(502) = 15750, 'G2 série P.U. único: 15 x 1050');
+select public.t_chk(public.t_s(503) = 0 and public.t_s(504) = 0, 'G3 sem integralização paga (sem aportes / só pendente): 0');
+select public.t_chk(public.t_s(505) is null, 'G4 cota FIDC: null');
+select public.t_chk(public.t_s(506) = 11200, 'G5 indexador período: 10 x 1000 x 1,12');
+select public.t_chk(public.t_s(501, '2026-11-15') = 15300, 'G6 em data passada: 15300');
+select public.t_chk(public.t_s(501) = (select 10 * 1050 + 5 * 1000 * 1050 / 1030.0)::numeric(14,2) and (select (r->>'integralized')::numeric from public.partner_series_list() r where r->>'id' = '00000000-0000-0000-0000-000000000501') = 15000, 'G7 resgate de 4 não é deduzido (literal); integralized (soma de amount) intacto = 15000');
+select public.t_chk(public._series_integralized_value('00000000-0000-0000-0000-000000000999') is null, 'G8 série inexistente: null');
+select public.t_chk((select (r->>'integralized_value')::numeric from public.partner_series_list() r where r->>'id' = '00000000-0000-0000-0000-000000000501') = 15597.09 and (select count(*) from public.partner_series_list() r where r ? 'integralized_value') = 6 and (select r->'integralized_value' from public.partner_series_list() r where r->>'id' = '00000000-0000-0000-0000-000000000505') = 'null'::jsonb, 'G9 partner_series_list traz integralized_value (6 séries; cota FIDC = null); allocated e current_pu intactos') ;
+select public.t_chk((select (r->>'current_pu')::numeric = 1050 and r->>'allocated' = '0' from public.partner_series_list() r where r->>'id' = '00000000-0000-0000-0000-000000000501'), 'G10 chaves existentes iguais');
+\echo ---- RESULTADOS
+select case when ok then 'PASSOU ' else 'FALHOU ' end || msg from public.t_r order by n;
+select 'total ' || count(*) || ' · falhas ' || count(*) filter (where not ok) from public.t_r;
