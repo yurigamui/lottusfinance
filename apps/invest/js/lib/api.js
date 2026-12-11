@@ -176,7 +176,7 @@ export async function resend(email) {
 /* ---------- vínculo (seção 1.4) ---------- */
 /* Chamadas com a sessão (cliente `sb`). Nenhuma recebe id de usuário. O servidor responde só com a mensagem do erro (forbidden, invite_unavailable,
    email_not_confirmed, version_unavailable, mfa_required, terms_pending). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
-const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable', 'mfa_required', 'terms_pending'];
+const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable', 'mfa_required', 'terms_pending', 'terms_unavailable'];
 /* erros que as telas tratam à parte: o passo do código (aal2) e o aceite pendente */
 const EXTRA = ['mfa_required', 'terms_pending'];
 function rpcKind(e) {
@@ -185,12 +185,13 @@ function rpcKind(e) {
   if (e && (e.status === 401 || /^PGRST30\d$/.test(String(e.code || '')) || /jwt/i.test(msg))) return 'sessao';
   return 'rede';
 }
-async function rpcSessao(nome, args) {
+/* terms_unavailable (nenhuma versão de Termos/Privacidade publicada) só tem tela própria no Painel (2.3). Para as demais chamadas (Parte 1) continua valendo como falha de serviço: 'rede'. */
+async function rpcSessao(nome, args, { termosIndisponivel } = {}) {
   let res;
   try { res = await sb.rpc(nome, args); } catch (e) { return { kind: 'rede' }; }
   if (!res) return { kind: 'rede' };
   /* servidor: true quando o servidor respondeu 5xx (a tela usa o texto de "serviço com problema"; sem resposta é "conexão"). O kind continua 'rede'. */
-  if (res.error) { const k = rpcKind(res.error); return k === 'rede' && typeof res.status === 'number' && res.status >= 500 ? { kind: 'rede', servidor: true } : { kind: k }; }
+  if (res.error) { let k = rpcKind(res.error); if (k === 'terms_unavailable' && !termosIndisponivel) k = 'rede'; return k === 'rede' && typeof res.status === 'number' && res.status >= 500 ? { kind: 'rede', servidor: true } : { kind: k }; }
   if (typeof res.status === 'number' && (res.status < 200 || res.status > 299)) return res.status === 401 ? { kind: 'sessao' } : { kind: 'rede', servidor: res.status >= 500 }; /* erro sem corpo (502 do proxy): nunca conta como sucesso */
   return { kind: 'ok', data: res.data };
 }
@@ -250,6 +251,45 @@ export async function legalPending() {
   if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'mfa_required'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const pending = parseLegal(r.data);
   return pending ? { kind: 'ok', pending } : { kind: 'rede' };
+}
+
+/* ---------- painel (seções 2.3 a 2.7) ---------- */
+const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const txt = (v) => typeof v === 'string';
+/* numérico para exibir: número ou texto numérico; qualquer outra coisa o front mostra como "—" (o formato decide, nunca recalcula) */
+const numOk = (v) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string';
+const dataOuNula = (v) => v === null || v === undefined || typeof v === 'string';
+const TIPOS = ['redemption', 'interest', 'maturity'];
+
+/* Cada chave da resposta é validada sozinha: chave inválida vira null (a tela mostra erro só daquela parte). Linhas fora do formato invalidam a parte inteira. */
+function lista(arr, linha) {
+  if (!Array.isArray(arr)) return null;
+  const out = [];
+  for (const x of arr) { const l = obj(x) ? linha(x) : null; if (!l) return null; out.push(l); }
+  return out;
+}
+const fundoDe = (x) => (txt(x.fund_id) && x.fund_id ? { fundId: x.fund_id, fund: txt(x.fund) ? x.fund : '' } : null);
+
+/* invest_painel(p_funder?): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
+   p_funder é só filtro (o servidor confere contra os vínculos da sessão). Nada é guardado aqui. */
+export async function painel(funderId) {
+  const r = await rpcSessao('invest_painel', typeof funderId === 'string' && funderId ? { p_funder: funderId } : {}, { termosIndisponivel: true });
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!obj(d) || !txt(d.as_of)) return { kind: 'invalido' };
+  const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
+  if (!funds || (d.selected != null && !txt(d.selected))) return { kind: 'invalido' };
+  const totals = lista(d.totals, (x) => { const f = fundoDe(x); return f && numOk(x.positions) && numOk(x.value) && numOk(x.invested) && numOk(x.gain) && numOk(x.interest_paid) ? { ...f, positions: x.positions, value: x.value, invested: x.invested, gain: x.gain, interestPaid: x.interest_paid } : null; });
+  /* defesa: cotas (kind != 'debenture') nunca entram, mesmo que o servidor mande */
+  const positions = lista(d.positions, (x) => { const f = fundoDe(x); return f && txt(x.series) && txt(x.kind) && numOk(x.quantity) && numOk(x.pu) && numOk(x.value) && dataOuNula(x.maturity) ? { ...f, seriesId: x.series_id, series: x.series, kind: x.kind, quantity: x.quantity, pu: x.pu, value: x.value, maturity: x.maturity || null } : null; });
+  const upcoming = lista(d.upcoming, (x) => (txt(x.date) && TIPOS.includes(x.type) && txt(x.series) && numOk(x.net) ? { date: x.date, type: x.type, fundId: txt(x.fund_id) ? x.fund_id : '', fund: txt(x.fund) ? x.fund : '', series: x.series, net: x.net === undefined ? null : x.net, overdue: x.overdue === true } : null));
+  const notices = Array.isArray(d.notices) ? d.notices.filter(obj).map((x) => ({ code: txt(x.code) ? x.code : '', fundId: txt(x.fund_id) ? x.fund_id : '', fund: txt(x.fund) ? x.fund : '', count: Number.isInteger(x.count) ? x.count : 0, since: txt(x.since) ? x.since : '' })) : null;
+  const tr = obj(d.truncated) ? d.truncated : {}; const li = obj(d.limits) ? d.limits : {};
+  return { kind: 'ok', data: {
+    asOf: d.as_of, selected: d.selected || null, funds, totals,
+    positions: positions ? positions.filter((p) => p.kind === 'debenture') : null, upcoming, notices,
+    truncated: { positions: tr.positions === true, upcoming: tr.upcoming === true }, limits: { positions: li.positions, upcoming: li.upcoming },
+  } };
 }
 
 /* ---------- recuperar senha (seção 1.5) ---------- */

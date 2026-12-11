@@ -1,27 +1,28 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261213a';
-import { isInviteToken } from './fmt.js?v=20261213a';
-import { setToken, clearToken } from './token.js?v=20261213a';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261213a';
-import { setTokens, limparTokens } from './recuperacao.js?v=20261213a';
-import { AUTH_KEY } from './api.js?v=20261213a';
-import { limparEstado } from './estado.js?v=20261213a';
-import { limparTudo } from './saida.js?v=20261213a';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261214a';
+import { isInviteToken } from './fmt.js?v=20261214a';
+import { setToken, clearToken } from './token.js?v=20261214a';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261214a';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261214a';
+import { AUTH_KEY } from './api.js?v=20261214a';
+import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=20261214a';
+import { cascaMontada, destruirCasca } from './casca.js?v=20261214a';
+import { limparTudo } from './saida.js?v=20261214a';
 
-/* view: nome da view; pub: rota pública. O Painel (Parte 2) ainda é "em breve". */
+/* view: nome da view; pub: rota pública; casca: rota dentro da casca interna (sidenav + topbar), com a guarda de me() (seção 2.3). */
 const ROUTES = {
   '#/convite': { view: 'convite', pub: true },
   '#/entrar': { view: 'entrar', pub: true },
   '#/criar': { view: 'criar', pub: true },
   '#/vincular': { view: 'vincular', pub: false }, /* seção 1.4 */
-  '#/painel': { view: 'emBreve', pub: false }, /* Parte 2 */
+  '#/painel': { view: 'painel', pub: false, casca: true }, /* seções 2.3 a 2.7 */
   '#/recuperar': { view: 'recuperar', pub: true }, /* seção 1.5 */
   '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
   '#/termos': { view: 'termos', pub: true }, /* seção 1.8: informativa, ou aceite quando há versão pendente */
   '#/privacidade': { view: 'termos', pub: true }, /* seção 1.8 */
   '#/sem-acesso': { view: 'semAcesso', pub: true }, /* seção 1.7: pública na guarda; a tela olha a sessão (sem sessão = "precisa de convite") */
-  '#/conta': { view: 'conta', pub: false }, /* seção 1.6 */
+  '#/conta': { view: 'conta', pub: false, casca: true }, /* seção 1.6, dentro da casca desde a 2.3 */
 };
 const LEGAIS = ['#/termos', '#/privacidade'];
 export const DEFAULT_ROUTE = '#/entrar';
@@ -57,7 +58,6 @@ export function createRouter({ root, api, views, cfg }) {
   let seq = 0;
   let cleanup = null;
   let returnTo = null; /* só em memória */
-  let prevRoute = null; let curRoute = null; /* rota privada anterior, só em memória, para o "Voltar" da Conta */
   let lastHash = null; let origem = null; /* rota de onde o usuário veio, só em memória; entre #/termos e #/privacidade a origem se mantém (Voltar da 1.8) */
   let hadSession = false; /* esta aba já viu uma sessão válida (para dizer "sua sessão terminou") */
 
@@ -115,10 +115,12 @@ export function createRouter({ root, api, views, cfg }) {
   /* sair: encerra a sessão só neste navegador. keepReturn guarda a rota pedida (sessão inválida, não saída do usuário). */
   async function sair(opts) {
     hadSession = false; limparEstado();
-    if (!(opts && opts.keepReturn)) returnTo = null;
+    if (opts && opts.keepReturn) returnTo = safeReturn(location.hash || '') || returnTo; /* sessão inválida: depois do login volta à rota em que estava */
+    else returnTo = null;
     await api.signOutLocal(); /* primeiro o Auth (precisa da sessão guardada para revogá-la), depois a limpeza dos storages */
     if (opts && opts.limpar) limparTudo(); /* saída pedida na Conta: aceite, token do convite e storages do Invest (menos os contadores de reenvio) */
-    prevRoute = null; curRoute = null; lastHash = null; origem = null;
+    lastHash = null; origem = null;
+    destruirCasca(); /* ouvintes do documento, menu e modal de saída */
     if (opts && opts.aviso) setAviso(opts.aviso);
     replaceHash(DEFAULT_ROUTE);
     handle();
@@ -134,13 +136,15 @@ export function createRouter({ root, api, views, cfg }) {
     const my = ++seq;
     const r = ROUTES[hash];
     const privada = !!(r && !r.pub);
+    const emCasca = !!(r && r.casca);
+    const reuso = emCasca && cascaMontada(root); /* Painel <-> Conta: a casca (sidenav e topbar) fica; só o conteúdo troca */
     let acesso = 'nenhum';
     let tinha = false;
     /* guarda de rota: privada e a entrada olham a sessão; sem nada guardado não há requisição nenhuma */
     if ((privada || hash === DEFAULT_ROUTE) && api.temSessaoGuardada()) {
       tinha = true;
       if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
-      mount(root, h('div', { class: 'iv-check-session' }, spinner(), h('p', { class: 'iv-lead iv-center', role: 'status' }, 'Verificando sua sessão…')));
+      if (!reuso) mount(root, h('div', { class: 'iv-check-session' }, spinner(), h('p', { class: 'iv-lead iv-center', role: 'status' }, 'Verificando sua sessão…')));
       acesso = await api.acesso();
       if (my !== seq) return;
     }
@@ -152,12 +156,30 @@ export function createRouter({ root, api, views, cfg }) {
       replaceHash(DEFAULT_ROUTE);
       return handle();
     }
+    /* Guarda da casca (seção 2.3, I-035): rota da casca só abre com invest_me ok e sem termos pendentes. Sem perfil verificado em memória, lê invest_me AQUI,
+       antes de qualquer casca ou dado na tela (a barreira real é do servidor; isto é conforto). Falha de rede/5xx não bloqueia: a tela mostra o erro com "Tentar de novo". */
+    let gate = null; let perfilErro = null;
+    if (emCasca) {
+      const p = getPerfil();
+      if (!p || p.pendente) {
+        const g = await api.me();
+        if (my !== seq) return;
+        if (g.kind === 'sessao') { setAviso('sessao'); return sair({ keepReturn: true }); }
+        if (g.kind === 'forbidden') { setSemAcesso('padrao'); return replace('#/sem-acesso'); }
+        if (g.kind === 'terms_pending') { setTermos([], hash); return replace('#/termos'); }
+        if (g.kind === 'mfa_required') gate = 'mfa'; /* passo do código; no sucesso a rota é refeita */
+        else if (g.kind === 'ok') {
+          setPerfil(g.me);
+          if (g.me.pending.length) { setTermos([], hash); return replace('#/termos'); } /* digitar #/painel não pula o aceite */
+        } else perfilErro = g;
+      }
+    }
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
-    const view = views[r ? r.view : 'naoEncontrada'];
-    mount(root, spinner());
+    const view = views[gate === 'mfa' ? 'codigoPasso' : r ? r.view : 'naoEncontrada'];
+    if (!emCasca || gate === 'mfa') destruirCasca();
+    if (!(emCasca && gate !== 'mfa' && reuso && cascaMontada(root))) mount(root, spinner());
     if (lastHash !== hash) { if (!(LEGAIS.includes(lastHash) && LEGAIS.includes(hash))) origem = lastHash; lastHash = hash; }
-    if (curRoute !== hash) { prevRoute = curRoute; curRoute = privada ? hash : null; }
-    const ctx = { root, route: hash, origem: () => origem, voltarPara: () => { const p = safeReturn(prevRoute); return p && p !== hash ? p : '#/painel'; }, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
+    const ctx = { root, route: hash, origem: () => origem, perfilErro, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
     cleanup = view.render(ctx) || null;
     if (!view.ownFocus) focusH1(root);
   }

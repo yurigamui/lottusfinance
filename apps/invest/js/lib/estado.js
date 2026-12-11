@@ -5,8 +5,10 @@
 let perfil = null;
 let semAcesso = null;
 let termos = null;
+let fundoSelecionado = null; /* Painel (2.3 a 2.7): só o id do fundo escolhido, só memória; nunca URL, título ou storage */
 
-export const setPerfil = (p) => { perfil = p ? { name: String(p.name || ''), funds: Array.isArray(p.funds) ? p.funds.slice() : [] } : null; };
+/* pendente: o invest_me que trouxe este perfil ainda listava termos a aceitar; a guarda do roteador confere de novo antes de abrir a casca */
+export const setPerfil = (p) => { perfil = p ? { name: String(p.name || ''), funds: Array.isArray(p.funds) ? p.funds.slice() : [], pendente: Array.isArray(p.pending) && p.pending.length > 0 } : null; };
 export const getPerfil = () => perfil;
 
 export const setSemAcesso = (variante, emailMascarado) => { semAcesso = { variante: variante === 'outro-email' && emailMascarado ? 'outro-email' : 'padrao', email: emailMascarado || '' }; };
@@ -18,4 +20,7 @@ export const setTermos = (pendentes, destino) => { termos = { pendentes: Array.i
 export const getTermos = () => termos;
 export const limparTermos = () => { termos = null; };
 
-export function limparEstado() { perfil = null; semAcesso = null; termos = null; }
+export const setFundoSelecionado = (id) => { fundoSelecionado = typeof id === 'string' && id ? id : null; };
+export const getFundoSelecionado = () => fundoSelecionado;
+
+export function limparEstado() { perfil = null; semAcesso = null; termos = null; fundoSelecionado = null; }

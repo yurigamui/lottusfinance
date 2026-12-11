@@ -1,7 +1,7 @@
 /* Seção 1.3: passo do código de verificação (MFA opcional, aplicativo autenticador). Só aparece quando o usuário tem um fator TOTP verificado
    e a sessão ainda está em aal1. Usa mfa.challengeAndVerify. O código só existe no campo: nunca em storage, URL ou console, e é apagado depois do uso. */
-import { h, focusEl, cartaoI, btnSeta, mount, setTitle, focusH1, pagina } from '../lib/ui.js?v=20261213a';
-import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261213a';
+import { h, focusEl, cartaoI, btnSeta, mount, setTitle, focusH1, pagina } from '../lib/ui.js?v=20261214a';
+import { setErr, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261214a';
 
 const T = {
   curto: 'Digite o código de 6 dígitos.',
@@ -72,3 +72,11 @@ export function mostrarCodigo(ctx, { onOk }) {
   focusH1(ctx.root);
   return c;
 }
+
+/* Guarda da casca (2.3): invest_me respondeu mfa_required ao abrir uma rota privada. Mostra o passo do código e, no sucesso, refaz a rota. */
+export const codigoPasso = {
+  render(ctx) {
+    const c = mostrarCodigo(ctx, { onOk: () => ctx.replace(ctx.route) });
+    return () => c.stop();
+  },
+};

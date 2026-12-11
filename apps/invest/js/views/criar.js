@@ -2,13 +2,13 @@
    Estados: carregando, erro de rede, "Precisa de convite", formulário e "Verifique seu e-mail".
    A senha só existe no campo e no corpo do signUp: nunca em log, storage, URL ou DOM depois do envio.
    Tudo o que vem do servidor ou do Auth entra por nó de texto (textContent). */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, linkSeta, link } from '../lib/ui.js?v=20261213a';
-import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261213a';
-import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261213a';
-import { normEmail, isEmail, passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261213a';
-import { setErr, pwField, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261213a';
-import { registrarAceite } from '../lib/aceite.js?v=20261213a';
-import { criarReenvio, TXT as RT } from '../lib/reenvio.js?v=20261213a';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, linkSeta, link } from '../lib/ui.js?v=20261214a';
+import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261214a';
+import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261214a';
+import { normEmail, isEmail, passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261214a';
+import { setErr, pwField, textField, busy, makeMsgs, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261214a';
+import { registrarAceite } from '../lib/aceite.js?v=20261214a';
+import { criarReenvio, TXT as RT } from '../lib/reenvio.js?v=20261214a';
 
 const T = {
   rede: RT.rede,

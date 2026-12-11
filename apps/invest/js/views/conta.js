@@ -2,14 +2,15 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { icone } from '../lib/icones.js?v=20261213a';
-import { h, mount, setTitle, focusEl, pagina, cartaoX, link, spinner } from '../lib/ui.js?v=20261213a';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261213a';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261213a';
-import { setAviso } from '../lib/aviso.js?v=20261213a';
-import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261213a';
-import { abrirModal } from '../lib/modal.js?v=20261213a';
-import { mostrarCodigo } from './codigo.js?v=20261213a';
+import { icone } from '../lib/icones.js?v=20261214a';
+import { h, mount, setKids, setTitle, focusEl, spinner } from '../lib/ui.js?v=20261214a';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261214a';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261214a';
+import { setAviso } from '../lib/aviso.js?v=20261214a';
+import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261214a';
+import { abrirConfirmacao, TS } from '../lib/saida-ui.js?v=20261214a';
+import { montarCasca, atualizarPerfil } from '../lib/casca.js?v=20261214a';
+import { mostrarCodigo } from './codigo.js?v=20261214a';
 
 const T = {
   carregando: 'Carregando…',
@@ -21,8 +22,6 @@ const T = {
   curto: 'Digite o código de 6 dígitos.',
   senhaLead: 'Para trocar a senha, enviamos um link para o seu e-mail. Nenhuma senha é digitada aqui.',
   mfaLead: 'Opcional. Além da senha, você digita um código de 6 dígitos do aplicativo autenticador ao entrar.',
-  sairTitulo: 'Sair da conta?',
-  sairTexto: 'Você precisará entrar de novo para ver seus investimentos.',
   globalTitulo: 'Sair de todos os dispositivos?',
   globalTexto: 'Todos os aparelhos e navegadores em que você entrou serão desconectados. Você precisará entrar de novo.',
 };
@@ -34,7 +33,7 @@ export const conta = {
     let dead = false; let email = '';
     let pendente = null; /* id do fator TOTP ainda não verificado, enquanto a chave está na tela */
     let pendentesAntigos = []; /* sobras de tentativas anteriores, removidas antes de uma nova inscrição */
-    let reenvio = null; let modal = null; let codigo = null;
+    let reenvio = null; let modal = null; let codigo = null; let erroDaGuardaUsado = false;
 
     const boxConta = h('div', { class: 'iv-bloco' }, spinner());
     const boxSenha = h('div', { class: 'iv-bloco' });
@@ -42,13 +41,15 @@ export const conta = {
     const boxSair = h('div', { class: 'iv-bloco' });
     const bloco = (id, titulo, ...kids) => h('section', { class: 'iv-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...kids);
 
-    mount(ctx.root, pagina(cartaoX({ icone: 'controle', largo: true }, 'Minha conta',
-      boxConta,
-      bloco('sec-seg', 'Segurança',
-        h('h3', { class: 'iv-h3' }, 'Trocar senha'), boxSenha,
-        h('h3', { class: 'iv-h3' }, 'Verificação em duas etapas'), boxMfa),
-      bloco('sec-sair', 'Sair', boxSair),
-      h('div', { class: 'iv-actions' }, link('btn secondary lg block', ctx.voltarPara(), 'Voltar')))));
+    /* dentro da casca (2.3): h1 no cabeçalho da página e os quatro blocos num cartão de leitura confortável; a navegação é a sidenav (sem "Voltar") */
+    const page = montarCasca(ctx, 'conta');
+    setKids(page, h('div', { class: 'page-head' }, h('h1', { class: 'page-title', tabindex: '-1' }, 'Minha conta')),
+      h('div', { class: 'card conta-card' },
+        boxConta,
+        bloco('sec-seg', 'Segurança',
+          h('h3', { class: 'iv-h3' }, 'Trocar senha'), boxSenha,
+          h('h3', { class: 'iv-h3' }, 'Verificação em duas etapas'), boxMfa),
+        bloco('sec-sair', 'Sair', boxSair)));
 
     const vivo = () => !dead;
 
@@ -61,7 +62,9 @@ export const conta = {
       mount(boxConta, spinner());
       let perfil = getPerfil();
       if (!perfil) {
-        const r = await ctx.api.me(); /* uma vez por carga; "Tentar de novo" repete */
+        /* a guarda do roteador já leu invest_me; se ela falhou por rede/5xx, o erro dela vale na 1ª vez (sem chamada repetida); "Tentar de novo" repete */
+        let r;
+        if (ctx.perfilErro && !erroDaGuardaUsado) { erroDaGuardaUsado = true; r = ctx.perfilErro; } else r = await ctx.api.me();
         if (!vivo()) return;
         if (r.kind === 'sessao') { await sessaoPerdida(); return; }
         if (r.kind === 'forbidden') { setSemAcesso('padrao'); ctx.replace('#/sem-acesso'); return; }
@@ -73,7 +76,7 @@ export const conta = {
             h('button', { class: 'btn secondary', type: 'button', onclick: carregarConta }, 'Tentar de novo'))));
           return;
         }
-        setPerfil(r.me); perfil = getPerfil();
+        setPerfil(r.me); perfil = getPerfil(); atualizarPerfil();
       }
       mount(boxConta, dados(perfil));
     }
@@ -252,15 +255,11 @@ export const conta = {
 
       const abrir = (gatilho, titulo, texto, rotuloOk, acao, perigo) => {
         if (saindo || modal) return;
-        modal = abrirModal({
-          host: ctx.root, gatilho, titulo, texto, rotuloOk, perigo,
+        modal = abrirConfirmacao(ctx, {
+          gatilho, titulo, texto, rotuloOk, perigo,
           onCancelar: () => { modal = null; },
-          onOk: async () => {
-            if (saindo) return;
-            saindo = true; clearMsgs(m); modal.ocupado(true, 'Saindo…');
-            await acao();
-            saindo = false;
-          },
+          antes: () => { saindo = true; clearMsgs(m); },
+          acao: async () => { await acao(); saindo = false; },
         });
       };
       const local = async () => {
@@ -275,7 +274,7 @@ export const conta = {
         if (modal) { modal.fechar(); modal = null; }
         showErr(m, r.kind === 'rede' ? T.rede : r.kind === 'servidor' ? T.servidor : T.geral, () => { clearMsgs(m); saindo = true; global().finally(() => { saindo = false; }); }); /* a sessão continua ativa */
       };
-      bSair.addEventListener('click', () => abrir(bSair, T.sairTitulo, T.sairTexto, 'Sair', local));
+      bSair.addEventListener('click', () => abrir(bSair, TS.titulo, TS.texto, TS.ok, local));
       bGlobal.addEventListener('click', () => abrir(bGlobal, T.globalTitulo, T.globalTexto, 'Sair de todos', global, true));
       mount(boxSair, h('div', { class: 'iv-actions' }, bSair, bGlobal), m.flash, m.err);
     }

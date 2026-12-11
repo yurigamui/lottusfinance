@@ -2,8 +2,8 @@
    role=dialog + aria-modal + aria-labelledby/describedby; foco inicial em "Cancelar"; Tab e Shift+Tab ficam presos na janela;
    Esc e clique fora cancelam (menos durante a ação); o resto da página fica inerte; ao fechar, o foco volta ao gatilho.
    Só nós de texto (textContent). Devolve { fechar(), ocupado(on, rotulo) }. Quem chama fecha a janela ao sair da tela. */
-import { h, focusEl } from './ui.js?v=20261213a';
-import { busy } from './campos.js?v=20261213a';
+import { h, focusEl } from './ui.js?v=20261214a';
+import { busy } from './campos.js?v=20261214a';
 
 let seq = 0;
 

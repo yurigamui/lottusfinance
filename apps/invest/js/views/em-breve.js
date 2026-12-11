@@ -1,26 +1,19 @@
-/* Telas provisórias: rotas da Parte 2, ainda não construídas. Sempre com saída (nenhum beco sem saída). */
-import { h, mount, setTitle, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=20261213a';
-import { getToken } from '../lib/token.js?v=20261213a';
+/* Telas provisórias (por exemplo #/criar sem convite) e página não encontrada. Sempre com saída (nenhum beco sem saída). O Painel já não é provisório (2.4 a 2.7). */
+import { h, mount, setTitle, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=20261214a';
+import { getToken } from '../lib/token.js?v=20261214a';
 
 const TITULOS = {
-  '#/painel': 'Painel',
   '#/criar': 'Criar conta',
 };
 
 export const emBreve = {
   render(ctx) {
     setTitle(TITULOS[ctx.route] || 'Em breve');
-    let acoes;
     let titulo = 'Esta etapa ainda não está disponível';
-    let corpo = h('p', { class: 'iv-lead' }, 'Ela será liberada em breve.');
-    if (ctx.route === '#/painel') {
-      /* rota privada (quem chegou aqui tem sessão): a saída vive na Conta (1.6), que também troca a senha e liga a verificação em duas etapas */
-      acoes = [link('btn secondary lg block', '#/conta', 'Conta')];
-    } else {
-      /* com convite na aba: volta ao convite; sem convite: vai à entrada */
-      const [rotulo, href] = getToken() ? ['Voltar ao convite', '#/convite'] : ['Entrar', '#/entrar'];
-      acoes = [link('btn lg block', href, rotulo)];
-    }
+    const corpo = h('p', { class: 'iv-lead' }, 'Ela será liberada em breve.');
+    /* com convite na aba: volta ao convite; sem convite: vai à entrada */
+    const [rotulo, href] = getToken() ? ['Voltar ao convite', '#/convite'] : ['Entrar', '#/entrar'];
+    const acoes = [link('btn lg block', href, rotulo)];
     mount(ctx.root, pagina(cartaoI('controle', titulo, corpo,
       h('div', { class: 'iv-actions' }, ...acoes))));
   },
