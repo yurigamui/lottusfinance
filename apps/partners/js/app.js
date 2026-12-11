@@ -116,14 +116,14 @@
           <span class="auth-logo"></span>
           <div class="auth-side-copy">
             <h2>${PARTNERS ? 'Lottus Partners' : 'Admin'}</h2>
-            <p>${PARTNERS ? 'Aprove e pague as operações enviadas ao seu fundo.' : 'Acompanhamento das operações e da carteira da Lottus.'}</p>
+            <p>${PARTNERS ? 'Plataforma de controle para fundos de investimento e securitizadoras.' : 'Acompanhamento das operações e da carteira da Lottus.'}</p>
           </div>
           <div class="auth-blob"></div>
         </aside>
         <main class="auth-main">
           <span class="auth-logo-sm" role="img" aria-label="Lottus"></span>
           ${inner}
-          <p class="auth-foot">${PARTNERS ? 'Para fundos (FIDC) e securitizadoras.' : 'Acesso restrito à equipe Lottus.'}</p>
+          ${PARTNERS ? '' : '<p class="auth-foot">Acesso restrito à equipe Lottus.</p>'}
         </main>
       </div>`;
   }

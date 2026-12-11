@@ -122,7 +122,7 @@
     const a = A();
     a.app.innerHTML = a.shell(`
       <form class="auth-card" id="signup-a1" novalidate>
-        <div class="auth-head"><h1 class="auth-title">Criar conta</h1><p class="muted">Para fundos (FIDC) e securitizadoras.</p></div>
+        <div class="auth-head"><h1 class="auth-title">Criar conta</h1></div>
         <div class="field"><label for="su-email">E-mail</label>
           <div class="input-ico">${ico('mail')}<input id="su-email" class="input" type="email" autocomplete="email" placeholder="voce@seufundo.com.br" required /></div>${errSlot('su-email')}</div>
         <div class="field"><label for="su-pw">Senha</label>

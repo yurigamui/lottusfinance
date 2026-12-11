@@ -474,7 +474,6 @@
     const evs = events.filter((e) => e.active);
     const cur = { lottus: {}, extrato: {} };
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
-    const seen = [...new Set(['Entrada', 'Saída', ...data.seen, ...Object.keys(cur.extrato)])];
     const ro = adm ? '' : 'disabled';
     const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
@@ -482,9 +481,6 @@
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
         <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
           ${LOTTUS_TYPES.map(([k, l, b]) => `<tr><td><b>${esc(l)}</b></td><td class="small muted">${esc(b)}</td><td>${sel('lottus', k)}</td></tr>`).join('')}</tbody></table></div>
-        <div><h2 class="u-m0">Transações do extrato bancário</h2><p class="u-m4t small muted">Cada tipo de transação que aparece nos extratos importados (juros, rendimentos, tarifas e outros) pode ter seu evento contábil. Ao conciliar uma linha desse tipo, o evento escolhido é aplicado.</p></div>
-        <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de transação</th><th>Evento contábil</th></tr></thead><tbody>
-          ${seen.map((k) => `<tr><td><b>${esc(k)}</b></td><td>${sel('extrato', k)}</td></tr>`).join('') || '<tr><td colspan="2" class="small muted">Nenhuma transação importada ainda.</td></tr>'}</tbody></table></div>
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
@@ -492,6 +488,8 @@
     pane.querySelector('#rf').onsubmit = (e) => {
       e.preventDefault();
       const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
+      // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
+      Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }
