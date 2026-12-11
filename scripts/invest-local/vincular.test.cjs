@@ -34,10 +34,10 @@ const FATOR = '11111111-aaaa-bbbb-cccc-111111111111';
 const H1_ENTRAR = 'Entrar';
 const H1_CONFIRME = 'Confirme seu e-mail';
 const H1_CODIGO = 'Código de verificação';
-const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_SOON = 'Painel'; /* #/painel é o Painel real desde a 2.4 (antes: "em breve") */
 const H1_CONTA = 'Minha conta';
 // seção 1.6: a saída vive na Conta (painel -> Conta -> Sair -> confirmar)
-const sairPeloPainel = async (p, d) => { await p.click('#invest a:has-text("Conta")'); await d.h1(H1_CONTA); await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); };
+const sairPeloPainel = async (p, d) => { await p.click('#invest .nav-btn:has-text("Conta")'); await d.h1(H1_CONTA); await p.click('#invest button:text-is("Sair"):visible'); await p.click('.iv-modal button:text-is("Sair"):visible'); };
 const H1_VINC = 'Vinculando sua conta ao seu cadastro…';
 const H1_OKV = 'Conta vinculada.';
 const H1_SEM = 'Sem acesso por enquanto';
@@ -126,6 +126,8 @@ const aceiteServidor = (r, b) => {
   return { ...r, json: j };
 };
 
+// O servidor real deixa de listar em invest_me o que já foi aceito (e a guarda do Painel, 2.3, lê invest_me ao abrir #/painel): o simulado estático precisa refletir isso depois do aceite.
+const aceitoNoServidor = (d, r) => (d.calls.accept && d.calls.accept.length && r && r.json && Array.isArray(r.json.pending_legal) && !(r.status && r.status >= 300) ? { ...r, json: { ...r.json, pending_legal: [] } } : r);
 // ---------- abertura de página com Supabase simulado ----------
 const everyUrl = []; const everyConsole = []; const everyReferer = []; const everyPost = []; const strayAll = []; const everyErrors = [];
 let browser; let ORIGIN; let SHOTS;
@@ -160,7 +162,8 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
-    if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
+    if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
+    if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, aceitoNoServidor(d, d.meFn(d.calls.me.length, rec))); }
     if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, aceiteServidor(d.acceptFn(d.calls.accept.length, rec), JSON.parse(rec.body || '{}'))); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
@@ -225,7 +228,7 @@ const MEDIR = () => {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-    if (el.classList.contains('skip-link') || el.classList.contains('sr-only')) continue;
+    if (el.classList.contains('skip-link') || el.classList.contains('sr-only') || (el.classList.contains('nav-txt') && el.getBoundingClientRect().width <= 1)) continue; /* até 240 px o rótulo da sidenav é só para leitor de tela (recortado de propósito) */
     const b = el.getBoundingClientRect();
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');
@@ -316,7 +319,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     await p.clock.fastForward(2000);
     check('AC2 antes de 3 s continua em "Conta vinculada."', await p.locator('#invest h1').innerText() === H1_OKV);
     await p.clock.fastForward(1500); await d.h1(H1_SOON);
-    check('AC2 avança sozinho em 3 s ao Painel (#/painel, em breve) trocando a entrada do histórico', await d.hash() === '#/painel' && await p.locator('#invest a.btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest a:has-text("Continuar para")').count() === 0);
+    check('AC2 avança sozinho em 3 s ao Painel (#/painel, em breve) trocando a entrada do histórico', await d.hash() === '#/painel' && await p.locator('#invest a.nav-btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest a:has-text("Continuar para")').count() === 0);
     check('AC2 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();
     // botão principal
@@ -368,7 +371,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     // F5 em #/sem-acesso: a variante some com a memória; a 1.7 revalida com 1 invest_me e mostra a variante padrão (o cache do convite também se perdeu)
     const y = await open({ claim: () => ERRO('invite_unavailable'), me: () => ERRO('forbidden'), rpc: () => ({ json: { ...VALID, email: OUTRO } }) });
     await y.convite(); await y.enviar(); await y.h1(H1_SEM); await y.page.reload(); await y.h1(H1_SEM);
-    check('AC4 F5 em #/sem-acesso: sem e-mail na tela (estado só em memória), revalida com 1 invest_me (total 2) e tem saída "Sair"', !(await y.text()).includes('***') && /Esta conta ainda não está ligada/.test(await y.text()) && y.calls.me.length === 2 && await y.page.locator('#invest button:text-is("Sair")').count() === 1 && await y.hash() === '#/sem-acesso');
+    check('AC4 F5 em #/sem-acesso: sem e-mail na tela (estado só em memória), revalida com 1 invest_me (total 2) e tem saída "Sair"', !(await y.text()).includes('***') && /Esta conta ainda não está ligada/.test(await y.text()) && y.calls.me.length === 2 && await y.page.locator('#invest button:text-is("Sair"):visible').count() === 1 && await y.hash() === '#/sem-acesso');
     await y.close();
     // nada vinculado e me sem acesso (claim ok com linked 0)
     const z = await open({ claim: () => ({ json: { linked: 0, accounts: 0 } }), me: () => ERRO('forbidden') }); await z.logar(); await z.h1(H1_SEM);
@@ -457,7 +460,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC7 pendência sem aceite na aba: vai a #/termos (modo aceite da 1.8), 0 aceite, e o token do convite sai', await n.hash() === '#/termos' && n.calls.accept.length === 0);
     const est = await n.page.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((m) => m.getTermos()), V);
     check('AC7 o modo aceite recebe as versões pendentes e o destino em memória', est && est.pendentes.length === 2 && est.destino === '#/painel', est);
-    check('AC7 #/termos (modo aceite, 1.8) tem "Sair" e nenhum link para #/vincular (fecha o M1: sem laço)', await n.page.locator('#invest button:text-is("Sair")').count() === 1 && await n.page.locator('#invest a[href="#/vincular"]').count() === 0);
+    check('AC7 #/termos (modo aceite, 1.8) tem "Sair" e nenhum link para #/vincular (fecha o M1: sem laço)', await n.page.locator('#invest button:text-is("Sair"):visible').count() === 1 && await n.page.locator('#invest a[href="#/vincular"]').count() === 0);
     await n.close();
     // versões diferentes
     const v = await open({ pending: pend('v2', 'v2') }); await v.irEntrar(); await v.semearAceite({ terms: 'v1', privacy: 'v1' }); await v.enviar(); await v.h1('Termos e Privacidade');
@@ -487,7 +490,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     const d = await open({ pending: pend('v1', 'v1'), claim: () => ({ delay: 400, json: { linked: 1, accounts: 1 } }) }); const p = d.page;
     await d.irEntrar(); await d.semearAceite({ terms: 'v1', privacy: 'v1' }); await d.enviar(); await d.h1(H1_VINC);
     // a tela é refeita no meio da chamada (ida e volta de rota): a mesma chamada é aproveitada
-    await p.evaluate(() => { location.hash = '#/painel'; });
+    await p.evaluate(() => { location.hash = '#/recuperar'; }); /* (2.3) #/painel agora tem guarda (invest_me) e, com aceite pendente, leva a #/termos: a ida e volta usa uma rota pública sem chamadas */
     await p.waitForTimeout(30);
     await p.evaluate(() => { location.hash = '#/vincular'; });
     await d.h1(H1_OKV); await p.waitForTimeout(300);
@@ -572,7 +575,7 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
       const x = await open(opts); await fn(x);
       const n = await x.page.locator('#invest a, #invest button').count();
       check(`AC11 estado "${nome}": tem saída (links e botões: ${n})`, n >= 2, n);
-      if (nome === 'painel') await sairPeloPainel(x.page, x); else { await x.page.click('#invest button:has-text("Sair")'); if (nome === 'sem acesso') await x.page.click('.iv-modal button:text-is("Sair")'); } /* 1.7: "Sair" da tela Sem acesso (padrão) confirma no modal da 1.6 */
+      if (nome === 'painel') await sairPeloPainel(x.page, x); else { await x.page.click('#invest button:has-text("Sair")'); if (nome === 'sem acesso') await x.page.click('.iv-modal button:text-is("Sair"):visible'); } /* 1.7: "Sair" da tela Sem acesso (padrão) confirma no modal da 1.6 */
       await x.h1(H1_ENTRAR);
       check(`AC11 estado "${nome}": "Sair" = 1 logout, chave do Auth apagada, #/entrar com o formulário`, x.calls.logout.length === 1 && !(await locKeys(x.page)).includes(KEY_AUTH) && await x.hash() === '#/entrar' && await x.page.locator('#email').count() === 1, [x.calls.logout.length, await locKeys(x.page), await x.hash()]);
       await x.go('#/vincular'); await x.h1(H1_ENTRAR);
@@ -644,9 +647,9 @@ const locKeys = (p) => p.evaluate(() => { const o = []; for (let i = 0; i < loca
     check('AC12 só teclado: Tab percorre "Ir para o painel", "Sair" e o rodapé, com foco visível', JSON.stringify(ordem.map((o) => o[0])) === JSON.stringify(['Ir para o painel', 'Sair', 'Termos e Privacidade']) && ordem.every((o) => o[1] && o[2]), ordem);
     await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Enter'); await k.h1(H1_SOON);
     check('AC12 só teclado: Enter em "Ir para o painel" leva ao Painel e o h1 recebe o foco', await k.hash() === '#/painel' && await focusedTag(p) === 'H1');
-    await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await k.h1(H1_CONTA);
+    await p.focus('#invest .nav-btn:has-text("Conta")'); await p.keyboard.press('Enter'); await k.h1(H1_CONTA); /* (2.3) o Painel tem sidenav: o foco vai ao item "Conta" e Enter abre #/conta */
     check('AC12 só teclado: Tab + Enter em "Conta" (painel) abre #/conta (1.6)', await k.hash() === '#/conta');
-    await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); await k.h1(H1_ENTRAR);
+    await p.click('#invest button:text-is("Sair"):visible'); await p.click('.iv-modal button:text-is("Sair"):visible'); await k.h1(H1_ENTRAR);
     check('AC12 "Sair" da Conta encerra a sessão', k.calls.logout.length === 1 && await k.hash() === '#/entrar');
     await k.close();
     // erro: Tentar de novo por teclado; zoom 200% e celular deitado

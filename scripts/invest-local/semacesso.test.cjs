@@ -45,7 +45,7 @@ const T_NEUTRO = 'Fale com o fundo pelo canal em que você recebeu o convite.';
 const EMAIL_CONV = 'outra.pessoa@empresa.com.br';
 const MASCARA = 'o***@e***.com.br';
 const FORBIDDEN = { status: 400, json: { code: 'P0001', details: null, hint: null, message: 'forbidden' } };
-const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_SOON = 'Painel'; /* #/painel é o Painel real desde a 2.4 (antes: "em breve") */
 const T_REDE = 'Não foi possível concluir agora. Verifique sua conexão.';
 const T_GERAL = 'Não foi possível concluir agora. Tente de novo.';
 const T_SERVIDOR = 'O serviço está com problema agora. Tente de novo em instantes.';
@@ -155,6 +155,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -213,7 +214,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
   /* abre a Conta já carregada: h1, e-mail e os dois blocos assíncronos prontos */
   d.irConta = async () => { await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto(); };
   d.pronto = () => page.waitForFunction(() => { const t = document.getElementById('invest').innerText; return !!document.querySelector('#invest .iv-sec') && (t.includes('Ativar verificação') || t.includes('Desativar verificação') || t.includes('Não foi possível carregar')) && !document.querySelector('#invest .spinner'); }, null, { timeout: 6000, polling: 50 });
-  d.btn = (t) => page.locator(`#invest button:text-is("${t}")`);
+  d.btn = (t) => page.locator(`#invest button:text-is("${t}"):visible`); /* o "Sair" do menu do avatar (casca) fica oculto até abrir */
   d.modalBtn = (t) => page.locator(`.iv-modal button:text-is("${t}")`);
   return d;
 }
@@ -340,7 +341,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
 
     const ok = await open({ me: () => ME_OK }); await ok.go('#/sem-acesso'); await ok.h1(H1_SOON);
     check('AC2 sucesso (cadastro existe) -> #/painel, 1 invest_me', await ok.hash() === '#/painel' && meCalls(ok) === 1, [await ok.hash(), meCalls(ok)]);
-    check('AC2 sucesso: o perfil vai para a memória (estado.js), nenhum dado de investimento na tela', (await estadoPerfil(ok.page) || {}).name === NOME && !(await ok.text()).includes(FUNDO));
+    check('AC2 sucesso: o perfil vai para a memória (estado.js), nenhum dado de investimento na tela', (await estadoPerfil(ok.page) || {}).name === NOME && !/R\$/.test(await ok.text()) /* (2.3) o Painel real mostra o nome do fundo na topbar; "nenhum dado de investimento" vale como nenhum valor em R$ */);
     await ok.close();
 
     const u = await open({ me: () => ({ status: 401, json: { code: 'PGRST301', message: 'JWT expired' } }) }); await u.go('#/sem-acesso'); await u.h1(H1_ENTRAR); await u.page.waitForSelector(AVISO);

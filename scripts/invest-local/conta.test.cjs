@@ -37,7 +37,7 @@ const QR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"
 
 const H1_CONTA = 'Minha conta';
 const H1_ENTRAR = 'Entrar';
-const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_SOON = 'Painel'; /* #/painel é o Painel real desde a 2.4 (antes: "em breve") */
 const T_REDE = 'Não foi possível concluir agora. Verifique sua conexão.';
 const T_GERAL = 'Não foi possível concluir agora. Tente de novo.';
 const T_SERVIDOR = 'O serviço está com problema agora. Tente de novo em instantes.';
@@ -144,6 +144,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
@@ -202,7 +203,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
   /* abre a Conta já carregada: h1, e-mail e os dois blocos assíncronos prontos */
   d.irConta = async () => { await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto(); };
   d.pronto = () => page.waitForFunction(() => { const t = document.getElementById('invest').innerText; return !!document.querySelector('#invest .iv-sec') && (t.includes('Ativar verificação') || t.includes('Desativar verificação') || t.includes('Não foi possível carregar')) && !document.querySelector('#invest .spinner'); }, null, { timeout: 6000, polling: 50 });
-  d.btn = (t) => page.locator(`#invest button:text-is("${t}")`);
+  d.btn = (t) => page.locator(`#invest button:text-is("${t}"):visible`); /* o item "Sair" do menu do avatar fica oculto até abrir */
   d.modalBtn = (t) => page.locator(`.iv-modal button:text-is("${t}")`);
   return d;
 }
@@ -227,7 +228,7 @@ const MEDIR = () => {
   for (const el of document.querySelectorAll('body *')) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-    if (el.classList.contains('skip-link') || el.classList.contains('sr-only')) continue;
+    if (el.classList.contains('skip-link') || el.classList.contains('sr-only') || (el.classList.contains('nav-txt') && el.getBoundingClientRect().width <= 1)) continue; /* até 240 px o rótulo da sidenav é só para leitor de tela (recortado de propósito) */
     const b = el.getBoundingClientRect();
     if (b.width === 0 || b.height === 0) continue;
     const nome = el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : '');
@@ -304,16 +305,17 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
 
     // perfil já em memória: nenhuma chamada
     const m = await open(); await m.go('#/painel'); await m.h1(H1_SOON);
+    const meAntes = m.calls.me.length; /* (2.3) a guarda lê invest_me ao abrir #/painel; o que importa é que a Conta não leia de novo */
     await m.page.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((mod) => mod.setPerfil({ name: 'Maria Memória', funds: ['Fundo A', 'Fundo B'] })), V);
-    await m.page.click('#invest a:text-is("Conta")'); await m.h1(H1_CONTA); await m.pronto();
+    await m.page.click('#invest .nav-btn:has-text("Conta")'); await m.h1(H1_CONTA); await m.pronto();
     const tm = await m.text();
-    check('AC2 com perfil em memória (vindo do vínculo): mostra nome e "Fundos vinculados: Fundo A, Fundo B" e NÃO chama invest_me', tm.includes('Nome: Maria Memória') && tm.includes('Fundos vinculados: Fundo A, Fundo B') && m.calls.me.length === 0, [m.calls.me.length, tm]);
+    check('AC2 com perfil em memória (vindo do vínculo): mostra nome e "Fundos vinculados: Fundo A, Fundo B" e NÃO chama invest_me', tm.includes('Nome: Maria Memória') && tm.includes('Fundos vinculados: Fundo A, Fundo B') && m.calls.me.length === meAntes, [m.calls.me.length, meAntes, tm]);
     await m.close();
 
     // forbidden
     const f = await open({ me: () => ERRO_RPC('forbidden') }); await f.go('#/conta');
     await f.page.waitForFunction(() => location.hash === '#/sem-acesso', null, { timeout: 5000 });
-    check('AC2 forbidden de invest_me: vai a #/sem-acesso (1 chamada) e a tela tem saída "Sair"', await f.hash() === '#/sem-acesso' && f.calls.me.length === 1 && await f.page.locator('#invest button:text-is("Sair")').count() === 1, [await f.hash(), f.calls.me.length]);
+    check('AC2 forbidden de invest_me: vai a #/sem-acesso (1 chamada) e a tela tem saída "Sair"', await f.hash() === '#/sem-acesso' && f.calls.me.length === 1 && await f.page.locator('#invest button:text-is("Sair"):visible').count() === 1, [await f.hash(), f.calls.me.length]);
     await f.close();
 
     // 401
@@ -386,7 +388,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
   await section('AC4: Sair com confirmação (modal acessível), cancelar mantém a sessão, confirmar limpa tudo', async () => {
     const seed = { local: { [KEY_REENVIO]: JSON.stringify([Date.now()]), [KEY_REC]: JSON.stringify([Date.now()]), 'lottus.invest.sobra': 'x', 'outra.chave': 'ficar' }, session: { [KEY_TOKEN]: TOKEN_CONVITE, [KEY_ACEITE]: JSON.stringify({ terms: 'v1', privacy: 'v1', at: '2026-12-09T10:00:00Z' }), 'lottus.invest.outra': 'y' } };
     const d = await open({ seed }); const p = d.page;
-    await d.go('#/painel'); await d.h1(H1_SOON); await p.click('#invest a:text-is("Conta")'); await d.h1(H1_CONTA); await d.pronto();
+    await d.go('#/painel'); await d.h1(H1_SOON); await p.click('#invest .nav-btn:has-text("Conta")'); await d.h1(H1_CONTA); await d.pronto();
     await d.btn('Sair').click();
     const dlg = p.locator('.iv-modal');
     const info = await p.evaluate(() => { const m = document.querySelector('.iv-modal'); const t = document.getElementById(m.getAttribute('aria-labelledby')); const ds = document.getElementById(m.getAttribute('aria-describedby')); return { role: m.getAttribute('role'), am: m.getAttribute('aria-modal'), t: t && t.textContent, d: ds && ds.textContent, inert: document.querySelector('#invest .iv-page').hasAttribute('inert'), foco: document.activeElement.textContent }; });
@@ -498,7 +500,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await c.setHash('#/painel'); await c.h1(H1_SOON); await c.espera(() => c.calls.unenroll.length >= 2);
     check('AC6 sair da tela com a chave à mostra: remove o fator não verificado (2º unenroll) e a chave não fica na página', c.calls.unenroll.length === 2 && /\/factors\/f-novo-2$/.test(c.calls.unenroll[1].url) && !(await allText(q)).includes(SEG_CHAVE), c.calls.unenroll.length);
     // Sair (da conta) com a chave à mostra
-    await q.click('#invest a:text-is("Conta")'); await c.h1(H1_CONTA); await c.pronto();
+    await q.click('#invest .nav-btn:has-text("Conta")'); await c.h1(H1_CONTA); await c.pronto();
     await c.btn(BTN_ATIVAR).click(); await q.waitForSelector('#mfa-chave');
     await c.btn('Sair').click(); await c.modalBtn('Sair').click(); await c.h1(H1_ENTRAR);
     check('AC6 "Sair" com a inscrição aberta: o fator pendente é removido antes de sair (3º unenroll, depois 1 logout)', c.calls.unenroll.length === 3 && c.calls.logout.length === 1, [c.calls.unenroll.length, c.calls.logout.length]);
@@ -574,7 +576,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
       await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto(); await p.waitForSelector('#invest [role=alert] .btn:text-is("Tentar de novo")');
       const t = await d.text();
       check(`AC8 ${nome}: bloco da verificação mostra "${T_LEITURA}" com "Tentar de novo" (role=alert)`, (await d.alertText()).includes(T_LEITURA) && await d.btn(BTN_ATIVAR).count() === 0, await d.alertText());
-      check(`AC8 ${nome}: o resto da tela funciona (identificação, Trocar senha, Sair, Voltar)`, t.includes(`Você entrou como ${EMAIL}`) && t.includes('Nome: ' + NOME) && await d.btn('Trocar senha').count() === 1 && await d.btn('Sair').count() === 1 && await p.locator('#invest a:text-is("Voltar")').count() === 1, t);
+      check(`AC8 ${nome}: o resto da tela funciona (identificação, Trocar senha, Sair; sem Voltar: a sidenav leva ao Painel)`, t.includes(`Você entrou como ${EMAIL}`) && t.includes('Nome: ' + NOME) && await d.btn('Trocar senha').count() === 1 && await d.btn('Sair').count() === 1 && await p.locator('#invest .nav-btn:has-text("Painel")').count() === 1, t);
       await d.btn('Trocar senha').click(); await p.waitForFunction((x) => document.getElementById('invest').innerText.includes(x), T_LINK, { timeout: 4000 });
       check(`AC8 ${nome}: Trocar senha segue funcionando com o bloco de MFA em erro (1 recover)`, d.calls.recover.length === 1);
       await p.click('#invest [role=alert] .btn:text-is("Tentar de novo")'); await p.waitForSelector('#invest button:text-is("' + BTN_ATIVAR + '")');
@@ -611,23 +613,22 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
   });
 
   // ===== AC10 =====
-  await section('AC10: todo botão e link leva ao destino previsto; Painel (em breve) ganha o link "Conta"', async () => {
+  /* AJUSTE DELIBERADO (2.3, design seção 9): a Conta vive dentro da casca. O "Voltar" e o link "Conta" do Painel "em breve" deixam de existir; a navegação é a sidenav
+     (Painel, Conta), o menu do avatar e o rodapé. Os botões da Conta e o que cada um faz não mudam. */
+  await section('AC10: todo botão e link leva ao destino previsto (Conta dentro da casca: sidenav, menu do avatar e rodapé no lugar do "Voltar")', async () => {
     const d = await open(); const p = d.page;
     await d.go('#/painel'); await d.h1(H1_SOON);
-    check('AC10 Painel (em breve): link "Conta" para #/conta e NENHUM botão "Sair" provisório', await p.locator('#invest a.btn:text-is("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest button').count() === 0);
-    await p.click('#invest a:text-is("Conta")'); await d.h1(H1_CONTA); await d.pronto();
-    const hrefs = await p.locator('#invest a').evaluateAll((a) => a.map((x) => [x.textContent, x.getAttribute('href')]));
-    check('AC10 links da Conta: Voltar -> #/painel (de onde veio) e rodapé -> #/termos', JSON.stringify(hrefs) === JSON.stringify([['Voltar', '#/painel'], ['Termos e Privacidade', '#/termos']]) , hrefs);
-    const btns = await p.locator('#invest button').allInnerTexts();
+    check('AC10 Painel: a sidenav tem "Conta" apontando para #/conta e "Painel" como item atual', await p.locator('#invest .nav-btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest .nav-btn[aria-current=page]').innerText() === 'Painel');
+    await p.click('#invest .nav-btn:has-text("Conta")'); await d.h1(H1_CONTA); await d.pronto();
+    const hrefs = await p.locator('#invest a:visible').evaluateAll((a) => a.map((x) => [x.textContent.trim(), x.getAttribute('href')]));
+    check('AC10 links visíveis da Conta: sidenav (Painel, Conta), marca (-> #/painel) e rodapé (-> #/termos); NENHUM "Voltar"', JSON.stringify(hrefs.filter((x) => x[0] !== '')) === JSON.stringify([['Painel', '#/painel'], ['Conta', '#/conta'], ['Termos e Privacidade', '#/termos']]) && !hrefs.some((x) => x[0] === 'Voltar'), hrefs);
+    const btns = await p.locator('#invest .conta-card button').allInnerTexts();
     check('AC10 botões da Conta (sem beco: Trocar senha, Ativar, Sair, Sair de todos)', JSON.stringify(btns) === JSON.stringify(['Trocar senha', BTN_ATIVAR, 'Sair', 'Sair de todos os dispositivos']), btns);
-    await p.click('#invest a:text-is("Voltar")'); await d.h1(H1_SOON);
-    check('AC10 Voltar leva a #/painel', await d.hash() === '#/painel');
-    // F5 direto na Conta: Voltar vale #/painel (padrão)
+    await p.click('#invest .nav-btn:has-text("Painel")'); await d.h1(H1_SOON);
+    check('AC10 a sidenav leva ao Painel (no lugar do "Voltar")', await d.hash() === '#/painel');
     await d.go('#/conta'); await d.h1(H1_CONTA); await d.pronto();
-    check('AC10 Conta aberta direto (sem origem em memória): Voltar vale #/painel', await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/painel');
     await p.click('#invest footer a:text-is("Termos e Privacidade")'); await d.h1('Termos de uso');
-    check('AC10 rodapé leva a #/termos (1.8, informativa) com saída: "Voltar" volta à Conta', await d.hash() === '#/termos' && await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/conta');
-    // Voltar do navegador na Conta não mostra nada quebrado
+    check('AC10 rodapé leva a #/termos (1.8, informativa), fora da casca, com saída "Voltar" que volta à Conta', await d.hash() === '#/termos' && await p.locator('#invest a:text-is("Voltar")').getAttribute('href') === '#/conta' && await p.locator('.shell').count() === 0);
     await p.goBack(); await d.h1(H1_CONTA);
     check('AC10 Voltar do navegador reabre a Conta (sessão ainda válida), sem tela em branco', (await d.text()).includes(EMAIL));
     // cada botão faz o que diz
@@ -637,9 +638,9 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await d.btn('Sair').click(); const m1 = await p.locator('.iv-modal h2').innerText(); await p.keyboard.press('Escape');
     await d.btn('Sair de todos os dispositivos').click(); const m2 = await p.locator('.iv-modal h2').innerText(); await p.keyboard.press('Escape');
     check('AC10 Trocar senha -> link por e-mail; Ativar -> chave (e Cancelar volta); Sair -> "Sair da conta?"; Sair de todos -> modal próprio', d.calls.recover.length === 1 && m1 === 'Sair da conta?' && m2 === 'Sair de todos os dispositivos?' && d.calls.enroll.length === 1 && d.calls.unenroll.length === 1, [m1, m2]);
-    // sem beco sem saída nos erros: me 500 e MFA 500 ainda deixam Sair e Voltar
+    // sem beco sem saída nos erros: me 500 e MFA 500 ainda deixam Sair (na tela e no menu) e a navegação
     const e = await open({ me: () => ERRO500, getUser: () => ERRO500 }); await e.go('#/conta'); await e.h1(H1_CONTA); await e.pronto(); await e.page.waitForSelector('#invest [role=alert] .btn');
-    check('AC10 com os dois blocos em erro ainda há "Sair" e "Voltar" (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#invest a:text-is("Voltar")').count() === 1);
+    check('AC10 com os dois blocos em erro ainda há "Sair" (tela e menu do avatar) e a sidenav (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#avatar').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 2);
     await e.close();
     check('AC10 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();
@@ -651,7 +652,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const estados = [
       ['pronto', {}, async (x) => { await x.irConta(); }],
       ['pronto-longo', { me: () => ({ json: { name: LONGO, funds: [LONGO + 'Fundo', 'Fundo Dois ' + 'X'.repeat(120)], pending_legal: [] } }) }, async (x) => { await x.irConta(); }],
-      ['carregando-perfil', { me: () => ({ hang: true }) }, async (x) => { await x.go('#/conta'); await x.h1(H1_CONTA); await x.page.waitForSelector('#invest .spinner'); }],
+      ['carregando-mfa', { getUser: () => ({ hang: true }) }, async (x) => { await x.go('#/conta'); await x.h1(H1_CONTA); await x.page.waitForSelector('#invest .spinner'); }], /* (2.3) a leitura do perfil agora é da guarda do roteador (spinner "Verificando sua sessão…", sem h1); o estado carregando da Conta é o do bloco da verificação */
       ['erro-perfil', { me: () => ERRO500 }, async (x) => { await x.irConta(); await x.page.waitForSelector('#invest [role=alert] .btn'); }],
       ['erro-mfa', { getUser: () => ERRO500 }, async (x) => { await x.irConta(); await x.page.waitForSelector('#invest [role=alert] .btn'); }],
       ['senha-enviada', {}, async (x) => { await x.irConta(); await x.btn('Trocar senha').click(); await x.page.waitForFunction((t) => document.getElementById('invest').innerText.includes(t), T_LINK, { timeout: 4000 }); }],
@@ -719,9 +720,9 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     // só teclado
     const k = await open(); const p = k.page; await k.irConta();
     check('AC11 h1 com foco ao abrir', await focusedTag(p) === 'H1');
-    const ordem = []; for (let i = 0; i < 6; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a); return [a.textContent, cs.boxShadow !== 'none' || cs.outlineStyle !== 'none', a.matches(':focus-visible')]; })); }
-    check('AC11 só teclado: Tab percorre Trocar senha, Ativar, Sair, Sair de todos, Voltar e o rodapé, com foco visível', JSON.stringify(ordem.map((o) => o[0])) === JSON.stringify(['Trocar senha', BTN_ATIVAR, 'Sair', 'Sair de todos os dispositivos', 'Voltar', 'Termos e Privacidade']) && ordem.every((o) => o[1] && o[2]), ordem);
-    await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); // "Sair"
+    const ordem = []; for (let i = 0; i < 5; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; const cs = getComputedStyle(a); return [a.textContent, cs.boxShadow !== 'none' || cs.outlineStyle !== 'none', a.matches(':focus-visible')]; })); }
+    check('AC11 só teclado: depois do h1, Tab percorre Trocar senha, Ativar, Sair, Sair de todos e o rodapé (sem Voltar), com foco visível', JSON.stringify(ordem.map((o) => o[0])) === JSON.stringify(['Trocar senha', BTN_ATIVAR, 'Sair', 'Sair de todos os dispositivos', 'Termos e Privacidade']) && ordem.every((o) => o[1] && o[2]), ordem);
+    await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); // "Sair"
     await p.keyboard.press('Enter');
     check('AC11 só teclado: Enter em "Sair" abre o modal e o foco vai a "Cancelar"', await p.locator('.iv-modal').count() === 1 && await focusedTxt(p) === 'Cancelar');
     await p.keyboard.press('Enter');

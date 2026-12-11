@@ -45,7 +45,7 @@ const T_NEUTRO = 'Fale com o fundo pelo canal em que você recebeu o convite.';
 const EMAIL_CONV = 'outra.pessoa@empresa.com.br';
 const MASCARA = 'o***@e***.com.br';
 const FORBIDDEN = { status: 400, json: { code: 'P0001', details: null, hint: null, message: 'forbidden' } };
-const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_SOON = 'Painel'; /* #/painel é o Painel real desde a 2.4 (antes: "em breve") */
 const T_REDE = 'Não foi possível concluir agora. Verifique sua conexão.';
 const T_GERAL = 'Não foi possível concluir agora. Tente de novo.';
 const T_SERVIDOR = 'O serviço está com problema agora. Tente de novo em instantes.';
@@ -123,6 +123,8 @@ const aceiteServidor = (r, b) => {
   return { ...r, json: j };
 };
 
+// O servidor real deixa de listar em invest_me o que já foi aceito (e a guarda do Painel, 2.3, lê invest_me ao abrir #/painel): o simulado estático precisa refletir isso depois do aceite.
+const aceitoNoServidor = (d, r) => (d.calls.accept && d.calls.accept.length && r && r.json && Array.isArray(r.json.pending_legal) && !(r.status && r.status >= 300) ? { ...r, json: { ...r.json, pending_legal: [] } } : r);
 // ---------- abertura de página com Supabase simulado ----------
 const everyUrl = []; const everyConsole = []; const everyReferer = []; const everyPost = []; const strayAll = [];
 let browser; let ORIGIN; let SHOTS;
@@ -168,7 +170,8 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.invite.push(rec); return answer(route, d.inviteFn(d.calls.invite.length, body())); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_accept_terms') { d.calls.accept.push(rec); return answer(route, aceiteServidor(d.acceptFn(d.calls.accept.length, body()), body())); }
-    if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
+    if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
+    if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, aceitoNoServidor(d, d.meFn(d.calls.me.length, rec))); }
     if (u.pathname === '/auth/v1/user' && req.method() === 'GET') { d.calls.getUser.push(rec); return answer(route, d.getUserFn ? d.getUserFn(d.calls.getUser.length) : { json: user(d.factors) }); }
     if (u.pathname === '/auth/v1/factors' && req.method() === 'POST') {
       d.calls.enroll.push(rec);
@@ -766,7 +769,7 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
     const b = await open({ me: () => (falha ? REDE : ME_OK) });
     await b.go('#/sem-acesso'); await b.page.waitForSelector('#invest [role=alert] .btn');
     await b.page.evaluate((v) => import('/js/lib/estado.js?v=' + v).then((m) => m.setSemAcesso('outro-email', 'o***@e***.com.br')), V);
-    falha = false; await b.page.click('#invest [role=alert] .btn'); await b.h1('Esta etapa ainda não está disponível');
+    falha = false; await b.page.click('#invest [role=alert] .btn'); await b.h1(H1_SOON);
     check('AC9 M1 revalidação ok: vai ao painel e a variante é limpa', await b.hash() === '#/painel' && (await estadoSem(b.page)) === null);
     await b.close();
     // B2: regex do contato

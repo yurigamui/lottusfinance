@@ -10,6 +10,8 @@ let fundoSelecionado = null; /* Painel (2.3 a 2.7): só o id do fundo escolhido,
 /* pendente: o invest_me que trouxe este perfil ainda listava termos a aceitar; a guarda do roteador confere de novo antes de abrir a casca */
 export const setPerfil = (p) => { perfil = p ? { name: String(p.name || ''), funds: Array.isArray(p.funds) ? p.funds.slice() : [], pendente: Array.isArray(p.pending) && p.pending.length > 0 } : null; };
 export const getPerfil = () => perfil;
+/* o aceite foi gravado e o servidor não lista mais pendência: a guarda da casca não precisa reler invest_me */
+export const perfilSemPendencia = () => { if (perfil) perfil.pendente = false; };
 
 export const setSemAcesso = (variante, emailMascarado) => { semAcesso = { variante: variante === 'outro-email' && emailMascarado ? 'outro-email' : 'padrao', email: emailMascarado || '' }; };
 /* null quando a tela foi aberta sem passar pelo vínculo (link direto, F5): a seção 1.7 decide o que mostrar nesse caso */

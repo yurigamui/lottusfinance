@@ -8,7 +8,7 @@ import { getToken, clearToken } from '../lib/token.js?v=20261214a';
 import { peekConvite } from '../lib/convite-dados.js?v=20261214a';
 import { getAceite, limparAceite } from '../lib/aceite.js?v=20261214a';
 import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261214a';
-import { setPerfil, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261214a';
+import { setPerfil, perfilSemPendencia, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261214a';
 import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261214a';
 import { alertBox } from '../lib/campos.js?v=20261214a';
 import { safeReturn } from '../lib/router.js?v=20261214a';
@@ -66,6 +66,7 @@ async function executar(api, mem) {
     if (r.kind === 'mfa_required') return { t: 'mfa' }; /* repete só o aceite: o vínculo e invest_me já foram */
     if (r.kind === 'ok') {
       limparAceite(); /* o aceite fica na aba só se falhar, para a próxima tentativa */
+      if (!r.pending.length) perfilSemPendencia();
       if (r.pending.length) return { t: 'termos', pend: r.pending }; /* surgiu outra versão pendente enquanto aceitava */
     } else aceiteErro = true;
   }

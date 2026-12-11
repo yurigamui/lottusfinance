@@ -34,7 +34,7 @@ const FATOR = '11111111-aaaa-bbbb-cccc-111111111111';
 const H1_ENTRAR = 'Entrar';
 const H1_CONFIRME = 'Confirme seu e-mail';
 const H1_CODIGO = 'Código de verificação';
-const H1_SOON = 'Esta etapa ainda não está disponível';
+const H1_SOON = 'Painel'; /* #/painel é o Painel real desde a 2.4 (antes: "em breve") */
 const H1_VINC = 'Vinculando sua conta ao seu cadastro…'; // 1.4: depois do login o claim fica pendente (hang) e a tela de passagem continua em "carregando"
 const H1_OK = 'Você foi convidado(a)';
 const H1_CRIAR = 'Criar conta';
@@ -138,6 +138,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim = (d.calls.claim || []); d.calls.claim.push(rec); return answer(route, { hang: true }); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
+    if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me = (d.calls.me || []); d.calls.me.push(rec); return answer(route, { json: { name: 'Maria Exemplo', funds: ['Fundo Exemplo'], pending_legal: [] } }); } /* seção 1.6: a Conta lê o perfil */
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
@@ -540,8 +541,8 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const s = await stor(p);
     check('AC8 o retorno não vai a storage nem à URL (o consumo da rota pedida é testado na 1.4)', !/conta/.test(s.local + s.session) && !p.url().includes('conta'), s);
     await d.setHash('#/conta'); await d.h1('Minha conta');
-    check('AC8 com sessão, #/conta não pede login (a guarda deixa passar) e tem "Sair" (Conta real, 1.6)', await d.hash() === '#/conta' && await p.locator('#invest button:text-is("Sair")').count() === 1 && d.calls.token.length === 1);
-    await p.click('#invest button:text-is("Sair")'); await p.click('.iv-modal button:text-is("Sair")'); await d.h1(H1_ENTRAR);
+    check('AC8 com sessão, #/conta não pede login (a guarda deixa passar) e tem "Sair" (Conta real, 1.6)', await d.hash() === '#/conta' && await p.locator('#invest button:text-is("Sair"):visible').count() === 1 && d.calls.token.length === 1);
+    await p.click('#invest button:text-is("Sair"):visible'); await p.click('.iv-modal button:text-is("Sair"):visible'); await d.h1(H1_ENTRAR);
     check('AC8 "Sair" encerra a sessão neste navegador (logout, chave apagada) e volta a #/entrar', d.calls.logout.length === 1 && !(await stor(p)).local.includes(KEY_AUTH) && await d.hash() === '#/entrar');
     await d.go('#/conta'); await d.h1(H1_ENTRAR); await p.waitForTimeout(100);
     check('AC8 depois de sair, #/conta volta a pedir login, sem aviso de sessão terminada (saída voluntária)', await p.locator('#invest .iv-msg > .iv-alert').count() === 0);
