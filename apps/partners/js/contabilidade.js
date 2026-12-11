@@ -322,13 +322,13 @@
     const typeR = (l) => kindOf(l.description) || (num(l.amount) < 0 ? 'Saída' : 'Entrada');
     const fmtD = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
     const whoL = (l) => {
-      const ps = l.parties || [];
+      // várias partes iguais (mesmo documento ou nome) contam como uma só; só vira "+N" quando as contrapartes são realmente diferentes
+      const seen = new Set(), ps = (l.parties || []).filter((x) => { const k = String(x.doc || '').replace(/\D/g, '') || fold(x.name || ''); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       if (ps.length === 1) return { name: ps[0].name || '', doc: fmtD(ps[0].doc) };
-      if (ps.length > 1) return { name: `${ps.length} contrapartes`, doc: '' };
+      if (ps.length > 1) return { name: ps[0].name || fmtD(ps[0].doc), doc: '', more: ps.length - 1, all: ps.map((x) => x.name || fmtD(x.doc)).join(' · ') };
       const c = cnpjOf(l.description), cpf = (/CPF\s+([\d*.\-]+)/i.exec(l.description || '') || [])[1] || '';
       return { name: nameOf(l) || '', doc: c ? fmtD(c) : cpf };
     };
-    const cnpjFmt = (l) => whoL(l).doc || '—';
     const FIELDS = recFields([...new Set(lines.map(typeR))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((t) => [t, t]));
     body.innerHTML = B.ui.filters.html('recd', FIELDS, cst.f) + '<div id="dl"></div>';
     const host = body.querySelector('#dl');
@@ -336,8 +336,8 @@
       const f = cst.f, q = fold(f.q);
       const shown = lines.filter((l) => (!q || fold(`${nameOf(l)} ${l.description} ${whoL(l).name} ${whoL(l).doc}`).includes(q)) && (!f.type || typeR(l) === f.type) && (!f.dir || (f.dir === 'in' ? num(l.amount) >= 0 : num(l.amount) < 0)) && (!f.from || String(l.date) >= f.from) && (!f.to || String(l.date) <= f.to));
       const pg = B.ui.pager(key, shown, { unit: shown.length === 1 ? 'linha' : 'linhas', sig: JSON.stringify(f), cols: [(l) => l.date, typeR, (l) => nameOf(l) || restOf(l.description), (l) => num(l.amount)] });
-      host.innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>CNPJ da contraparte</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((l) => `<tr><td class="nowrap">${esc(date(l.date))}</td><td class="nowrap">${esc(cnpjFmt(l))}${whoL(l).name ? `<div class="small muted">${esc(whoL(l).name)}</div>` : ''}</td><td>${esc(typeR(l))}</td>
+      host.innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Contraparte</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((l) => `<tr><td class="nowrap">${esc(date(l.date))}</td><td class="cp-cell">${(() => { const w2 = whoL(l); return w2.name || w2.doc ? `<div class="cp-name" ${w2.all ? `title="${esc(w2.all)}"` : ''}>${esc(w2.name || w2.doc)}${w2.more ? ` <span class="cp-more">+${w2.more} ${w2.more === 1 ? 'outra' : 'outras'}</span>` : ''}</div>${w2.name && w2.doc ? `<div class="small muted mono">${esc(w2.doc)}</div>` : ''}` : '<span class="muted">—</span>'; })()}</td><td>${esc(typeR(l))}</td>
           <td class="num" style="color:${num(l.amount) < 0 ? 'var(--danger)' : 'var(--success)'}"><b>${brl(l.amount)}</b></td>
           <td class="num">${w ? `<button class="btn ghost sm" data-undo="${esc(l.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table>${pg.bar}</div>` : `<div class="card">${empty(lines.length ? 'Nada com esses filtros.' : 'Nenhuma linha ainda.')}</div>`;
       B.ui.pagerBind(host, key, paint);
