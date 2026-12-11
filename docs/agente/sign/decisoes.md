@@ -99,3 +99,6 @@
 - **Testes existentes alterados (regra 14, por causa do 3º item de menu):** `t-shell` (3 itens, rótulos, ordem do Tab, flyouts, estado de erro), `t-perfil` AC7 (3 itens), `t-detalhe` AC11f (`#/documentos/para-assinar` deixou de ser valor inválido de `de=`; agora é destino válido, coberto por `t-inbox` AC11a), `t-seg` (teto e lista de módulos lazy). Fake: bloco novo `state.mode.inbox` (documentado no cabeçalho do `fake-sign.cjs`).
 - **Ferramentas:** `reset.sh` ganha `antes28` e a M8 no "depois"; `gerar-reversao-p2.sh` gera `reversao-p2-m8.sql` (corpos de `sign_env_inbox` e `sign_my_link` e volatilidade lidos do banco ANTES) e inclui a M8 no `tudo`.
 
+
+## 11/12 — Pedido do Yuri: Conta sem o cartão "Seus dados e a LGPD"
+- Cartão removido de `views/perfil.js` (pedido explícito). Some também o texto com `[preencher: DPO]` e `[preencher: Jurídico, J-02/P1-10]` da tela. As pendências jurídicas J-02/P1-10 e do canal do DPO **continuam abertas** (LGPD exige canal de titular em algum ponto do produto: política/termos); a spec 1.4 fica superada neste ponto. `t-perfil` 248/248.

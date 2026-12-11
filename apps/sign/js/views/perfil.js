@@ -25,8 +25,6 @@ function side() {
     h('section', { class: 'card', 'aria-labelledby': 'pf-niv' }, h('h2', { id: 'pf-niv' }, 'Níveis de assinatura'),
       h('p', null, 'Simples: e-mail confirmado. Avançada: contato verificado. Qualificada: certificado digital válido. Veja como em Verificação.'),
       h('a', { class: 'btn secondary', href: '#/conta/verificacao' }, 'Ir para Verificação')),
-    h('section', { class: 'card', 'aria-labelledby': 'pf-lgpd' }, h('h2', { id: 'pf-lgpd' }, 'Seus dados e a LGPD'),
-      h('p', null, 'Para pedir exclusão ou portabilidade dos seus dados: [preencher: canal do DPO, Jurídico]. Dados de documentos já assinados são mantidos pelo prazo legal: [preencher: Jurídico, J-02/P1-10].')),
     h('a', { class: 'btn secondary', href: '#/documentos' }, 'Ir para Documentos'));
 }
 
