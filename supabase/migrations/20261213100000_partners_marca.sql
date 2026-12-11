@@ -72,12 +72,12 @@ begin
   select * into b from public.funder_brand where funder_id = p_funder;
   if not found then
     return jsonb_build_object('is_default', true, 'display_name', null, 'logo_light_path', null, 'logo_dark_path', null, 'logo_mark_path', null,
-      'color_primary', '#c73053', 'color_accent', '#2b2321', 'color_primary_dark', '#d9778f', 'footer_text', null, 'contact_email', null, 'contact_phone', null,
+      'color_primary', '#c73053', 'color_accent', '#2b2321', 'color_primary_dark', '#d9778f', 'dark_custom', false, 'footer_text', null, 'contact_email', null, 'contact_phone', null,
       'website', null, 'email_from_name', null, 'show_powered_by', true, 'updated_at', null);
   end if;
   v_dark := coalesce(b.color_primary_dark, '#' || (select string_agg(lpad(to_hex(round(get_byte(decode(substr(b.color_primary, 2 + 2 * i, 2), 'hex'), 0) * 0.65 + 255 * 0.35)::int), 2, '0'), '' order by i) from generate_series(0, 2) i));
   return jsonb_build_object('is_default', false, 'display_name', b.display_name, 'logo_light_path', b.logo_light_path, 'logo_dark_path', b.logo_dark_path, 'logo_mark_path', b.logo_mark_path,
-    'color_primary', b.color_primary, 'color_accent', b.color_accent, 'color_primary_dark', v_dark, 'footer_text', b.footer_text, 'contact_email', b.contact_email,
+    'color_primary', b.color_primary, 'color_accent', b.color_accent, 'color_primary_dark', v_dark, 'dark_custom', b.color_primary_dark is not null, 'footer_text', b.footer_text, 'contact_email', b.contact_email,
     'contact_phone', b.contact_phone, 'website', b.website, 'email_from_name', b.email_from_name, 'show_powered_by', b.show_powered_by, 'updated_at', b.updated_at);
 end $function$;
 
@@ -90,11 +90,11 @@ create or replace function public.partners_brand_get() returns jsonb language pl
 declare m public.funder_members := public._partner(); v_admin boolean := true;
 begin
   begin perform public._partner_admin(); exception when others then v_admin := false; end;
-  return public._brand_of(m.funder_id) || jsonb_build_object('can_edit', v_admin);
+  return public._brand_of(m.funder_id) || jsonb_build_object('can_edit', v_admin, 'funder_id', m.funder_id);
 end $function$;
 
 -- 3b) grava (substituição completa: o front manda o formulário inteiro; chave ausente ou vazia = padrão). Só admin. Erros por código:
---     invalid_input, unknown_field, invalid_name, invalid_color, low_contrast_primary (< 4,5:1 contra branco), low_contrast_accent (< 3:1 contra branco), invalid_logo,
+--     invalid_input, unknown_field, invalid_name, invalid_color, low_contrast_primary (< 4,5:1 contra branco), low_contrast_accent (< 3:1 contra branco), low_contrast_dark (cor escura personalizada < 4,5:1 contra #171210), invalid_logo,
 --     logo_not_found, logo_too_large (> 512 KB), logo_wrong_type, invalid_footer, invalid_email, invalid_phone, invalid_website (só https), invalid_from_name.
 create or replace function public.partners_brand_save(p jsonb) returns jsonb language plpgsql security definer set search_path to '' as $function$
 declare m public.funder_members := public._partner_admin();
@@ -113,6 +113,7 @@ begin
   if v_cp !~ '^#[0-9a-f]{6}$' or v_ca !~ '^#[0-9a-f]{6}$' or (v_cd is not null and v_cd !~ '^#[0-9a-f]{6}$') then raise exception 'invalid_color'; end if;
   if public._brand_contrast(v_cp, '#ffffff') < 4.5 then raise exception 'low_contrast_primary'; end if;
   if public._brand_contrast(v_ca, '#ffffff') < 3 then raise exception 'low_contrast_accent'; end if;
+  if v_cd is not null and public._brand_contrast(v_cd, '#171210') < 4.5 then raise exception 'low_contrast_dark'; end if;   -- cor do tema escuro personalizada: ≥4,5:1 contra o fundo escuro #171210
   v_foot := nullif(btrim(p->>'footer_text'), '');
   if v_foot is not null and (char_length(v_foot) > 200 or v_foot ~ '[<>\u0001-\u0008\u000b-\u001f]') then raise exception 'invalid_footer'; end if;
   v_mail := lower(nullif(btrim(p->>'contact_email'), ''));

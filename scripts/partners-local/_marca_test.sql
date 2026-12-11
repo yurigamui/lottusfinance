@@ -23,6 +23,9 @@ select public.t_chk((public.partners_brand_get()->>'is_default')::boolean and (p
 select public.t_chk(public.partners_brand_get()->>'color_primary' = '#c73053', 'padrão #c73053');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary":"#f4c2cf"}')$q$) = 'low_contrast_primary', 'contraste baixo da primária bloqueia');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_accent":"#ffff00"}')$q$) = 'low_contrast_accent', 'contraste baixo do destaque bloqueia');
+select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary_dark":"#222222"}')$q$) = 'low_contrast_dark', 'cor escura personalizada sem contraste bloqueia');
+select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary_dark":"#e06783"}')$q$) = 'OK', 'cor escura válida aceita');
+select public.t_chk((public.partners_brand_get()->>'dark_custom')::boolean and public.partners_brand_get()->>'funder_id' = '00000000-0000-0000-0000-0000000000f1', 'dark_custom e funder_id devolvidos');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary":"rojo"}')$q$) = 'invalid_color', 'cor inválida');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"color_primary":"#12345"}')$q$) = 'invalid_color', 'cor curta');
 select public.t_chk(public.t_err($q$select public.partners_brand_save('{"x":1}')$q$) = 'unknown_field', 'campo desconhecido');
