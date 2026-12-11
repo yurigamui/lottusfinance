@@ -59,3 +59,6 @@ Aceitas as divergências propostas pelo designer: sem `role=status` nos avisos; 
 6. Marca da sidenav fora do Tab (`tabindex=-1`); rodapé oculto enquanto o painel carrega (CLS 0).
 7. Avisos sem texto aprovado ficam fora da tela (D3 `null`).
 Suítes da Parte 1 ajustadas só onde o DOM mudou (Conta AC2/AC8/AC10/AC11; mocks de `invest_painel` vazio). Construtor: 8 suítes + painel 160/160 verdes, check 0 erro, JS 98 KB gzip, cartões ~1,7 s em 4G simulado.
+
+## 11/12/2026 · Correções do ciclo 1 (2.3 a 2.7)
+Pontos de quebra: tabela de Posições a partir de 821 px (cartões até 820; antes 761/760); grade de 2 colunas a partir de 1181 px (antes 1100). Colunas numéricas, datas e cabeçalhos em `nowrap`; só o nome da série quebra. Valores monetários em `span.vlr` (sinal e R$ juntos; até 260 px o número pode quebrar). Fonte do KPI proporcional ao cartão (`clamp(14px,8cqi,28px)`, container query), no lugar de 20 a 28 px do design, para não estourar com R$ 999.999.999,99 (aceito; suporte Safari 16+ não testado). Seletor sincronizado após retry (`sincronizarSeletor`). `?v=20261214b`.
