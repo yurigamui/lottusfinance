@@ -5,7 +5,7 @@
   const { sb, rpc, esc, brl, toast, run, copy, modal, closeModal, confirmAction, dateTime } = B;
   const { head, tabs, onTabs } = B.ui;
 
-  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['equipe', 'Equipe']];
+  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
   const pctIn = (v) => (v == null || v === '' ? '' : (Number(v) * 100).toFixed(2).replace('.', ','));
   const pctOut = (s) => { const t = String(s || '').replace(/\./g, '').replace(',', '.').trim(); return t === '' ? null : Number(t) / 100; };
   const numIn = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
@@ -33,6 +33,7 @@
     else if (tab === 'contabilidade') B.acct.settingsPane(pane, adm, sub).catch(fail);
     else if (tab === 'modelos') modelos(pane, adm, sub, me).catch(fail);
     else if (tab === 'notificacoes') B.notif.pane(pane, adm).catch(fail);
+    else if (tab === 'marca') B.marca.pane(pane, (fresh && fresh.funder) || (me && me.funder) || s.funder).catch(fail);
     else team(pane, s, adm);
   };
 

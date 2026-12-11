@@ -1798,3 +1798,41 @@ dl.pc dt, dl.pc dd { margin: 0; }
 /* portal do investidor: a página não ganha rolagem horizontal; a tabela rola dentro do cartão (a página não carrega js/tables.js) */
 .inv-wrap > * { min-width: 0; }
 .inv-wrap .table-wrap { overflow-x: auto; }
+
+/* Configurações › Marca: formulário e prévia lado a lado (≥1024 px), uma coluna abaixo; a prévia usa --rosa etc. do próprio quadro */
+.mk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; max-width: 720px; }
+.mk > * { min-width: 0; }
+@media (min-width: 1024px) { .mk { grid-template-columns: minmax(0, 1fr) minmax(0, 440px); max-width: none; } .mk-prev { position: sticky; top: 16px; } }
+.mk .btn, .mk .tabs button, .mk .seg button { min-height: 44px; }
+.mk .input { min-height: 44px; }
+.mk .switch-row { min-height: 44px; align-items: center; }
+.mk .help, .mk .ferr { overflow-wrap: anywhere; }
+.mk-logo { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+.mk-logo:first-of-type { border-top: 0; }
+.mk-thumb { width: 72px; height: 72px; flex: none; border-radius: 12px; border: 1px solid var(--line-strong); background: #fff; display: grid; place-items: center; overflow: hidden; }
+.mk-thumb.dark { background: #171210; }
+.mk-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.mk-logo-body { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mk-color { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.mk-color input[type="color"] { width: 44px; height: 44px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--soft); cursor: pointer; flex: none; }
+.mk-color .input { flex: 1 1 120px; max-width: 180px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.mk-seal { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: var(--success-tint); color: #1f5a3f; }
+.mk-seal.bad { background: var(--danger-tint); color: #8f1d17; }
+.mk-seal:empty { display: none; }
+.mk-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: flex-end; padding: 12px 0; background: var(--surface); border-top: 1px solid var(--line); }
+.mk-bar .mk-spacer { margin-right: auto; }
+.mk-stage { border: 1px solid var(--line); border-radius: 16px; background: #fff; color: #2b2321; overflow: hidden; min-height: 260px; padding: 18px; display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+.mk-stage img.mk-logo-img { max-width: 160px; max-height: 48px; object-fit: contain; align-self: flex-start; }
+.mk-stage .mk-ex { align-self: flex-start; font-size: 11.5px; font-weight: 700; color: #6b605a; border: 1px dashed #8a7f78; border-radius: 6px; padding: 1px 6px; }
+.mk-stage h4 { margin: 0; font-size: 16px; color: var(--mk-accent, #2b2321); }
+.mk-stage .mk-fake { height: 38px; border: 1px solid #8a7f78; border-radius: 10px; padding: 9px 12px; color: #6b605a; font-size: 13.5px; }
+.mk-stage .mk-btn { background: var(--rosa); color: #fff; border-radius: 10px; padding: 10px 14px; font-weight: 700; text-align: center; }
+.mk-stage .mk-link { color: var(--rosa); font-weight: 700; }
+.mk-stage .mk-band { border-top: 4px solid var(--mk-accent, #2b2321); padding-top: 10px; }
+.mk-stage .mk-foot { font-size: 12px; color: #6b605a; white-space: pre-line; border-top: 1px solid var(--line); padding-top: 10px; margin-top: auto; }
+.mk-stage .mk-side { background: #171210; color: #f5f2eb; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mk-stage .mk-side .mk-link { color: var(--mk-dark, #d9778f); }
+.mk-stage .mk-side img.mk-logo-img { max-height: 40px; }
+.mk-stage .mk-mail { background: #faf8f4; border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mk-stage .mk-tag { display: inline-block; background: var(--rosa-tint); color: var(--rosa); border-radius: 8px; padding: 2px 8px; font-weight: 700; font-size: 12px; align-self: flex-start; }
+@media (max-width: 420px) { .mk-bar .btn { flex: 1 1 100%; } .mk-thumb { width: 64px; height: 64px; } }
