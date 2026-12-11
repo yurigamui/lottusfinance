@@ -1,8 +1,8 @@
 /* Seção 1.1: Convite. Mostra quem foi convidado e por qual fundo, sem oferta, taxa ou valor.
    Nome, e-mail e fundo vêm do servidor e entram só como nós de texto. */
-import { h, mount, setTitle, focusH1, pagina, cartao, link } from '../lib/ui.js?v=20261209k';
-import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261209k';
-import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261209k';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=20261213a';
+import { getToken, clearToken, storageBlocked } from '../lib/token.js?v=20261213a';
+import { obterConvite, peekConvite } from '../lib/convite-dados.js?v=20261213a';
 
 export const convite = {
   ownFocus: true,
@@ -16,28 +16,28 @@ export const convite = {
       focusH1(ctx.root);
     };
 
-    const carregando = () => show('Abrindo seu convite…', cartao('Abrindo seu convite…', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' })));
+    const carregando = () => show('Abrindo seu convite…', cartaoI('mail', 'Abrindo seu convite…', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' })));
 
     const indisponivel = () => {
       clearToken();
-      show('Convite indisponível', cartao('Convite indisponível',
+      show('Convite indisponível', cartaoI('lock', 'Convite indisponível',
         h('p', { class: 'iv-lead' }, 'Não foi possível abrir este convite. Ele pode ter vencido ou já ter sido usado.'),
         h('div', { class: 'iv-actions' },
           link('btn lg block', '#/entrar', 'Entrar'),
           link('btn secondary lg block', '#/sem-acesso', 'Pedir novo convite'))));
     };
 
-    const erro = () => show('Não foi possível abrir o convite', cartao('Não foi possível abrir o convite',
+    const erro = () => show('Não foi possível abrir o convite', cartaoI('lock', 'Não foi possível abrir o convite',
       h('p', { class: 'iv-alert', role: 'alert' }, 'Não foi possível concluir agora. Verifique sua conexão.'),
       h('div', { class: 'iv-actions' },
         h('button', { class: 'btn lg block', type: 'button', onclick: () => carregar(true) }, 'Tentar de novo'))));
 
-    const sucesso = (inv) => show('Você foi convidado(a)', cartao('Você foi convidado(a)',
-      h('p', { class: 'iv-lead iv-data' }, ...convitePartes(inv)),
+    const sucesso = (inv) => show('Você foi convidado(a)', cartaoI('mail', 'Você foi convidado(a)',
+      h('p', { class: 'iv-info iv-data' }, ...convitePartes(inv)),
       h('p', { class: 'iv-lead' }, 'Crie sua conta com este e-mail para consultar seus investimentos.'),
       storageBlocked() ? h('p', { class: 'iv-alert warn', role: 'status' }, 'Seu navegador está bloqueando o armazenamento. Se você recarregar esta página, abra o link do e-mail de novo.') : null,
       h('div', { class: 'iv-actions' },
-        link('btn lg block', '#/criar', 'Criar conta'),
+        linkSeta('#/criar', 'Criar conta'),
         link('iv-link iv-center', '#/entrar', 'Já tenho conta'))));
 
     async function carregar(forcar) {

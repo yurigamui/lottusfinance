@@ -1,4 +1,6 @@
 /* Lottus Invest: auxiliares de interface. Tudo é montado por DOM (textContent), nunca por HTML em texto: dado do servidor não vira HTML. */
+import { icone as iconeSvg } from './icones.js?v=20261213a';
+
 export const BRAND = 'Lottus Invest';
 
 /* h('div', { class: 'x', onclick: fn, hidden: true }, 'texto', outroNo) */
@@ -68,14 +70,36 @@ export function brandLogo() {
 /* Link interno (#/...) que respeita Ctrl/Cmd/botão do meio: o href é a navegação; sem onclick */
 export const link = (cls, href, texto) => h('a', { class: cls, href }, texto);
 
-/* moldura de toda tela: marca + cartão + rodapé. single = sem painel lateral (480 px). */
-export function pagina(card, { single } = {}) {
-  return h('div', { class: 'iv-page' + (single ? ' iv-single' : '') },
-    h('div', { class: 'iv-side' }, h('div', { class: 'iv-brand' }, brandLogo())),
-    h('div', { class: 'iv-main' }, card, h('footer', { class: 'iv-foot' }, link('iv-link', '#/termos', 'Termos e Privacidade'))));
+/* Casco de autenticação (mesmo desenho de Partners, Wealth e Admin): painel da marca + coluna do cartão + rodapé.
+   O rodapé fica DENTRO de .iv-page para ficar inerte quando o modal abre. O painel é decorativo (aria-hidden); abaixo de 900 px some e entra o logo pequeno.
+   rodape: nó(s) extra(s) acima da linha fixa do rodapé (por exemplo, a frase do convite na tela Entrar). */
+export const SUBTITULO = 'Consulte os seus investimentos.';
+export function pagina(card, { rodape } = {}) {
+  return h('div', { class: 'auth iv-page' },
+    h('aside', { class: 'auth-side', 'aria-hidden': 'true' },
+      h('img', { class: 'auth-logo', src: 'img/logo-creme.png', alt: '', width: '640', height: '168' }),
+      h('div', { class: 'auth-side-copy' }, h('h2', null, BRAND), h('div', { class: 'auth-side-sub' }, SUBTITULO))),
+    h('div', { class: 'auth-main' },
+      h('div', { class: 'auth-logo-sm' }, brandLogo()),
+      card,
+      h('footer', { class: 'auth-foot' },
+        rodape || null,
+        h('span', { class: 'auth-foot-l' }, 'Lottus Invest'),
+        link('iv-link', '#/termos', 'Termos e Privacidade'))));
 }
 
-/* cartão: h1 com foco programático, corpo e ações */
-export function cartao(titulo, ...corpo) {
-  return h('section', { class: 'card iv-card' }, h('h1', { tabindex: '-1' }, titulo), ...corpo);
+/* cartão do casco: sem classe .card (sem fundo, borda ou sombra). Ordem: selo, h1 com foco programático, corpo (lead, .iv-msg, form, .iv-links).
+   opcoes: { icone: nome do ícone do selo, largo: true para a Conta } */
+export function cartaoX({ icone, largo } = {}, titulo, ...corpo) {
+  return h('section', { class: 'auth-card iv-card' + (largo ? ' wide' : '') },
+    icone ? h('div', { class: 'auth-badge' }, iconeSvg(icone)) : null,
+    h('h1', { class: 'auth-title', tabindex: '-1' }, titulo), ...corpo);
 }
+export const cartao = (titulo, ...corpo) => cartaoX({}, titulo, ...corpo);
+/* cartão com selo: cartaoI('mail', 'Título', ...corpo) */
+export const cartaoI = (icone, titulo, ...corpo) => cartaoX({ icone }, titulo, ...corpo);
+
+/* botão ou link de ação principal, com seta: o texto fica em .btn-t (é onde busy() e as contagens escrevem) */
+export function conteudoSeta(rotulo) { return [h('span', { class: 'btn-t' }, rotulo), iconeSvg('arrow')]; }
+export const btnSeta = (rotulo, attrs) => h('button', { class: 'btn lg block', ...(attrs || {}) }, ...conteudoSeta(rotulo));
+export const linkSeta = (href, rotulo) => h('a', { class: 'btn lg block', href }, ...conteudoSeta(rotulo));

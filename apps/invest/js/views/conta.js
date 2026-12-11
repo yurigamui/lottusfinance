@@ -2,12 +2,14 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { h, mount, setTitle, focusEl, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209k';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261209k';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261209k';
-import { setAviso } from '../lib/aviso.js?v=20261209k';
-import { getPerfil, setPerfil, setSemAcesso } from '../lib/estado.js?v=20261209k';
-import { abrirModal } from '../lib/modal.js?v=20261209k';
+import { icone } from '../lib/icones.js?v=20261213a';
+import { h, mount, setTitle, focusEl, pagina, cartaoX, link, spinner } from '../lib/ui.js?v=20261213a';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=20261213a';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=20261213a';
+import { setAviso } from '../lib/aviso.js?v=20261213a';
+import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261213a';
+import { abrirModal } from '../lib/modal.js?v=20261213a';
+import { mostrarCodigo } from './codigo.js?v=20261213a';
 
 const T = {
   carregando: 'Carregando…',
@@ -32,7 +34,7 @@ export const conta = {
     let dead = false; let email = '';
     let pendente = null; /* id do fator TOTP ainda não verificado, enquanto a chave está na tela */
     let pendentesAntigos = []; /* sobras de tentativas anteriores, removidas antes de uma nova inscrição */
-    let reenvio = null; let modal = null;
+    let reenvio = null; let modal = null; let codigo = null;
 
     const boxConta = h('div', { class: 'iv-bloco' }, spinner());
     const boxSenha = h('div', { class: 'iv-bloco' });
@@ -40,13 +42,13 @@ export const conta = {
     const boxSair = h('div', { class: 'iv-bloco' });
     const bloco = (id, titulo, ...kids) => h('section', { class: 'iv-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...kids);
 
-    mount(ctx.root, pagina(cartao('Minha conta',
+    mount(ctx.root, pagina(cartaoX({ icone: 'controle', largo: true }, 'Minha conta',
       boxConta,
       bloco('sec-seg', 'Segurança',
         h('h3', { class: 'iv-h3' }, 'Trocar senha'), boxSenha,
         h('h3', { class: 'iv-h3' }, 'Verificação em duas etapas'), boxMfa),
       bloco('sec-sair', 'Sair', boxSair),
-      h('div', { class: 'iv-actions' }, link('btn secondary lg block', ctx.voltarPara(), 'Voltar'))), { single: true }));
+      h('div', { class: 'iv-actions' }, link('btn secondary lg block', ctx.voltarPara(), 'Voltar')))));
 
     const vivo = () => !dead;
 
@@ -63,6 +65,9 @@ export const conta = {
         if (!vivo()) return;
         if (r.kind === 'sessao') { await sessaoPerdida(); return; }
         if (r.kind === 'forbidden') { setSemAcesso('padrao'); ctx.replace('#/sem-acesso'); return; }
+        /* sessão aal1 de quem tem fator verificado: passo do código; no sucesso a tela é refeita e invest_me se repete (I-024) */
+        if (r.kind === 'mfa_required') { codigo = mostrarCodigo(ctx, { onOk: () => { if (!dead) ctx.replace('#/conta'); } }); return; }
+        if (r.kind === 'terms_pending') { setTermos([], '#/conta'); ctx.replace('#/termos'); return; } /* aceite pendente: tela de aceite, que volta à Conta */
         if (r.kind !== 'ok') {
           mount(boxConta, dados(), h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, T.leitura),
             h('button', { class: 'btn secondary', type: 'button', onclick: carregarConta }, 'Tentar de novo'))));
@@ -238,17 +243,17 @@ export const conta = {
     /* ---------- bloco 4: sair ---------- */
     function montarSair() {
       const m = makeMsgs();
-      const bSair = h('button', { class: 'btn lg block', type: 'button' }, 'Sair');
-      const bGlobal = h('button', { class: 'btn secondary lg block', type: 'button' }, 'Sair de todos os dispositivos');
+      const bSair = h('button', { class: 'btn lg block', type: 'button' }, 'Sair', icone('logout'));
+      const bGlobal = h('button', { class: 'btn danger lg block', type: 'button' }, 'Sair de todos os dispositivos');
       let saindo = false;
 
       /* fator não verificado ainda na tela: sai limpo, sem deixar a inscrição pendente */
       const soltarPendente = async () => { const id = pendente; pendente = null; if (id) await ctx.api.mfaRemover(id); };
 
-      const abrir = (gatilho, titulo, texto, rotuloOk, acao) => {
+      const abrir = (gatilho, titulo, texto, rotuloOk, acao, perigo) => {
         if (saindo || modal) return;
         modal = abrirModal({
-          host: ctx.root, gatilho, titulo, texto, rotuloOk,
+          host: ctx.root, gatilho, titulo, texto, rotuloOk, perigo,
           onCancelar: () => { modal = null; },
           onOk: async () => {
             if (saindo) return;
@@ -271,7 +276,7 @@ export const conta = {
         showErr(m, r.kind === 'rede' ? T.rede : r.kind === 'servidor' ? T.servidor : T.geral, () => { clearMsgs(m); saindo = true; global().finally(() => { saindo = false; }); }); /* a sessão continua ativa */
       };
       bSair.addEventListener('click', () => abrir(bSair, T.sairTitulo, T.sairTexto, 'Sair', local));
-      bGlobal.addEventListener('click', () => abrir(bGlobal, T.globalTitulo, T.globalTexto, 'Sair de todos', global));
+      bGlobal.addEventListener('click', () => abrir(bGlobal, T.globalTitulo, T.globalTexto, 'Sair de todos', global, true));
       mount(boxSair, h('div', { class: 'iv-actions' }, bSair, bGlobal), m.flash, m.err);
     }
 
@@ -288,6 +293,7 @@ export const conta = {
 
     return () => {
       dead = true;
+      if (codigo) { codigo.stop(); codigo = null; }
       if (modal) { modal.fechar(); modal = null; }
       if (reenvio) reenvio.stop();
       const id = pendente; pendente = null;

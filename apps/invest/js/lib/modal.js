@@ -2,18 +2,18 @@
    role=dialog + aria-modal + aria-labelledby/describedby; foco inicial em "Cancelar"; Tab e Shift+Tab ficam presos na janela;
    Esc e clique fora cancelam (menos durante a ação); o resto da página fica inerte; ao fechar, o foco volta ao gatilho.
    Só nós de texto (textContent). Devolve { fechar(), ocupado(on, rotulo) }. Quem chama fecha a janela ao sair da tela. */
-import { h, focusEl } from './ui.js?v=20261209k';
-import { busy } from './campos.js?v=20261209k';
+import { h, focusEl } from './ui.js?v=20261213a';
+import { busy } from './campos.js?v=20261213a';
 
 let seq = 0;
 
-/* o: { host (nó onde a janela entra), gatilho (nó que recebe o foco de volta), titulo, texto, rotuloOk, rotuloCancelar, onOk(), onCancelar() } */
-export function abrirModal({ host, gatilho, titulo, texto, rotuloOk, rotuloCancelar, onOk, onCancelar }) {
+/* o: { host (nó onde a janela entra), gatilho (nó que recebe o foco de volta), titulo, texto, rotuloOk, rotuloCancelar, perigo (ação destrutiva: botão em vermelho), onOk(), onCancelar() } */
+export function abrirModal({ host, gatilho, titulo, texto, rotuloOk, rotuloCancelar, perigo, onOk, onCancelar }) {
   const n = ++seq;
   const idT = 'modal-t-' + n; const idD = 'modal-d-' + n;
   let fechado = false; let ocupado = false;
   const cancelar = h('button', { class: 'btn secondary lg', type: 'button' }, rotuloCancelar || 'Cancelar');
-  const ok = h('button', { class: 'btn lg', type: 'button' }, rotuloOk);
+  const ok = h('button', { class: 'btn lg' + (perigo ? ' danger' : ''), type: 'button' }, rotuloOk);
   const dialog = h('div', { class: 'iv-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': idT, 'aria-describedby': idD },
     h('h2', { id: idT, class: 'iv-modal-t' }, titulo),
     h('p', { id: idD, class: 'iv-lead' }, texto),

@@ -3,13 +3,13 @@
    são encerradas, os tokens somem e a pessoa entra com a nova senha (sem login automático).
    Estados: verificando o link, "Link inválido ou vencido", erro de rede, formulário, salvando, erros da senha, passo do código (MFA) e sucesso (vai a #/entrar).
    A senha só existe nos campos e no corpo do updateUser; nunca em log, storage ou URL. Tudo do Auth entra por nó de texto. */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, link, spinner } from '../lib/ui.js?v=20261209k';
-import { passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261209k';
-import { setErr, pwField, busy, makeMsgs, showErr, clearMsgs, keepVisible, alertBox } from '../lib/campos.js?v=20261209k';
-import { getTokens, limparTokens } from '../lib/recuperacao.js?v=20261209k';
-import { setAviso } from '../lib/aviso.js?v=20261209k';
-import { TXT as RT } from '../lib/reenvio.js?v=20261209k';
-import { cartaoCodigo } from './codigo.js?v=20261209k';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartaoI, btnSeta, link, spinner } from '../lib/ui.js?v=20261213a';
+import { passwordMissing, passwordTooLong, passwordBlank, LIMITS } from '../lib/fmt.js?v=20261213a';
+import { setErr, pwField, busy, makeMsgs, showErr, clearMsgs, keepVisible, alertBox } from '../lib/campos.js?v=20261213a';
+import { getTokens, limparTokens } from '../lib/recuperacao.js?v=20261213a';
+import { setAviso } from '../lib/aviso.js?v=20261213a';
+import { TXT as RT } from '../lib/reenvio.js?v=20261213a';
+import { cartaoCodigo } from './codigo.js?v=20261213a';
 
 const T = {
   rede: RT.rede,
@@ -36,24 +36,24 @@ export const novaSenha = {
       if (dead) return;
       clean();
       setTitle(doc);
-      mount(ctx.root, pagina(card, { single: true }));
+      mount(ctx.root, pagina(card));
       focusH1(ctx.root);
     };
     const voltarEntrar = () => link('iv-link iv-center', '#/entrar', 'Voltar a entrar');
 
     function invalido() {
       limparTokens(); ctx.api.descartarRecuperacao();
-      show('Link inválido ou vencido', cartao('Link inválido ou vencido',
+      show('Link inválido ou vencido', cartaoI('lock', 'Link inválido ou vencido',
         h('p', { class: 'iv-lead' }, 'Este link venceu ou já foi usado. Peça um novo para criar sua senha.'),
         h('div', { class: 'iv-actions' }, link('btn lg block', '#/recuperar', 'Pedir novo link'), voltarEntrar())));
     }
 
     function carregando() {
-      show('Verificando o link', cartao('Verificando o link…', spinner(), h('div', { class: 'iv-links' }, voltarEntrar())));
+      show('Verificando o link', cartaoI('lock', 'Verificando o link…', spinner(), h('div', { class: 'iv-links' }, voltarEntrar())));
     }
 
     function erroRede(msg, retry) {
-      show('Não foi possível verificar o link', cartao('Não foi possível verificar o link',
+      show('Não foi possível verificar o link', cartaoI('lock', 'Não foi possível verificar o link',
         h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, msg),
           h('button', { class: 'btn secondary', type: 'button', onclick: retry }, 'Tentar de novo'))),
         h('div', { class: 'iv-links' }, voltarEntrar())));
@@ -93,7 +93,7 @@ export const novaSenha = {
         if (senha.err.textContent) setErr(senha, '');
       });
       conf.input.addEventListener('input', () => { if (conf.err.textContent) setErr(conf, ''); });
-      const submit = h('button', { class: 'btn lg block', type: 'submit' }, 'Salvar nova senha');
+      const submit = btnSeta('Salvar nova senha', { type: 'submit' });
       [senha.input, senha.toggle, conf.input, conf.toggle, submit].forEach(keepVisible);
       let enviando = false;
 
@@ -133,7 +133,7 @@ export const novaSenha = {
 
       const form = h('form', { class: 'iv-form', novalidate: true, 'aria-label': 'Criar nova senha' }, m.flash, senha.node, conf.node, m.err, submit);
       form.addEventListener('submit', (ev) => { ev.preventDefault(); run(); });
-      show('Criar nova senha', cartao('Criar nova senha',
+      show('Criar nova senha', cartaoI('lock', 'Criar nova senha',
         h('p', { class: 'iv-lead' }, 'Escolha uma senha nova para a sua conta.'),
         form,
         h('div', { class: 'iv-links' }, link('iv-link', '#/entrar', 'Voltar a entrar'))));
