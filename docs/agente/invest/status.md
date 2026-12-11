@@ -37,3 +37,4 @@ Feito pelo desenvolvedor; 8 suítes, `check.mjs` e smoke passam. Próximo passo 
 - Visual etapa A verificada (aprovada com ressalvas). Próximo passo exato: ficha da Parte 2 (Painel) com `idealizador`; RPCs legadas (I-037) tratadas na Parte 2.
 - Ficha da Parte 2 (Painel) v0.1 gravada em `ficha-parte-2-painel.md` (G2 pendente). Próximo passo exato: exportar corpos das RPCs legadas e `_positions` (L1/L2), revisão do Arquiteto e do Designer, depois seção 2.1.
 - 2.1 e 2.2 APLICADAS em produção (10/12). Próximo passo exato: seção 2.3 (casca interna, etapa B): `designer` revisa `design-estilo-unificado.md` para a casca, `desenvolvedor` constrói, `verificador` verifica; depois 2.4 a 2.7 consumindo `invest_painel`.
+- 11/12: casca (2.3) e Painel (2.4 a 2.7) CONSTRUÍDOS, não verificados. Próximo passo exato: `verificador` com design-parte-2-painel.md + checklist; depois `auditor-dados` não é necessário (sem mudança de banco).

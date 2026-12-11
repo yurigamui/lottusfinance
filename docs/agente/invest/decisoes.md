@@ -49,3 +49,13 @@
 
 ## 10/12/2026 · Design da casca interna e do Painel (2.3 a 2.7) aceito
 Aceitas as divergências propostas pelo designer: sem `role=status` nos avisos; aviso de aporte pendente sem ação (sem destino existente); sem "Ver mais" nas posições (contrato sem paginação; pendência ao arquiteto); rótulo visível na sidenav; sem botão "Voltar" na Conta; seletor de fundo só em `#/painel`; `--focus-forte` dentro da casca (candidato a token compartilhado, I-039). Textos D1 a D9 dependentes do Yuri/jurídico ficam `null` e fora da tela (`textos-painel.js`). Rendimento/juros pagos fora da tela até P2-03.
+
+## 11/12/2026 · Construção da casca (2.3) e Painel (2.4 a 2.7): divergências aceitas pelo Maestro
+1. Seletor de fundo com "Todos os fundos" + cada fundo (segue P2-06; `invest_painel(null)` já devolve totais por fundo, sem somar entre fundos; h3 por fundo).
+2. `terms_unavailable` só em `MSGS` e tratado só por `painel()`; nas demais telas vale como `rede`.
+3. Guarda com `me()`: falha de rede/5xx não bloqueia (erro inline na Conta, erro global no Painel); `sessao`, `forbidden`, `mfa_required`, `terms_pending` bloqueiam antes da casca.
+4. `perfilSemPendencia`: vincular e termos limpam `pendente` após aceite (evita releitura e laço).
+5. `sair({keepReturn})` preserva a rota atual como `returnTo` (corrige também o 401 da Conta).
+6. Marca da sidenav fora do Tab (`tabindex=-1`); rodapé oculto enquanto o painel carrega (CLS 0).
+7. Avisos sem texto aprovado ficam fora da tela (D3 `null`).
+Suítes da Parte 1 ajustadas só onde o DOM mudou (Conta AC2/AC8/AC10/AC11; mocks de `invest_painel` vazio). Construtor: 8 suítes + painel 160/160 verdes, check 0 erro, JS 98 KB gzip, cartões ~1,7 s em 4G simulado.

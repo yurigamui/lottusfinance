@@ -51,3 +51,5 @@
 - 10/12 · I-041 desempenho de `invest_painel` (M1 da 2.1/2.2): medir em branch com corpos reais; plano: limitar a um fundo por chamada se >300 ms. I-042 teste de aporte pendente em cota (B1) e do 2º fundo em truncamento (B2). I-043 corrigir README de migrações ("NÃO APLICADA" da 20261212100000).
 
 - 10/12 · I-037 FECHADA (legadas revogadas). I-041 desempenho: medido 135 ms em produção (escala atual); reavaliar com crescimento. I-044 (B3 do auditor): série vencida com posição aberta não aparece em "próximos": decidir com o Yuri (aviso `maturity_overdue`). I-045 front precisa de estado "sem acesso" para conta só em fundo inativo.
+
+- 11/12 · Ao Arquiteto: paginação de posições (hoje truncamento em 200 sem "Ver mais"); confirmar formato de `truncated`/`as_of`/`since`. I-046: valor negativo quebra "-" em 160 px (estético). I-047: textos D1 a D9 aguardam Yuri/jurídico; sem eles os avisos não aparecem.
