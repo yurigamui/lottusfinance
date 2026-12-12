@@ -14,15 +14,17 @@ select public.t_chk(has_function_privilege('authenticated','public.partner_opera
 select public.t_chk((select p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""'] from pg_proc p where p.oid = 'public.partner_operations(text)'::regprocedure), 'A5 partner_operations segue SECURITY DEFINER, STABLE, search_path vazio');
 select public.t_chk((select bool_and(p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']) from pg_proc p where p.proname in ('_op_note','_op_updated_value','_series_integralized_value') and p.pronamespace = 'public'::regnamespace), 'A6 internas SECURITY DEFINER, STABLE, search_path vazio');
 select public.t_chk((select length(d) - length(replace(d, $$'updated'$$, '')) = 9 from (select pg_get_functiondef('public.partner_operations(text)'::regprocedure) d) x), 'A7 chave updated aparece uma vez no corpo');
--- B) notas comerciais
-select public.t_chk(public.t_v(101) = 100000 and public.t_op(101)->>'kind' = 'nota_comercial' and public.t_op(101)->>'freq' = 'mensal', 'B1 pré mensal, juros pagos: valor = saldo (100000), freq mensal');
-select public.t_chk(public.t_v(102) = 101000, 'B2 mensal com parcela vencida e a pagar: saldo + parcela (101000)');
-select public.t_chk(public.t_v(103) = 102010 and public.t_v(103, '2026-12-14') = 102010 and public.t_v(103, '2026-12-15') = 103030.10 and public.t_v(103, '2026-11-14') = 101000, 'B3 mensal capitalizado: degraus em 15/11, 15/12; constante entre degraus');
-select public.t_chk(public.t_v(104, '2026-09-29') = 100000 and public.t_v(104, '2026-09-30') = 103030.10 and public.t_v(104) = 103030.10 and public.t_v(104, '2026-12-30') = 103030.10 and public.t_v(104, '2026-12-31') = 106152.62, 'B4 trimestral: 1º degrau no fim do trimestre; constante no meio; degrau seguinte');
-select public.t_chk(public.t_v(105) = 100000 and public.t_v(105, '2027-06-29') = 100000 and public.t_v(105, '2027-06-30') = 112000 and public.t_op(105)->>'freq' = 'no vencimento', 'B5 no vencimento: principal até o dia anterior; principal + juros no vencimento');
-select public.t_chk(public.t_v(106, '2026-12-09') = 1000 and public.t_v(106, '2026-12-10') = 1001 and public.t_v(106) = 1002 and public.t_v(106, '2026-12-12') = 1003, 'B6 diário: um degrau por dia');
-select public.t_chk(public.t_v(107) = 10302, 'B7 Price: saldo + parcela vencida a pagar (abertura + juros do período)');
-select public.t_chk(public.t_v(108, '2026-12-10') = 100000 and public.t_v(108, '2026-12-11') = 101000 and public.t_v(108, '2027-01-14') = 101000, 'B8 linhas de provisão (accrual) contam: o saldo cresce nelas (juros acruados) até a linha que paga');
+-- B) notas comerciais (pro-rata linear por dia entre as linhas do cronograma; hoje simulado = 2026-12-11)
+select public.t_chk(public.t_v(101) = round(100000 + 1000 * 26 / 30.0, 2) and public.t_op(101)->>'kind' = 'nota_comercial' and public.t_op(101)->>'freq' = 'daily', 'B1 pré mensal, juros pagos: saldo 100000 + 26/30 dos juros de dez (100866,67); freq daily');
+select public.t_chk(public.t_v(101, '2026-11-15') = 100000 and public.t_v(101, '2026-11-16') = round(100000 + 1000 / 30.0, 2) and public.t_v(101, '2026-12-15') = 101000, 'B1b início do período = 100000; um dia depois cresce 1/30; em 15/12 = saldo + parcela de dez/jan vencida e a pagar (101000)');
+select public.t_chk(public.t_v(102) = round(100000 + 1000 * 26 / 30.0 + 1000, 2), 'B2 parcela de 15/11 vencida e a pagar entra: 101866,67');
+select public.t_chk(public.t_v(103) = round(102010 + 1020.10 * 26 / 30.0, 2) and public.t_v(103, '2026-12-14') = round(102010 + 1020.10 * 29 / 30.0, 2) and public.t_v(103, '2026-12-15') = 103030.10 and public.t_v(103, '2026-11-14') = round(101000 + 1010 * 30 / 31.0, 2), 'B3 mensal capitalizado: valor sobe todo dia; em 15/12 = closing da linha; período de 31 dias usa 31');
+select public.t_chk(public.t_v(103, '2026-12-12') > public.t_v(103, '2026-12-11') and public.t_v(103, '2026-12-13') > public.t_v(103, '2026-12-12'), 'B3b valores diferentes em dias consecutivos (sem degraus)');
+select public.t_chk(public.t_v(104) = round(103030.10 + 3122.52 * 72 / 92.0, 2) and public.t_v(104, '2026-09-29') = round(100000 + 3030.10 * 91 / 92.0, 2) and public.t_v(104, '2026-12-31') = 106152.62, 'B4 trimestral: pro-rata dentro do trimestre; 1º período começa em paid_at (30/06)');
+select public.t_chk(public.t_v(105) = round(100000 + 12000 * 164 / 365.0, 2) and public.t_v(105, '2027-06-29') = round(100000 + 12000 * 364 / 365.0, 2) and public.t_v(105, '2027-06-30') = 112000 and public.t_v(105, '2027-07-15') = 112000, 'B5 no vencimento: cresce todo dia até 112000 e, depois da última linha, closing 0 + parcela vencida pending');
+select public.t_chk(public.t_v(106, '2026-12-09') = round(1000 + 1 * 8 / 9.0, 2) and public.t_v(106, '2026-12-10') = 1001 and public.t_v(106) = 1002 and public.t_v(106, '2026-12-12') = 1003, 'B6 diário: 1º período de 9 dias começa em paid_at (01/12); depois por linha');
+select public.t_chk(public.t_v(107) = round(9300 + 1002 + 93 * 6 / 41.0, 2), 'B7 Price: closing + parcela vencida a pagar + pro-rata do período seguinte');
+select public.t_chk(public.t_v(108) = 101000, 'B8 linha accrual capitaliza no closing (vencida hoje): 101000');
 select public.t_chk(public.t_op(109)->>'reason' = 'sem_cronograma' and public.t_op(109)->'value' = 'null'::jsonb, 'B9 cronograma vazio: null + sem_cronograma');
 select public.t_chk(public.t_op(110)->>'reason' = 'erro' and public.t_op(110)->'value' = 'null'::jsonb, 'B10 RPC da nota falha: null + erro (não levanta exceção)');
 select public.t_chk(public.t_op(111)->>'kind' = 'nao_paga' and public.t_op(111)->'value' = 'null'::jsonb, 'B11 não paga (aprovada): null');
@@ -33,12 +35,18 @@ select public.t_chk(public.t_v(202) < public.t_v(201) and public.t_v(202) > 4000
 select public.t_chk(public.t_v(201, '2026-12-12') > public.t_v(201, '2026-12-11'), 'C3 fluxo futuro cresce dia a dia');
 set test.no_index = '1';
 select public.t_chk(public.t_op(203)->>'reason' = 'index_unavailable' and public.t_op(203)->'value' = 'null'::jsonb and public.t_v(201) is not null, 'C4 índice indisponível (pós): null + index_unavailable, pré segue normal');
-select public.t_chk((select count(*) from public.partner_operations('all')) = 18 and (select count(*) from public.partner_operations('all') r where r->'updated'->>'reason' = 'index_unavailable') = 1, 'C5 índice indisponível não derruba a lista (18 operações do fundo A)');
+select public.t_chk((select count(*) from public.partner_operations('all')) = 22 and (select count(*) from public.partner_operations('all') r where r->'updated'->>'reason' = 'index_unavailable') = 1, 'C5 índice indisponível não derruba a lista (22 operações do fundo A)');
 set test.no_index = '0';
 select public.t_chk(public.t_v(203) > 50000, 'C6 pós com índice disponível: valor');
--- D) cessão, confissão
-select public.t_chk(public.t_op(301)->>'kind' = 'cessao' and public.t_op(301)->'value' = 'null'::jsonb and public.t_op(302)->>'kind' = 'cessao' and public.t_op(302)->'value' = 'null'::jsonb, 'D1 cessão (instrument nulo e cessao): null');
-select public.t_chk(public.t_op(303)->>'kind' = 'confissao_divida' and public.t_op(303)->'value' = 'null'::jsonb, 'D2 confissão: null');
+-- D) cessão, confissão, sem instrumento (todos diários)
+select public.t_chk(public.t_v(301) = round(19000 + 1000 * 21 / 90.0, 2) and public.t_v(301, '2026-11-21') = round(19000 + 1000 / 90.0, 2) and public.t_op(301)->>'freq' = 'daily', 'D1 cessão com deságio: net + (gross-net) x dias/90 (maior prazo dos itens)');
+select public.t_chk(public.t_v(301, '2026-12-30') = round(19000 + 1000 * 40 / 90.0, 2) and public.t_v(301, '2027-03-01') = 20000, 'D1b cessão: apropriação limitada ao gross depois do prazo');
+select public.t_chk(public.t_v(302) = 20000 and public.t_v(302, '2027-01-01') = 20000, 'D2 cessão sem deságio (net = gross): valor = net');
+select public.t_chk(public.t_v(304) = 19000 and public.t_v(304, '2027-06-01') = 19000, 'D3 cessão sem itens: net_amount');
+select public.t_chk(public.t_v(307) = 20000, 'D4 cessão com prazo (10 dias) já vencido: gross');
+select public.t_chk(public.t_v(303) = round(30000 * power(1.02, 21 / 30.0), 2) and public.t_v(303) > 30000 and public.t_op(303)->>'kind' = 'confissao_divida', 'D5 confissão com taxa 2% a.m. (fração 0,02): principal x 1,02^(21/30)');
+select public.t_chk(public.t_v(306) = 30000 and public.t_v(306, '2027-06-01') = 30000, 'D6 confissão com taxa 0: principal');
+select public.t_chk(public.t_op(305)->'value' = 'null'::jsonb and public.t_op(305)->>'reason' = 'sem_dados' and public.t_op(305)->>'kind' = 'sem_instrumento', 'D7 sem instrumento: null + sem_dados');
 -- E) isolamento entre fundos
 select public.t_chk(public._op_updated_value('00000000-0000-0000-0000-000000000901') is null, 'E1 membro do fundo A não obtém valor de operação do fundo B');
 select public.t_chk(public._op_updated_value('00000000-0000-0000-0000-000000000999') is null, 'E2 operação inexistente: null');
@@ -50,10 +58,10 @@ select public.t_chk(public.t_op(101) is null, 'E5 sem sessão: null');
 select public.t_chk(public.t_err($q$select * from public.partner_operations('all')$q$) = 'not_partner', 'E6 sem sessão partner_operations segue recusando (not_partner)');
 set test.uid = '00000000-0000-0000-0000-0000000000c1';
 -- F) contrato de partner_operations
-select public.t_chk((select count(*) from public.partner_operations('all') r where r ? 'updated') = 18, 'F1 toda operação do fundo tem a chave updated');
-select public.t_chk((select count(*) from public.partner_operations('declined') r where not r ? 'status' and r ? 'updated') = 0 and (select count(*) from public.partner_operations('declined') r where not r ? 'status') = 18, 'F2 ramificação de recusadas intacta (sem updated)');
+select public.t_chk((select count(*) from public.partner_operations('all') r where r ? 'updated') = 22, 'F1 toda operação do fundo tem a chave updated');
+select public.t_chk((select count(*) from public.partner_operations('declined') r where not r ? 'status' and r ? 'updated') = 0 and (select count(*) from public.partner_operations('declined') r where not r ? 'status') = 22, 'F2 ramificação de recusadas intacta (sem updated)');
 select public.t_chk((select (r->'updated'->>'value') is null from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000111'), 'F3 operação não paga: updated.value null na lista');
-select public.t_chk((select (r->'updated'->>'value')::numeric = 101000 from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000102'), 'F4 valor na lista = valor da função');
+select public.t_chk((select (r->'updated'->>'value')::numeric = 101866.67 from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000102'), 'F4 valor na lista = valor da função');
 -- G) debêntures
 select public.t_chk(public.t_s(501) = 15597.09, 'G1 série individual: 10x1050 + 5x(1050/1030x1000) = 15597,09 (pendente fora)');
 select public.t_chk(public.t_s(502) = 15750, 'G2 série P.U. único: 15 x 1050');

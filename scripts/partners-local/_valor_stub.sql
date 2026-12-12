@@ -65,3 +65,5 @@ insert into public.funder_members values
  ('00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000c3', true);
 create table public.debenture_redemptions (id uuid primary key default gen_random_uuid(), series_id uuid, investor_id uuid, kind text not null default 'resgate', quantity numeric, status text, pay_date date);
 create index on public.debenture_valuations (series_id, on_date);
+create table public.operation_items (id uuid primary key default gen_random_uuid(), operation_id uuid, amount numeric, discount numeric, days int);
+create table public.operation_confissoes (id uuid primary key default gen_random_uuid(), operation_id uuid, principal numeric, saldo numeric, monthly_rate numeric);

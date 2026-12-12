@@ -47,12 +47,22 @@ insert into public.operations (id, funder_id, status, gross_amount, net_amount, 
 insert into public.ff_pay values (pg_temp.id(202), 10000, '2026-11-01');
 -- cessão (instrument nulo e 'cessao'), confissão
 insert into public.operations (id, funder_id, status, gross_amount, net_amount, paid_at, instrument, monthly_rate) values
- (pg_temp.id(301), :'F1', 'paid', 20000, 19000, '2026-11-20', null, 2.5),
- (pg_temp.id(302), :'F1', 'paid', 20000, 19000, '2026-11-20', 'cessao', 2.5),
+ (pg_temp.id(301), :'F1', 'paid', 20000, 19000, '2026-11-20', 'cessao', 2.5),
+ (pg_temp.id(302), :'F1', 'paid', 20000, 20000, '2026-11-20', 'cessao', 0),
  (pg_temp.id(303), :'F1', 'paid', 30000, 30000, '2026-11-20', 'confissao_divida', 1);
+insert into public.operations (id, funder_id, status, gross_amount, net_amount, paid_at, instrument, monthly_rate) values
+ (pg_temp.id(304), :'F1', 'paid', 20000, 19000, '2026-11-20', 'cessao', 2.5),      -- cessão sem itens
+ (pg_temp.id(305), :'F1', 'paid', 7000, 7000, '2026-11-20', null, 0),               -- sem instrumento
+ (pg_temp.id(306), :'F1', 'paid', 30000, 30000, '2026-11-20', 'confissao_divida', 0), -- confissão taxa 0
+ (pg_temp.id(307), :'F1', 'paid', 20000, 19000, '2026-11-20', 'cessao', 2.5);      -- cessão com prazo já vencido
+insert into public.operation_items (operation_id, amount, discount, days) values
+ (pg_temp.id(301), 10000, 500, 60), (pg_temp.id(301), 10000, 500, 90), (pg_temp.id(302), 20000, 0, 45), (pg_temp.id(307), 20000, 1000, 10);
+insert into public.operation_confissoes (operation_id, principal, saldo, monthly_rate) values (pg_temp.id(303), 30000, 30000, 0.02), (pg_temp.id(306), 30000, 30000, 0);
 -- outro fundo (f2)
 insert into public.operations (id, funder_id, status, gross_amount, net_amount, paid_at, instrument) values (pg_temp.id(901), '00000000-0000-0000-0000-0000000000f2', 'paid', 5000, 5000, '2026-11-01', 'nota_comercial');
 insert into public.stub_note values (pg_temp.id(901), public.t_sched(jsonb_build_array(public.t_row(1,'2026-12-01',5000,50,5050,0,'pending'))));
+-- paid_at ao meio-dia UTC (= mesmo dia em Brasília); meia-noite UTC cairia no dia anterior no fuso America/Sao_Paulo
+update public.operations set paid_at = paid_at + interval '12 hours' where paid_at is not null;
 -- séries
 insert into public.debenture_series (id, funder_id, kind, emission, series, unit_price, indexer, rate, individual_accrual) values
  (pg_temp.id(501), :'F1', 'debenture', '1', 'A', 1000, 'pre', 0, true),      -- rendimento por aporte
