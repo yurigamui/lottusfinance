@@ -57,3 +57,19 @@
 - 11/12 · Verificação 2.3 a 2.7 ciclo 1: REPROVADA (V-01 alto: tabela de Posições quebra números/palavras em 761 a 801 e 1101 a 1141 px). V-02 rótulo "Fundo" quebra com nome longo; V-03 sinal negativo solto; V-04 seletor inconsistente após `forbidden`; V-05 "pular para o conteúdo" com foco rosa (I-039); V-06 margem de desempenho. Relatório: verificacao-2-3-a-2-7-ciclo-1.md.
 
 - 12/12 · Ciclo 2 aprovado com ressalvas. R-02/R-03 a corrigir (tabela rolável: tabindex=0, role=region, aria-label, indicação visual); R-01 aceito; sem teste dos pontos de quebra 821/1181 (baixo). V-05 em I-039.
+
+## Registro de fechamento da Parte 2 (12/12/2026), com dono
+| ID | Pendência | Dono | Prazo |
+| --- | --- | --- | --- |
+| I-024 / I-035 | Guardas aal2 e termos no servidor e no roteador: FECHADAS | Maestro | feito |
+| I-043, I-045, I-046, R-02, R-03, V-02, V-03, V-04 | FECHADAS (README, front, correções do ciclo 1/2) | Maestro | feito |
+| I-041 | p95 de `invest_painel` com volume real (hoje 135 ms em 1 medição); medir em branch/produção publicada | Maestro | antes do release (Fase 7) |
+| I-042 | Testes: aporte pendente em cota; 2º fundo no truncamento; pontos de quebra 821/1181 com teste próprio já adicionados em 0c2503e | Desenvolvedor/Arquiteto | Parte 3 |
+| I-044 | Série vencida com posição aberta não aparece em "próximos" | Yuri (decisão) | antes do release |
+| I-047 | Textos D1 a D9, rendimento/juros pagos, taxa/indexador, cotas (P2-02, P2-03, P2-05, P2-13) | Yuri/jurídico | antes do release |
+| V2-04 | Margem do LCP simulado (9 ms); reavaliar com o app publicado (I-020) | Maestro | Fase 7 |
+| V2-06 | Rótulo "Entrar" na 404 logado | Designer/Desenvolvedor | baixa |
+| V2-07 | `tabindex=0` permanente na tabela de posições | Desenvolvedor | baixa |
+| I-036 N6 | Remover `em-breve.js` morto | Desenvolvedor | baixa |
+| I-039/V-05 | Foco rosa baixo contraste (token compartilhado) e "Pular para o conteúdo" | Maestro (todas as plataformas) | pós-Parte 3 |
+| Paginação | Posições acima de 200 sem "Ver mais" | Arquiteto | se a carteira crescer |

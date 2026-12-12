@@ -1,6 +1,6 @@
-# STATUS: Lottus Invest · atualizado em 09/12/2026
+# STATUS: Lottus Invest · atualizado em 12/12/2026
 
-Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: 2 (Painel), a detalhar · Seção atual: nenhuma
+Modo: Parcial · Fase atual: 2 (G1 aprovado; G2 da Parte 1 fechado em 09/12) · Parte atual: 2 (Painel) FECHADA em 12/12/2026; próxima: Parte 3 (Evolução) · Seção atual: nenhuma
 
 Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, informe de rendimentos) vira uma plataforma de consulta v1. Banco lido só em leitura; nada alterado.
 
@@ -16,6 +16,8 @@ Leitura adotada: o pedido do Yuri (dashboard com evolução, relatórios, inform
 | 1 Acesso e conta | 1.6 Conta e sair | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.7 Sem acesso | sim | sim | sim | Aprovada com ressalvas | 1 |
 | 1 Acesso e conta | 1.8 Termos e privacidade | sim | sim | sim | Aprovada (ciclo 2) | 2 |
+| 2 Painel | 2.1 Gate das RPCs legadas e 2.2 `invest_painel` | sim | sim | sim | Aprovada com ressalvas (aplicada em produção em 10/12) | 1 |
+| 2 Painel | 2.3 Casca interna, 2.4 Resumo, 2.5 Posições, 2.6 Próximos, 2.7 Avisos | sim | sim | sim | Aprovada com ressalvas (ciclo 1 reprovada por V-01; ciclo 2 aprovada) | 2 |
 
 ## Migração de acesso (20261211100000_invest_acesso_convite_termos.sql)
 Ciclo 1: aprovada com ressalvas (M1, M2, índice). Ciclo 2: aprovada com ressalvas, 3 achados baixos. Depois do ciclo 2 foi reincluído o filtro `kind = 'investidor'` no vínculo (achado baixo 2), com teste (54 de 54); **esse ajuste não foi reverificado por subagente**. **APLICADA em produção em 09/12/2026 com OK do Yuri** (direto, sem branch, por escolha dele). Conferido depois, só leitura: corpos de rollback = produção (hash igual); `anon` executa só `invest_invite_get`; `_invest_*` sem acesso a anon/authenticated; RLS ligada e sem grant nas 3 tabelas novas; 3 índices, 4 gatilhos de proteção e cron `lottus-invest-hits-purge` ativos; alertas do Supabase que tocam o Invest são o desenho esperado; token inventado e malformado devolvem null sem gravar (0 linhas). Nenhuma versão de termos publicada (aguarda o jurídico).
@@ -38,3 +40,6 @@ Feito pelo desenvolvedor; 8 suítes, `check.mjs` e smoke passam. Próximo passo 
 - Ficha da Parte 2 (Painel) v0.1 gravada em `ficha-parte-2-painel.md` (G2 pendente). Próximo passo exato: exportar corpos das RPCs legadas e `_positions` (L1/L2), revisão do Arquiteto e do Designer, depois seção 2.1.
 - 2.1 e 2.2 APLICADAS em produção (10/12). Próximo passo exato: seção 2.3 (casca interna, etapa B): `designer` revisa `design-estilo-unificado.md` para a casca, `desenvolvedor` constrói, `verificador` verifica; depois 2.4 a 2.7 consumindo `invest_painel`.
 - 11/12: casca (2.3) e Painel (2.4 a 2.7) CONSTRUÍDOS, não verificados. Próximo passo exato: `verificador` com design-parte-2-painel.md + checklist; depois `auditor-dados` não é necessário (sem mudança de banco).
+
+## Parte 2 FECHADA (G5) em 12/12/2026
+Relatório: `relatorio-parte-2.md` (aprovada com ressalvas, sem bloqueante nem alto); verificações 2.1/2.2, ciclos 1 e 2 de 2.3 a 2.7; auditoria 2.1/2.2. Próximo passo exato: ficha da Parte 3 (Evolução: gráfico de evolução do patrimônio e do rendimento por período, RPC de leitura nova com aal2+termos, sem recalcular no front) pelo `idealizador`, revisão do `arquiteto` (precisa de série temporal: `debenture_valuations`, `_position_value` com p_asof) e do `designer`. Dependem do Yuri: P2-02, P2-03, P2-05, P2-13/D1 a D9 (textos), I-019/I-010, publicar versões de termos (só depois do front estar publicado).

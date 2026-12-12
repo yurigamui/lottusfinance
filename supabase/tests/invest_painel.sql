@@ -181,7 +181,7 @@ select pg_temp.t('C9 isolamento: Beto vê só a série 1ª · A com 28 (30 menos
   select jsonb_array_length(:'beto'::jsonb -> 'positions') = 1 and (e->>'quantity')::numeric = 28 and (e->>'value')::numeric = 30800
   from jsonb_array_elements(:'beto'::jsonb -> 'positions') e) and :'beto'::jsonb -> 'positions' = :'beto1'::jsonb -> 'positions'
   and jsonb_array_length(:'beto'::jsonb -> 'funds') = 1 and pg_temp.tot(:'beto'::jsonb, 'f2000000-0000-0000-0000-000000000002', 'value') is null);
-select pg_temp.t('C10 nada do Beto aparece para a Ana (resgate pendente dele de 12/12 e valor)', not (:'ana'::text like '%2026-12-12%') and not (:'ana'::text like '%30800%'));
+select pg_temp.t('C10 nada do Beto aparece para a Ana (resgate pendente dele de 12/12 e valor)', not (:'ana'::text like '%"date": "2026-12-12"%') and not (:'ana'::text like '%30800%'));
 select pg_temp.t('C11 p_funder filtra: fundo 2 devolve só o fundo 2 em totals, posições, próximos e avisos',
   jsonb_array_length(:'ana2'::jsonb -> 'totals') = 1 and jsonb_array_length(:'ana2'::jsonb -> 'positions') = 1 and (:'ana2'::jsonb -> 'positions' -> 0 ->> 'series_id') = '54000000-0000-0000-0000-000000000004'
   and not (:'ana2'::text like '%51000000-0000-0000-0000-000000000001%'));

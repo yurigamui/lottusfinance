@@ -1,4 +1,4 @@
-# Mapa de Vínculos: Lottus Invest · Parte 1 (Acesso e conta) FECHADO em 10/12/2026
+# Mapa de Vínculos: Lottus Invest · Partes 1 (Acesso e conta) e 2 (Painel) FECHADAS em 10/12 e 12/12/2026
 
 Fase 5 (verificador): 15 rotas em 4 estados (anônimo, anônimo com convite, logado, logado com termos pendentes) e 64 links internos percorridos; todos chegam a rota conhecida, nenhum link aponta para rota inexistente e nenhuma tela ficou sem saída. Histórico por seção em `verificacao-1-*-ciclo-*.md`.
 
@@ -13,7 +13,7 @@ Fase 5 (verificador): 15 rotas em 4 estados (anônimo, anônimo com convite, log
 | `#/conta` | Privada | 1.6 | Construída |
 | `#/sem-acesso` | Pública (variantes com e sem sessão) | 1.7 | Construída |
 | `#/termos`, `#/privacidade` | Públicas (aceite com sessão) | 1.8 | Construídas |
-| `#/painel` | Privada | Parte 2 | "Em breve" (com link "Conta") |
+| `#/painel` | Privada | Parte 2 | Painel real dentro da casca (sidenav Painel/Conta; topbar com seletor de fundo e menu do avatar Conta/Sair; rodapé Termos e Privacidade). Guarda: sem sessão → `#/entrar` (volta depois do login); sem vínculo → `#/sem-acesso`; termos pendentes → `#/termos`; aal1 com fator → passo do código; 401 → `#/entrar` com aviso |
 
 ## Vínculos (origem → destino)
 | Seção de origem | Elemento | Destino | Existe volta? |
@@ -55,3 +55,10 @@ Fase 5 (verificador): 15 rotas em 4 estados (anônimo, anônimo com convite, log
 - N2: o aceite de termos é etapa do fluxo de vínculo, não guarda de rota; com termos pendentes, digitar `#/painel` ou `#/conta` entra sem aceitar. A Parte 2 precisa de guarda no roteador e no servidor (I-035).
 - N4: a variante "e-mail diferente" de `#/sem-acesso` vira "padrão" depois do F5 (comportamento deliberado: o convite em cache se perde).
 - Rotas da Parte 2 em diante: `#/painel` é "em breve".
+
+## Parte 2 (12/12/2026)
+- N2 RESOLVIDA: termos pendentes em `#/painel` ou `#/conta` (URL direta) vão a `#/termos` sem casca e sem dado (verificado nas 80 combinações rota x estado).
+- Estados do painel: `mfa_required` no meio da sessão → código → volta ao painel; `terms_pending` → `#/termos`; `terms_unavailable` → erro na casca com um "Tentar de novo"; `forbidden` com fundo guardado → tenta sem filtro e só então `#/sem-acesso`; 401 → `#/entrar`; erro por bloco sem derrubar a página.
+- `#/sair` não é rota (cai em "Página não encontrada"); Sair é botão com modal. Voltar depois de sair fica em `#/entrar`.
+- "Página não encontrada" logado oferece só "Entrar" (V2-06, baixo).
+- Código morto: `views/em-breve.js` ainda importado e sem rota (I-036 N6).
