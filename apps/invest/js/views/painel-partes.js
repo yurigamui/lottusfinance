@@ -62,7 +62,8 @@ const celVenc = (v) => {
 
 function tabela(linhas, rotuloId) {
   const th = (t, cls) => h('th', { scope: 'col', class: cls || null }, t);
-  return h('div', { class: 'pos-tabela table-wrap card flush' },
+  /* região rolável por teclado (a tabela pode rolar por dentro com dados extremos) */
+  return h('div', { class: 'pos-tabela table-wrap card flush', role: 'region', tabindex: '0', 'aria-labelledby': rotuloId },
     h('table', { class: 'tbl-pos', 'aria-labelledby': rotuloId },
       h('thead', null, h('tr', null, th(TX.serie), th(TX.quantidade, 'num'), th(TX.puAtual, 'num'), th(TX.valorAtual, 'num'), th(TX.vencimento))),
       h('tbody', null, ...linhas.map((p) => h('tr', null,

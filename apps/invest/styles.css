@@ -361,3 +361,6 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
   .shell-foot { padding: 12px 8px 16px; }
 }
 @media (max-width: 260px) { .iv-page .vlr { white-space: normal; overflow-wrap: anywhere; } }
+/* tabela rolável por dentro: sombras nas bordas indicam que há mais conteúdo (só CSS) */
+.pos-tabela { background: linear-gradient(to right, var(--card) 30%, transparent) 0 0 / 40px 100% no-repeat local, linear-gradient(to left, var(--card) 30%, transparent) 100% 0 / 40px 100% no-repeat local, linear-gradient(to right, var(--line-strong), transparent) 0 0 / 10px 100% no-repeat scroll, linear-gradient(to left, var(--line-strong), transparent) 100% 0 / 10px 100% no-repeat scroll; background-color: var(--card); }
+.shell .pos-tabela:focus-visible { outline: none; box-shadow: var(--focus-forte); }
