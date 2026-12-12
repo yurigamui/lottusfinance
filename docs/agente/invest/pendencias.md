@@ -55,3 +55,5 @@
 - 11/12 · Ao Arquiteto: paginação de posições (hoje truncamento em 200 sem "Ver mais"); confirmar formato de `truncated`/`as_of`/`since`. I-046: valor negativo quebra "-" em 160 px (estético). I-047: textos D1 a D9 aguardam Yuri/jurídico; sem eles os avisos não aparecem.
 
 - 11/12 · Verificação 2.3 a 2.7 ciclo 1: REPROVADA (V-01 alto: tabela de Posições quebra números/palavras em 761 a 801 e 1101 a 1141 px). V-02 rótulo "Fundo" quebra com nome longo; V-03 sinal negativo solto; V-04 seletor inconsistente após `forbidden`; V-05 "pular para o conteúdo" com foco rosa (I-039); V-06 margem de desempenho. Relatório: verificacao-2-3-a-2-7-ciclo-1.md.
+
+- 12/12 · Ciclo 2 aprovado com ressalvas. R-02/R-03 a corrigir (tabela rolável: tabindex=0, role=region, aria-label, indicação visual); R-01 aceito; sem teste dos pontos de quebra 821/1181 (baixo). V-05 em I-039.

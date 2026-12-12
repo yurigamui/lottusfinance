@@ -62,3 +62,6 @@ Suítes da Parte 1 ajustadas só onde o DOM mudou (Conta AC2/AC8/AC10/AC11; mock
 
 ## 11/12/2026 · Correções do ciclo 1 (2.3 a 2.7)
 Pontos de quebra: tabela de Posições a partir de 821 px (cartões até 820; antes 761/760); grade de 2 colunas a partir de 1181 px (antes 1100). Colunas numéricas, datas e cabeçalhos em `nowrap`; só o nome da série quebra. Valores monetários em `span.vlr` (sinal e R$ juntos; até 260 px o número pode quebrar). Fonte do KPI proporcional ao cartão (`clamp(14px,8cqi,28px)`, container query), no lugar de 20 a 28 px do design, para não estourar com R$ 999.999.999,99 (aceito; suporte Safari 16+ não testado). Seletor sincronizado após retry (`sincronizarSeletor`). `?v=20261214b`.
+
+## 12/12/2026 · Verificação 2.3 a 2.7 ciclo 2: aprovada com ressalvas
+R-01 (valor em R$ quebra no meio do número de 160 a 220 px): ACEITO como está (dentro do que a ficha 2.4 AC5 prevê para 160 px; fonte 14 px legível; sem corte nem rolagem). R-02/R-03 (rolagem interna da tabela sem sinal visual e sem acesso por teclado, só com dados extremos em 821 a 840 e 1181 a 1200 px): corrigir (role=region, aria-label, tabindex=0 e sinal visual) antes de fechar a Parte 2. V-05 segue em I-039.
