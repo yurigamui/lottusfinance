@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261214b';
+const V = '20261214c';
 const KEY_AUTH = 'lottus.invest.auth';
 const WIDTHS = [160, 240, 320, 360, 390, 430, 768, 1024, 1100, 1280, 1440, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -851,6 +851,25 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
         for (const x of r) if (x.linhas !== 1 || !x.sinalOk) ruins.push(`${w}px ${JSON.stringify(x)}`);
       }
       check('P13 valor negativo: "-R$" numa linha só em todas as larguras de 160 a 1280 px (sinal nunca fica sozinho)', ruins.length === 0, ruins.slice(0, 4));
+      await d.close();
+    }
+    // R-02/R-03: tabela que rola por dentro é alcançável por Tab, tem nome e foco visível; pontos de quebra 820/821 e 1180/1181
+    {
+      const d = await open({ w: 1280, modelo: M.extremoUm }); const p = d.page; await d.irPainel();
+      const ruins = []; let rolou = 0;
+      for (let w = 821; w <= 1300; w += 10) {
+        await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40);
+        const r = await p.evaluate(() => { const t = document.querySelector('.table-wrap.pos-tabela'); return { rola: t.scrollWidth > t.clientWidth + 1, ti: t.getAttribute('tabindex'), role: t.getAttribute('role'), nome: (document.getElementById(t.getAttribute('aria-labelledby')) || {}).textContent || '' }; });
+        if (r.rola) { rolou++; if (r.ti !== '0' || r.role !== 'region' || !r.nome.trim()) ruins.push(`${w}px ${JSON.stringify(r)}`); }
+      }
+      await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(40);
+      await p.focus('#invest .avatar'); await p.keyboard.press('Tab');
+      const chega = []; for (let i = 0; i < 6; i++) { chega.push(await p.evaluate(() => { const a = document.activeElement; return a.classList.contains('pos-tabela') ? 'wrap' : a.tagName; })); if (chega[chega.length - 1] === 'wrap') break; await p.keyboard.press('Tab'); }
+      const foco = await p.evaluate(() => { const a = document.activeElement; return a.classList.contains('pos-tabela') && a.matches(':focus-visible') && getComputedStyle(a).boxShadow !== 'none'; });
+      check(`P13 R-02: onde o .table-wrap rola (${rolou} larguras de 821 a 1300 px, fixture extremo) ele tem tabindex 0, role region e nome; Tab chega nele com foco visível`, ruins.length === 0 && chega.includes('wrap') && foco, [ruins.slice(0, 3), chega, foco]);
+      const geo = {};
+      for (const w of [820, 821, 1180, 1181]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(40); geo[w] = await p.evaluate(() => ({ tabela: !!document.querySelector('.tbl-pos').getClientRects().length, cartoes: !!document.querySelector('.pos-cards').getClientRects().length, col: getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length })); }
+      check('P13 pontos de quebra: cartões até 820 px, tabela a partir de 821 px; 1 coluna até 1180 px, 2 colunas a partir de 1181 px', geo[820].cartoes && !geo[820].tabela && geo[821].tabela && !geo[821].cartoes && geo[1180].col === 1 && geo[1181].col === 2, geo);
       await d.close();
     }
     // V-04: forbidden com id guardado, retry com null, select mostra "Todos os fundos"

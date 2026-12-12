@@ -1,19 +1,19 @@
 /* Lottus Invest: entrada. Cria o cliente e inicia as rotas. */
-import { createRouter } from './lib/router.js?v=20261214b';
-import * as api from './lib/api.js?v=20261214b';
-import { focusH1 } from './lib/ui.js?v=20261214b';
-import { convite } from './views/convite.js?v=20261214b';
-import { criar } from './views/criar.js?v=20261214b';
-import { entrar } from './views/entrar.js?v=20261214b';
-import { vincular } from './views/vincular.js?v=20261214b';
-import { recuperar } from './views/recuperar.js?v=20261214b';
-import { painel } from './views/painel.js?v=20261214b';
-import { codigoPasso } from './views/codigo.js?v=20261214b';
-import { conta } from './views/conta.js?v=20261214b';
-import { novaSenha } from './views/nova-senha.js?v=20261214b';
-import { semAcesso } from './views/sem-acesso.js?v=20261214b';
-import { termos } from './views/termos.js?v=20261214b';
-import { emBreve, naoEncontrada } from './views/em-breve.js?v=20261214b';
+import { createRouter } from './lib/router.js?v=20261214c';
+import * as api from './lib/api.js?v=20261214c';
+import { focusH1 } from './lib/ui.js?v=20261214c';
+import { convite } from './views/convite.js?v=20261214c';
+import { criar } from './views/criar.js?v=20261214c';
+import { entrar } from './views/entrar.js?v=20261214c';
+import { vincular } from './views/vincular.js?v=20261214c';
+import { recuperar } from './views/recuperar.js?v=20261214c';
+import { painel } from './views/painel.js?v=20261214c';
+import { codigoPasso } from './views/codigo.js?v=20261214c';
+import { conta } from './views/conta.js?v=20261214c';
+import { novaSenha } from './views/nova-senha.js?v=20261214c';
+import { semAcesso } from './views/sem-acesso.js?v=20261214c';
+import { termos } from './views/termos.js?v=20261214c';
+import { emBreve, naoEncontrada } from './views/em-breve.js?v=20261214c';
 
 const root = document.getElementById('invest');
 const cfg = window.LOTTUS_CONFIG || {};

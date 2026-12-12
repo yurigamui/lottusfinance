@@ -1,8 +1,8 @@
 /* Lottus Invest: reenvio do e-mail de confirmação (telas Criar conta e Entrar), só como conforto de uso (a defesa real é o limite do Auth).
    60 s entre envios e 3 por hora POR NAVEGADOR: os horários ficam em localStorage (com tolerância a bloqueio: sessionStorage e, por fim, só memória).
    Só entra na conta o envio que chegou ao Auth: falha de rede ou 500 não consome tentativa. */
-import { h, safeStore } from './ui.js?v=20261214b';
-import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261214b';
+import { h, safeStore } from './ui.js?v=20261214c';
+import { busy, showOk, showErr, clearMsgs } from './campos.js?v=20261214c';
 
 const KEY = 'lottus.invest.reenvio';
 const stores = [safeStore('localStorage'), safeStore('sessionStorage')];

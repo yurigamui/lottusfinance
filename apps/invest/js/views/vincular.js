@@ -3,16 +3,16 @@
    O aceite envia SÓ os kinds pendentes de pending_legal (aceite parcial); sem pendência não há chamada. mfa_required (sessão aal1 com fator verificado) leva ao passo do código e repete a etapa que falhou.
    O servidor é idempotente: F5, Voltar e reabrir não duplicam vínculo; o aceite sai da aba depois de gravado, então não se repete.
    Resultado do servidor só entra na tela por nó de texto. Nada é registrado em console; nome, e-mail, fundos e tokens ficam só em memória. */
-import { h, mount, setTitle, focusH1, pagina, cartaoI, linkSeta, spinner, link } from '../lib/ui.js?v=20261214b';
-import { getToken, clearToken } from '../lib/token.js?v=20261214b';
-import { peekConvite } from '../lib/convite-dados.js?v=20261214b';
-import { getAceite, limparAceite } from '../lib/aceite.js?v=20261214b';
-import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261214b';
-import { setPerfil, perfilSemPendencia, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261214b';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261214b';
-import { alertBox } from '../lib/campos.js?v=20261214b';
-import { safeReturn } from '../lib/router.js?v=20261214b';
-import { mostrarCodigo } from './codigo.js?v=20261214b';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, linkSeta, spinner, link } from '../lib/ui.js?v=20261214c';
+import { getToken, clearToken } from '../lib/token.js?v=20261214c';
+import { peekConvite } from '../lib/convite-dados.js?v=20261214c';
+import { getAceite, limparAceite } from '../lib/aceite.js?v=20261214c';
+import { setAviso, setNaoConfirmado } from '../lib/aviso.js?v=20261214c';
+import { setPerfil, perfilSemPendencia, setSemAcesso, setTermos, limparSemAcesso } from '../lib/estado.js?v=20261214c';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261214c';
+import { alertBox } from '../lib/campos.js?v=20261214c';
+import { safeReturn } from '../lib/router.js?v=20261214c';
+import { mostrarCodigo } from './codigo.js?v=20261214c';
 
 const T = {
   carregando: 'Vinculando sua conta ao seu cadastro…',

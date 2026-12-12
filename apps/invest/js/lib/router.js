@@ -1,14 +1,14 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261214b';
-import { isInviteToken } from './fmt.js?v=20261214b';
-import { setToken, clearToken } from './token.js?v=20261214b';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261214b';
-import { setTokens, limparTokens } from './recuperacao.js?v=20261214b';
-import { AUTH_KEY } from './api.js?v=20261214b';
-import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=20261214b';
-import { cascaMontada, destruirCasca } from './casca.js?v=20261214b';
-import { limparTudo } from './saida.js?v=20261214b';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261214c';
+import { isInviteToken } from './fmt.js?v=20261214c';
+import { setToken, clearToken } from './token.js?v=20261214c';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261214c';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261214c';
+import { AUTH_KEY } from './api.js?v=20261214c';
+import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=20261214c';
+import { cascaMontada, destruirCasca } from './casca.js?v=20261214c';
+import { limparTudo } from './saida.js?v=20261214c';
 
 /* view: nome da view; pub: rota pública; casca: rota dentro da casca interna (sidenav + topbar), com a guarda de me() (seção 2.3). */
 const ROUTES = {
