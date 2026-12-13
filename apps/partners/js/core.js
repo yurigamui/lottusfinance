@@ -156,6 +156,13 @@
     invalid_email: 'E-mail inválido.',
     invalid_website: 'Site inválido. Use um endereço que comece com https://.',
     invalid_from_name: 'Nome do remetente inválido: até 60 caracteres, sem < > ou aspas.',
+    /* Configurações › Faturamento (forbidden, invalid_name, invalid_email e invalid_phone têm texto próprio em js/faturamento.js) */
+    too_many_emails: 'O máximo é 5 e-mails.',
+    invalid_cnpj: 'CNPJ inválido. Confira os 14 números.',
+    invalid_cep: 'CEP inválido. Use 8 números.',
+    invalid_uf: 'Escolha a UF.',
+    invalid_text: 'Texto inválido ou longo demais, sem < ou >.',
+    not_partner: 'Seu acesso a este fundo não está ativo. Entre de novo.',
   };
   function message(err) {
     const raw = (err && (err.message || err.error_description || err.msg)) || String(err || '');

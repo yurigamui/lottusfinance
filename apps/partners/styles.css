@@ -1842,3 +1842,25 @@ dl.pc dt, dl.pc dd { margin: 0; }
 .cp-name { font-weight: 600; color: var(--ink); line-height: 1.3; }
 .cp-more { font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .cp-cell .mono { font-variant-numeric: tabular-nums; }
+
+/* ---------- Configurações › Faturamento (perfil de faturamento do fundo) e aviso no portal ---------- */
+.fat { max-width: 960px; min-width: 0; }
+.fat-set { min-width: 0; margin: 0; }
+.fat-legend { font-size: 18px; font-weight: 800; padding: 0; }
+.fat-elist { gap: 10px; }
+.fat-erow { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.fat-ecell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.fat .btn { min-height: 44px; }
+.fat .btn[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+.fat .btn.sm { min-width: 44px; }
+.fat .input { width: 100%; min-height: 44px; overflow-wrap: anywhere; }
+.fat .ferr, .fat .help { overflow-wrap: anywhere; }
+.fat-addr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.fat-addr > * { min-width: 0; }
+.fat-bar { gap: 12px; flex-wrap: wrap; align-items: center; }
+.fat-dirty { margin-right: auto; }
+.fat-banner { flex-wrap: wrap; align-items: center; }
+.fat-banner span { flex: 1 1 260px; }
+.fat-banner-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; font-weight: 700; }
+.fat-banner .fat-banner-x { min-height: 44px; min-width: 44px; margin-left: auto; color: inherit; }
+@media (max-width: 420px) { .fat-bar .btn { flex: 1 1 100%; } .fat-banner .fat-banner-x { margin-left: 0; } }

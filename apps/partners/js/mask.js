@@ -31,6 +31,8 @@
   const cpfMask = (el) => { el.inputMode = 'numeric'; only(el, /\D/g, (v) => v.slice(0, 11).replace(/^(\d{3})(\d{0,3})(\d{0,3})(\d{0,2}).*/, (m, a, b, c, d) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d ? '-' + d : ''))); };
   const phoneMask = (el) => { el.inputMode = 'tel'; only(el, /\D/g, (v) => { v = v.slice(0, 11); return v.length <= 2 ? (v ? `(${v}` : '') : v.length <= 6 ? `(${v.slice(0, 2)}) ${v.slice(2)}` : v.length <= 10 ? `(${v.slice(0, 2)}) ${v.slice(2, 6)}-${v.slice(6)}` : `(${v.slice(0, 2)}) ${v.slice(2, 7)}-${v.slice(7)}`; }); };
 
+  const cepMask = (el) => { const ac = el.getAttribute('autocomplete'); el.inputMode = 'numeric'; only(el, /\D/g, (v) => v.slice(0, 8).replace(/^(\d{5})(\d{0,3}).*/, (m, a, b) => a + (b ? '-' + b : ''))); if (ac) el.setAttribute('autocomplete', ac); };
+
   /* ---------------- calendário ---------------- */
   const toIso = (txt) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(txt || ''); if (!m) return ''; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
   const toBr = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
@@ -168,7 +170,7 @@
   }
 
   const docMask = (el) => only(el, /[^0-9a-zA-Z]/g, (v) => { const d = v.replace(/\D/g, ''); return /^\d*$/.test(v) && d.length <= 11 ? d.slice(0, 11).replace(/^(\d{3})(\d{0,3})(\d{0,3})(\d{0,2}).*/, (m, a, b, c, d2) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d2 ? '-' + d2 : '')) : v.toUpperCase().slice(0, 14).replace(/^(.{2})(.{0,3})(.{0,3})(.{0,4})(.{0,2}).*/, (m, a, b, c, d3, e) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d3 ? '/' + d3 : '') + (e ? '-' + e : '')); });
-  const KINDS = { doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), smoney: (e) => money(e, 2, 2, true), srate: (e) => money(e, 2, 2, true), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, date: dateMask };
+  const KINDS = { doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), smoney: (e) => money(e, 2, 2, true), srate: (e) => money(e, 2, 2, true), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, cep: cepMask, date: dateMask };
   function attach(root) {
     (root || document).querySelectorAll('[data-mask]').forEach((el) => { if (el.__masked) return; el.__masked = true; (KINDS[el.dataset.mask] || (() => {}))(el); });
   }

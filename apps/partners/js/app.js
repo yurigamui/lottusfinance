@@ -399,6 +399,27 @@
         b.textContent = 'Modo de ambientação ligado: nenhum e-mail está sendo enviado. Clique para desligar.';
       };
       rpc('partner_email_pause_get').then((r) => window.BO.emailBanner(!!r.paused)).catch(() => {});
+      // Faturamento incompleto: só o administrador do fundo vê (os outros não podem agir). Falha na consulta = sem banner, sem travar o portal.
+      const dismissKey = `lottus.bo.billing-banner.${me.funder && me.funder.id}`;
+      const dismissed = () => { try { return sessionStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } };
+      window.BO.billingBanner = (on) => {
+        let b = document.getElementById('billing-banner');
+        if (!on) { if (b) b.remove(); return; }
+        if (b || dismissed()) return;
+        b = document.createElement('div');
+        b.id = 'billing-banner'; b.className = 'routing-banner fat-banner'; b.setAttribute('role', 'status');
+        b.innerHTML = `${icon('cobranca')}<span>Complete os dados de faturamento do fundo para a Lottus enviar notas fiscais e boletos.</span>
+          <a class="fat-banner-link" href="#/config/faturamento">Completar dados</a>
+          <button type="button" class="btn ghost sm fat-banner-x" aria-label="Dispensar aviso de faturamento">Dispensar</button>`;
+        b.querySelector('button').onclick = () => {
+          try { sessionStorage.setItem(dismissKey, '1'); } catch (_) { /* sem armazenamento: some só nesta tela */ }
+          b.remove();
+          const v = document.getElementById('view'); if (v) { v.setAttribute('tabindex', '-1'); v.focus(); }
+        };
+        const pb = document.getElementById('pause-banner');
+        if (pb) pb.after(b); else view.parentNode.insertBefore(b, view);
+      };
+      if (me.is_admin === true) rpc('partner_billing_profile_get').then((r) => { if (r && r.complete === false) window.BO.billingBanner(true); }).catch(() => {});
     }
     const ob = document.getElementById('org-btn'), om = document.getElementById('org-menu');
     if (ob && om) {
