@@ -321,23 +321,23 @@
   async function seriesTab(el, me, host) {
     const [list, acctList] = await Promise.all([rpc('partner_series_list'), rpc('partner_series_acct_list').catch(() => [])]);
     const acctOf = {}; (acctList || []).forEach((a) => { acctOf[a.series_id] = a; });
-    const tot = list.filter((s) => s.status === 'open').reduce((a, s) => ({ t: a.t + Number(s.total_amount), u: a.u + Number(s.allocated) }), { t: 0, u: 0 });
+    const tot = list.filter((s) => s.status === 'open').reduce((a, s) => ({ t: a.t + Number(s.total_amount), u: a.u + Number(s.integralized_value || 0) }), { t: 0, u: 0 });
     const adm = me.is_admin !== false;
     host.innerHTML = (list.length ? `
       <div class="card flush"><div class="table-wrap"><table class="deb">
-      <thead><tr><th>Série</th><th>Remuneração</th><th>Vencimento</th><th class="num">P.U. atual</th><th class="num">Emitido</th><th class="num">Alocado</th><th></th></tr></thead><tbody>
+      <thead><tr><th>Série</th><th>Remuneração</th><th>Vencimento</th><th class="num">P.U. atual</th><th class="num">Emitido</th><th class="num" title="Soma das integralizações pagas mais o rendimento acumulado até hoje">Valor integralizado</th><th></th></tr></thead><tbody>
       ${list.map((s) => { return `<tr><td><b>${esc(serie(s.emission, s.series))}</b>${s.description ? `<div class="small">${esc(s.description)}</div>` : ''}<div class="small muted">${s.kind === 'fidc_quota' ? 'Cota de FIDC' : 'Debênture'} · ${esc(s.operations)} operações${s.status === 'closed' ? ' · encerrada' : ''}</div></td>
         <td>${esc(rateLabel(s))}</td><td>${s.maturity ? date(s.maturity) : '—'}</td>
         <td class="num"><b>R$ ${pu2(s.current_pu)}</b></td>
         <td class="num">${brl(s.total_amount)}</td>
-        <td class="num">${brl(s.allocated)}</td>
+        <td class="num">${s.integralized_value != null ? brl(s.integralized_value) : '—'}</td>
         <td class="num">${adm ? `${s.indexer !== 'period' ? `<button class="btn ghost sm" data-val="${esc(s.id)}">Valorizar</button> ` : ''}<button class="btn ghost sm" data-edit="${esc(s.id)}">Editar</button> <button class="btn ghost sm" data-close="${esc(s.id)}" data-to="${s.status === 'open' ? 1 : 0}">${s.status === 'open' ? 'Encerrar' : 'Reabrir'}</button>` : ''}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td colspan="4">Total (séries abertas)</td><td class="num">${brl(tot.t)}</td><td class="num">${brl(tot.u)}</td><td></td></tr></tfoot></table></div></div>` : `<div class="card">${empty('Nenhuma série cadastrada. Crie a primeira para vincular as operações ao lastro.')}</div>`);
     const draw = () => seriesTab(el, me, host);
     const n = el.querySelector('#new'); if (n) n.onclick = () => edit(null, draw);
     host.querySelectorAll('[data-val]').forEach((b) => (b.onclick = () => valuate(list.find((x) => x.id === b.dataset.val), draw)));
-    el._export = () => csv('series', ['Emissão', 'Série', 'Tipo', 'Indexador', 'Taxa', 'Vencimento', 'Valor emitido', 'Alocado', 'Integralizado', 'P.U. atual', 'Situação'],
-      list.map((s) => [s.emission, s.series, s.kind === 'fidc_quota' ? 'Cota FIDC' : 'Debênture', IDX[s.indexer], num(s.rate), s.maturity || '', num(s.total_amount), num(s.allocated), num(s.integralized), num(s.current_pu), s.status === 'open' ? 'Aberta' : 'Encerrada']));
+    el._export = () => csv('series', ['Emissão', 'Série', 'Tipo', 'Indexador', 'Taxa', 'Vencimento', 'Valor emitido', 'Alocado', 'Integralizado', 'Valor integralizado', 'P.U. atual', 'Situação'],
+      list.map((s) => [s.emission, s.series, s.kind === 'fidc_quota' ? 'Cota FIDC' : 'Debênture', IDX[s.indexer], num(s.rate), s.maturity || '', num(s.total_amount), num(s.allocated), num(s.integralized), s.integralized_value != null ? num(s.integralized_value) : '', num(s.current_pu), s.status === 'open' ? 'Aberta' : 'Encerrada']));
     host.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => edit(list.find((x) => x.id === b.dataset.edit), draw)));
     host.querySelectorAll('[data-close]').forEach((b) => (b.onclick = async () => {
       try { await run(b, () => rpc('partner_series_close', { p_id: b.dataset.close, p_closed: b.dataset.to === '1' }), 'Série atualizada'); draw(); } catch (e) { /* já avisado */ }

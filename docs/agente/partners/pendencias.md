@@ -152,3 +152,12 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-MARCA-09: textos novos da tela a aprovar (emblema, contraste do destaque, e-mail/telefone inválidos, erro de leitura/gravação parcial); emblema mínimo 64 px a confirmar.
 - Q1–Q4 da spec (crédito "Operado por", logo em documentos de assinatura, rodapé jurídico, remetente) bloqueiam só as Etapas B/C.
 - Marca Etapa A — verificador (aprovada com ressalvas): corrigidos o limite do emblema no servidor (128 KB) e o aviso de falha ao remover arquivos antigos. P-MARCA-10: imagem de 512 KB com dimensões enormes é decodificada antes da checagem (só trava a aba do próprio admin; ler cabeçalho antes). P-MARCA-11: tipo do arquivo no servidor confia no mimetype do Storage (risco só do próprio fundo). P-MARCA-12 (alta antes de produção): testar o Storage real (nomes size/mimetype em metadata, policies via API HTTP, limite do bucket) em branch ou logo após aplicar, com logo de teste e remoção. Não testado: JPEG de câmera (EXIF), falha ambígua de rede, dois admins ao mesmo tempo, leitor de tela, outros navegadores.
+
+## Valor atualizado / Valor integralizado (13/12/2026)
+- Migração `20261214100000_partners_valor_atualizado` APLICADA em produção em 13/12/2026 (OK do Yuri). Verificação: aprovada com ressalvas (64 testes locais; auditor-dados sem achado crítico). Pós-aplicação: ACLs/search_path conferidos; `partner_operations` lida como membro devolve `updated` (nota 25 com valor, 4 sem cronograma, cessão/confissão/fluxo com valor, liquidadas null).
+- P-VAL-05: confissão de dívida = principal × (1+taxa)^(dias/30), sem deduzir pagamentos (todas as taxas em produção = 0). Regra real de saldo da confissão não lida.
+- P-VAL-06: notas multitranche formato 2 (cadeia única): tranche não paga é subtraída só pelo `amount`, sem os juros dela (valor levemente superestimado).
+- P-VAL-07: detecção de formato (1 vs 2) por continuidade opening=closing (tol. 0,01): conferida nas 2 notas reais (0 e 43 quebras). Nova nota multitranche com cronograma atípico pode cair no formato errado sem alarme.
+- P-VAL-08: valor integralizado não deduz resgates (D4); cota FIDC = null (D5). Desempenho real de `partner_operations` não medido (N+1 via partner_operation_note); medir.
+- P-VAL-09: front (coluna "Valor atualizado" em Operações; "Valor integralizado" nas séries e nos CSV) só validado por sintaxe, check.mjs e serie-ui.cjs; Operações não vista no navegador.
+- index.html carrega portal.js duas vezes (linhas 36 e 37, versões 20261212a e 13a): conferir/remover a duplicada.

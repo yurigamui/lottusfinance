@@ -1,5 +1,5 @@
 -- Partners · "Valor atualizado" das operações e "Valor integralizado" das debêntures (pedidos (2) e (3) do Yuri, 11/12/2026).
--- NÃO APLICADA. Desenho, regras, fórmulas e consultas de conferência: docs/agente/partners/desenho-valor-atualizado.md.
+-- APLICADA em produção em 13/12/2026 com o OK do Yuri. Desenho, regras, fórmulas e consultas de conferência: docs/agente/partners/desenho-valor-atualizado.md.
 -- Reversão: supabase/rollback/20261214_valor_atualizado_reverter.sql · testes locais: scripts/partners-local/valor-atualizado-run.sh.
 --
 -- O QUE MUDA (só acrescenta chaves ao JSON; nada do contrato atual muda)
