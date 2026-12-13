@@ -118,20 +118,18 @@ const box = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s);
     check('AC4 (1.3) quem já terminou o onboarding e abre #/onboarding/1 vai a Documentos', (await hash(p)) === '#/documentos');
   });
 
-  await t('AC4b onboarding dentro do shell reduzido com a conta pendente', open, { width: 1280 }, async (d) => {
+  // AL (D-AL-3, AL-09): o onboarding saiu do shell (a 1.0 o mantinha em shell "reduzido", com menu vazio e Sair no avatar). AC4b e AC5 foram reescritos: passam a provar a AUSÊNCIA de shell/topbar/avatar e o "Sair" no rodapé do cartão.
+  await t('AC4b onboarding fora do shell (AL), com a conta pendente', open, { width: 1280 }, async (d) => {
     const p = d.page; await logged(d, { email: 'ok@teste.example' });
-    check('AC4b #/onboarding/1: dentro do shell, h1 "Seus dados" e .page-head', (await p.locator('.shell').count()) === 1 && (await text(p, '#view h1')) === 'Seus dados' && (await p.locator('#view .page-head').count()) === 1);
-    check('AC4b #/onboarding/1: sem botão de menu e sem item de navegação (saída pelo avatar)', (await p.locator('.sidenav-items .nav-sec').count()) === 0 && (await p.locator('#avatar').count()) === 1);
+    check('AC4b #/onboarding/1: em .auth, h1 "Finalize seu cadastro", sem .shell/.sidenav/.topbar/.avatar', (await p.locator('.auth .auth-card').count()) === 1 && (await text(p, '.auth-card h1')) === 'Finalize seu cadastro' && (await p.locator('.shell, .sidenav, .topbar, .avatar, #avatar').count()) === 0);
     check('AC4b nenhum "null" ou "undefined" perdido na tela', !/\b(null|undefined)\b/.test(await text(p, '#sign')));
   });
 
-  await t('AC5 onboarding com shell reduzido', open, { width: 1280 }, async (d) => {
+  await t('AC5 onboarding fora do shell: Sair no rodapé', open, { width: 1280 }, async (d) => {
     const p = d.page; await logged(d, { email: 'ok@teste.example' });
     check('AC5 login com onboarding pendente cai em #/onboarding/1', (await hash(p)) === '#/onboarding/1');
-    check('AC5 menu sem itens', (await p.locator('nav.sidenav-items .nav-sec').count()) === 0);
-    check('AC5 h1 do passo 1 do onboarding (1.3): Seus dados', (await text(p, '#view h1')) === 'Seus dados');
-    await p.click('#avatar');
-    check('AC5 avatar tem Conta e Sair', (await p.getByRole('link', { name: 'Conta' }).count()) >= 1 && await p.getByRole('button', { name: 'Sair' }).isVisible());
+    check('AC5 sem menu (nenhum item de navegação)', (await p.locator('nav.sidenav-items, .nav-sec').count()) === 0);
+    check('AC5 h1 do passo 1 do onboarding: Finalize seu cadastro', (await text(p, '.auth-card h1')) === 'Finalize seu cadastro');
     await p.getByRole('button', { name: 'Sair' }).click();
     await wait(p, () => location.hash === '#/entrar'); await p.waitForSelector('#email');
     check('AC5 Sair funciona: Entrar e sem token', (await hash(p)) === '#/entrar' && (await tokenKeys(p)).length === 0);

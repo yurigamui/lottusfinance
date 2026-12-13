@@ -19,7 +19,7 @@ Vínculos reais da Parte 1, **fechado em 01/12/2026** (código lido; jornada pon
 | `#/conta/perfil` | "Verificar contato" | `#/conta/verificacao` | Sim | 26/11 |
 | shell | menu Documentos / Conta; avatar → Conta, Sair | `#/documentos`, `#/conta/perfil`, `#/entrar` | Sim | 26/11 |
 | `#/conta/verificacao` | Voltar ao perfil / Ir para meus documentos / Corrigir meu CPF | `#/conta/perfil`, `#/documentos`, `#/conta/perfil` | Sim | 27/11 |
-| `#/onboarding/1..3` | Salvar e continuar / Continuar / Concluir / Pular certificado / Voltar / Sair | passo seguinte, `#/documentos`, passo anterior, `#/entrar` | Sim | 27/11 |
+| `#/onboarding/1..3` | Continuar (passo 1: era "Salvar e continuar", AL) / Continuar / Concluir / Pular certificado / Voltar / Sair (AL: botão no rodapé do cartão, não mais no avatar) | passo seguinte, `#/documentos`, passo anterior, `#/entrar` | Sim | 27/11; AL em 11/12 (construída, não verificada) |
 | `#/conta/seguranca` | Sair desta sessão / Sair de todos os outros aparelhos (confirma) / Salvar nova senha / Ativar e Desativar verificação em duas etapas | `#/entrar`; permanece na tela com banner ou toast; 401/403 = `#/entrar` com aviso de sessão | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
 | `#/entrar` | senha certa com MFA ativo | etapa "Código de verificação" (`views/codigo.js`) → código certo → destino normal; "Usar outra conta" (logout local) / "Preciso de ajuda" (mailto do suporte) | Sim | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
 | `#/nova-senha` | link de recuperação de conta com MFA | "Confirme que é você" (código) → formulário → destino; `insufficient_aal` na troca volta ao código | Sim (Voltar ao Entrar, logout local) | 30/11; verificado no ciclo 2 da 1.6 e na jornada de 01/12 |
@@ -96,3 +96,16 @@ Vínculos reais da Parte 1, **fechado em 01/12/2026** (código lido; jornada pon
 | `assinar.html` (depois de assinar) | volta ao Sign | a definir na 3.1 (hipótese `#/documentos/para-assinar`) | a definir | Parte 3 |
 | Banco (2.8, M8, não aplicada) | `sign_env_inbox` devolve também `expires_at` (só pending) e desempate `s.id`; `sign_my_link` trava `for update of s` | consumidor: só a Inbox | n/a | t-inbox-db (ANTES x DEPOIS); Fundos NÃO verificado |
 
+## Seção AL (11/12): alinhamento ao modelo `.auth` (construída, NÃO verificada)
+| Seção de origem | Elemento | Destino | Existe volta? | Verificado em |
+| --- | --- | --- | --- | --- |
+| `#/entrar` | link "Criar conta" (no lugar da aba) | `#/criar` (mesma página; painel preservado; foco no e-mail) | Sim ("Já tem conta? Entrar") | 11/12: t-al, t-ac (construtor) |
+| `#/criar` | link "Entrar" em "Já tem conta?" | `#/entrar` | Sim | 11/12: t-al |
+| `#/criar` | cadastro só com e-mail e senha (sem nome); `signUp` sem `name` | tela "Confirme seu e-mail" (resposta neutra mantida) → depois do link, `#/onboarding/1` | Sim (Usar outro e-mail, Entrar) | 11/12: t-ac AC8, t-al |
+| `#/onboarding/1` | nome e CPF pedidos uma vez (D-AL-1); `profile_complete` pula o passo 1 só na ENTRADA (RN-OB1); o "Voltar" do passo 2 continua levando ao passo 1 (RN-OB2) | `sign_profile_save` (`profiles`: fonte única) | Sim | 11/12: t-onb, t-al |
+| `#/onboarding/1..3` | rodapé do cartão: "Sair" (respeita `canLeave`: pergunta "Descartar alterações?") | `#/entrar` | Sim | 11/12: t-al |
+| `#/onboarding/1..3` | aviso "Você entrou como x. Não é você?" (link do e-mail) agora dentro do cartão, com "Sair"; avisos com destino (`href`) ficam para o shell | logout local → `#/entrar` | Sim | 11/12: t-al |
+| `#/onboarding/2` e `#/conta/verificacao` | campo "Celular com DDD" já preenchido com `me.phone` (de `profiles`); "Usar outro número" limpa o campo | `sign_phone_send` (só dígitos) | Sim | 11/12: t-al |
+| `#/onboarding/3` | cartão largo (560 px): resumo "O que falta para enviar" ABAIXO do certificado (antes, ao lado a partir de 1024 px) | links do resumo: `#/onboarding/1`, `#/onboarding/2` | Sim | 11/12: t-onb AC9, t-al |
+| `#/recuperar`, `#/nova-senha`, "Confirme seu e-mail", "Código de verificação" | mesmo contêiner `.auth` do Entrar (AL-01); senhas com `.input-ico` e olho `.pw-toggle` | idem 1.2 e 1.6 (sem mudança de destino) | Sim | 11/12: t-senha, t-seg, t-al |
+| `#/conta/seguranca` | campos de senha ganham o cadeado e o olho `.pw-toggle` 44x44 (`views/campo-senha.js` compartilhado) | idem 1.6 | Sim | 11/12: t-seg |

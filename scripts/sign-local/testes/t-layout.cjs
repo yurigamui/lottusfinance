@@ -25,10 +25,10 @@ const fresh = async (d, h) => { await d.page.goto(d.origin + '/?r=' + (++n) + h)
         await p.click('form button[type=submit]'); await p.waitForSelector('[role=alert] .sg-alert');
         await chk('entrar com erro');
         await fresh(d, '#/criar'); if (theme === 'dark') await d.setTheme('dark');
-        await p.fill('#email', EMAIL); await p.fill('#nome', NOME); await p.fill('#senha', '123');
+        await p.fill('#email', EMAIL); await p.fill('#senha', '123'); await p.fill('#confirma', '123');
         await p.click('form button[type=submit]'); await p.waitForSelector('#senha-err:not([hidden])');
         await p.screenshot({ path: `${SHOTS}/${tag}-2-criar-erro.png` }); await chk('criar com erro');
-        await p.fill('#nome', NOME2); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+        await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
         await p.waitForSelector('text=Confirme seu e-mail');
         await p.screenshot({ path: `${SHOTS}/${tag}-3-confirme.png` }); await chk('confirme seu e-mail');
         check(`AC13 ${tag} e-mail inteiro presente na tela`, (await p.locator('.sg-lead strong').innerText()) === EMAIL);
@@ -59,8 +59,8 @@ const fresh = async (d, h) => { await d.page.goto(d.origin + '/?r=' + (++n) + h)
       await d.go('#/entrar');
       let s = await reach('Entrar'); check(`AC14 ${w} Entrar: campos e botão alcançáveis`, s.has('email') && s.has('senha') && s.has('Entrar'), [...s]);
       await d.go('#/criar');
-      s = await reach('Criar'); check(`AC14 ${w} Criar: campos, aceite e botão alcançáveis`, s.has('email') && s.has('nome') && s.has('senha') && s.has('aceite') && s.has('Criar conta'), [...s]);
-      await p.fill('#email', 'novo@teste.example'); await p.fill('#nome', 'Ana Teste'); await p.fill('#nome', NOME2); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+      s = await reach('Criar'); check(`AC14 ${w} Criar: campos, aceite e botão alcançáveis`, s.has('email') && s.has('senha') && s.has('confirma') && s.has('aceite') && s.has('Criar conta'), [...s]);
+      await p.fill('#email', 'novo@teste.example'); await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
       await p.waitForSelector('text=Confirme seu e-mail');
       s = await reach('Confirme'); check(`AC14 ${w} Confirme: botões alcançáveis`, s.has('Usar outro e-mail') || [...s].some((x) => /Reenviar|Usar outro/.test(x)), [...s]);
     });

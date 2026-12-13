@@ -1,9 +1,9 @@
 /* Seções 1.5 e 1.3: cartão "Contato de assinatura" (código de 6 dígitos) de Conta > Verificação e do passo 2 do onboarding, mais os textos e
    mensagens de erro da verificação (uma só origem). Só DOM e textContent; nada de código ou e-mail em storage. */
-import { h, icon, ICON, setKids, toast, focusEl } from '../lib/ui.js?v=20261203d';
-import { maskPhone, onlyDigits } from '../lib/fmt.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { updateMe } from './shell.js?v=20261203d';
+import { h, icon, ICON, setKids, toast, focusEl, bindMask } from '../lib/ui.js?v=20261211a';
+import { maskPhone, onlyDigits, fmtPhone } from '../lib/fmt.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { updateMe } from './shell.js?v=20261211a';
 
 export const T = {
   titulo: 'Verificação de identidade',
@@ -74,7 +74,7 @@ export function contatoCard(st, opts = {}) {
   const canais = CANAIS.filter(([k]) => ch[k] === true);
   if (!canais.length) canais.push(CANAIS[0]);
   const coolMs = () => (Number(ctx.cfg.otpCooldownMs) > 0 ? Number(ctx.cfg.otpCooldownMs) : 30000);
-  const s = { lockMsg: false, fase: 'idle', canal: canais[0][0], to: '', cool: 0, limite: 0, bloqueio: Number(me.otp_retry_after) > 0 ? Date.now() + Number(me.otp_retry_after) * 1000 : 0, busy: false, msg: '', ok: '' };
+  const s = { lockMsg: false, fase: 'idle', canal: canais[0][0], to: '', cool: 0, limite: 0, bloqueio: Number(me.otp_retry_after) > 0 ? Date.now() + Number(me.otp_retry_after) * 1000 : 0, busy: false, msg: '', ok: '', fone: fmtPhone(me.phone), outro: false }; /* AL-05: o celular que já está em profiles vem preenchido; nunca se pede de novo */
   let codeIn = null; let phoneIn = null; let msgEl = null; let reenviarBtn = null; let enviarBtn = null; let confBtn = null; let limiteEl = null;
   const agora = () => Date.now();
   const travado = () => s.bloqueio > agora();
@@ -179,8 +179,12 @@ export function contatoCard(st, opts = {}) {
         h('input', { type: 'radio', name: 'vf-canal', id: 'vf-canal-' + k, value: k, checked: s.canal === k || null, onchange: () => { s.canal = k; desenhar(); } }), nome)));
     kids.push(radios);
     if (s.canal === 'whatsapp') {
-      phoneIn = h('input', { class: 'input', id: 'vf-fone', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: 20, disabled: st.off || null });
-      kids.push(h('div', { class: 'field' }, h('label', { for: 'vf-fone' }, 'Celular com DDD'), phoneIn));
+      phoneIn = h('input', { class: 'input', id: 'vf-fone', name: 'fone', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '(11) 90000-0000', maxlength: 24, value: s.fone, disabled: st.off || null });
+      bindMask(phoneIn, fmtPhone);
+      phoneIn.addEventListener('input', () => { s.fone = phoneIn.value; });
+      const usarOutro = fmtPhone(me.phone) && !s.outro && s.fase === 'idle'
+        ? h('button', { class: 'sg-link vf-outro', type: 'button', onclick: () => { s.outro = true; s.fone = ''; desenhar(); focusEl(phoneIn); } }, 'Usar outro número') : null;
+      kids.push(h('div', { class: 'field' }, h('label', { for: 'vf-fone' }, 'Celular com DDD'), phoneIn, usarOutro));
     }
     if (s.fase === 'idle') {
       enviarBtn = h('button', { class: 'btn', type: 'button', onclick: () => enviar(enviarBtn) }, 'Enviar código');

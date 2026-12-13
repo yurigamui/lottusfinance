@@ -5,8 +5,9 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '../../..');
 const wait = (p, fn, arg, ms) => p.waitForFunction(fn, arg, { timeout: ms || 6000 });
 const NEUTRO = (e) => `Se este e-mail puder ser usado, enviamos um link de confirmação para ${e}. Abra o e-mail e volte para entrar. Se você já tem conta, entre ou use Esqueci minha senha.`;
-async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', aceite = true }) {
-  await p.fill('#email', email); await p.fill('#nome', nome); await p.fill('#senha', pw);
+// AL (D-AL-1): o cadastro não pede mais o nome; passou a ter "Repita a senha" (#confirma). conf = o que se digita na repetição (padrão: igual à senha)
+async function criar(p, { email, pw = 'uma-senha-longa', conf, aceite = true }) {
+  await p.fill('#email', email); await p.fill('#senha', pw); await p.fill('#confirma', conf === undefined ? pw : conf);
   if (aceite) await p.check('#aceite');
   await p.click('form button[type=submit]');
 }
@@ -14,16 +15,18 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
 (async () => {
   await t('AC1 abertura em #/entrar', open, { width: 1280 }, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    check('aba Entrar ativa', (await p.getAttribute('#tab-entrar', 'aria-selected')) === 'true');
+    // AL (AL-02, AC-AL1): sem abas; o modelo é .auth + .auth-card, com "Esqueci minha senha" e "Criar conta" como links
+    check('AL: .auth + .auth-card, sem abas (tablist/.sg-tabs)', (await p.locator('.auth .auth-card').count()) === 1 && (await p.locator('[role=tablist], .sg-tabs, [role=tab]').count()) === 0);
+    check('AL: link "Criar conta" (#/criar)', (await p.getByRole('link', { name: 'Criar conta' }).getAttribute('href')) === '#/criar');
     check('foco no E-mail', (await active(p)) === 'email');
     check('1 h1 "Entrar"', (await p.locator('h1').count()) === 1 && (await text(p, 'h1')) === 'Entrar');
     check('Esqueci minha senha visível', await p.getByRole('link', { name: 'Esqueci minha senha' }).isVisible());
     check('Verificar um documento visível', await p.getByRole('link', { name: 'Verificar um documento' }).isVisible());
-    check('logo PNG', (await p.locator('#sign img').first().getAttribute('src')) === 'img/logo-rosa.png');
+    check('AL: painel .auth-side visível em 1280 (logo é fundo CSS; sem <img>)', await p.locator('.auth-side').isVisible() && (await p.locator('#sign img').count()) === 0);
     check('título da aba', (await p.title()) === 'Entrar · Lottus Sign', await p.title());
     check('raiz do site abre #/entrar', await (async () => { await p.goto(d.origin + '/'); await p.waitForSelector('h1'); return (await hash(p)) === '' || (await text(p, 'h1')) === 'Entrar'; })());
     check('sem erros de JS/CSP', d.errors.length === 0, d.errors);
-    await p.goto(d.origin + '/?q=1#/criar'); await p.waitForSelector('#nome');
+    await p.goto(d.origin + '/?q=1#/criar'); await p.waitForSelector('#confirma');
     check('Criar: nenhum texto "null"/"undefined" perdido na tela', !/\bnull\b|undefined/.test(await text(p, '#sign')), await text(p, '#sign'));
   });
 
@@ -33,8 +36,9 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     await wait(p, () => location.hash === '#/onboarding/1');
     check('rota #/onboarding/1', (await hash(p)) === '#/onboarding/1');
     check('sign_me chamada', authCalls(d, /rpc\/sign_me/).length >= 1);
-    await p.click('#avatar'); /* spec 1.0: onboarding dentro do shell reduzido; Sair fica no menu do avatar */
-    check('1.3: o onboarding real (passo 1 "Seus dados") com Sair no avatar', (await text(p, 'h1')) === 'Seus dados' && await p.getByRole('button', { name: 'Sair' }).isVisible());
+    // AL (D-AL-3, AL-09): onboarding fora do shell, em .auth; o passo 1 tem o h1 "Finalize seu cadastro" e "Sair" no rodapé (não há mais avatar)
+    await p.waitForSelector('h1');
+    check('AL: onboarding passo 1 "Finalize seu cadastro", sem shell/avatar, com Sair', (await text(p, 'h1')) === 'Finalize seu cadastro' && (await p.locator('.shell, .sidenav, .topbar, #avatar').count()) === 0 && await p.getByRole('button', { name: 'Sair' }).isVisible());
   });
 
   await t('AC3 retorno à origem', open, {}, async (d) => {
@@ -85,7 +89,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     check('texto com Faltam 1', (await text(p, '#senha-err')) === 'A senha precisa ter pelo menos 10 caracteres. Faltam 1.', await text(p, '#senha-err'));
     check('foco na senha', (await active(p)) === 'senha');
     check('sem signUp', authCalls(d, /auth\/v1\/signup/).length === 0);
-    await p.fill('#senha', '1234567890'); await p.click('form button[type=submit]');
+    await p.fill('#senha', '1234567890'); await p.fill('#confirma', '1234567890'); /* AL: a repetição também muda */ await p.click('form button[type=submit]');
     await p.waitForSelector('text=Confirme seu e-mail');
     check('com 10 há signUp', authCalls(d, /auth\/v1\/signup/).length === 1);
   });
@@ -107,7 +111,7 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     await criar(p, { email: 'novo3@teste.example' });
     await p.waitForSelector('text=Confirme seu e-mail');
     const lead1 = await text(p, '.sg-lead');
-    await p.goto(d.origin + '/?r=2#/criar'); await p.waitForSelector('#nome');
+    await p.goto(d.origin + '/?r=2#/criar'); await p.waitForSelector('#confirma');
     await criar(p, { email: 'ok@teste.example' });
     await p.waitForSelector('text=Confirme seu e-mail');
     const lead2 = await text(p, '.sg-lead');
@@ -116,8 +120,9 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
     check('nenhum contém "já existe"', !/já existe/i.test(lead1 + lead2));
     const bodies = JSON.stringify(authCalls(d, /signup/).map((l) => l.body));
     check('signUp sem CPF nem celular', !/cpf|phone|celular|telefone/i.test(bodies), bodies.slice(0, 200));
+    check('AL (AC-AL2): signUp sem name (o nome é pedido no passo 1 do onboarding)', authCalls(d, /signup/).every((l) => !(l.body.data && 'name' in l.body.data)), bodies.slice(0, 200));
     d.fake.state.mode.revealExisting = true;
-    await p.goto(d.origin + '/?r=3#/criar'); await p.waitForSelector('#nome'); await criar(p, { email: 'ok@teste.example' });
+    await p.goto(d.origin + '/?r=3#/criar'); await p.waitForSelector('#confirma'); await criar(p, { email: 'ok@teste.example' });
     await p.waitForSelector('text=Confirme seu e-mail');
     check('mesmo texto se o Auth revelar "already registered"', (await text(p, '.sg-lead')) === NEUTRO('ok@teste.example'));
   });
@@ -223,19 +228,19 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
 
   await t('AC16 teclado, foco, título, aria', open, { width: 1280 }, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    check('ordem de Tab: e-mail, senha, mostrar, entrar, esqueci, verificar', await (async () => {
+    // AL: sem abas. A ordem de Tab passa a ser e-mail, senha, olho (botão só de ícone), Entrar, Esqueci, Criar conta, Verificar; o olho tem nome "Mostrar senha"
+    check('ordem de Tab: e-mail, senha, olho, entrar, esqueci, criar conta, verificar', await (async () => {
       const seq = [await active(p)];
-      for (let i = 0; i < 5; i++) { await p.keyboard.press('Tab'); seq.push(await active(p)); }
-      check('  ordem real', true); d.seq = seq; return JSON.stringify(seq) === JSON.stringify(['email', 'senha', 'button:Mostrar', 'button:Entrar', 'a:Esqueci minha senha', 'a:Verificar um documento']);
+      for (let i = 0; i < 6; i++) { await p.keyboard.press('Tab'); seq.push(await active(p)); }
+      d.seq = seq; return JSON.stringify(seq) === JSON.stringify(['email', 'senha', 'button:', 'button:Entrar', 'a:Esqueci minha senha', 'a:Criar conta', 'a:Verificar um documento']);
     })(), d.seq);
-    await p.focus('#email'); await p.keyboard.press('Shift+Tab');
-    check('Shift+Tab chega à aba selecionada', (await active(p)) === 'tab-entrar', await active(p));
-    await p.keyboard.press('ArrowRight');
-    await wait(p, () => location.hash === '#/criar' && document.activeElement.id === 'tab-criar');
-    check('seta troca para Criar conta', (await p.getAttribute('#tab-criar', 'aria-selected')) === 'true' && (await active(p)) === 'tab-criar', await active(p));
+    check('AL: o olho tem nome acessível "Mostrar senha"', (await p.locator('.pw-toggle').getAttribute('aria-label')) === 'Mostrar senha');
+    await p.getByRole('link', { name: 'Criar conta' }).click();
+    await wait(p, () => location.hash === '#/criar' && document.activeElement.id === 'email');
+    check('AL: o link troca para Criar conta (foco no e-mail)', (await text(p, 'h1')) === 'Criar conta' && (await active(p)) === 'email', await active(p));
     check('título muda', (await p.title()) === 'Criar conta · Lottus Sign', await p.title());
-    await p.keyboard.press('ArrowLeft'); await wait(p, () => location.hash === '#/entrar' && document.activeElement.id === 'tab-entrar');
-    check('seta volta para Entrar', (await p.getAttribute('#tab-entrar', 'aria-selected')) === 'true');
+    await p.getByRole('link', { name: 'Entrar' }).click(); await wait(p, () => location.hash === '#/entrar' && document.activeElement.id === 'email');
+    check('AL: o link "Entrar" volta ao Entrar', (await text(p, 'h1')) === 'Entrar');
     await p.focus('#email'); await p.keyboard.press('Enter');
     check('Enter envia: erro e foco no primeiro campo inválido', (await active(p)) === 'email' && (await p.getAttribute('#email', 'aria-invalid')) === 'true');
     check('aria-describedby liga o erro', /email-err/.test(await p.getAttribute('#email', 'aria-describedby')));
@@ -306,7 +311,11 @@ async function criar(p, { email, nome = 'Ana Teste', pw = 'uma-senha-longa', ace
 
   await t('AC19 marca', open, {}, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    check('logo = img/logo-rosa.png, alt Lottus', (await p.locator('#sign img').evaluateAll((l) => l.map((i) => i.getAttribute('src') + '|' + i.alt))).join() === 'img/logo-rosa.png|Lottus');
+    // AL: a marca vem do modelo .auth (fundos CSS, como no Wealth): logo creme no painel e logo do tema no celular; o logo pequeno tem nome acessível "Lottus"
+    const fundos = await p.evaluate(() => ['.auth-logo', '.auth-logo-sm'].map((q) => getComputedStyle(document.querySelector(q)).backgroundImage));
+    check('AL: logo do painel = img/logo-creme.png; logo do celular = img/logo-rosa.png (tema claro)', /img\/logo-creme\.png/.test(fundos[0]) && /img\/logo-rosa\.png/.test(fundos[1]), fundos);
+    check('AL: os PNG do logo carregam', await p.evaluate(async () => (await Promise.all(['img/logo-creme.png', 'img/logo-rosa.png'].map((u) => fetch(u).then((r) => r.ok)))).every(Boolean)));
+    check('AL: logo pequeno com role=img e nome "Lottus"', (await p.locator('.auth-logo-sm').getAttribute('aria-label')) === 'Lottus' && (await p.locator('.auth-logo-sm').getAttribute('role')) === 'img');
     check('favicon = img/mark-rosa.png', (await p.getAttribute('link[rel=icon]', 'href')) === 'img/mark-rosa.png');
     check('h1 sem "Lottus Sign"', !/Lottus Sign/.test(await text(p, 'h1')));
     check('corpo sem "Lottus Sign" em texto', !/Lottus Sign/.test(await text(p, '#sign')));

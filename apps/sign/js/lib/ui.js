@@ -59,6 +59,23 @@ export function safeUrl(u) {
 
 export function brandLogo() { return h('img', { src: 'img/logo-rosa.png', alt: 'Lottus', height: '28' }); }
 
+/* AL-06: aplica uma máscara (fmt: texto -> texto formatado) a cada tecla, colagem e autopreenchimento, mantendo o cursor no mesmo dígito
+   (editar no meio não manda o cursor para o fim). O valor mascarado é só visual; quem lê usa onlyDigits. */
+export function bindMask(input, fmt) {
+  input.addEventListener('input', () => {
+    const v = input.value;
+    const novo = fmt(v);
+    if (novo === v) return;
+    const ativo = document.activeElement === input && input.selectionStart != null;
+    const dig = ativo ? v.slice(0, input.selectionStart).replace(/\D/g, '').length : 0;
+    input.value = novo;
+    if (!ativo) return;
+    let i = 0; let n = 0;
+    while (i < novo.length && n < dig) { if (/\d/.test(novo[i])) n += 1; i += 1; }
+    try { input.setSelectionRange(i, i); } catch (e) { /* tipo sem seleção */ }
+  });
+}
+
 export function safeStore(kind) {
   const s = (() => { try { return window[kind]; } catch (e) { return null; } })();
   return {
@@ -84,6 +101,8 @@ export const ICON = {
   x: 'M6 6l12 12M18 6L6 18',
   circuloCortado: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M5.6 5.6l12.8 12.8'],
   interrogacao: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17h.01'],
+  envelope: ['M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z', 'M22 6l-10 7L2 6'],
+  cadeado: ['M5 11h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2z', 'M7 11V7a5 5 0 0110 0v4'],
   olho: ['M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z', 'M12 9a3 3 0 100 6 3 3 0 000-6z'],
   olhoRiscado: ['M17.9 17.9A10.9 10.9 0 0112 19c-7 0-11-7-11-7a19.8 19.8 0 015.1-5.9M9.9 5.1A10.9 10.9 0 0112 5c7 0 11 7 11 7a19.7 19.7 0 01-3.2 4.2M14.1 14.1a3 3 0 11-4.2-4.2', 'M1 1l22 22'],
   alerta: 'M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',

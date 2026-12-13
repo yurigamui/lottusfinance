@@ -1,10 +1,10 @@
 /* Seção 1.4: Conta > Perfil (#/conta/perfil). Nome sempre editável; CPF só se preenche (nunca se troca por aqui: R5).
    O formulário vive em perfil-form.js (o mesmo do passo 1 do onboarding). Tudo por DOM e textContent. */
-import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl } from '../lib/ui.js?v=20261203d';
-import { maskPhone } from '../lib/fmt.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { levelOf, updateMe } from './shell.js?v=20261203d';
-import { T, suporte, naoConfirmado, perfilForm } from './perfil-form.js?v=20261203d';
+import { h, icon, ICON, setKids, pageHead, abasConta, toast, focusEl } from '../lib/ui.js?v=20261211a';
+import { maskPhone } from '../lib/fmt.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { levelOf, updateMe } from './shell.js?v=20261211a';
+import { T, suporte, naoConfirmado, perfilForm } from './perfil-form.js?v=20261211a';
 
 const NIVEIS = { Simples: ['tag', 'conta'], 'Avançada': ['tag brand', 'check'], Qualificada: ['tag success', 'check'] };
 
@@ -55,7 +55,7 @@ function drawForm(st, box) {
 
   box.removeAttribute('aria-busy');
   setKids(box,
-    h('div', { class: 'pf-top' }, h('h2', { id: 'pf-h' }, 'Seus dados'), h('div', { class: 'pf-level' }, h('span', { class: 'pf-label' }, 'Nível de assinatura'), nivelTag(levelOf(me)))),
+    h('div', { class: 'pf-top' }, h('h2', { id: 'pf-h' }, 'Dados pessoais'), h('div', { class: 'pf-level' }, h('span', { class: 'pf-label' }, 'Nível de assinatura'), nivelTag(levelOf(me)))),
     me.profile_complete ? null : h('div', { class: 'banner info' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, T.incompleto)),
     f.node);
 }
@@ -77,12 +77,12 @@ async function load(st, box, fresh) {
     if (k === 'sessao') { ctx.sessionEnded(); return; }
     box.removeAttribute('aria-busy');
     if (k === 'naoconfirmado') {
-      setKids(box, h('h2', { id: 'pf-h' }, 'Seus dados'), ...naoConfirmado(ctx));
+      setKids(box, h('h2', { id: 'pf-h' }, 'Dados pessoais'), ...naoConfirmado(ctx));
       return;
     }
     const retry = h('button', { class: 'btn secondary sm', type: 'button' }, 'Tentar de novo');
     retry.addEventListener('click', () => { retry.setAttribute('aria-busy', 'true'); retry.disabled = true; load(st, box, true); });
-    setKids(box, h('h2', { id: 'pf-h' }, 'Seus dados'), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, T.carregar), retry));
+    setKids(box, h('h2', { id: 'pf-h' }, 'Dados pessoais'), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, T.carregar), retry));
     focusEl(retry);
   }
 }

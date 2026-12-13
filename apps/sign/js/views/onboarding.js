@@ -1,17 +1,19 @@
-/* Seção 1.3: Onboarding (#/onboarding/1 a 3): 1 Seus dados, 2 Verificar contato, 3 Certificado (opcional) e concluir.
+/* Seção 1.3 e AL (alinhamento ao modelo das outras plataformas): Onboarding (#/onboarding/1 a 3): 1 Seus dados, 2 Verificar contato, 3 Certificado (opcional) e concluir.
    Reaproveita perfil-form.js, verificacao-contato.js e o certCard de verificacao.js. Quem decide concluir é o servidor (sign_onboarding_done).
    Só DOM e textContent. Nada em storage além do hash. */
-import { h, icon, ICON, setKids, pageHead, toast, focusH1, focusEl } from '../lib/ui.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { levelOf, updateMe } from './shell.js?v=20261203d';
-import { perfilForm, naoConfirmado } from './perfil-form.js?v=20261203d';
-import { contatoCard, NIVEIS, tag } from './verificacao-contato.js?v=20261203d';
-import { certCard } from './verificacao.js?v=20261203d';
+import { h, icon, ICON, setKids, toast, focusH1, focusEl } from '../lib/ui.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { levelOf, updateMe } from './shell.js?v=20261211a';
+import { authPage, authTitle } from './campo-senha.js?v=20261211a';
+import { perfilForm, naoConfirmado } from './perfil-form.js?v=20261211a';
+import { contatoCard, NIVEIS, tag } from './verificacao-contato.js?v=20261211a';
+import { certCard } from './verificacao.js?v=20261211a';
 
 const T = {
-  rotulos: ['Seus dados', 'Verificar contato', 'Certificado (opcional)'], /* rótulos das etapas e h1 de cada passo */
+  rotulos: ['Seus dados', 'Verificar contato', 'Certificado (opcional)'], /* rótulos das etapas (RN-OB: inalterados) */
+  titulos: ['Finalize seu cadastro', 'Verificar contato', 'Certificado (opcional)'], /* AL-11: só o h1 do passo 1 muda */
   sub: [
-    'Precisamos do seu nome e CPF para identificar você nas assinaturas.',
+    'Precisamos de poucos dados para liberar seus envios.',
     'Confirme que você recebe mensagens neste contato. Isso protege suas assinaturas.',
     'Com certificado digital seus documentos podem ter nível mais alto de assinatura. Você pode fazer isso depois.',
   ],
@@ -131,18 +133,32 @@ function passo3(st, draw) {
 }
 
 /* ---------------------------------------------------------------- página */
+/* AL-09: fora do shell, em .auth (sem menu, topbar nem avatar). A página (painel + cartão) é montada uma vez e reaproveitada nos passos (update). */
+let page = null;
+let cur = null;
+let conta = null; /* aviso de conta (lido uma vez e mantido nos passos) */
+
+/* aviso de conta aberta por link do e-mail ("Você entrou como X. Não é você?"): no shell ele aparecia na barra; aqui vai no cartão. Avisos com destino (href) ficam para o shell. */
+function avisoConta(ctx) {
+  const n = ctx.api.takeNotice && ctx.api.takeNotice();
+  if (!n) return null;
+  if (n.href) { ctx.api.setNotice(n); return null; }
+  const sair = n.sair ? h('button', { class: 'btn secondary sm', type: 'button', onclick: async () => { await ctx.api.dropSession(); ctx.go('#/entrar', true); } }, 'Sair') : null;
+  return h('div', { class: 'banner warn ob-aviso', role: 'status' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, n.text), sair);
+}
+
 function desenhar(st, box, step, foco) {
   const { ctx } = st;
   st.ticks.length = 0;
-  const cab = pageHead(T.rotulos[step - 1], T.sub[step - 1]);
+  const cab = h('div', { class: 'auth-head' }, authTitle(T.titulos[step - 1]), h('div', { class: 'muted' }, T.sub[step - 1]));
   cab.querySelector('h1').id = 'ob-h';
   let corpo;
   if (st.off) corpo = [h('div', { class: 'ob-off' }, ...naoConfirmado(st.ctx))];
   else corpo = step === 1 ? [passo1(st)] : step === 2 ? passo2(st) : passo3(st, () => desenhar(st, box, step, false));
   box.removeAttribute('aria-busy');
-  box.classList.toggle('wide', step === 3);
-  setKids(box, cab, etapas(step), st.aviso ? aviso(st.aviso === 'antes' ? T.antes : T.completar) : null, ...corpo);
-  if (foco && !ctx.first) focusH1(ctx.view); /* troca de passo: foco no h1 (1º carregamento da página: Tab começa em "Ir para o conteúdo") */
+  page.card.classList.toggle('wide', step === 3);
+  setKids(box, etapas(step), cab, st.conta, st.aviso ? aviso(st.aviso === 'antes' ? T.antes : T.completar) : null, ...corpo);
+  if (foco && !ctx.first) focusH1(page.card); /* troca de passo: foco no h1 (1º carregamento da página: o foco fica livre) */
 }
 
 async function carregar(st, box, fresh) {
@@ -150,15 +166,16 @@ async function carregar(st, box, fresh) {
   box.setAttribute('aria-busy', 'true');
   setKids(box, ...skeleton());
   const pn = (Number((/^#\/onboarding\/([123])$/.exec(ctx.route) || [])[1]) || 1) - 1; /* B-1: o erro de carga mostra o título do passo pedido, não sempre o do passo 1 */
+  const cab = () => h('div', { class: 'auth-head' }, authTitle(T.titulos[pn]), h('div', { class: 'muted' }, T.sub[pn]));
   let me;
   try { me = await ctx.api.me({ fresh }); } catch (e) {
     if (st.dead) return;
     const k = classify(e);
     if (k === 'sessao') { ctx.sessionEnded(); return; }
     box.removeAttribute('aria-busy');
-    if (k === 'naoconfirmado') { st.off = true; st.me = { channels: { email: true } }; setKids(box, pageHead(T.rotulos[pn], T.sub[pn]), h('div', { class: 'ob-off' }, ...naoConfirmado(st.ctx))); return; }
+    if (k === 'naoconfirmado') { st.off = true; st.me = { channels: { email: true } }; setKids(box, cab(), h('div', { class: 'ob-off' }, ...naoConfirmado(st.ctx))); return; }
     const retry = h('button', { class: 'btn secondary sm', type: 'button', onclick: () => { retry.setAttribute('aria-busy', 'true'); retry.disabled = true; carregar(st, box, true); } }, T.retry);
-    setKids(box, pageHead(T.rotulos[pn], T.sub[pn]), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, T.carregar), retry));
+    setKids(box, cab(), h('div', { class: 'banner danger', role: 'alert' }, icon(ICON.alerta, 'ico'), h('div', { class: 'grow' }, T.carregar), retry));
     focusEl(retry);
     return;
   }
@@ -180,17 +197,35 @@ async function carregar(st, box, fresh) {
   desenhar(st, box, alvo, true);
 }
 
+/* uma instância por passo: monta no cartão da página e devolve a limpeza */
+function iniciar(ctx) {
+  ctx.view = page.card; /* os cartões do passo 2 e 3 procuram o foco dentro de ctx.view */
+  const st = { ctx, dead: false, me: null, off: false, ticks: [], sucesso: '', aviso: null, conta, step: 0, redraw() {}, uid: ctx.session && ctx.session.user ? ctx.session.user.id : '' };
+  const box = h('div', { class: 'ob', 'aria-busy': 'true' }, ...skeleton());
+  setKids(page.card, box);
+  /* AL-09: "Sair" no rodapé, respeitando alterações não salvas (canLeave) */
+  setKids(page.foot, h('button', { class: 'sg-link', type: 'button', onclick: async () => {
+    if (ctx.canLeave && !(await ctx.canLeave())) return;
+    await ctx.api.signOut();
+    ctx.go('#/entrar', true);
+  } }, 'Sair'));
+  carregar(st, box, false);
+  const timer = setInterval(() => { if (!st.dead) for (const f of st.ticks.slice()) f(); }, 1000);
+  return () => { st.dead = true; clearInterval(timer); ctx.setGuard(null); };
+}
+
 export const onboarding = {
-  shell: true,
-  minimal: true,
-  ownMeError: true, /* o erro de sign_me é mostrado aqui; o shell não repete o aviso (uma só origem) */
+  ownFocus: true, /* sem shell (AL-09): o foco é desta tela */
   title: 'Primeiros passos',
   render(ctx) {
-    const st = { ctx, dead: false, me: null, off: false, ticks: [], sucesso: '', aviso: null, step: 0, redraw() {}, uid: ctx.session && ctx.session.user ? ctx.session.user.id : '' };
-    const box = h('div', { class: 'ob', 'aria-busy': 'true' }, ...skeleton());
-    setKids(ctx.view, box);
-    carregar(st, box, false);
-    const timer = setInterval(() => { if (!st.dead) for (const f of st.ticks.slice()) f(); }, 1000);
-    return () => { st.dead = true; clearInterval(timer); ctx.setGuard(null); };
+    page = authPage(ctx.root);
+    conta = avisoConta(ctx);
+    cur = iniciar(ctx);
+    return () => { if (cur) cur(); cur = null; page = null; conta = null; };
+  },
+  update(ctx) { /* troca de passo (hash): mantém o painel e o cartão, refaz só o conteúdo */
+    if (!page) return;
+    if (cur) cur();
+    cur = iniciar(ctx);
   },
 };

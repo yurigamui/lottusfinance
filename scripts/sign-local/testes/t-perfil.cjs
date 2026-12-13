@@ -292,7 +292,7 @@ const q = async (d, sql, args) => (await d.fake.query(sql, args)).rows;
 
   await t('AC-R5 reenvio ok e depois 429 (B-1)', open, { width: 390, cfg: { resendCooldownMs: 900 } }, async (d) => {
     const p = d.page; await d.go('#/criar');
-    await p.fill('#email', 'novo@teste.example'); await p.fill('#nome', 'Nova Pessoa Teste'); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+    await p.fill('#email', 'novo@teste.example'); await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
     await p.waitForSelector('text=Confirme seu e-mail'); await p.waitForTimeout(1100);
     await p.getByRole('button', { name: 'Reenviar e-mail' }).click(); await p.waitForSelector('.sg-alert.ok');
     d.fake.state.mode.rl429 = { resend: true }; await p.waitForTimeout(1100);
@@ -372,7 +372,7 @@ const q = async (d, sql, args) => (await d.fake.query(sql, args)).rows;
   });
   await t('V-01 "Confirme seu e-mail" e alertas da entrada em todas as larguras', open, { width: 390, cfg: { resendCooldownMs: 900 } }, async (d) => {
     const p = d.page; await d.go('#/criar');
-    await p.fill('#email', 'novo2@teste.example'); await p.fill('#nome', 'Nova Pessoa Teste'); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+    await p.fill('#email', 'novo2@teste.example'); await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
     await p.waitForSelector('text=Confirme seu e-mail');
     for (const w of L) { await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(100); const r = await varre(p); check(`V-01 Confirme seu e-mail ${w}: sem svg > 32 px`, r.big.length === 0, r); await p.screenshot({ path: `${SHOTS}/confirme-email-${w}.png`, animations: 'disabled' }); }
   });

@@ -1402,19 +1402,11 @@ table tr.clk:hover td { background: var(--field); }
 .sg-card h1 { font-size: clamp(22px, 6vw, 28px); }
 .sg-card h1:focus { outline: none; }
 .sg-lead { margin: 0; color: var(--muted); font-size: 14.5px; }
-.sg-tabs { display: grid; grid-template-columns: repeat(2, minmax(44px, 1fr)); gap: 4px; padding: 4px; background: var(--field); border-radius: 14px; }
-.sg-tabs [role='tab'] { min-height: 44px; min-width: 44px; padding: 0 4px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-weight: 700; font-size: 14px; cursor: pointer; }
-.sg-tabs [role='tab']:hover { color: var(--ink); }
-.sg-tabs [role='tab'][aria-selected='true'] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(43, 35, 33, 0.14); }
 .sg-form { display: grid; gap: 14px; }
 .sg-form .input { min-height: 48px; font-size: 16px; }
 .sg-form .input[aria-invalid='true'] { border-color: var(--danger); }
 .sg-form .field label { font-size: 13px; }
-.sg-form :is(.input, .btn, .sg-toggle) { scroll-margin-block: 24px; }
-.sg-pw { position: relative; }
-.sg-pw .input { padding-right: 96px; }
-.sg-toggle { position: absolute; right: 0; top: 0; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer; border-radius: 12px; }
-.sg-toggle:hover { color: var(--ink); }
+.sg-form :is(.input, .btn, .pw-toggle) { scroll-margin-block: 24px; }
 .sg-count { font-size: 12.5px; color: var(--danger); font-weight: 600; }
 .sg-count:empty { display: none; }
 .sg-check { display: flex; gap: 12px; align-items: flex-start; }
@@ -1722,9 +1714,6 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 /* cartão de até 420 px em qualquer largura (a página tem 16 px de margem de cada lado) */
 .sg-page.sg-narrow { max-width: 452px; }
 @media (min-width: 1100px) { .sg-single.sg-narrow { max-width: 1040px; grid-template-columns: minmax(0, 420px); } }
-/* "Mostrar senha" é mais longo que "Mostrar": mais espaço à direita do campo */
-.sg-pw.long .input { padding-right: 132px; }
-.sg-pw.long .sg-toggle { padding: 0 12px; }
 .sg-msg[aria-live]:empty { display: none; }
 .sg-meter { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .sg-meter[hidden] { display: none; }
@@ -1746,10 +1735,6 @@ nav.tabs { display: inline-flex; flex-wrap: nowrap; overflow-x: auto; max-width:
 /* ====================== Seção 1.6: Segurança da conta + pacote C2-12 ====================== */
 /* AC-R4 (V-02): a página de um cartão só fica alinhada ao topo; logo e cartão não se deslocam ao trocar de estado ou digitar em >= 1100 px */
 @media (min-width: 1100px) { .sg-single { align-content: start; align-items: start; min-height: 0; padding-top: 64px; } }
-/* AC-R6 (V-04): mostrar/ocultar senha só com ícone (44 x 44): o campo ganha o espaço do texto */
-.sg-pw.ico .input { padding-right: 52px; }
-.sg-toggle.ico { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0; }
-.sg-toggle.ico svg { width: 20px; height: 20px; }
 .sg-conta { margin: 0; overflow-wrap: anywhere; }
 .sg-alert .btn.sm { min-height: 44px; }
 /* AC-R10 (V-08): o nome no menu não quebra no meio da palavra; palavras longas viram reticências (o inteiro fica no title) */
@@ -2020,3 +2005,37 @@ a.doc-card:hover { background: var(--hover); }
 @media (max-width: 240px) { .ins-item { padding: 12px 8px; } }
 .ins .page-head .btn, .ins-avisos .btn, .ins-res .btn, .ins-corpo .btn { min-height: 44px; }
 @media (max-width: 640px) { .ins .page-head .row, .ins .page-head .row .btn { width: 100%; } }
+
+/* ====================== Seção AL: telas sem sessão e onboarding no modelo .auth (o .auth, .input-ico e .auth-card.wide são os do Wealth; abaixo só o que o Sign acrescenta) ====================== */
+.auth-main, .auth-card { min-width: 0; }
+.auth-card, .auth-card > * { overflow-wrap: anywhere; }
+.auth-card.wide { max-width: 560px; }
+.auth-title { font-size: clamp(26px, 8vw, 32px); overflow-wrap: anywhere; }
+.auth-title:focus { outline: none; }
+.auth-card > .auth-title + .sg-lead { margin-top: -8px; }
+.auth-card .input { min-height: 48px; font-size: 16px; }
+.auth-card :is(.input, .btn, .pw-toggle) { scroll-margin-block: 24px; }
+.auth-card .sg-links.split { justify-content: space-between; }
+.auth-foot:empty { display: none; }
+.auth-foot .sg-link { min-width: 44px; justify-content: center; }
+.auth-foot a, .auth-foot .sg-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 600; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
+/* olho com alvo de 44 x 44 (o do Wealth tem 38) */
+.input-ico .pw-toggle { width: 44px; height: 44px; right: 3px; }
+.input-ico:has(.pw-toggle) .input { padding-right: 50px; }
+.input-ico .pw-toggle:focus-visible { outline: 2px solid var(--rosa); outline-offset: -2px; }
+.btn.lg.block, .auth-card .btn.lg { min-height: 52px; height: auto; }
+@media (max-width: 900px) { .auth-main { padding-bottom: calc(32px + env(safe-area-inset-bottom)); } }
+@media (max-width: 360px) { .auth-main { padding-inline: 12px; } }
+/* V-02 (1.2): o cartão fica alinhado ao topo; com justify-content:center o título pularia a cada erro, medidor ou troca de estado */
+@media (min-width: 901px) { .auth-main { justify-content: flex-start; padding-top: clamp(32px, 14vh, 140px); } }
+/* onboarding em .auth: passos 1 e 2 sem moldura (o cartão da página já é a coluna); passo 3 com os dois blocos empilhados */
+.auth-card .ob { max-width: none; gap: 18px; }
+.auth-card .ob[aria-busy='true'] { min-height: 320px; }
+.auth-card :is(.pf-card, .vf-card) { border: 0; background: none; padding: 0; }
+.auth-card .pf-fields { grid-template-columns: minmax(0, 1fr); }
+.auth-card .pf-actions { justify-items: stretch; }
+.auth-card .pf-save { width: 100%; }
+.auth-card .ob-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.auth-card .ob-card.ob-resumo, .auth-card .ob-grid > .card { padding: 16px; }
+.auth-card .ob-steps { margin-bottom: 2px; }
+.auth-card .ob-sum li > :last-child { align-self: center; }

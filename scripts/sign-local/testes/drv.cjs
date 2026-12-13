@@ -85,7 +85,7 @@ async function overflow(page) {
       const b = el.getBoundingClientRect(); if (!b.width || !b.height) continue;
       if (b.right > vw + 0.5 || b.left < -0.5) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0]) + ' ' + Math.round(b.left) + '..' + Math.round(b.right));
     }
-    const card = document.querySelector('.sg-card');
+    const card = document.querySelector('.auth-card, .sg-card');
     const cb = card && card.getBoundingClientRect();
     const outCard = [];
     if (cb) for (const el of card.querySelectorAll('*')) {

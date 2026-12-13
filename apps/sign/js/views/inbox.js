@@ -2,9 +2,9 @@
    Só LÊ (sign_env_inbox e sign_my_documents, em paralelo) e PEDE o link (sign_env_my_link / sign_my_link). Nada é gravado no navegador.
    Todo texto de terceiro (nome do documento, remetente, fundo, código) entra por DOM (h/setKids/textContent), nunca por HTML em texto.
    Nenhum CPF jamais (RN5). O token existe só na URL de assinar.html (RN7). */
-import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, focusEl, focusH1 } from '../lib/ui.js?v=20261203d';
-import { onForget } from '../lib/api.js?v=20261203d';
-import { PASSO, FAIXAS, ROTULO_FAIXA, MSG_INBOX, MSG_LEITURA, lerLista, podeAssinar, urlAssinar, tipoAbrir, tipoLeitura, dataBR, dataHoraBR, isoDe, horaBR, subTexto } from '../lib/inbox.js?v=20261203d';
+import { h, setKids, icon, ICON, bannerIcon, pageHead, emptyState, loading, focusEl, focusH1 } from '../lib/ui.js?v=20261211a';
+import { onForget } from '../lib/api.js?v=20261211a';
+import { PASSO, FAIXAS, ROTULO_FAIXA, MSG_INBOX, MSG_LEITURA, lerLista, podeAssinar, urlAssinar, tipoAbrir, tipoLeitura, dataBR, dataHoraBR, isoDe, horaBR, subTexto } from '../lib/inbox.js?v=20261211a';
 
 const ESPERA_NAV_MS = 10000; /* RN7.6: se a navegação não ocorrer, o botão volta */
 let limparAtual = null;

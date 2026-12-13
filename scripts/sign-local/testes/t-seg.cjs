@@ -149,7 +149,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
       check(`AC5 ${modo}: banner de sucesso com o texto exato (e o foco nele)`, (await text(p, '#seg-outros ~ .sg-msg')) === 'Pedido concluído: os outros aparelhos serão desconectados. Quem já estiver com a tela aberta pode levar alguns minutos para ser desconectado.' && (await p.evaluate(() => document.activeElement.classList.contains('sg-msg'))));
     }
     for (const modo of [401, 403]) {
-      if (modo === 403) { d.fake.state.mode = {}; await login(p, 'pronto@teste.example', PW); await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell')); await p.evaluate((x) => { location.hash = x; }, SEG); }
+      if (modo === 403) { d.fake.state.mode = {}; await login(p, 'pronto@teste.example', PW); await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell, .auth .ob-steps')); await p.evaluate((x) => { location.hash = x; }, SEG); }
       await p.waitForSelector('.sx-card');
       d.fake.state.mode = { logout: { others: modo } }; await clicar();
       await wait(p, () => location.hash === '#/entrar' && document.querySelector('#senha'));
@@ -493,7 +493,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     for (const w of [1280, 1920]) {
       await p.setViewportSize({ width: w, height: 900 });
       await p.goto(d.origin + '/' + d.fake.recoveryHash('pronto@teste.example')); await p.waitForSelector('#nova');
-      const pos = () => p.evaluate(() => ({ logo: Math.round(document.querySelector('.sg-brand img').getBoundingClientRect().top), h1: Math.round(document.querySelector('#sign h1').getBoundingClientRect().top) }));
+      const pos = () => p.evaluate(() => ({ logo: Math.round(document.querySelector('.auth-logo').getBoundingClientRect().top), h1: Math.round(document.querySelector('#sign h1').getBoundingClientRect().top) }));
       const a = await pos();
       await p.fill('#nova', 'x'); const b = await pos();
       await p.fill('#nova', NEW); await p.fill('#confirma', 'diferente-diferente'); const c = await pos();
@@ -501,7 +501,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
       check(`AC-R4 ${w}: o logo e o título ficam no mesmo lugar ao digitar, com erros e mudando de estado`, JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(b) === JSON.stringify(c) && JSON.stringify(c) === JSON.stringify(e), [a, b, c, e]);
       d.fake.state.mode = {};
       await p.getByRole('link', { name: 'Voltar ao Entrar' }).click(); await p.waitForSelector('#senha');
-      const f2 = await p.evaluate(() => Math.round(document.querySelector('.sg-brand img').getBoundingClientRect().top));
+      const f2 = await p.evaluate(() => Math.round(document.querySelector('.auth-logo').getBoundingClientRect().top));
       await p.getByRole('link', { name: 'Esqueci minha senha' }).click(); await wait(p, () => location.hash === '#/recuperar' && document.querySelector('#sign h1').textContent === 'Recuperar senha');
       const g = await pos();
       await p.fill('#email', 'a@b.co'); await p.click('form button[type=submit]'); await p.waitForSelector('text=Verifique seu e-mail'); const h2 = await pos();
@@ -511,7 +511,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
   await t('AC-R6: botão mostrar/ocultar só ícone com aria-label, 44x44, campo com ≥ 200 px úteis em 320', open, { width: 320, height: 800 }, async (d) => {
     const p = d.page;
     await p.goto(d.origin + '/' + d.fake.recoveryHash('pronto@teste.example')); await p.waitForSelector('#nova');
-    const m = await p.evaluate(() => { const b = document.querySelector('#nova').parentElement.querySelector('.sg-toggle').getBoundingClientRect(); const i = document.querySelector('#nova').getBoundingClientRect(); const bt = document.querySelector('#nova').parentElement.querySelector('.sg-toggle'); return { bw: Math.round(b.width), bh: Math.round(b.height), iw: Math.round(i.width), pr: parseFloat(getComputedStyle(document.querySelector('#nova')).paddingRight), txt: bt.textContent, label: bt.getAttribute('aria-label') }; });
+    const m = await p.evaluate(() => { const b = document.querySelector('#nova').parentElement.querySelector('.pw-toggle').getBoundingClientRect(); const i = document.querySelector('#nova').getBoundingClientRect(); const bt = document.querySelector('#nova').parentElement.querySelector('.pw-toggle'); return { bw: Math.round(b.width), bh: Math.round(b.height), iw: Math.round(i.width), pr: parseFloat(getComputedStyle(document.querySelector('#nova')).paddingRight), txt: bt.textContent, label: bt.getAttribute('aria-label') }; });
     check('AC-R6 botão 44x44 só com ícone (sem texto) e aria-label "Mostrar senha"; área útil do campo ≥ 200 px', m.bw >= 44 && m.bh >= 44 && m.txt === '' && m.label === 'Mostrar senha' && m.iw - m.pr >= 200, m);
     await p.locator('#nova').fill(NEW); await p.getByRole('button', { name: 'Mostrar senha' }).first().click();
     check('AC-R6 ao mostrar, o rótulo vira "Ocultar senha" e o tipo vira text', (await p.getAttribute('#nova', 'type')) === 'text' && (await p.getByRole('button', { name: 'Ocultar senha' }).count()) >= 1);

@@ -27,14 +27,15 @@ async function prep(d, chave, o) { const u = await mk((s, a) => q(d, s, a), nid[
 const getState = async (d, n) => (await q(d, `select i.onboarding_done, i.phone_verified_at is not null v, p.full_name, p.cpf from public.sign_identity i left join public.profiles p on p.id = i.user_id where i.user_id = $1`, [`e1000000-0000-4000-8000-${String(n).padStart(12, '0')}`]))[0];
 const ver = async (d, u) => { // entra e espera a tela do onboarding pronta (sem esqueleto)
   const p = d.page; await d.go('#/entrar'); await login(p, u.email, PW);
-  await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#view h1'), null, 10000);
+  await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && !document.querySelector('.ob[aria-busy="true"]') && ((document.querySelector('.auth .ob-steps') && document.querySelector('.auth-card h1')) || (document.querySelector('.shell') && document.querySelector('#view h1'))), null, 10000); // AL: o onboarding vive em .auth (sem shell); quem já concluiu cai em Documentos (shell)
 };
 const pronta = (p) => wait(p, () => document.querySelector('.ob') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#ob-h'), null, 10000);
 const irPara = async (p, h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(150); };
 const passoAtual = (p) => p.evaluate(() => { const li = document.querySelector('.ob-steps li[aria-current="step"]'); return li ? [...li.parentElement.children].indexOf(li) + 1 : 0; });
 const h1 = (p) => text(p, '#ob-h');
 const limpar = async (d, uid) => { for (const tb of ['sign_otps', 'sign_outbox', 'sign_cert_challenges', 'sign_cpf_attempts']) await q(d, `delete from public.${tb} where user_id = $1`, [uid]); };
-const sai = async (d) => { await d.page.click('#avatar'); await d.page.click('.menu-item.danger'); await d.page.waitForFunction(() => location.hash === '#/entrar'); };
+// AL: a saída é o botão "Sair" do rodapé do cartão (não há mais avatar/menu)
+const sai = async (d) => { const p = d.page; if (await p.locator('.auth-foot button').count()) await p.click('.auth-foot button'); else { await p.click('#avatar'); await p.click('.menu-item.danger'); } await p.waitForFunction(() => location.hash === '#/entrar'); };
 const toqueMin = (p) => p.evaluate(() => {
   const out = [];
   for (const e of document.querySelectorAll('#sign button, #sign a[href], #sign input:not([type=hidden]), #sign select, #sign textarea')) {
@@ -69,12 +70,13 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     check('AC1 chega em #/onboarding/1', (await hash(p)) === '#/onboarding/1', await hash(p));
     check('AC1 ".ob-steps" com 3 itens e rótulos exatos', JSON.stringify((await p.locator('.ob-steps li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim())) === JSON.stringify(['1 Seus dados', '2 Verificar contato', '3 Certificado (opcional)']), await p.locator('.ob-steps li').allInnerTexts());
     check('AC1 aria-label "Etapas" e item 1 com aria-current="step" e classe on', (await p.getAttribute('.ob-steps', 'aria-label')) === 'Etapas' && (await p.getAttribute('.ob-steps li:nth-child(1)', 'aria-current')) === 'step' && (await p.getAttribute('.ob-steps li:nth-child(1)', 'class')) === 'on' && (await p.locator('.ob-steps li[aria-current]').count()) === 1);
-    check('AC1 h1 "Seus dados" e subtítulo exato', (await h1(p)) === 'Seus dados' && (await text(p, '.page-sub')) === 'Precisamos do seu nome e CPF para identificar você nas assinaturas.', await text(p, '.page-sub'));
+    // AL (AL-11): só o h1 e o subtítulo do passo 1 mudam; o rótulo da etapa continua "Seus dados"
+    check('AC1 h1 "Finalize seu cadastro" e subtítulo exato', (await h1(p)) === 'Finalize seu cadastro' && (await text(p, '.auth-head .muted')) === 'Precisamos de poucos dados para liberar seus envios.', await text(p, '.auth-head .muted'));
     check('AC1 título da aba "Primeiros passos · Lottus Sign"', (await p.title()) === 'Primeiros passos · Lottus Sign', await p.title());
-    check('AC1 menu reduzido: só avatar e Sair (sem itens de navegação)', (await p.locator('.sidenav-items a').count()) === 0);
+    check('AC1 (AL) sem shell: nada de menu, topbar nem avatar; "Sair" no rodapé', (await p.locator('.shell, .sidenav, .topbar, .avatar').count()) === 0 && (await p.locator('.auth-foot button').innerText()) === 'Sair');
     check('AC1 foco no h1 depois do login', (await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'ob-h');
     check('RN-OB4 o passo 1 não mostra o e-mail editável nem a coluna lateral nem celular', (await p.locator('.pf-side, #pf-mail, #pf-cel').count()) === 0 && (await p.locator('#pf-nome').count()) === 1);
-    check('RN-OB4 sugestão do cadastro no nome, botão "Salvar e continuar"', (await p.inputValue('#pf-nome')) === 'Nova Pessoa Cadastro' && (await text(p, '.pf-save')) === 'Salvar e continuar', await p.inputValue('#pf-nome'));
+    check('RN-OB4 sugestão do cadastro no nome, botão "Continuar" (AL: era "Salvar e continuar")', (await p.inputValue('#pf-nome')) === 'Nova Pessoa Cadastro' && (await text(p, '.pf-save')) === 'Continuar', await p.inputValue('#pf-nome'));
     // AC2: nome com uma palavra
     await p.fill('#pf-nome', 'Ana'); await p.fill('#pf-cpf', '123'); await p.click('.pf-save');
     check('AC2 nome de 1 palavra e CPF curto: mensagens da 1.4, sem sair do passo', (await text(p, '#pf-nome-err')) === 'Informe nome e sobrenome.' && (await text(p, '#pf-cpf-err')) === 'CPF inválido. Confira os números.' && (await hash(p)) === '#/onboarding/1', [await text(p, '#pf-nome-err'), await text(p, '#pf-cpf-err')]);
@@ -86,7 +88,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     check('AC2 o item 1 vira concluído (✓, classe done) e o 2 é o atual', (await p.getAttribute('.ob-steps li:nth-child(1)', 'class')) === 'done' && (await p.locator('.ob-steps li:nth-child(1) span').first().innerText()) === '✓' && (await passoAtual(p)) === 2);
     check('AC2 foco no h1 ao trocar de passo', (await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'ob-h');
     // AC3: passo 2
-    check('AC3 h1 e subtítulo do passo 2 exatos', (await h1(p)) === 'Verificar contato' && (await text(p, '.page-sub')) === 'Confirme que você recebe mensagens neste contato. Isso protege suas assinaturas.');
+    check('AC3 h1 e subtítulo do passo 2 exatos', (await h1(p)) === 'Verificar contato' && (await text(p, '.auth-head .muted')) === 'Confirme que você recebe mensagens neste contato. Isso protege suas assinaturas.');
     check('AC3 "Continuar" desabilitado até verificar, com a dica', (await p.locator('.ob-actions .btn:not(.secondary)').isDisabled()) && (await text(p, '#ob-dica')) === 'Confirme o código para liberar o botão Continuar.');
     await p.click('text=Enviar código'); await p.waitForSelector('#vf-codigo');
     const c = await d.fake.codeOf(u.email);
@@ -94,11 +96,12 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     await wait(p, () => document.querySelector('.vf-ok'));
     check('AC3 depois do código: "E-mail confirmado" (contact_kind e-mail) e a linha do contato', (await text(p, '.vf-ok')) === 'E-mail confirmado.' && /E-mail confirmado/.test(await text(p, '.vf-value')), [await text(p, '.vf-ok'), await text(p, '.vf-value')]);
     check('AC3 "Continuar" liberado e a dica some', !(await p.locator('.ob-actions .btn:not(.secondary)').isDisabled()) && (await p.locator('#ob-dica').count()) === 0);
-    check('AC3 o nível do cabeçalho subiu para Avançada sem recarregar (updateMe)', (await text(p, '.org-sub')) === 'Avançada', await text(p, '.org-sub'));
+    // AL (D-AL-3): não há mais cabeçalho no onboarding; o nível "Avançada" é provado ao chegar em Documentos/Conta (AC-R5) e no resumo do passo 3 (AC4)
+    check('AC3 (AL) sem cabeçalho no passo 2: nenhum .org-sub/.topbar na tela', (await p.locator('.org-sub, .topbar').count()) === 0);
     check('AC3 foco no aviso de sucesso', (await p.evaluate(() => document.activeElement && document.activeElement.className)) === 'vf-ok', await p.evaluate(() => document.activeElement && document.activeElement.className));
     await p.click('text=Continuar'); await wait(p, () => location.hash === '#/onboarding/3' && document.querySelector('#ob-h') && document.querySelector('#ob-h').textContent === 'Certificado (opcional)');
     // AC4: passo 3
-    check('AC4 h1 e subtítulo do passo 3 exatos', (await h1(p)) === 'Certificado (opcional)' && (await text(p, '.page-sub')) === 'Com certificado digital seus documentos podem ter nível mais alto de assinatura. Você pode fazer isso depois.');
+    check('AC4 h1 e subtítulo do passo 3 exatos', (await h1(p)) === 'Certificado (opcional)' && (await text(p, '.auth-head .muted')) === 'Com certificado digital seus documentos podem ter nível mais alto de assinatura. Você pode fazer isso depois.');
     const linhas = (await p.locator('.ob-sum li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
     check('AC4 resumo "O que falta para enviar": 3 linhas com Pronto, Pronto e Opcional', (await text(p, '#ob-res-h')) === 'O que falta para enviar' && JSON.stringify(linhas) === JSON.stringify(['Seus dados Pronto', 'Contato verificado Pronto', 'Certificado Opcional']), linhas);
     check('AC4 linha do nível: "Nível de assinatura hoje: Avançada."', (await text(p, '.ob-level')) === 'Nível de assinatura hoje: Avançada.', await text(p, '.ob-level'));
@@ -185,7 +188,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     const v = await prep(d, 'b', { nome: null, cpf: null, verif: 'email' });
     await sai(d); await ver(d, v); await pronta(p);
     await irPara(p, '#/onboarding/3'); await wait(p, () => location.hash === '#/onboarding/1' && document.querySelector('.ob-aviso'));
-    check('AC6 /3 com perfil incompleto vira /1 com o aviso', (await h1(p)) === 'Seus dados' && (await text(p, '.ob-aviso')) === 'Falta concluir esta etapa antes.');
+    check('AC6 /3 com perfil incompleto vira /1 com o aviso', (await h1(p)) === 'Finalize seu cadastro' && (await text(p, '.ob-aviso')) === 'Falta concluir esta etapa antes.');
     await shot(p, 'aviso-1280');
   });
 
@@ -196,9 +199,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     await ver(d, u); await pronta(p);
     for (const [n, hx] of [[1, '#/onboarding/1'], [2, '#/onboarding/2'], [3, '#/onboarding/3']]) {
       await irPara(p, hx); await wait(p, (h) => location.hash === h && document.querySelector('#ob-h') && !document.querySelector('.ob[aria-busy="true"]'), hx);
-      await p.click('#avatar');
-      check(`AC7 passo ${n}: o menu do avatar tem "Sair"`, (await p.locator('.menu-item.danger').innerText()).trim() === 'Sair');
-      await p.keyboard.press('Escape');
+      check(`AC7 passo ${n}: o rodapé tem "Sair" (AL: no lugar do menu do avatar)`, (await p.locator('.auth-foot button').innerText()).trim() === 'Sair');
       if (n > 1) check(`AC7 passo ${n}: "Voltar" leva ao passo anterior`, (await p.getAttribute('.ob-back', 'href')) === '#/onboarding/' + (n - 1));
     }
     // erro de rede ao carregar: banner + Tentar de novo
@@ -206,7 +207,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     await p.evaluate(() => { location.reload(); });
     await p.waitForSelector('.ob .banner.danger', { timeout: 15000 });
     check('AC7 erro ao carregar: banner "Não foi possível carregar seus dados." com "Tentar de novo"', (await text(p, '.ob .banner')) === 'Não foi possível carregar seus dados. Tentar de novo' && (await p.getByRole('button', { name: 'Tentar de novo' }).count()) === 1, await text(p, '.ob .banner'));
-    check('AC7 erro ao carregar: o foco vai ao "Tentar de novo" e o avatar continua disponível', (await p.evaluate(() => document.activeElement.textContent.trim())) === 'Tentar de novo' && (await p.locator('#avatar').count()) === 1);
+    check('AC7 erro ao carregar: o foco vai ao "Tentar de novo" e o "Sair" continua disponível', (await p.evaluate(() => document.activeElement.textContent.trim())) === 'Tentar de novo' && (await p.locator('.auth-foot button').count()) === 1);
     check('AC7 só um aviso de erro na tela (o shell não repete)', (await p.locator('.banner.danger:visible').count()) === 1);
     d.fake.state.mode.rpcDrop = {};
     await p.click('text=Tentar de novo'); await pronta(p);
@@ -222,7 +223,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     // Sair encerra a sessão
     const w = await prep(d, 'b', {});
     await sai(d); await ver(d, w); await pronta(p);
-    await p.click('#avatar'); await p.click('.menu-item.danger'); await wait(p, () => location.hash === '#/entrar');
+    await p.click('.auth-foot button'); await wait(p, () => location.hash === '#/entrar');
     check('AC7 "Sair" encerra a sessão (volta ao login, sem token no armazenamento)', (await p.evaluate(() => Object.keys(localStorage).filter((k) => /^sb-.*-auth-token$/.test(k) && localStorage.getItem(k)).length)) === 0);
     await p.evaluate(() => { location.hash = '#/onboarding/2'; }); await wait(p, () => location.hash === '#/entrar');
     check('AC7 sem sessão, #/onboarding/2 vai ao login', (await hash(p)) === '#/entrar');
@@ -236,8 +237,8 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     d.fake.state.mode.noop = true;
     await p.reload(); await wait(p, () => document.querySelector('.ob .banner'), null, 10000);
     const nBan = async () => (await p.locator('body').innerText()).match(/Confirme seu e-mail/g)?.length || 0;
-    check('AC-R7 onboarding com e-mail não confirmado: "Confirme seu e-mail" aparece 1 vez só (sem aviso do shell)', (await nBan()) === 1 && (await p.locator('.shell-notice .banner').count()) === 0, await p.locator('body').innerText());
-    check('AC7 e-mail não confirmado: "Reenviar e-mail" e a saída pelo avatar existem', (await p.getByRole('button', { name: 'Reenviar e-mail' }).count()) === 1 && (await p.locator('#avatar').count()) === 1);
+    check('AC-R7 onboarding com e-mail não confirmado: "Confirme seu e-mail" aparece 1 vez só (sem shell, logo sem aviso duplicado)', (await nBan()) === 1 && (await p.locator('.shell, .shell-notice').count()) === 0, await p.locator('body').innerText());
+    check('AC7 e-mail não confirmado: "Reenviar e-mail" e a saída ("Sair" no rodapé) existem', (await p.getByRole('button', { name: 'Reenviar e-mail' }).count()) === 1 && (await p.locator('.auth-foot button').count()) === 1);
     await p.click('text=Reenviar e-mail'); await p.waitForSelector('.pf-msg .banner'); check('AC7 reenvio mostra "Enviamos de novo..."', /Enviamos de novo/.test(await text(p, '.pf-msg')), await text(p, '.pf-msg'));
     // Verificação: o aviso era duplicado (banner da página + cartão do contato)
     await irPara(p, '#/conta/verificacao'); await wait(p, () => document.querySelector('.vf') && !document.querySelector('.vf[aria-busy="true"]'));
@@ -344,7 +345,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       check(`AC9 ${tag}: os 3 itens de .ob-steps visíveis, inteiros e sem corte`, itens.length === 3 && itens.every((x) => x.ok), itens);
       const largura = await p.evaluate(() => Math.round(document.querySelector('.ob').getBoundingClientRect().width));
       check(`AC9 ${tag}: o conteúdo não passa de ${passo === 3 ? 960 : 640} px (${largura})`, largura <= (passo === 3 ? 960 : 640) + 1, largura);
-      if (w >= 1024 && passo === 3) check(`AC9 ${tag}: resumo ao lado do certificado em duas colunas`, await p.evaluate(() => { const g = document.querySelector('.ob-grid'); const [a, b] = [...g.children].map((x) => x.getBoundingClientRect()); return a.top === b.top && b.left > a.left; }));
+      if (passo === 3) check(`AC9 ${tag}: (AL) resumo ABAIXO do certificado, em uma coluna (cartão largo de 560 px; antes eram duas colunas a partir de 1024)`, await p.evaluate(() => { const g = document.querySelector('.ob-grid'); const [a, b] = [...g.children].map((x) => x.getBoundingClientRect()); return b.top >= a.bottom - 1 && Math.abs(a.left - b.left) <= 1; }));
       if (w < 1024 && passo === 3) check(`AC9 ${tag}: uma coluna só`, await p.evaluate(() => { const g = document.querySelector('.ob-grid'); const [a, b] = [...g.children].map((x) => x.getBoundingClientRect()); return b.top >= a.bottom - 1; }));
       const acao = await p.evaluate(() => { const bs = [...document.querySelectorAll('.ob-actions .btn')].map((b) => b.getBoundingClientRect()); const vw = innerWidth; return { n: bs.length, cheia: bs.length > 0 && bs.every((b) => b.width >= vw - 56), emLinha: bs.length > 1 && new Set(bs.map((b) => Math.round(b.top))).size === 1 }; });
       if (passo > 1 && w < 480) check(`AC9 ${tag}: botões em largura total, empilhados`, acao.cheia && !acao.emLinha, acao);
@@ -373,7 +374,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     const p = d.page;
     const u = await prep(d, 'incompleto', { nome: null, cpf: null });
     await ver(d, u); await pronta(p);
-    const percorre = async (n) => { const seq = []; for (let i = 0; i < n; i++) { await p.keyboard.press('Tab'); const x = await p.evaluate(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest('#view')) return null; const b = a.getBoundingClientRect(); const c = getComputedStyle(a); return { id: a.id || a.tagName + ':' + (a.textContent || '').trim().slice(0, 14), top: Math.round(b.top), left: Math.round(b.left), foco: (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || (c.boxShadow && c.boxShadow !== 'none') }; }); if (!x) break; seq.push(x); } return seq; }; /* só o conteúdo (#view): para ao sair dele */
+    const percorre = async (n) => { const seq = []; for (let i = 0; i < n; i++) { await p.keyboard.press('Tab'); const x = await p.evaluate(() => { const a = document.activeElement; if (!a || a === document.body || !a.closest('.auth-card')) return null; /* AL: dentro do cartão (o "Sair" do rodapé fica fora da contagem) */ const b = a.getBoundingClientRect(); const c = getComputedStyle(a); return { id: a.id || a.tagName + ':' + (a.textContent || '').trim().slice(0, 14), top: Math.round(b.top), left: Math.round(b.left), foco: (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || (c.boxShadow && c.boxShadow !== 'none') }; }); if (!x) break; seq.push(x); } return seq; }; /* só o conteúdo (#view): para ao sair dele */
     const visual = (seq) => seq.filter((s, i) => i > 0 && seq[i - 1] && s).every((s, i, a) => true) && seq.every((s, i) => i === 0 || !seq[i - 1] || !s || s.top > seq[i - 1].top - 8 || (Math.abs(s.top - seq[i - 1].top) <= 8 && s.left >= seq[i - 1].left));
     await p.evaluate(() => { document.activeElement.blur(); window.scrollTo(0, 0); });
     const s1 = await percorre(12);
@@ -381,7 +382,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     check('AC10 passo 1: cada foco tem anel visível (outline ou sombra)', s1.filter(Boolean).every((s) => s.foco), s1.filter((s) => s && !s.foco));
     await p.fill('#pf-nome', 'Teclado Teste Dois'); await p.fill('#pf-cpf', cpfValido(nid.incompleto)); await p.focus('#pf-cpf'); await p.keyboard.press('Enter');
     await wait(p, () => location.hash === '#/onboarding/2' && document.querySelector('#ob-h').textContent === 'Verificar contato');
-    check('AC10 Enter no formulário aciona "Salvar e continuar"; foco no h1 do passo 2', (await p.evaluate(() => document.activeElement.id)) === 'ob-h');
+    check('AC10 Enter no formulário aciona "Continuar"; foco no h1 do passo 2', (await p.evaluate(() => document.activeElement.id)) === 'ob-h');
     await p.evaluate(() => { document.activeElement.blur(); });
     const s2 = await percorre(12);
     check('AC10 passo 2: Tab percorre canal, Enviar código e Voltar na ordem visual, cada foco com anel visível', visual(s2) && s2.length === 3 && s2.every((s) => s.foco), s2);
@@ -411,7 +412,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
         if (passo === 3) { await q(d, `update public.sign_identity set phone_verified_at = now(), phone_channel = 'email' where user_id = $1`, [u.id]); await p.evaluate(async (v) => { const a = await import('/js/lib/api.js?v=' + v); a.forgetMe(); }, VER); await p.reload(); await pronta(p); await irPara(p, '#/onboarding/3'); await wait(p, () => document.querySelector('.ob-resumo')); await pronta(p); if (tema === 'escuro') await d.setTheme('dark'); }
         const peq = await toqueMin(p);
         check(`AC10 ${tema} ${w} passo ${passo}: controles interativos >= 44 px`, peq.length === 0, peq);
-        const sels = ['.ob-steps li', '.ob-steps li.on', '.ob-steps li.done', '.page-sub', '.help', '.ob-sum .tag', '.ob-level', '.ob-note', '.ob-actions .btn', '.ob-actions .btn.secondary', '.ob-aviso', '.vf-card .vf-empty', '.vf-card .tag', '#ob-h', '.pf-form label'];
+        const sels = ['.ob-steps li', '.ob-steps li.on', '.ob-steps li.done', '.auth-head .muted', '.help', '.ob-sum .tag', '.ob-level', '.ob-note', '.ob-actions .btn', '.ob-actions .btn.secondary', '.ob-aviso', '.vf-card .vf-empty', '.vf-card .tag', '#ob-h', '.pf-form label'];
         const itens = await p.evaluate((ss) => ss.map((s) => { const e = document.querySelector(s); if (!e) return null; let bg = e; let c = 'rgba(0,0,0,0)'; while (bg && /rgba\(0, 0, 0, 0\)|transparent/.test(c = getComputedStyle(bg).backgroundColor)) bg = bg.parentElement; return { s, fg: getComputedStyle(e).color, bg: c }; }).filter(Boolean), sels);
         for (const it of itens) { const r = ratio(num(it.fg), num(it.bg)); check(`AC10 ${tema} ${w} passo ${passo}: contraste ${it.s} = ${r.toFixed(2)} >= 4,5`, r >= 4.5, it); }
       }

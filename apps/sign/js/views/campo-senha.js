@@ -1,7 +1,7 @@
 /* Campos de formulário e de senha compartilhados (Entrar, Nova senha da 1.2 e Segurança da 1.6). Extraído de entrar.js e senha.js: nada duplicado.
    A senha nunca é guardada aqui: só vive no value do input e é apagada por quem chama (limpar). */
-import { h, icon, ICON, setKids } from '../lib/ui.js?v=20261203d';
-import { passwordMissing, LIMITS } from '../lib/fmt.js?v=20261203d';
+import { h, icon, ICON, setKids, mount } from '../lib/ui.js?v=20261211a';
+import { passwordMissing, LIMITS } from '../lib/fmt.js?v=20261211a';
 
 export function field({ id, label, type, autocomplete, help, value, maxlength, extra, inputmode, pattern }) {
   const err = h('div', { class: 'ferr', id: id + '-err', hidden: true });
@@ -15,6 +15,21 @@ export function field({ id, label, type, autocomplete, help, value, maxlength, e
 export function fieldNode(f, inner) {
   return h('div', { class: 'field' }, h('label', { for: f.id }, f.label), inner || f.input, f.helpEl, f.err, f.extra);
 }
+
+/* AL-01: página das telas sem sessão no modelo .auth do Wealth (painel escuro à esquerda, cartão à direita; no celular só o logo pequeno).
+   Devolve { card, foot }: o chamador troca os filhos de card e de foot. O painel é decorativo (aria-hidden): o texto é operacional e não promete validade jurídica (AL-14). */
+export function authPage(root, { wide = false } = {}) {
+  const card = h('section', { class: 'auth-card' + (wide ? ' wide' : '') });
+  const foot = h('div', { class: 'auth-foot' });
+  mount(root, h('div', { class: 'auth' },
+    h('div', { class: 'auth-side', 'aria-hidden': 'true' },
+      h('div', { class: 'auth-logo' }), h('div', { class: 'auth-blob' }),
+      h('div', { class: 'auth-side-copy' }, h('h2', null, 'Seus documentos, enviados e acompanhados.'), h('p', null, 'Envie documentos para assinatura e veja o andamento de cada um em um só lugar.'))),
+    h('div', { class: 'auth-main' }, h('div', { class: 'auth-logo-sm', role: 'img', 'aria-label': 'Lottus' }), card, foot)));
+  return { card, foot };
+}
+/* título da tela sem sessão (h1 recebe o foco ao trocar de tela) */
+export const authTitle = (text) => h('h1', { class: 'auth-title', tabindex: '-1' }, text);
 export function setErr(f, msg) {
   f.err.hidden = !msg;
   f.err.textContent = msg || '';
@@ -24,23 +39,24 @@ export function setErr(f, msg) {
   }
   return !!msg;
 }
-/* rot: [mostrar, ocultar]. Sem rot (Entrar): botão com texto "Mostrar"/"Ocultar". Com rot (1.2 e 1.6): botão só de ícone, 44x44, com aria-label (AC-R6 / V-04). */
+/* AL-04: campo de senha no modelo .input-ico (cadeado à esquerda, olho .pw-toggle à direita, 44x44). rot: [mostrar, ocultar] (aria-label do olho; padrão "Mostrar senha"/"Ocultar senha"). */
 export function pwField(id, label, autocomplete, help, extra, rot) {
   const f = field({ id, label, type: 'password', autocomplete, help, extra });
-  const [mostrar, ocultar] = rot || ['Mostrar', 'Ocultar'];
-  const so = !!rot;
-  const btn = h('button', { class: so ? 'sg-toggle ico' : 'sg-toggle', type: 'button', 'aria-controls': id, 'aria-pressed': 'false', 'aria-label': so ? mostrar : null }, so ? icon(ICON.olho) : mostrar);
+  const [mostrar, ocultar] = rot || ['Mostrar senha', 'Ocultar senha'];
+  const btn = h('button', { class: 'pw-toggle', type: 'button', 'aria-controls': id, 'aria-pressed': 'false', 'aria-label': mostrar }, icon(ICON.olho, 'ico'));
   btn.addEventListener('click', () => {
     const show = f.input.type === 'password';
     f.input.type = show ? 'text' : 'password';
-    if (so) { btn.setAttribute('aria-label', show ? ocultar : mostrar); setKids(btn, icon(show ? ICON.olhoRiscado : ICON.olho)); } else btn.textContent = show ? ocultar : mostrar;
+    btn.setAttribute('aria-label', show ? ocultar : mostrar);
+    setKids(btn, icon(show ? ICON.olhoRiscado : ICON.olho, 'ico'));
     btn.setAttribute('aria-pressed', show ? 'true' : 'false');
   });
-  f.node = fieldNode(f, h('div', { class: so ? 'sg-pw ico' : 'sg-pw' }, f.input, btn));
+  f.node = fieldNode(f, h('div', { class: 'input-ico' }, icon(ICON.cadeado, 'ico'), f.input, btn));
   f.toggle = btn;
   return f;
 }
-export function textField(o) { const f = field(o); f.node = fieldNode(f); return f; }
+/* o.ico: caminho de ICON; coloca o ícone dentro do campo (.input-ico) */
+export function textField(o) { const f = field(o); f.node = fieldNode(f, o.ico ? h('div', { class: 'input-ico' }, icon(o.ico, 'ico'), f.input) : null); return f; }
 
 /* 0 Fraca, 1 Média, 2 Forte (o mínimo de 10 caracteres é validado à parte; o servidor decide) */
 export const nivel = (v) => {

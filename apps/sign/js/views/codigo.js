@@ -1,10 +1,10 @@
 /* Seção 1.6: etapa "Código de verificação" (aal2). Usada no Entrar, na Nova senha (recuperação) e quando uma sessão aal1 com MFA ativo tenta abrir o app.
    Carregada por import() só quando a etapa aparece. O código nunca vai a storage, URL nem console e é apagado do campo depois do uso. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { textField, setErr } from './campo-senha.js?v=20261203d';
-import { alertBox, busy } from './entrar.js?v=20261203d';
-import { suporte } from './perfil-form.js?v=20261203d';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { textField, setErr, authTitle } from './campo-senha.js?v=20261211a';
+import { alertBox, busy } from './entrar.js?v=20261211a';
+import { suporte } from './perfil-form.js?v=20261211a';
 
 export const TXT = {
   curto: 'Digite os 6 números do aplicativo.',
@@ -38,7 +38,7 @@ export function etapaCodigo(card, ctx, o) {
   const title = o.title || 'Código de verificação';
   const msg = h('div', { class: 'sg-msg', 'aria-live': 'polite', tabindex: '-1' });
   const dizer = (kind, txt, focar) => { setKids(msg, txt && alertBox(kind, txt)); if (txt && focar) focusEl(msg); };
-  const titulo = h('h1', { tabindex: '-1' }, title);
+  const titulo = authTitle(title);
   const ajuda = h('div', { class: 'sg-links' }, h('button', { class: 'sg-link', type: 'button', onclick: () => o.alt.run() }, o.alt.label), suporte(ctx.cfg, 'Perdi o aplicativo de verificação em duas etapas', 'Preciso de ajuda'));
 
   async function carregar() {

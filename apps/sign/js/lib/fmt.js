@@ -36,6 +36,17 @@ export function fmtCpf(v) {
   return d.replace(/^(\d{3})(\d{1,3})?(\d{1,3})?(\d{1,2})?$/, (m, a, b, c, e) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (e ? '-' + e : ''));
 }
 
+/* AL-06: máscara de celular enquanto se digita: (11) 90000-0000 (11 dígitos) ou (11) 9000-0000 (10). Código do país 55 só é tirado quando sobram mais de 11 dígitos (número guardado ou colado). */
+export function fmtPhone(v) {
+  let d = onlyDigits(v);
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  if (!d) return '';
+  if (d.length <= 2) return '(' + d;
+  const cut = d.length > 10 ? 7 : 6;
+  return '(' + d.slice(0, 2) + ') ' + d.slice(2, cut) + (d.length > cut ? '-' + d.slice(cut) : '');
+}
+
 /* CPF travado: mostra só os 6 dígitos do meio (•••.456.789-••) */
 export function maskCpf(v) {
   const d = onlyDigits(v);

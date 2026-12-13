@@ -31,8 +31,9 @@ export async function signIn(email, password) {
   try { return await sb.auth.signInWithPassword({ email, password }); } catch (e) { return { error: e }; }
 }
 
-export async function signUp(email, password, name, versions) {
-  const data = { name, terms_version: versions.terms, privacy_version: versions.privacy };
+/* AL-03: o cadastro pede só e-mail e senha; o nome é pedido uma vez, no passo 1 do onboarding (sign_profile_save) */
+export async function signUp(email, password, versions) {
+  const data = { terms_version: versions.terms, privacy_version: versions.privacy };
   try { return await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo(), data } }); } catch (e) { return { error: e }; }
 }
 

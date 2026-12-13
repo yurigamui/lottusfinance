@@ -56,9 +56,10 @@ const rd = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
     await d.go('#/entrar');
     await p.evaluate(() => { window.__nf = false; new MutationObserver(() => { if (/Página não encontrada/.test(document.body.innerText)) window.__nf = true; }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
     await p.evaluate((h) => { location.hash = h; }, `#access_token=${tk.access_token}&refresh_token=${tk.refresh_token}&type=signup`);
-    await wait(p, () => location.hash === '#/onboarding/1' && document.querySelector('.shell'));
+    await wait(p, () => location.hash === '#/onboarding/1' && document.querySelector('.auth .ob-steps'));
     check('AC16 hash do Auth apagado da URL', !/access_token|refresh_token/.test(p.url()), p.url());
-    check('AC16 resultado #/onboarding/1 dentro do shell', (await hash(p)) === '#/onboarding/1' && (await text(p, '#view h1')) === 'Seus dados');
+    // AL (D-AL-3): o onboarding saiu do shell; o h1 do passo 1 é "Finalize seu cadastro"
+    check('AC16 resultado #/onboarding/1 em .auth (sem shell)', (await hash(p)) === '#/onboarding/1' && (await text(p, '.auth-card h1')) === 'Finalize seu cadastro' && (await p.locator('.shell').count()) === 0);
     check('AC16 "Página não encontrada" nunca apareceu', (await p.evaluate(() => window.__nf)) === false);
   });
   await t('AC16 B-1 link vencido em hashchange', open, { width: 1280 }, async (d) => {
@@ -89,17 +90,17 @@ const rd = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
     check('AC17 recuperação com token inválido cai no aviso de link vencido (1.2: "Pedir novo link")', await p.getByRole('link', { name: 'Pedir novo link' }).isVisible());
   });
 
-  await t('AC18 B-3 aria-pressed do Mostrar', open, { width: 390 }, async (d) => {
+  await t('AC18 B-3 aria-pressed do olho (AL: botão só de ícone, aria-label Mostrar senha/Ocultar senha)', open, { width: 390 }, async (d) => {
     const p = d.page; await d.go('#/entrar');
-    const b = p.locator('.sg-toggle');
-    const st = async () => [await b.getAttribute('aria-pressed'), await b.innerText(), await p.getAttribute('#senha', 'type')];
-    check('AC18 início: false, "Mostrar", password', JSON.stringify(await st()) === '["false","Mostrar","password"]', await st());
+    const b = p.locator('.pw-toggle').first();
+    const st = async () => [await b.getAttribute('aria-pressed'), await b.getAttribute('aria-label'), await p.getAttribute('#senha', 'type')];
+    check('AC18 início: false, "Mostrar senha", password', JSON.stringify(await st()) === '["false","Mostrar senha","password"]', await st());
     await b.click();
-    check('AC18 1º clique: true, "Ocultar", text', JSON.stringify(await st()) === '["true","Ocultar","text"]', await st());
+    check('AC18 1º clique: true, "Ocultar senha", text', JSON.stringify(await st()) === '["true","Ocultar senha","text"]', await st());
     await b.click();
-    check('AC18 2º clique: false, "Mostrar", password', JSON.stringify(await st()) === '["false","Mostrar","password"]', await st());
+    check('AC18 2º clique: false, "Mostrar senha", password', JSON.stringify(await st()) === '["false","Mostrar senha","password"]', await st());
     await d.go('#/criar');
-    check('AC18 também em Criar conta', (await p.locator('.sg-toggle').getAttribute('aria-pressed')) === 'false');
+    check('AC18 também em Criar conta', (await p.locator('.pw-toggle').count()) === 2 && (await p.locator('.pw-toggle').first().getAttribute('aria-pressed')) === 'false');
   });
 
   // AC19 estático: modulepreload com URLs idênticas às dos imports e nenhum módulo buscado duas vezes

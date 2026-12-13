@@ -1,9 +1,9 @@
 /* Seções 1.4 e 1.3: formulário de nome e CPF de Conta > Perfil (modo 'perfil') e do passo 1 do onboarding (modo 'onboarding').
    Um só lugar para campos, validação, mensagens, trava de CPF e sign_profile_save. Só DOM e textContent; rascunho só em memória. */
-import { h, icon, ICON, setKids, focusEl } from '../lib/ui.js?v=20261203d';
-import { normName, INVISIVEL, LIMITS, onlyDigits, cpfOk, fmtCpf, maskCpf, isEmail } from '../lib/fmt.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { updateMe } from './shell.js?v=20261203d';
+import { h, icon, ICON, setKids, focusEl, bindMask } from '../lib/ui.js?v=20261211a';
+import { normName, INVISIVEL, LIMITS, onlyDigits, cpfOk, fmtCpf, maskCpf, isEmail } from '../lib/fmt.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { updateMe } from './shell.js?v=20261211a';
 
 export const T = {
   sub: 'Seus dados, verificação e segurança.',
@@ -15,13 +15,13 @@ export const T = {
   nomeInvalido: 'O nome tem caracteres que não podem ser usados. Digite só letras e espaços.',
   cpfVazio: 'Informe seu CPF.',
   cpfInvalido: 'CPF inválido. Confira os números.',
-  cpfAjuda: 'Só números. Depois do primeiro envio de documento, o CPF não poderá ser alterado por aqui.',
+  cpfAjuda: 'Depois do primeiro envio de documento, o CPF não poderá ser alterado por aqui.',
   cpfTravado: 'Para alterar o CPF, fale com o suporte.',
   cpfUsado: 'Não foi possível usar este CPF. Confira o número ou fale com o suporte.',
   cpfLimite: (mm) => `Muitas tentativas. Tente de novo em ${mm} minutos.`,
   incompleto: 'Complete seu perfil para enviar documentos.',
-  dica: 'Sugestão do seu cadastro. Confira e clique em Salvar alterações.',
-  dicaOnb: 'Sugestão do seu cadastro. Confira e clique em Salvar e continuar.',
+  dica: 'Sugestão do seu cadastro. Confira e clique em Salvar dados.',
+  dicaOnb: 'Sugestão do seu cadastro. Confira e clique em Continuar.',
   salvarRede: 'Não foi possível salvar. Verifique sua conexão e tente de novo.',
   salvarGeral: 'Não foi possível salvar agora. Tente de novo em instantes.',
   carregar: 'Não foi possível carregar seus dados. Verifique sua conexão.',
@@ -85,14 +85,14 @@ export function perfilForm({ ctx, st, me, modo = 'perfil', onSaved, rows = [], l
   const base = { name: dica || savedName, cpf: savedCpf };
 
   const name = field('pf-nome', 'Nome completo', h('input', { class: 'input', id: 'pf-nome', name: 'name', type: 'text', autocomplete: 'name', maxlength: LIMITS.name, value: draft ? draft.name : base.name }), T.nomeAjuda);
-  const cpfIn = h('input', { class: 'input', id: 'pf-cpf', name: 'cpf', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 14, value: locked ? maskCpf(me.cpf) : draft ? draft.cpf : fmtCpf(savedCpf), disabled: locked });
+  const cpfIn = h('input', { class: 'input', id: 'pf-cpf', name: 'cpf', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '000.000.000-00', maxlength: 24, value: locked ? maskCpf(me.cpf) : draft ? draft.cpf : fmtCpf(savedCpf), disabled: locked });
   const cpf = field('pf-cpf', 'CPF', cpfIn, locked ? '' : T.cpfAjuda);
   const lockHelp = () => { setKids(cpf.helpEl, 'Para alterar o CPF, ', h('span', { class: 'nw' }, suporte(ctx.cfg, 'Alteração de CPF no Lottus Sign', 'fale com o suporte'), '.')); };
   if (locked) lockHelp();
   if (dica && !draft) name.helpEl.textContent = T.nomeAjuda + ' ' + (onb ? T.dicaOnb : T.dica);
 
   const msg = h('div', { class: 'pf-msg', role: 'alert', tabindex: '-1' });
-  const save = h('button', { class: 'btn pf-save', type: 'submit', disabled: onb ? null : true, 'aria-disabled': onb ? 'false' : 'true' }, onb ? 'Salvar e continuar' : 'Salvar alterações');
+  const save = h('button', { class: 'btn pf-save', type: 'submit', disabled: onb ? null : true, 'aria-disabled': onb ? 'false' : 'true' }, onb ? 'Continuar' : 'Salvar dados');
   const form = h('form', { class: 'pf-form', novalidate: true, 'aria-labelledby': labelId || 'pf-h' },
     h('div', { class: 'pf-fields' }, name.node, cpf.node, ...rows), msg, h('div', { class: 'pf-actions' }, save));
 
@@ -112,6 +112,7 @@ export function perfilForm({ ctx, st, me, modo = 'perfil', onSaved, rows = [], l
     const sobra = el.value.length - (el.selectionEnd - el.selectionStart) + txt.length > LIMITS.name;
     if (sobra) setTimeout(() => { setErr(name, T.nomeCortado); }, 0);
   });
+  bindMask(cpfIn, fmtCpf); /* AL-06: 52998224725 vira 529.982.247-25 durante a digitação, com o cursor no mesmo dígito; colar formatado também vale */
   cpfIn.addEventListener('input', () => { setErr(cpf, ''); setKids(msg); sync(); });
   cpfIn.addEventListener('blur', () => { if (!locked) cpfIn.value = fmtCpf(cpfIn.value); });
   ctx.setGuard({ dirty: edited, keep: () => ctx.api.setDraft(st.uid, { name: name.input.value, cpf: cpfIn.value }) });

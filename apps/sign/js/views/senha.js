@@ -1,9 +1,9 @@
 /* Seção 1.2: Recuperar senha (#/recuperar) e Nova senha (#/nova-senha). Só o Supabase Auth. A senha nunca vai ao DOM como texto, a storage, URL nem console. */
-import { h, mount, setKids, setTitle, focusEl, brandLogo, safeStore, toast } from '../lib/ui.js?v=20261203d';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261203d';
-import { classify } from '../lib/api.js?v=20261203d';
-import { KEY_REC, alertBox, busy } from './entrar.js?v=20261203d';
-import { setErr, textField, novasSenhas } from './campo-senha.js?v=20261203d';
+import { h, setKids, setTitle, focusEl, safeStore, toast, ICON } from '../lib/ui.js?v=20261211a';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261211a';
+import { classify } from '../lib/api.js?v=20261211a';
+import { KEY_REC, alertBox, busy } from './entrar.js?v=20261211a';
+import { setErr, textField, novasSenhas, authPage, authTitle } from './campo-senha.js?v=20261211a';
 
 const T = {
   rede: 'Sem conexão. Verifique a internet e tente de novo.',
@@ -24,11 +24,7 @@ const pedidos = () => { let a; try { a = JSON.parse(ss.get(K('n'))); } catch (e)
 const limite = () => { const a = pedidos(); return `Você já pediu 3 links. Tente de novo em ${a.length ? Math.max(1, Math.ceil((a[0] + 36e5 - Date.now()) / 6e4)) : 60} min.`; };
 let avisoSessao = false;
 
-function pagina(root) {
-  const card = h('section', { class: 'card sg-card' });
-  mount(root, h('div', { class: 'sg-page sg-single sg-narrow' }, h('div', { class: 'sg-brand' }, brandLogo()), h('div', { class: 'sg-main' }, card)));
-  return card;
-}
+function pagina(root) { return authPage(root).card; } /* AL-01: mesmo modelo .auth do Entrar */
 /* link de rota pública: href real, clique com replace; antes() roda antes de navegar */
 const link = (ctx, href, cls, txt, antes) => h('a', { class: cls, href, onclick: async (e) => {
   if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -40,7 +36,7 @@ const voltar = (ctx, antes) => link(ctx, '#/entrar', 'sg-link', 'Voltar ao Entra
 const live = () => h('div', { class: 'sg-msg', 'aria-live': 'polite', tabindex: '-1' });
 /* focar = true: o foco vai para a mensagem aria-live (AC-R8), não para o body */
 const dizer = (el, kind, txt, focar) => { setKids(el, txt && alertBox(kind, txt)); if (txt && focar) focusEl(el); };
-const tela = (card, title, ...kids) => { setTitle(title); setKids(card, h('h1', { tabindex: '-1' }, title), ...kids); focusEl(card.firstChild); };
+const tela = (card, title, ...kids) => { setTitle(title); setKids(card, authTitle(title), ...kids); focusEl(card.firstChild); };
 
 /* "Verificando o link…": mostrado pelo app.js enquanto a sessão do link abre */
 export function verificando(root) {
@@ -94,7 +90,7 @@ export const recuperar = {
         return;
       }
       if (st.aviso) { dizer(msg, 'warn', 'Para trocar a senha, peça um link ao seu e-mail.'); st.aviso = false; }
-      const email = textField({ id: 'email', label: 'E-mail', type: 'email', autocomplete: 'username', value: st.email, maxlength: LIMITS.email });
+      const email = textField({ id: 'email', label: 'E-mail', type: 'email', autocomplete: 'username', inputmode: 'email', value: st.email, maxlength: LIMITS.email, ico: ICON.envelope });
       const btn = h('button', { class: 'btn lg block', type: 'submit' }, 'Enviar link');
       const form = h('form', { class: 'sg-form', novalidate: true, 'aria-label': 'Recuperar senha' }, email.node, msg, btn);
       form.addEventListener('submit', async (ev) => {
@@ -137,7 +133,7 @@ export const novasenha = {
     async function etapaCodigo() {
       tela(card, 'Confirme que é você', h('div', { class: 'spinner', role: 'status', 'aria-label': 'Carregando' }));
       let mod;
-      try { mod = await import('./codigo.js?v=20261203d'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
+      try { mod = await import('./codigo.js?v=20261211a'); } catch (e) { tela(card, 'Confirme que é você', alertBox('err', 'Não foi possível concluir agora. Tente de novo.'), voltar(ctx)); return; }
       if (morto) return;
       parar = mod.etapaCodigo(card, ctx, { title: 'Confirme que é você', lead: 'Sua conta usa verificação em duas etapas. Digite o código de 6 números do aplicativo autenticador para criar a nova senha.', onOk: () => { parar = null; formulario(); }, alt: { label: 'Voltar ao Entrar', run: async () => { limpar('ok'); await ctx.api.dropSession(); ctx.go('#/entrar', true); } } });
     }

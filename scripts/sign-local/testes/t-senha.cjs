@@ -128,7 +128,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     check('AC8 com confirmação diferente o botão não envia e o foco vai à confirmação', puts(d) === 0 && (await p.evaluate(() => document.activeElement.id)) === 'confirma');
     for (const [pw, nivel] of [['abcdefghij', 'Fraca'], ['abcdefghijkl', 'Média'], ['Abcdefghij12345!', 'Forte']]) { await p.fill('#nova', pw); check(`medidor: "${pw.length} caracteres" mostra ${nivel} (texto, não só cor)`, new RegExp('Força da senha: ' + nivel).test(await text(p, '.sg-meter')), await text(p, '.sg-meter')); }
     // AC9
-    const tg = p.locator('.sg-toggle').first();
+    const tg = p.locator('.pw-toggle').first(); /* AL: .pw-toggle (modelo .input-ico) no lugar de .sg-toggle */
     check('AC9 olho: texto "Mostrar senha", aria-pressed=false, tipo password', (await tg.getAttribute('aria-label')) === 'Mostrar senha' && (await tg.innerText()) === '' && /* 1.6 AC-R6: só ícone */ (await tg.getAttribute('aria-pressed')) === 'false' && (await p.getAttribute('#nova', 'type')) === 'password');
     await tg.click();
     check('AC9 1º clique: tipo text, aria-pressed=true, "Ocultar senha"', (await p.getAttribute('#nova', 'type')) === 'text' && (await tg.getAttribute('aria-pressed')) === 'true' && (await tg.getAttribute('aria-label')) === 'Ocultar senha');
@@ -286,7 +286,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       const tag = `${theme}-${w}`;
       const olha = async (rot, nome) => {
         const o = await overflow(p); const tm = await tocar(p); const sv = await svgs(p);
-        const card = await p.evaluate(() => { const c = document.querySelector('.sg-card'); const b = c.getBoundingClientRect(); return { w: Math.round(b.width), l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth }; });
+        const card = await p.evaluate(() => { const c = document.querySelector('.auth-card'); const b = c.getBoundingClientRect(); return { w: Math.round(b.width), l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth }; });
         check(`AC19 ${tag} ${rot}: sem rolagem horizontal, nada fora da tela nem do cartão`, !o.hscroll && o.over.length === 0 && o.outCard.length === 0, o);
         check(`AC19 ${tag} ${rot}: cartão <= 420 px e inteiro dentro da janela; centralizado a partir de 768`, card.w <= 420 && card.l >= 0 && card.r <= card.vw && (w < 768 || Math.abs((card.l + card.r) / 2 - card.vw / 2) <= 2), card);
         check(`AC19 ${tag} ${rot}: alvos de toque >= 44 px e ícones <= 32 px`, tm.length === 0 && sv.every((x) => x <= 32), [tm, sv]);
@@ -316,11 +316,11 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
     const p = d.page;
     const u = await mk((s, a) => q(d, s, a), 401, { verif: 'email' }); await d.fake.loadUsers();
     await d.go('#/entrar'); await login(p, u.email, PW);
-    await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell') && !document.querySelector('.ob[aria-busy="true"]'), null, 10000);
-    for (const [n, tit] of [[1, 'Seus dados'], [2, 'Verificar contato'], [3, 'Certificado (opcional)']]) {
+    await wait(p, () => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell, .auth .ob') && !document.querySelector('.ob[aria-busy="true"]'), null, 10000); /* AL: onboarding fora do shell */
+    for (const [n, tit] of [[1, 'Finalize seu cadastro'], [2, 'Verificar contato'], [3, 'Certificado (opcional)']]) {
       d.fake.state.mode.rpcFail = { sign_me: { status: 500, body: { code: 'XX000', message: 'boom' } } };
-      await p.goto(d.origin + '/?r=' + n + '#/onboarding/' + n); await p.waitForSelector('#view h1', { timeout: 8000 }); await p.waitForSelector('.ob .banner.danger', { timeout: 8000 });
-      check(`AC-R2 erro de carga no passo ${n}: o h1 é "${tit}"`, (await text(p, '#view h1')) === tit && (await p.locator('.ob .banner.danger').count()) === 1, await text(p, '#view h1'));
+      await p.goto(d.origin + '/?r=' + n + '#/onboarding/' + n); await p.waitForSelector('.auth-card h1', { timeout: 8000 }); await p.waitForSelector('.ob .banner.danger', { timeout: 8000 });
+      check(`AC-R2 erro de carga no passo ${n}: o h1 é "${tit}"`, (await text(p, '.auth-card h1')) === tit && (await p.locator('.ob .banner.danger').count()) === 1, await text(p, '.auth-card h1'));
       check(`AC-R2 passo ${n}: o erro oferece "Tentar de novo" e o texto está em português`, (await p.getByRole('button', { name: 'Tentar de novo' }).count()) >= 1 && /Não foi possível carregar seus dados\./.test(await text(p, '.ob')));
     }
     d.fake.state.mode.rpcFail = {};
@@ -419,7 +419,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
 
 async function logged(d, u) {
   const p = d.page; await d.go('#/entrar'); await login(p, u.email, PW);
-  await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell'), null, { timeout: 10000 });
+  await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell, .auth .ob-steps'), null, { timeout: 10000 });
   await p.evaluate(() => { location.hash = '#/conta/perfil'; });
   await p.waitForFunction(() => location.hash === '#/conta/perfil' && document.querySelector('#view h1') && !document.querySelector('.pf-card[aria-busy="true"]'), null, { timeout: 10000 });
 }

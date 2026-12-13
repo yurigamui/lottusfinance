@@ -19,9 +19,9 @@ const shot = (p, f) => p.screenshot({ path: f, animations: 'disabled', caret: 'h
       await p.setViewportSize({ width: w, height: w >= 1280 ? 900 : 800 });
       const go = async (h) => { await p.goto(d.origin + '/?r=' + (++n) + h); await p.waitForSelector('#sign h1'); await p.waitForTimeout(300); };
       await go('#/entrar'); await p.fill('#email', EMAIL); await p.fill('#senha', 'x'); await shot(p, `${SHOTS}/${w}-1-entrar.png`);
-      await go('#/criar'); await p.fill('#email', EMAIL); await p.fill('#nome', NOME); await p.fill('#senha', '123');
+      await go('#/criar'); await p.fill('#email', EMAIL); await p.fill('#senha', '123'); await p.fill('#confirma', '123');
       await p.click('form button[type=submit]'); await p.waitForSelector('#senha-err:not([hidden])'); await p.waitForTimeout(300); await shot(p, `${SHOTS}/${w}-2-criar-erro.png`);
-      await p.fill('#nome', NOME2); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+      await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
       await p.waitForSelector('text=Confirme seu e-mail'); await p.waitForTimeout(300); await shot(p, `${SHOTS}/${w}-3-confirme.png`);
       await go('#error=access_denied&error_code=otp_expired'); await shot(p, `${SHOTS}/${w}-4-link-vencido.png`);
       for (const [i, pg] of [[5, 'assinar'], [6, 'verificar']]) { await p.goto(d.origin + '/' + pg + '.html?r=' + (++n)); await p.waitForTimeout(1500); await shot(p, `${SHOTS}/${w}-${i}-${pg}.png`); } // styles.css é compartilhado

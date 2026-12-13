@@ -75,7 +75,7 @@ async function varre(p, rotulo) {
     await p.fill('#email', 'ok@teste.example'); await p.fill('#senha', 'errada-errada-1'); await p.click('form button[type=submit]'); await p.waitForTimeout(500); await varre(p, `Entrar com senha errada ${w}`);
     await d.go('#/criar'); await varre(p, `Criar conta ${w}`);
     await p.click('form button[type=submit]'); await varre(p, `Criar conta com erros ${w}`);
-    await p.fill('#email', 'novo3@teste.example'); await p.fill('#nome', 'Nova Pessoa Teste'); await p.fill('#senha', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
+    await p.fill('#email', 'novo3@teste.example'); await p.fill('#senha', 'uma-senha-longa'); await p.fill('#confirma', 'uma-senha-longa'); await p.check('#aceite'); await p.click('form button[type=submit]');
     await p.waitForSelector('text=Confirme seu e-mail'); await varre(p, `Confirme seu e-mail ${w}`);
     await p.waitForTimeout(1000); await p.getByRole('button', { name: 'Reenviar e-mail' }).click(); await p.waitForTimeout(400); await varre(p, `Confirme seu e-mail após reenvio ${w}`);
     await p.goto(d.origin + '/#error_code=otp_expired'); await p.waitForSelector('#sign h1'); await varre(p, `link vencido (1.2: Link inválido) ${w}`);
@@ -145,7 +145,7 @@ async function varre(p, rotulo) {
   for (const w of W) await t(`textos do Onboarding em ${w}`, open, { pg: DB, width: w, cfg: { timeoutMs: 2000, certTimeoutMs: 1500, certEndpoint: EDGE } }, async (d) => {
     const p = d.page; const Q = (s, a) => q(d, s, a);
     const novo = async (n, o) => { const u = await mk(Q, n, o); await d.fake.loadUsers(); return u; };
-    const entra = async (u) => { await d.go('#/entrar'); await login(p, u.email, PW); await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#view h1'), null, { timeout: 12000 }); await p.waitForTimeout(300); };
+    const entra = async (u) => { await d.go('#/entrar'); await login(p, u.email, PW); await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell, .auth .ob-steps') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#view h1'), null, { timeout: 12000 }); await p.waitForTimeout(300); };
     const sai = async () => { await p.click('#avatar'); await p.click('.menu-item.danger'); await p.waitForFunction(() => location.hash === '#/entrar'); };
     const ir = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(500); };
     const pronta = () => p.waitForFunction(() => document.querySelector('.ob') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#ob-h'), null, { timeout: 12000 });

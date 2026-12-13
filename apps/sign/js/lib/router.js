@@ -1,7 +1,7 @@
 /* Lottus Sign: roteador por hash. Guarda de rota, retorno à origem (lista branca) e foco/título a cada rota. */
-import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261203d';
-import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261203d';
-import { classify } from './api.js?v=20261203d';
+import { mount, spinner, loading, focusH1, setTitle, safeStore, confirm } from './ui.js?v=20261211a';
+import { ensureShell, releaseShell, dropShell } from '../views/shell.js?v=20261211a';
+import { classify } from './api.js?v=20261211a';
 
 export const WHITELIST = ['#/documentos', '#/documentos/para-assinar', '#/envio/novo', '#/envio/novo/1', '#/envio/novo/2', '#/envio/novo/3', '#/plano', '#/conta/perfil', '#/conta/verificacao', '#/conta/seguranca'];
 export const DE_KEY = 'lottus.sign.de';
@@ -206,6 +206,7 @@ export function createRouter({ root, api, views, cfg }) {
     if (current && current.view === view && view.update) {
       current.key = hash;
       view.update(ctx);
+      stamp(); /* AL-09: o onboarding troca de passo por update; cada visita leva o carimbo do histórico, como no caminho do render */
       return;
     }
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
