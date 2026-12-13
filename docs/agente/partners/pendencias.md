@@ -161,3 +161,14 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-VAL-08: valor integralizado não deduz resgates (D4); cota FIDC = null (D5). Desempenho real de `partner_operations` não medido (N+1 via partner_operation_note); medir.
 - P-VAL-09: front (coluna "Valor atualizado" em Operações; "Valor integralizado" nas séries e nos CSV) só validado por sintaxe, check.mjs e serie-ui.cjs; Operações não vista no navegador.
 - index.html carrega portal.js duas vezes (linhas 36 e 37, versões 20261212a e 13a): conferir/remover a duplicada.
+
+## Faturamento — Etapa A (perfil de faturamento do fundo) (13/12/2026)
+Banco: `20261215100000_partners_faturamento_perfil.sql` (NÃO aplicada). Front: aba Faturamento (Partners), banner, aba na ficha do fundo (Admin). Verificador: aprovada com ressalvas. Auditor: sem achado crítico/alto.
+- P-FAT-01 (jurídico/LGPD, decisão do Yuri): texto sobre uso dos dados de faturamento = [preencher]; base legal e prazo de retenção; não existe caminho de apagar/limpar o perfil.
+- P-FAT-02 (decisão): CNPJ alfanumérico (Receita, desde jul/2026): hoje só dígitos em toda a plataforma (`_cnpj_ok`, CHECKs). Mudança atinge a plataforma inteira.
+- P-FAT-03: duplicidade deliberada entre `billing_name/billing_doc` e `funders.legal_name/cnpj` (finalidades diferentes: faturar a Lottus vs cadastro do fundo). Sem pré-preenchimento (decisão do Maestro, reversível). Sem aviso de divergência.
+- P-FAT-04: `partner_billing_profile_get` devolve o perfil completo a qualquer membro ativo (não só admin); decidir se membro comum deve ver só complete/missing.
+- P-FAT-05: premissas de produção confirmadas em leitura (`_cnpj_ok`, `_staff` analyst/approver, `funder_changes.member_id` nullable); falta provar as 4 RPCs com papéis reais em branch/aplicação. Admin não trata `mfa_required` com mensagem própria.
+- P-FAT-06: testes de UI usam Supabase simulado; Admin testado só em 320/768/1280 (falta 1920/2560 e tema escuro); lógica de validação duplicada em `faturamento.js` e `fatperfil.js` (apps publicados separados).
+- P-FAT-07: Etapa B (NF e boleto por e-mail, Admin) e C (acompanhamento/reenvio) pendentes; dúvida: fatura usa 1º e-mail como destinatário e os demais em cópia (proposta do Maestro).
+- P-GERAL-01: `marca-ui.cjs` (filechooser, bloco teclado/contraste) e `vars-ui.cjs` (ArrowDown/Up/Enter, `orig is not defined`) falham desde antes do faturamento (confirmado no commit 01230b5).
