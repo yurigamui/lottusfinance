@@ -138,6 +138,9 @@ do $$ begin
 end $$;
 -- Parte 2: invest_painel chama os helpers e a trava do rollback da migração 2 aborta enquanto ela existir; o rollback do gate (idempotente) vem antes, como manda a ordem de reversão.
 \set rbp :ROOT '/supabase/rollback/20261213_invest_painel_gate_reverter.sql'
+-- Parte 3: invest_evolucao também chama os helpers; o rollback dela (idempotente) vem antes do rollback do gate.
+\set rbe :ROOT '/supabase/rollback/20261213_invest_evolucao_reverter.sql'
+\i :rbe
 \i :rbp
 \i :rb
 do $$ begin

@@ -261,7 +261,7 @@ select pg_temp.t('F7 invest_painel: SECURITY DEFINER, STABLE, search_path vazio,
 select pg_temp.t('F8 as duas guardas são as 2 primeiras instruções, nessa ordem', (
   select p.prosrc ~ 'begin\s+perform public\._invest_require_aal2\(\);\s+perform public\._invest_require_terms\(\);' from pg_proc p where p.oid = 'public.invest_painel(uuid)'::regprocedure));
 select pg_temp.t('F9 nenhuma RPC invest_* recebe usuário ou cadastro; o único id de cliente é p_funder de invest_painel (filtro conferido no servidor)', (
-  select coalesce(bool_and(case when p.oid = 'public.invest_painel(uuid)'::regprocedure then true else coalesce(array_to_string(p.proargnames, ','), '') !~* '(user|party|uid|funder|investor|account)' end), false)
+  select coalesce(bool_and(case when p.oid in ('public.invest_painel(uuid)'::regprocedure, to_regprocedure('public.invest_evolucao(uuid,text,uuid)')) then true else coalesce(array_to_string(p.proargnames, ','), '') !~* '(user|party|uid|funder|investor|account)' end), false)
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'invest\_%' and p.proname <> 'invest_invite_get')
   and (select coalesce(array_to_string(proargnames, ','), '') from pg_proc where oid = 'public.invest_painel(uuid)'::regprocedure) = 'p_funder');
 select pg_temp.t('F10 leitura sem efeito colateral: o corpo não tem insert/update/delete e a função é stable (o servidor recusa escrita)', (

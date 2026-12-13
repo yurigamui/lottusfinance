@@ -18,7 +18,7 @@ P=(psql -X -q -v ON_ERROR_STOP=1 -v ROOT="$ROOT" -h "$WORK" -p "$PORT" -U postgr
 "${P[@]}" -f "$ROOT/supabase/tests/_stub_invest.sql"           # Invest: convites, vínculos e auth.uid() simulado
 # Invest Parte 2 (painel): tabelas e funções de debêntures de produção (_positions etc.). Só quando a seleção inclui invest_painel (a migração tem pré-condições que exigem essas funções).
 # Não é carregado no run completo: ele ainda para em I-012 (wealth_v2) e as migrações de Partners esperam o esquema real de produção, não este.
-if [ -n "${PG_ONLY:-}" ] && echo "invest_painel" | grep -qE "$PG_ONLY"; then "${P[@]}" -f "$ROOT/supabase/tests/_stub_invest_painel.sql"; fi
+if [ -n "${PG_ONLY:-}" ] && echo "invest_painel invest_evolucao" | grep -qE "$PG_ONLY"; then "${P[@]}" -f "$ROOT/supabase/tests/_stub_invest_painel.sql"; fi
 # PG_ONLY="regex" (opcional) roda só migrações e testes cujo nome casa (ex.: PG_ONLY='admin|seguranca'); o padrão roda tudo.
 sel() { if [ -n "${PG_ONLY:-}" ]; then grep -E "$PG_ONLY" || true; else cat; fi; }
 MIGS=$(ls "$ROOT"/supabase/migrations/*.sql | sel); TESTS=$(ls "$ROOT"/supabase/tests/[!_]*.sql | sel)

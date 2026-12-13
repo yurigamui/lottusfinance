@@ -1,10 +1,15 @@
 -- Reprodução do que o painel do Invest lê em produção (debêntures), no estado DEPOIS de partners_resgate_juros e partners_pu_sem_lacunas (ambas aplicadas em 09/12/2026).
--- Só para teste local (carregado por scripts/test-db.sh quando PG_ONLY seleciona invest_painel); nunca aplicar no Supabase. Depende de _stub_wealth, _stub_admin_billing e _stub_invest.
+-- Só para teste local (carregado por scripts/test-db.sh quando PG_ONLY seleciona invest_painel ou invest_evolucao); nunca aplicar no Supabase. Depende de _stub_wealth, _stub_admin_billing e _stub_invest.
 -- FIEL (copiado de supabase/migrations/20261211100000_partners_resgate_juros.sql, supabase/migrations/20261210120000_partners_pu_sem_lacunas.sql e do rollback 20261211_resgate_juros_reverter.sql,
 --   que guarda os corpos de produção lidos em 09/12/2026 já com o patch de juros aplicado): _positions, _position_qty, _position_value, _lot_pu_of, _series_pu, as colunas e as
 --   restrições de debenture_* que a leitura usa (inclui debenture_redemptions_kind_shape: juros nasce 'paid').
--- SIMPLIFICADO (corpo de produção NÃO está no repositório; lacuna L1/I-012): _lot_pu(series, data do aporte, P.U. do aporte, data) = P.U. do aporte * pu(data) / pu(data do aporte), com
---   _series_pu real e _series_factor = 1 (sem correção automática por índice). Por isso os testes usam debenture_valuations para dar P.U. diferente de 1000. Não reproduz IR, IOF nem lotes de juros.
+-- FIEL AO ANEXO DO MAESTRO (13/12/2026; corpos lidos em produção, só leitura, descritos em ficha-parte-3-evolucao.md): _lot_pu(series, lot_date, lot_unit, asof): indexador 'period' => lot_unit*(1+rate/100);
+--   individual_accrual => lot_unit * _series_pu(asof)/_series_pu(lot_date); senão _series_pu(asof). _series_factor percorre os dias do intervalo com generate_series (custo cresce com o intervalo, como em produção).
+-- SIMPLIFICADO (o corpo literal de _series_factor e a tabela market_indexes de produção NÃO estão no repositório; lacuna L1/I-012). Aqui: market_indexes(code, on_date, value) com CDI diário (0,0545 % a.d.) e IPCA mensal (0,40 %)
+--   em TODOS os dias/meses de 2024 a 2027 (produção tem lacunas e projeções); dias úteis = segunda a sexta (sem feriados); 'pre' = (1+rate)^(du/252); 'cdi_plus' = prod(1+cdi) * (1+rate)^(du/252);
+--   'ipca_plus' = prod((1+ipca_mês)^(1/21)) * (1+rate)^(du/252); 'manual' e 'period' = 1. Arredondamentos e convenções de capitalização de produção podem diferir: o custo medido aqui é uma ordem de grandeza, não o p95 real.
+--   Séries com linha em debenture_valuations nunca chegam ao _series_factor (o _series_pu real usa a linha). Para medir o custo do índice, as séries de teste de volume ficam SEM linha de valuations.
+--   O resultado dos testes de painel (que usam valuations e indexador 'pre' com taxa 0) não muda com esta fidelidade (fator 1).
 -- Em produção, quem chama _positions e as helpers é só função definer; aqui elas ficam com o grant padrão de função nova (PUBLIC) porque o stub não replica os grants reais (conferir L5 no banco).
 alter table public.funder_parties add column if not exists cnpj text;
 alter table public.funders add column if not exists active boolean not null default true;
@@ -36,7 +41,17 @@ create table public.debenture_valuations (id uuid primary key default gen_random
   on_date date not null, unit_price numeric not null, unique (series_id, on_date));
 
 create function public._series_start(p_series uuid) returns date language sql stable as $$ select coalesce(issue_date, created_at::date) from public.debenture_series where id = p_series $$;
-create function public._series_factor(s public.debenture_series, d1 date, d2 date) returns numeric language sql stable as $$ select 1::numeric $$;   -- simplificado (ver cabeçalho)
+create table public.market_indexes (code text not null, on_date date not null, value numeric not null, primary key (code, on_date));   -- SIMPLIFICADO (ver cabeçalho)
+insert into public.market_indexes (code, on_date, value)
+  select 'cdi', d::date, 0.0545 from generate_series('2024-01-01'::date, '2027-12-31'::date, interval '1 day') d
+  union all select 'ipca', d::date, 0.40 from generate_series('2024-01-01'::date, '2027-12-01'::date, interval '1 month') d;
+create function public._series_factor(s public.debenture_series, d1 date, d2 date) returns numeric language sql stable as $$   -- SIMPLIFICADO (ver cabeçalho)
+  select case when d2 <= d1 or s.indexer not in ('pre', 'cdi_plus', 'ipca_plus') then 1::numeric
+    else coalesce(case s.indexer
+        when 'cdi_plus' then (select exp(sum(ln(1 + m.value / 100))) from generate_series(1, d2 - d1) i join public.market_indexes m on m.code = 'cdi' and m.on_date = d1 + i where extract(isodow from d1 + i) < 6)
+        when 'ipca_plus' then (select exp(sum(ln(1 + m.value / 100) / 21)) from generate_series(1, d2 - d1) i join public.market_indexes m on m.code = 'ipca' and m.on_date = date_trunc('month', d1 + i)::date where extract(isodow from d1 + i) < 6)
+        else 1::numeric end, 1::numeric)
+      * power(1 + coalesce(s.rate, 0) / 100, (select count(*) from generate_series(1, d2 - d1) i where extract(isodow from d1 + i) < 6) / 252.0) end $$;
 
 -- _series_pu: corpo REAL (partners_pu_sem_lacunas)
 create or replace function public._series_pu(p_series uuid, p_date date)
@@ -48,9 +63,12 @@ as $function$
             s.unit_price) else s.unit_price end
   from public.debenture_series s where s.id = p_series;
 $function$;
--- _lot_pu: SIMPLIFICADO (ver cabeçalho)
+-- _lot_pu: corpo conforme o Anexo do Maestro (ver cabeçalho)
 create or replace function public._lot_pu(p_series uuid, p_lot_date date, p_lot_up numeric, p_asof date) returns numeric language sql stable security definer set search_path to '' as $function$
-  select p_lot_up * public._series_pu(p_series, p_asof) / nullif(public._series_pu(p_series, p_lot_date), 0);
+  select case when s.indexer = 'period' then p_lot_up * (1 + coalesce(s.rate, 0) / 100)
+              when s.individual_accrual then p_lot_up * public._series_pu(s.id, p_asof) / nullif(public._series_pu(s.id, p_lot_date), 0)
+              else public._series_pu(s.id, p_asof) end
+    from public.debenture_series s where s.id = p_series;
 $function$;
 -- _lot_pu_of: corpo REAL (partners_resgate_juros)
 create or replace function public._lot_pu_of(p_sub uuid, p_asof date) returns numeric language sql stable security definer set search_path to '' as $function$
