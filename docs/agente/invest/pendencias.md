@@ -76,3 +76,4 @@
 
 - 13/12 · Parte 3 (Evolução): decisões do Yuri/jurídico em aberto: P3-01 mostrar "Aplicado" ao lado do valor e como definir; P3-11 textos (nota informativa, aviso de ajuste, queda após juros, lista de palavras proibidas); P3-12 "Encerrada". Sem elas só aparece o que não é texto aprovado.
 - 13/12 · I-048 (dado): 1 resgate pago com pay_date anterior ao 1º aporte da mesma série/investidor em produção; Yuri/Partners conferir. I-049: check `status<>'paid' or pay_date is not null` (not valid) em aportes/resgates (decisão do Yuri). A1 abuso de recurso: acrescentar `statement_timeout` e trava por usuário na `invest_evolucao`.
+- 13/12 · Verificação 3.1 a 3.3 ciclo 1: REPROVADA (A1 alto: erro 21000 com 2 cadastros do mesmo usuário no mesmo fundo e série em comum; produção hoje: 0 usuários nessa situação, mas é previsto pelo convite por cadastro). M1 fixtures de fronteira de data; M2 desempenho só no stub; B1 pay_date futuro; B2 teste L2; B3 ficha desatualizada.
