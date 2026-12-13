@@ -1,4 +1,4 @@
--- Partners · Faturamento › Etapa A: perfil de faturamento do fundo (dados) · NÃO APLICADA. Aplicar só em branch/local e, em produção, só com OK explícito do Yuri.
+-- Partners · Faturamento › Etapa A: perfil de faturamento do fundo (dados) · APLICADA em produção em 13/12/2026 com o OK do Yuri. Aplicar só em branch/local e, em produção, só com OK explícito do Yuri.
 -- Reversão: supabase/rollback/20261215_faturamento_perfil_reverter.sql. Teste local: scripts/partners-local/faturamento-run.sh.
 --
 -- PROBLEMA

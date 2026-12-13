@@ -163,7 +163,7 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - index.html carrega portal.js duas vezes (linhas 36 e 37, versões 20261212a e 13a): conferir/remover a duplicada.
 
 ## Faturamento — Etapa A (perfil de faturamento do fundo) (13/12/2026)
-Banco: `20261215100000_partners_faturamento_perfil.sql` (NÃO aplicada). Front: aba Faturamento (Partners), banner, aba na ficha do fundo (Admin). Verificador: aprovada com ressalvas. Auditor: sem achado crítico/alto.
+Banco: `20261215100000_partners_faturamento_perfil.sql` (APLICADA em produção em 13/12/2026, OK do Yuri; pós-checagem: RLS ligado, 0 policies, sem leitura direta, ACLs corretas, 0 linhas). Front: aba Faturamento (Partners), banner, aba na ficha do fundo (Admin). Verificador: aprovada com ressalvas. Auditor: sem achado crítico/alto.
 - P-FAT-01 (jurídico/LGPD, decisão do Yuri): texto sobre uso dos dados de faturamento = [preencher]; base legal e prazo de retenção; não existe caminho de apagar/limpar o perfil.
 - P-FAT-02 (decisão): CNPJ alfanumérico (Receita, desde jul/2026): hoje só dígitos em toda a plataforma (`_cnpj_ok`, CHECKs). Mudança atinge a plataforma inteira.
 - P-FAT-03: duplicidade deliberada entre `billing_name/billing_doc` e `funders.legal_name/cnpj` (finalidades diferentes: faturar a Lottus vs cadastro do fundo). Sem pré-preenchimento (decisão do Maestro, reversível). Sem aviso de divergência.
