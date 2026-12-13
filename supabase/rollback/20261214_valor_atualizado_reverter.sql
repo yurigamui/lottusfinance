@@ -19,3 +19,4 @@ select pg_temp.unpatch_fn('public.partner_series_list()', $n$ 'integralized_valu
 drop function if exists public._op_updated_value(uuid, date);
 drop function if exists public._series_integralized_value(uuid, date);
 drop function if exists public._op_note(uuid);
+drop function if exists public._note_chain_value(jsonb, date, date);

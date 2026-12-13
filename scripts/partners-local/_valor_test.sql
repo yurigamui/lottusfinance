@@ -9,10 +9,11 @@ set test.today = '2026-12-11'; set test.uid = '00000000-0000-0000-0000-000000000
 -- A) segurança e contrato
 select public.t_chk(not has_function_privilege('authenticated','public._op_updated_value(uuid,date)','execute') and not has_function_privilege('anon','public._op_updated_value(uuid,date)','execute') and has_function_privilege('service_role','public._op_updated_value(uuid,date)','execute'), 'A1 _op_updated_value só service_role');
 select public.t_chk(not has_function_privilege('authenticated','public._series_integralized_value(uuid,date)','execute') and has_function_privilege('service_role','public._series_integralized_value(uuid,date)','execute'), 'A2 _series_integralized_value só service_role');
+select public.t_chk(not has_function_privilege('authenticated','public._note_chain_value(jsonb,date,date)','execute') and not has_function_privilege('anon','public._note_chain_value(jsonb,date,date)','execute') and has_function_privilege('service_role','public._note_chain_value(jsonb,date,date)','execute'), 'A3b _note_chain_value só service_role');
 select public.t_chk(not has_function_privilege('authenticated','public._op_note(uuid)','execute') and not has_function_privilege('anon','public._op_note(uuid)','execute'), 'A3 _op_note sem acesso de authenticated/anon');
 select public.t_chk(has_function_privilege('authenticated','public.partner_operations(text)','execute') and not has_function_privilege('anon','public.partner_operations(text)','execute') and has_function_privilege('authenticated','public.partner_series_list()','execute') and not has_function_privilege('anon','public.partner_series_list()','execute'), 'A4 grants das duas funções existentes preservados');
 select public.t_chk((select p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""'] from pg_proc p where p.oid = 'public.partner_operations(text)'::regprocedure), 'A5 partner_operations segue SECURITY DEFINER, STABLE, search_path vazio');
-select public.t_chk((select bool_and(p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']) from pg_proc p where p.proname in ('_op_note','_op_updated_value','_series_integralized_value') and p.pronamespace = 'public'::regnamespace), 'A6 internas SECURITY DEFINER, STABLE, search_path vazio');
+select public.t_chk((select bool_and(p.prosecdef and p.provolatile = 's' and p.proconfig @> array['search_path=""']) from pg_proc p where p.proname in ('_op_note','_note_chain_value','_op_updated_value','_series_integralized_value') and p.pronamespace = 'public'::regnamespace), 'A6 internas SECURITY DEFINER, STABLE, search_path vazio');
 select public.t_chk((select length(d) - length(replace(d, $$'updated'$$, '')) = 9 from (select pg_get_functiondef('public.partner_operations(text)'::regprocedure) d) x), 'A7 chave updated aparece uma vez no corpo');
 -- B) notas comerciais (pro-rata linear por dia entre as linhas do cronograma; hoje simulado = 2026-12-11)
 select public.t_chk(public.t_v(101) = round(100000 + 1000 * 26 / 30.0, 2) and public.t_op(101)->>'kind' = 'nota_comercial' and public.t_op(101)->>'freq' = 'daily', 'B1 pré mensal, juros pagos: saldo 100000 + 26/30 dos juros de dez (100866,67); freq daily');
@@ -29,13 +30,22 @@ select public.t_chk(public.t_op(109)->>'reason' = 'sem_cronograma' and public.t_
 select public.t_chk(public.t_op(110)->>'reason' = 'erro' and public.t_op(110)->'value' = 'null'::jsonb, 'B10 RPC da nota falha: null + erro (não levanta exceção)');
 select public.t_chk(public.t_op(111)->>'kind' = 'nao_paga' and public.t_op(111)->'value' = 'null'::jsonb, 'B11 não paga (aprovada): null');
 select public.t_chk(public.t_op(112)->>'kind' = 'liquidada' and public.t_op(112)->'value' = 'null'::jsonb, 'B12 liquidada: null');
+-- B13) notas com várias tranches
+select public.t_chk(abs(public.t_v(120, '2026-02-01') - round((1073666.97 + 64042.26 + 20936.51 * 10 / 31.0) + (1820819.31 + 31924.00 * 10 / 31.0), 2)) <= 0.01, 'B13 formato 1 (cadeias independentes) em 01/02/2026: soma das cadeias (tolerância 1 centavo pelo arredondamento por cadeia); parcela pending da tranche 1 incluída');
+select public.t_chk(abs(public.t_v(120, '2025-12-30') - round((1115947.48 + 21761.75 * 8 / 31.0) + (1789444.95 + 31374.36 * 4 / 27.0), 2)) <= 0.01, 'B13b formato 1 em 30/12/2025: tranche 2 liberada em 26/12 cresce desde a liberação (4/27)');
+select public.t_chk(public.t_v(120, '2025-12-20') = round(1094603.48 + 21344.00 * 28 / 30.0, 2), 'B13c formato 1 antes da liberação da tranche 2 (26/12): só a cadeia da tranche 1');
+select public.t_chk(public.t_v(120, '2025-10-21') = 0, 'B13d formato 1 antes de qualquer liberação: 0');
+select public.t_chk(public.t_v(121) = round(5608011 + 54678 * 23 / 61.0 - 500000, 2), 'B14 formato 2 (cadeia única) com tranche 4 pendente cuja linha já venceu: subtrai 500000 (sem juros sobre ela)');
+select public.t_chk(public.t_v(122) = round(5608011 + 54678 * 23 / 61.0, 2), 'B14b formato 2 com todas as tranches pagas: cadeia global, sem subtração');
+select public.t_chk(public.t_v(121, '2026-11-10') = round(5058690 + 49321 * (date '2026-11-10' - date '2026-08-01') / 109.0, 2), 'B14c formato 2: pendente cuja linha ainda não venceu não é subtraída');
+select public.t_chk(public.t_v(121, '2026-12-11') + 500000 = public.t_v(122, '2026-12-11'), 'B14d formato 2: diferença pendente x paga = amount da tranche');
 -- C) fluxo futuro
 select public.t_chk(public.t_v(201) = (select round(principal + interest, 2) from public._ff_state(('00000000-0000-0000-0000-' || lpad('201', 12, '0'))::uuid, '2026-12-11')) and public.t_v(201) between 51000 and 52000 and public.t_op(201)->>'freq' = 'daily', 'C1 fluxo futuro = principal + juros de _ff_state (dia), diário');
 select public.t_chk(public.t_v(202) < public.t_v(201) and public.t_v(202) > 40000 and public.t_v(202) = (select round(principal + interest, 2) from public._ff_state(('00000000-0000-0000-0000-' || lpad('202', 12, '0'))::uuid, '2026-12-11')), 'C2 fluxo futuro com pagamento parcial: principal em aberto menor');
 select public.t_chk(public.t_v(201, '2026-12-12') > public.t_v(201, '2026-12-11'), 'C3 fluxo futuro cresce dia a dia');
 set test.no_index = '1';
 select public.t_chk(public.t_op(203)->>'reason' = 'index_unavailable' and public.t_op(203)->'value' = 'null'::jsonb and public.t_v(201) is not null, 'C4 índice indisponível (pós): null + index_unavailable, pré segue normal');
-select public.t_chk((select count(*) from public.partner_operations('all')) = 22 and (select count(*) from public.partner_operations('all') r where r->'updated'->>'reason' = 'index_unavailable') = 1, 'C5 índice indisponível não derruba a lista (22 operações do fundo A)');
+select public.t_chk((select count(*) from public.partner_operations('all')) = 25 and (select count(*) from public.partner_operations('all') r where r->'updated'->>'reason' = 'index_unavailable') = 1, 'C5 índice indisponível não derruba a lista (25 operações do fundo A)');
 set test.no_index = '0';
 select public.t_chk(public.t_v(203) > 50000, 'C6 pós com índice disponível: valor');
 -- D) cessão, confissão, sem instrumento (todos diários)
@@ -58,8 +68,8 @@ select public.t_chk(public.t_op(101) is null, 'E5 sem sessão: null');
 select public.t_chk(public.t_err($q$select * from public.partner_operations('all')$q$) = 'not_partner', 'E6 sem sessão partner_operations segue recusando (not_partner)');
 set test.uid = '00000000-0000-0000-0000-0000000000c1';
 -- F) contrato de partner_operations
-select public.t_chk((select count(*) from public.partner_operations('all') r where r ? 'updated') = 22, 'F1 toda operação do fundo tem a chave updated');
-select public.t_chk((select count(*) from public.partner_operations('declined') r where not r ? 'status' and r ? 'updated') = 0 and (select count(*) from public.partner_operations('declined') r where not r ? 'status') = 22, 'F2 ramificação de recusadas intacta (sem updated)');
+select public.t_chk((select count(*) from public.partner_operations('all') r where r ? 'updated') = 25, 'F1 toda operação do fundo tem a chave updated');
+select public.t_chk((select count(*) from public.partner_operations('declined') r where not r ? 'status' and r ? 'updated') = 0 and (select count(*) from public.partner_operations('declined') r where not r ? 'status') = 25, 'F2 ramificação de recusadas intacta (sem updated)');
 select public.t_chk((select (r->'updated'->>'value') is null from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000111'), 'F3 operação não paga: updated.value null na lista');
 select public.t_chk((select (r->'updated'->>'value')::numeric = 101866.67 from public.partner_operations('all') r where r->>'id' = '00000000-0000-0000-0000-000000000102'), 'F4 valor na lista = valor da função');
 -- G) debêntures

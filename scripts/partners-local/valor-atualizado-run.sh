@@ -29,7 +29,7 @@ echo "--- reaplicar sobre migração já aplicada (deve recusar)"
 { "${P[@]}" -f "$MIG" 2>&1 || true; } | grep -m1 "pre_check" || { echo "ERRO: não recusou"; exit 1; }
 echo "--- rollback"
 "${P[@]}" -v ON_ERROR_STOP=1 -c "begin" -f "$REV" -c "commit" && echo "rollback ok"
-"${P[@]}" -At -c "select (select count(*) from pg_proc where proname in ('_op_note','_op_updated_value','_series_integralized_value')) || ' funções restantes (esperado 0)'" \
+"${P[@]}" -At -c "select (select count(*) from pg_proc where proname in ('_op_note','_note_chain_value','_op_updated_value','_series_integralized_value')) || ' funções restantes (esperado 0)'" \
   -c "select (select count(*) from pg_proc where pronamespace='public'::regnamespace and pg_get_functiondef(oid) like '%updated%' and proname = 'partner_operations') || ' partner_operations ainda com updated (esperado 0)'" \
   -c "select (select count(*) from pg_proc where proname='partner_series_list' and pg_get_functiondef(oid) like '%integralized_value%') || ' partner_series_list ainda com integralized_value (esperado 0)'"
 "${P[@]}" -At -c "select (select count(*) from zz_def z join pg_proc p on p.proname = z.proname and p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and pg_get_functiondef(p.oid) = z.d and coalesce(p.proacl::text,'') = coalesce(z.acl,'')) || ' de 2 funções idênticas (corpo e ACL) às de antes da migração (esperado 2)'"

@@ -6,7 +6,7 @@
 --   1) partner_operations(p_tab) ganha a chave 'updated' em cada operação do fundo (1ª ramificação): {value, as_of, kind, freq, reason}.
 --      'value' = valor da operação corrigido TODO DIA (valor + juros apropriados pro-rata até o dia) ou null ("—") quando não se aplica (não paga, liquidada, sem instrumento).
 --   2) partner_series_list() ganha 'integralized_value' = integralizações pagas + rendimento acumulado, hoje (null em cota FIDC).
---   Funções novas (internas, só service_role): _op_note, _op_updated_value, _series_integralized_value.
+--   Funções novas (internas, só service_role): _op_note, _note_chain_value, _op_updated_value, _series_integralized_value.
 -- COMO: as duas funções existentes são alteradas por substituição EXATA de trecho (aborta se o trecho não existir exatamente uma vez); CREATE OR REPLACE preserva
 --   dono, search_path, STABLE/SECURITY DEFINER e grants (o bloco confere a ACL antes e depois e aborta se mudar).
 -- Esta migração NÃO é idempotente (repetir falha de propósito no bloco 0). Sem BEGIN/COMMIT: para provar sem gravar, rodar dentro de begin; ...; rollback;.
@@ -40,13 +40,34 @@ create or replace function public._op_note(p_op uuid) returns jsonb language sql
   select (public.partner_operation_note(p_op))::jsonb;
 $function$;
 
+-- 1a2) valor de UMA cadeia de cronograma (linhas de um mesmo saldo corrente) em p_asof. p_rows = array jsonb de linhas {seq, due_date, opening, interest, installment, closing, status}.
+--      P = última linha com due_date <= dia; N = primeira com due_date > dia. Com N: closing(P) (ou opening(N) antes da 1ª linha) + interest(N) x (dia - início)/(due(N) - início) + parcelas vencidas 'pending'.
+--      Início = due_date de P; no 1º período = p_start (se nulo ou >= 1º vencimento: 1º vencimento menos 1 mês). Sem N: closing(última) + parcelas vencidas 'pending'. Sem linhas: null.
+create or replace function public._note_chain_value(p_rows jsonb, p_asof date, p_start date) returns numeric language plpgsql stable security definer set search_path to '' as $function$
+declare v_val numeric;
+begin
+  with r as (select (e->>'due_date')::date due, coalesce((e->>'seq')::int, 0) seq, (e->>'opening')::numeric opening, (e->>'interest')::numeric interest, (e->>'installment')::numeric inst, (e->>'closing')::numeric closing, e->>'status' st
+               from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) e where nullif(e->>'due_date', '') is not null),
+       p as (select * from r where due <= p_asof order by due desc, seq desc limit 1),
+       n as (select * from r where due > p_asof order by due, seq limit 1),
+       g as (select coalesce((select due from p), case when p_start is not null and p_start < (select due from n) then p_start else ((select due from n) - interval '1 month')::date end) s, (select due from n) e)
+  select case when not exists (select 1 from r) then null
+              else round(case when exists (select 1 from n)
+                              then coalesce((select closing from p), (select opening from n))
+                                   + coalesce((select interest from n), 0) * (select case when g.e - g.s <= 0 then 1 else least(1, greatest(0, (p_asof - g.s)::numeric / (g.e - g.s))) end from g)
+                              else (select closing from p) end
+                         + coalesce((select sum(inst) from r where due <= p_asof and st = 'pending'), 0), 2) end
+    into v_val;
+  return v_val;
+end $function$;
+
 -- 1b) valor atualizado de UMA operação em p_asof (padrão: hoje em Brasília), CORRIGIDO TODO DIA (decisão do Yuri, 11/12/2026: sem degraus; freq = 'daily' em todos).
 --     Nunca levanta exceção: falha vira value null com reason. Só calcula se auth.uid() for membro ativo do fundo dono da operação (senão null).
 --     kind: nao_paga | liquidada | fluxo_futuro | nota_comercial | cessao | confissao_divida | sem_instrumento | <outro instrumento>.
 --     reason: null | index_unavailable | sem_cronograma | sem_dados | erro.
 --     Dias decorridos sempre desde paid_at convertido para a data de Brasília.
 create or replace function public._op_updated_value(p_op uuid, p_asof date default null) returns jsonb language plpgsql stable security definer set search_path to '' as $function$
-declare o public.operations; v_asof date := coalesce(p_asof, public._today_br()); v_ins text; v_val numeric; v_kind text; v_reason text; v_note jsonb; v_paid date; v_days int; v_net numeric; v_pr numeric; v_rate numeric;
+declare o public.operations; v_asof date := coalesce(p_asof, public._today_br()); v_ins text; v_val numeric; v_kind text; v_reason text; v_note jsonb; v_paid date; v_days int; v_net numeric; v_pr numeric; v_rate numeric; v_sch jsonb; v_groups int; v_single boolean;
 begin
   select * into o from public.operations where id = p_op;
   if not found then return null; end if;
@@ -69,23 +90,32 @@ begin
     v_kind := 'nota_comercial';
     begin
       v_note := public._op_note(o.id);
-      -- Cronograma de 1 linha por período (due_date, opening, interest = juros DO período, installment, closing, status paid|pending|accrual). Entre duas linhas, juros pro-rata linear por dia:
-      --   P = última linha com due_date <= dia; N = primeira linha com due_date > dia.
-      --   com N: valor = closing(P) (ou opening(N) antes da 1ª linha) + interest(N) x (dia - início do período)/(dias do período) + parcelas já vencidas e ainda 'pending'.
-      --   início do período = due_date de P; no 1º período = data do pagamento (paid_at), ou, se nula ou >= 1º vencimento, 1º vencimento menos 1 mês.
-      --   sem N (após a última linha): closing(última) + parcelas vencidas 'pending'.
-      with r as (select (e->>'due_date')::date due, coalesce((e->>'seq')::int, 0) seq, (e->>'opening')::numeric opening, (e->>'interest')::numeric interest, (e->>'installment')::numeric inst, (e->>'closing')::numeric closing, e->>'status' st
-                   from jsonb_array_elements(coalesce(v_note->'schedule', '[]'::jsonb)) e where nullif(e->>'due_date', '') is not null),
-           p as (select * from r where due <= v_asof order by due desc, seq desc limit 1),
-           n as (select * from r where due > v_asof order by due, seq limit 1),
-           g as (select coalesce((select due from p), case when v_paid is not null and v_paid < (select due from n) then v_paid else ((select due from n) - interval '1 month')::date end) s, (select due from n) e)
-      select case when not exists (select 1 from r) then null
-                  else round(case when exists (select 1 from n)
-                                  then coalesce((select closing from p), (select opening from n))
-                                       + coalesce((select interest from n), 0) * (select case when g.e - g.s <= 0 then 1 else least(1, greatest(0, (v_asof - g.s)::numeric / (g.e - g.s))) end from g)
-                                  else (select closing from p) end
-                             + coalesce((select sum(inst) from r where due <= v_asof and st = 'pending'), 0), 2) end
-        into v_val;
+      v_sch := coalesce(v_note->'schedule', '[]'::jsonb);
+      -- Notas com várias tranches têm DOIS formatos de cronograma (lidos em produção em 12/12/2026):
+      --   formato 2 (cadeia única acumulada): cada linha tem opening = closing da linha global anterior (tolerância 0,01). Usa a cadeia global e subtrai o amount das tranches NÃO pagas cuja linha
+      --     (tranche_seq = seq) já venceu (o closing já as embute; ressalva: sem juros sobre elas).
+      --   formato 1 (cadeias independentes, uma por tranche_seq): valor = SOMA dos valores de cada cadeia; início do 1º período da cadeia = release_date da tranche; tranche não paga ou ainda não liberada = 0.
+      --   até 1 grupo de tranche_seq (a grande maioria das notas): cadeia global, como se não houvesse tranches.
+      select count(distinct coalesce((e->>'tranche_seq')::int, 0)) into v_groups from jsonb_array_elements(v_sch) e;
+      if v_groups > 1 then
+        select coalesce(bool_and(abs(x.opening - x.prev_closing) <= 0.01), true) into v_single
+          from (select (e->>'opening')::numeric opening, lag((e->>'closing')::numeric) over (order by coalesce((e->>'seq')::int, 0)) prev_closing from jsonb_array_elements(v_sch) e) x where x.prev_closing is not null;
+      else
+        v_single := true;
+      end if;
+      if v_single then
+        v_val := public._note_chain_value(v_sch, v_asof, v_paid);
+        if v_val is not null then
+          v_val := round(v_val - coalesce((select sum((t->>'amount')::numeric) from jsonb_array_elements(coalesce(v_note->'tranches', '[]'::jsonb)) t
+                                            where coalesce(t->>'status', '') <> 'paid'
+                                              and exists (select 1 from jsonb_array_elements(v_sch) e where (e->>'tranche_seq')::int = (t->>'seq')::int and (e->>'due_date')::date <= v_asof)), 0), 2);
+        end if;
+      else
+        select round(coalesce(sum(case when tr.seq is not null and (coalesce(tr.st, '') <> 'paid' or tr.rel > v_asof) then 0
+                                       else public._note_chain_value(g.rws, v_asof, coalesce(tr.rel, v_paid)) end), 0), 2) into v_val
+          from (select coalesce((e->>'tranche_seq')::int, 0) ts, jsonb_agg(e order by coalesce((e->>'seq')::int, 0)) rws from jsonb_array_elements(v_sch) e group by 1) g
+          left join (select (t->>'seq')::int seq, (t->>'release_date')::date rel, t->>'status' st from jsonb_array_elements(coalesce(v_note->'tranches', '[]'::jsonb)) t) tr on tr.seq = g.ts;
+      end if;
       if v_val is null then v_reason := 'sem_cronograma'; end if;
     exception when others then
       v_val := null; v_reason := 'erro';
@@ -141,8 +171,8 @@ exception when others then
   return null;
 end $function$;
 
-revoke execute on function public._op_note(uuid), public._op_updated_value(uuid, date), public._series_integralized_value(uuid, date) from public, anon, authenticated;
-grant execute on function public._op_note(uuid), public._op_updated_value(uuid, date), public._series_integralized_value(uuid, date) to service_role;
+revoke execute on function public._op_note(uuid), public._note_chain_value(jsonb, date, date), public._op_updated_value(uuid, date), public._series_integralized_value(uuid, date) from public, anon, authenticated;
+grant execute on function public._op_note(uuid), public._note_chain_value(jsonb, date, date), public._op_updated_value(uuid, date), public._series_integralized_value(uuid, date) to service_role;
 
 -- 2) Alteração das funções existentes por substituição exata (uma ocorrência; ACL conferida antes e depois) ----------------------------------------
 create or replace function pg_temp.patch_fn(p_sig text, p_old text, p_new text) returns void language plpgsql as $f$

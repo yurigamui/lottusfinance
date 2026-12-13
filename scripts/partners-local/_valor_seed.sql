@@ -58,6 +58,36 @@ insert into public.operations (id, funder_id, status, gross_amount, net_amount, 
 insert into public.operation_items (operation_id, amount, discount, days) values
  (pg_temp.id(301), 10000, 500, 60), (pg_temp.id(301), 10000, 500, 90), (pg_temp.id(302), 20000, 0, 45), (pg_temp.id(307), 20000, 1000, 10);
 insert into public.operation_confissoes (operation_id, principal, saldo, monthly_rate) values (pg_temp.id(303), 30000, 30000, 0.02), (pg_temp.id(306), 30000, 30000, 0);
+-- notas com várias tranches: 120 = formato 1 (cadeias independentes, valores de produção de 12/12/2026); 121/122 = formato 2 (cadeia única acumulada; tranche 4 pendente / paga)
+insert into public.operations (id, funder_id, status, gross_amount, net_amount, paid_at, instrument) values
+ (pg_temp.id(120), :'F1', 'paid', 2863111.92, 2863111.92, '2025-10-22 12:00+00', 'nota_comercial'),
+ (pg_temp.id(121), :'F1', 'paid', 5500000, 5500000, '2026-06-01 12:00+00', 'nota_comercial'),
+ (pg_temp.id(122), :'F1', 'paid', 5500000, 5500000, '2026-06-01 12:00+00', 'nota_comercial');
+create function public.t_row2(n int, ts int, d date, o numeric, i numeric, p numeric, c numeric, s text) returns jsonb language sql as $$
+  select jsonb_build_object('seq', n, 'tranche_seq', ts, 'due_date', d, 'opening', o, 'interest', i, 'installment', p, 'closing', c, 'status', s) $$;
+insert into public.stub_note values (pg_temp.id(120), jsonb_build_object('terms', jsonb_build_object('interest_freq', 'Mensal'),
+  'tranches', jsonb_build_array(jsonb_build_object('seq', 1, 'release_date', '2025-10-22', 'amount', 1073666.97, 'status', 'paid'), jsonb_build_object('seq', 2, 'release_date', '2025-12-26', 'amount', 1789444.95, 'status', 'paid')),
+  'schedule', jsonb_build_array(
+    public.t_row2(1, 1, '2025-11-22', 1073666.97, 20936.51, 0, 1094603.48, 'accrual'),
+    public.t_row2(2, 1, '2025-12-22', 1094603.48, 21344.00, 0, 1115947.48, 'accrual'),
+    public.t_row2(3, 1, '2026-01-22', 1115947.48, 21761.75, 64042.26, 1073666.97, 'pending'),
+    public.t_row2(4, 2, '2026-01-22', 1789444.95, 31374.36, 0, 1820819.31, 'accrual'),
+    public.t_row2(5, 1, '2026-02-22', 1073666.97, 20936.51, 0, 1094603.48, 'accrual'),
+    public.t_row2(6, 2, '2026-02-22', 1820819.31, 31924.00, 0, 1852743.31, 'accrual')))),
+ (pg_temp.id(121), jsonb_build_object('terms', jsonb_build_object('interest_freq', 'Mensal'),
+  'tranches', jsonb_build_array(jsonb_build_object('seq', 1, 'release_date', '2026-06-01', 'amount', 2000000, 'status', 'paid'), jsonb_build_object('seq', 2, 'release_date', '2026-07-01', 'amount', 2000000, 'status', 'paid'),
+     jsonb_build_object('seq', 3, 'release_date', '2026-08-01', 'amount', 1000000, 'status', 'paid'), jsonb_build_object('seq', 4, 'release_date', '2026-11-18', 'amount', 500000, 'status', 'pending')),
+  'schedule', jsonb_build_array(
+    public.t_row2(1, 1, '2026-06-01', 0, 0, 0, 2000000, 'accrual'), public.t_row2(2, 2, '2026-07-01', 2000000, 19500, 0, 4019500, 'accrual'),
+    public.t_row2(3, 3, '2026-08-01', 4019500, 39190, 0, 5058690, 'accrual'), public.t_row2(4, 4, '2026-11-18', 5058690, 49321, 0, 5608011, 'accrual'),
+    public.t_row2(5, null, '2027-01-18', 5608011, 54678, 0, 5662689, 'accrual')))),
+ (pg_temp.id(122), jsonb_build_object('terms', jsonb_build_object('interest_freq', 'Mensal'),
+  'tranches', jsonb_build_array(jsonb_build_object('seq', 1, 'release_date', '2026-06-01', 'amount', 2000000, 'status', 'paid'), jsonb_build_object('seq', 2, 'release_date', '2026-07-01', 'amount', 2000000, 'status', 'paid'),
+     jsonb_build_object('seq', 3, 'release_date', '2026-08-01', 'amount', 1000000, 'status', 'paid'), jsonb_build_object('seq', 4, 'release_date', '2026-11-18', 'amount', 500000, 'status', 'paid')),
+  'schedule', jsonb_build_array(
+    public.t_row2(1, 1, '2026-06-01', 0, 0, 0, 2000000, 'accrual'), public.t_row2(2, 2, '2026-07-01', 2000000, 19500, 0, 4019500, 'accrual'),
+    public.t_row2(3, 3, '2026-08-01', 4019500, 39190, 0, 5058690, 'accrual'), public.t_row2(4, 4, '2026-11-18', 5058690, 49321, 0, 5608011, 'accrual'),
+    public.t_row2(5, null, '2027-01-18', 5608011, 54678, 0, 5662689, 'accrual'))));
 -- outro fundo (f2)
 insert into public.operations (id, funder_id, status, gross_amount, net_amount, paid_at, instrument) values (pg_temp.id(901), '00000000-0000-0000-0000-0000000000f2', 'paid', 5000, 5000, '2026-11-01', 'nota_comercial');
 insert into public.stub_note values (pg_temp.id(901), public.t_sched(jsonb_build_array(public.t_row(1,'2026-12-01',5000,50,5050,0,'pending'))));
