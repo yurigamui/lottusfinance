@@ -11,7 +11,7 @@ const rd = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
     await t('AC14 M-1 replace no login (' + email + ')', open, { width: 1280 }, async (d) => {
       const p = d.page; await d.go('#/entrar');
       const antes = await p.evaluate(() => history.length);
-      await login(p, email, PW); await wait(p, (x) => location.hash === x && document.querySelector('.shell'), destino);
+      await login(p, email, PW); await wait(p, (x) => location.hash === x && document.querySelector('.shell, .auth .ob-steps'), destino); /* AL: o onboarding não tem shell */
       check('AC14 history.length igual ao de antes do login', (await p.evaluate(() => history.length)) === antes, [antes, await p.evaluate(() => history.length)]);
       await p.goBack().catch(() => {}); await p.waitForTimeout(500);
       check('AC14 Voltar não mostra o formulário de Entrar', (await p.locator('#email').count()) === 0 && !/#\/entrar/.test(p.url()), p.url());

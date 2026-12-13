@@ -332,7 +332,7 @@ const q = async (d, sql, args) => (await d.fake.query(sql, args)).rows;
     await p.goto(d.origin + '/#/rota-que-nao-existe'); await p.waitForSelector('#sign h1'); const h3 = await p.evaluate(() => history.length);
     await p.getByRole('link', { name: 'Ir para o início' }).click(); await wait(p, () => location.hash === '#/entrar');
     check('AC-R9 "Ir para o início" (404 pública) usa replace', (await p.evaluate(() => history.length)) === h3, h3);
-    await logged(d, { email: U.U1.email }); await p.evaluate(() => { location.hash = '#/recuperar'; }); await p.waitForSelector('#sign .sg-single');
+    await logged(d, { email: U.U1.email }); await p.evaluate(() => { location.hash = '#/recuperar'; }); await p.waitForSelector('#sign .auth-card'); /* AL: .auth no lugar de .sg-single */
     check('1.2: usuário já logado que abre #/recuperar vê o formulário (rota pública sem redirecionamento)', (await text(p, 'h1')) === 'Recuperar senha' && (await hash(p)) === '#/recuperar');
     const h2 = await p.evaluate(() => history.length); await p.getByRole('link', { name: 'Voltar ao Entrar' }).click(); await wait(p, () => location.hash === '#/documentos');
     check('AC-R9 "Voltar ao Entrar" com sessão ativa: replace, e o Entrar leva a Documentos', (await p.evaluate(() => history.length)) === h2, h2);

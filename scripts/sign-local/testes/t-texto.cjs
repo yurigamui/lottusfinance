@@ -145,8 +145,8 @@ async function varre(p, rotulo) {
   for (const w of W) await t(`textos do Onboarding em ${w}`, open, { pg: DB, width: w, cfg: { timeoutMs: 2000, certTimeoutMs: 1500, certEndpoint: EDGE } }, async (d) => {
     const p = d.page; const Q = (s, a) => q(d, s, a);
     const novo = async (n, o) => { const u = await mk(Q, n, o); await d.fake.loadUsers(); return u; };
-    const entra = async (u) => { await d.go('#/entrar'); await login(p, u.email, PW); await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && document.querySelector('.shell, .auth .ob-steps') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#view h1'), null, { timeout: 12000 }); await p.waitForTimeout(300); };
-    const sai = async () => { await p.click('#avatar'); await p.click('.menu-item.danger'); await p.waitForFunction(() => location.hash === '#/entrar'); };
+    const entra = async (u) => { await d.go('#/entrar'); await login(p, u.email, PW); await p.waitForFunction(() => /^#\/(documentos|onboarding)/.test(location.hash) && !document.querySelector('.ob[aria-busy="true"]') && ((document.querySelector('.auth .ob-steps') && document.querySelector('.auth-card h1')) || (document.querySelector('.shell') && document.querySelector('#view h1'))), null, { timeout: 12000 }); /* AL: onboarding fora do shell */ await p.waitForTimeout(300); };
+    const sai = async () => { if (await p.locator('.auth-foot button').count()) await p.click('.auth-foot button'); else { await p.click('#avatar'); await p.click('.menu-item.danger'); } await p.waitForFunction(() => location.hash === '#/entrar'); };
     const ir = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(500); };
     const pronta = () => p.waitForFunction(() => document.querySelector('.ob') && !document.querySelector('.ob[aria-busy="true"]') && document.querySelector('#ob-h'), null, { timeout: 12000 });
     const pronto = { verif: 'email' };

@@ -172,7 +172,7 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       await wait(p, (x) => location.hash.startsWith(x), destino);
       check(`AC11 [${email}] destino normal ${destino} (onboarding_done)`, (await hash(p)).startsWith(destino), await hash(p));
       check(`AC11 [${email}] 1 PUT user e exatamente 1 POST logout?scope=others`, d.fake.state.calls.update === 1 && JSON.stringify(d.fake.state.calls.logout) === '["others"]' && d.fake.state.log.filter((l) => l.path === '/auth/v1/logout' && l.query === '?scope=others').length === 1, [d.fake.state.calls.logout]);
-      check(`AC11 [${email}] a sessão continua (token em localStorage) e o shell abriu`, (await p.evaluate(() => Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))) && (await p.locator('.shell').count()) === 1);
+      check(`AC11 [${email}] a sessão continua (token em localStorage) e o shell abriu`, (await p.evaluate(() => Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))) && (await p.locator('.shell, .auth .ob-steps').count()) === 1);
       check(`AC11 [${email}] rec_ok apagado`, (await p.evaluate(() => sessionStorage.getItem('lottus.sign.rec_ok'))) === null);
       check(`AC11 [${email}] replace: o histórico não ganhou entrada`, (await p.evaluate(() => history.length)) <= hist + 0, [hist, await p.evaluate(() => history.length)]);
       await p.goBack().catch(() => {}); await p.waitForTimeout(400);
@@ -286,9 +286,9 @@ const svgs = (p) => p.evaluate(() => [...document.querySelectorAll('.banner svg,
       const tag = `${theme}-${w}`;
       const olha = async (rot, nome) => {
         const o = await overflow(p); const tm = await tocar(p); const sv = await svgs(p);
-        const card = await p.evaluate(() => { const c = document.querySelector('.auth-card'); const b = c.getBoundingClientRect(); return { w: Math.round(b.width), l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth }; });
+        const card = await p.evaluate(() => { const c = document.querySelector('.auth-card'); const b = c.getBoundingClientRect(); return { w: Math.round(b.width), l: Math.round(b.left), r: Math.round(b.right), vw: innerWidth, cx: (() => { const m = document.querySelector('.auth-main').getBoundingClientRect(); return (m.left + m.right) / 2; })() }; });
         check(`AC19 ${tag} ${rot}: sem rolagem horizontal, nada fora da tela nem do cartão`, !o.hscroll && o.over.length === 0 && o.outCard.length === 0, o);
-        check(`AC19 ${tag} ${rot}: cartão <= 420 px e inteiro dentro da janela; centralizado a partir de 768`, card.w <= 420 && card.l >= 0 && card.r <= card.vw && (w < 768 || Math.abs((card.l + card.r) / 2 - card.vw / 2) <= 2), card);
+        check(`AC19 ${tag} ${rot}: cartão <= 420 px e inteiro dentro da janela; centralizado a partir de 768`, card.w <= 420 && card.l >= 0 && card.r <= card.vw && (w < 768 || Math.abs((card.l + card.r) / 2 - card.cx) <= 2) /* AL: centralizado na coluna do formulário (o painel ocupa a esquerda acima de 900 px) */, card);
         check(`AC19 ${tag} ${rot}: alvos de toque >= 44 px e ícones <= 32 px`, tm.length === 0 && sv.every((x) => x <= 32), [tm, sv]);
         await p.screenshot({ path: `${SHOTS}/${nome}-${tag}.png`, animations: 'disabled', caret: 'hide' }); nShots++;
       };

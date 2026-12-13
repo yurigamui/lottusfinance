@@ -272,3 +272,11 @@
 ## Alinhamento (AL) e certificado digital — pendências (11/12)
 - PD-AL-1..7 (ver seção AL): senha mín. 10 vs 8, `w_finish_signup` não verificado, aceite/versões/suporte `[preencher]`, `.otp`, seta no botão, ícones, smoke sem 1280/2560.
 - Certificado: Q1–Q11 da ficha (Q1 jurídico, Q2 Edge Function T-07/D-02 com OK do Yuri e custo `[preencher]`, Q3 J-03, Q8 DPO, Q10 raízes oficiais e fingerprints). Não testável aqui: cadeia ICP real, A1 de AC real, A3, OCSP/CRL reais, Edge em produção, PAdES em Adobe/ITI.
+
+## AL, construção (13/12/2026)
+- PD-AL-7 atendida: `smoke.mjs` cobre 1280 e 2560. PD-AL-1..6 seguem abertas (ver seção AL).
+- PAL-01: AC-AL6 (passo 1 pulado) vs RN-OB2 (Voltar abre o passo 1): hoje o pulo vale só na entrada. Decidir.
+- PAL-02: onboarding poderia ser lazy para devolver ~1 kB ao caminho de entrada (teto subido em `decisoes.md`).
+- PAL-03: `phone_in_use` de `sign_phone_send` mostra mensagem genérica; "Faltam N" duplicado em Criar; 404 pública (`construcao.js`) ainda usa `.sg-page`.
+- PAL-04: diferenças de captura do AC-AL12 não analisadas por inteiro (transições CSS); repetir com `animations: 'disabled'`.
+- PAL-05: Conta > Segurança ganhou cadeado e olho do modelo `.auth` (compartilhado); confirmar com o designer.

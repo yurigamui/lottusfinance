@@ -435,8 +435,8 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     await varre('aviso-shell', async (r, n) => { await med(r, n); });
     // B3 do verificador: banner "Você entrou como… Sair" do shell (link de cadastro) nas 4 larguras x 2 temas
     d.fake.state.mode = {}; await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-    { const k = d.fake.mint('ok@teste.example'); await p.goto(d.origin + '/#access_token=' + k.access_token + '&refresh_token=' + k.refresh_token + '&type=signup'); await p.waitForSelector('.shell-aviso .banner'); }
-    await varre('aviso-signup', async (r, n) => { await med(r, n); check(`${r}: o banner "Você entrou como… Sair" está inteiro na tela (texto, Sair e Fechar aviso visíveis)`, await p.evaluate(() => { const a = document.querySelector('.shell-aviso'); const bs = [...a.querySelectorAll('button')]; return /Você entrou como ok@teste\.example/.test(a.textContent) && bs.length === 2 && bs.every((b) => { const x = b.getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth + 0.5; }); })); });
+    { const k = d.fake.mint('pronto@teste.example'); await p.goto(d.origin + '/#access_token=' + k.access_token + '&refresh_token=' + k.refresh_token + '&type=signup'); await p.waitForSelector('.shell-aviso .banner'); }
+    await varre('aviso-signup', async (r, n) => { await med(r, n); check(`${r}: o banner "Você entrou como… Sair" está inteiro na tela (texto, Sair e Fechar aviso visíveis)`, await p.evaluate(() => { const a = document.querySelector('.shell-aviso'); const bs = [...a.querySelectorAll('button')]; return /Você entrou como pronto@teste\.example/.test(a.textContent) && bs.length === 2 && bs.every((b) => { const x = b.getBoundingClientRect(); return x.left >= 0 && x.right <= innerWidth + 0.5; }); })); });
     await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     // Nova senha: Confirme que é você, banner de troca de usuário, Link inválido
     d.fake.state.mode = { recReuse: true };
@@ -468,10 +468,10 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     check('AC-R1 "Sair": signOut LOCAL (scope=local) e volta ao Entrar, sem confirmar nada em silêncio', nLocal(d) === antes + 1 && calls(d, 'POST /auth/v1/logout?scope=global') === 0 && nPut(d) === 0);
   });
   await t('M1 da auditoria: QUALQUER link com #access_token avisa de quem é a conta (confirmação de cadastro, sem sessão anterior)', open, { width: 390 }, async (d) => {
-    const p = d.page; const k = d.fake.mint('ok@teste.example');
+    const p = d.page; const k = d.fake.mint('pronto@teste.example');
     await p.goto(d.origin + '/#access_token=' + k.access_token + '&refresh_token=' + k.refresh_token + '&type=signup'); await p.waitForSelector('.shell-aviso .banner', { timeout: 9000 });
-    check('link de confirmação: banner "Você entrou como ok@teste.example. Não é você?" no shell, com Sair e Fechar aviso', /^Você entrou como ok@teste\.example\. Não é você\?/.test((await text(p, '.shell-aviso')).trim()) && (await p.locator('.shell-aviso').getByRole('button', { name: 'Sair' }).count()) === 1 && (await p.locator('.shell-aviso').getByRole('button', { name: 'Fechar aviso' }).count()) === 1, await text(p, '.shell-aviso'));
-    check('o token saiu da URL e o app foi ao onboarding', !/access_token/.test(p.url()) && /^#\/onboarding/.test(await hash(p)));
+    check('link de confirmação: banner "Você entrou como pronto@teste.example. Não é você?" no shell, com Sair e Fechar aviso', /^Você entrou como pronto@teste\.example\. Não é você\?/.test((await text(p, '.shell-aviso')).trim()) && (await p.locator('.shell-aviso').getByRole('button', { name: 'Sair' }).count()) === 1 && (await p.locator('.shell-aviso').getByRole('button', { name: 'Fechar aviso' }).count()) === 1, await text(p, '.shell-aviso'));
+    check('o token saiu da URL e o app foi a Documentos (conta pronta; AL: com onboarding pendente o aviso aparece no cartão, coberto em t-al)', !/access_token/.test(p.url()) && (await hash(p)) === '#/documentos');
     const antes = nLocal(d);
     await p.locator('.shell-aviso').getByRole('button', { name: 'Sair' }).click(); await wait(p, () => location.hash === '#/entrar' && document.querySelector('#senha'));
     check('"Sair" do banner: logout LOCAL (scope=local) e volta ao Entrar', nLocal(d) === antes + 1 && calls(d, 'POST /auth/v1/logout?scope=global') === 0);
@@ -566,7 +566,7 @@ const vazou = async (d, segredos) => { /* segredo/código em DOM, storage, URL o
     /* C2-4 (02/12/2026): teto = medido da 2.1 (f7fb33f: 11.895 B contra b95f901) + folga de 0,3 kB (307 B) + delta DECLARADO da 2.3 a 2.5 e da migração da lista para sign_env_page (+1.915 B; decisoes.md). O "~7,5 kB" da spec
        não cabe (a 1.6 e a 2.1 já somam 11,6 kB sem cortar função): levado ao Maestro, sem afrouxar em silêncio; este teto é só o medido + folga. */
     /* 2.2 + C2b (03/12/2026): delta DECLARADO de entrada +1.254 B gzip -9 (app +150, api +365, fmt +288, router +255, ui +138, shell +103, entrar +26, construcao -71; decisoes.md); detalhe.js e lib/detalhe.js (8.217 B) são lazy */
-    const TETO = 11895 + 307 + 1915 + 1254 - 221 + 270; /* ciclo 2 da 2.6 (A-06): 15.150 B (medido 15.094; folga 56 B). 2.8 (03/12): +270 B declarados (app +98, api +97, router +34, shell +52; ver decisoes.md) = 15.420 B (medido 15.364; folga 56 B) */
+    const TETO = 11895 + 307 + 1915 + 1254 - 221 + 270 + 1951; /* ciclo 2 da 2.6 (A-06): 15.150 B (medido 15.094; folga 56 B). 2.8 (03/12): +270 B declarados (app +98, api +97, router +34, shell +52; ver decisoes.md) = 15.420 B (medido 15.364; folga 56 B). AL (11/12): +1.951 B declarados (ui +446, campo-senha +493, onboarding +687, verificacao-contato +200, perfil-form +120, fmt +151, api +61, router +55, entrar -112; decisoes.md) = 17.371 B (medido 17.315; folga 56 B) */
     check(`JS do caminho de entrada (o que o Entrar baixa) cresce ≤ ${TETO} B (${(TETO / 1024).toFixed(2)} kB) gzip em relação à base da 1.6 (2.1 medida + 0,3 kB + 2.3 a 2.5 declarada; o resto é lazy)`, eager <= TETO, eager);
     check('o JS lazy (rota de segurança + etapa do código) fica ≤ 8 kB gzip (informativo: a spec previa ≤ 6 kB no total, ver decisoes.md)', lazy <= 8192, lazy);
     const index = fs.readFileSync(path.join(ROOT, 'apps/sign/index.html'), 'utf8');
