@@ -109,7 +109,7 @@ select public.t_chk(public.t_err($q$select public.bo_billing_profile_save('00000
 select public.t_chk(public.bo_billing_profile_get('00000000-0000-0000-0000-0000000000f1')->>'uf' = 'RJ' and (public.bo_billing_profile_get('00000000-0000-0000-0000-0000000000f1')->>'complete')::boolean, 'bo_save normaliza e fica complete');
 reset role;
 select public.t_chk(exists (select 1 from public.funder_changes where action='billing_profile_saved' and member_id is null and details->>'source'='admin' and funder_id='00000000-0000-0000-0000-0000000000f1'), 'auditoria da save do Admin (member_id nulo, source admin)');
-select public.t_chk(exists (select 1 from public.funder_changes where action='billing_profile_saved' and details->>'source'='admin' and details->>'staff_id'='00000000-0000-0000-0000-0000000000d2') and not exists (select 1 from public.funder_changes where details->>'source'='partners' and details ? 'staff_id'), 'auditoria do Admin tem staff_id (approver); do Partners não');
+select public.t_chk(exists (select 1 from public.funder_changes where action='billing_profile_saved' and details->>'source'='admin' and details->>'staff_id'='00000000-0000-0000-0000-0000000000e2') and not exists (select 1 from public.funder_changes where details->>'source'='partners' and details ? 'staff_id'), 'auditoria do Admin tem staff_id (approver); do Partners não');
 select public.t_chk((select count(*) from public.funder_changes where action='billing_profile_saved' and details->'fields'='[]'::jsonb) = 0, 'nunca grava auditoria com fields vazio');
 -- B2: save idêntica não audita
 set test.uid = '00000000-0000-0000-0000-0000000000e2'; set role authenticated;

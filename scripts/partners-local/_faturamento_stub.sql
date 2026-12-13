@@ -22,8 +22,8 @@ begin
   s := 0; for i in 1..13 loop s := s + d[i] * w2[i]; end loop; r := s % 11; return (case when r < 2 then 0 else 11 - r end) = d[14];
 end $$;
 revoke all on function public._cnpj_ok(text) from public, anon, authenticated; grant execute on function public._cnpj_ok(text) to service_role;
-create table public.staff_users (id uuid primary key, user_id uuid, level text);
-insert into public.staff_users values ('00000000-0000-0000-0000-0000000000d1','00000000-0000-0000-0000-0000000000e1','analyst'),('00000000-0000-0000-0000-0000000000d2','00000000-0000-0000-0000-0000000000e2','approver');
+create table public.staff_users (user_id uuid primary key, level text, active boolean default true);
+insert into public.staff_users (user_id, level) values ('00000000-0000-0000-0000-0000000000e1','analyst'),('00000000-0000-0000-0000-0000000000e2','approver');
 create function public._staff(p_min text) returns public.staff_users language plpgsql stable security definer set search_path='' as $$
 declare s public.staff_users; r text[] := array['analyst','approver','admin'];
 begin select * into s from public.staff_users where user_id = auth.uid(); if not found then raise exception 'not_staff'; end if;

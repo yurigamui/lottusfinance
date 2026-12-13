@@ -40,7 +40,9 @@ begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'funder_changes' and column_name = 'member_id' and is_nullable = 'NO') then
     raise exception 'pre_check: funder_changes.member_id é NOT NULL (a save do Admin grava member_id nulo): ajustar a migração';
   end if;
-  if to_regclass('public.staff_users') is null then raise exception 'pre_check: staff_users não encontrada (tipo de retorno de _staff)'; end if;
+  if to_regclass('public.staff_users') is null or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'staff_users' and column_name = 'user_id') then
+    raise exception 'pre_check: staff_users.user_id não encontrada (tipo de retorno de _staff)';
+  end if;
   if (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'funder_changes' and column_name in ('funder_id', 'member_id', 'action', 'details')) <> 4 then
     raise exception 'pre_check: funder_changes sem as colunas funder_id, member_id, action, details';
   end if;
@@ -173,7 +175,7 @@ begin
   select coalesce(array_agg(key order by key), '{}') into v_changed from jsonb_each(public._billing_profile_of(p_funder)) n(key, value)
    where key not in ('updated_at', 'exists', 'complete', 'missing', 'funder_id') and n.value is distinct from old->key;
   -- B2: sem campo alterado não há linha de auditoria (o upsert segue e só atualiza updated_at/updated_by: decisão mais simples).
-  -- B1: save do Admin registra staff_id (uuid opaco de staff_users.id), sem dado pessoal.
+  -- B1: save do Admin registra staff_id (uuid opaco = staff_users.user_id), sem dado pessoal.
   if cardinality(v_changed) > 0 then
     insert into public.funder_changes (funder_id, member_id, action, details)
     values (p_funder, p_member, 'billing_profile_saved', jsonb_build_object('fields', to_jsonb(v_changed), 'source', p_source) || case when p_staff is not null then jsonb_build_object('staff_id', p_staff) else '{}'::jsonb end);
@@ -213,7 +215,7 @@ declare s public.staff_users;
 begin
   s := public._bo_billing_guard(true);
   if p_funder is null or not exists (select 1 from public.funders where id = p_funder) then raise exception 'funder_not_found'; end if;
-  return public._billing_profile_write(p_funder, null, p, 'admin', s.id);
+  return public._billing_profile_write(p_funder, null, p, 'admin', s.user_id);
 end $function$;
 
 revoke execute on function public.partner_billing_profile_get(), public.partner_billing_profile_save(jsonb), public.bo_billing_profile_get(uuid), public.bo_billing_profile_save(uuid, jsonb) from public, anon;
