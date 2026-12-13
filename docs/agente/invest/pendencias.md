@@ -73,3 +73,5 @@
 | I-036 N6 | Remover `em-breve.js` morto | Desenvolvedor | baixa |
 | I-039/V-05 | Foco rosa baixo contraste (token compartilhado) e "Pular para o conteúdo" | Maestro (todas as plataformas) | pós-Parte 3 |
 | Paginação | Posições acima de 200 sem "Ver mais" | Arquiteto | se a carteira crescer |
+
+- 13/12 · Parte 3 (Evolução): decisões do Yuri/jurídico em aberto: P3-01 mostrar "Aplicado" ao lado do valor e como definir; P3-11 textos (nota informativa, aviso de ajuste, queda após juros, lista de palavras proibidas); P3-12 "Encerrada". Sem elas só aparece o que não é texto aprovado.
