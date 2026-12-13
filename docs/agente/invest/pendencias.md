@@ -75,3 +75,4 @@
 | Paginação | Posições acima de 200 sem "Ver mais" | Arquiteto | se a carteira crescer |
 
 - 13/12 · Parte 3 (Evolução): decisões do Yuri/jurídico em aberto: P3-01 mostrar "Aplicado" ao lado do valor e como definir; P3-11 textos (nota informativa, aviso de ajuste, queda após juros, lista de palavras proibidas); P3-12 "Encerrada". Sem elas só aparece o que não é texto aprovado.
+- 13/12 · I-048 (dado): 1 resgate pago com pay_date anterior ao 1º aporte da mesma série/investidor em produção; Yuri/Partners conferir. I-049: check `status<>'paid' or pay_date is not null` (not valid) em aportes/resgates (decisão do Yuri). A1 abuso de recurso: acrescentar `statement_timeout` e trava por usuário na `invest_evolucao`.
