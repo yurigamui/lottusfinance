@@ -19,7 +19,7 @@ select public.t_chk(has_function_privilege('authenticated','public.partner_billi
 select public.t_chk(has_function_privilege('authenticated','public.bo_billing_profile_save(uuid,jsonb)','execute') and not has_function_privilege('anon','public.bo_billing_profile_save(uuid,jsonb)','execute')
   and has_function_privilege('authenticated','public.bo_billing_profile_get(uuid)','execute') and not has_function_privilege('anon','public.bo_billing_profile_get(uuid)','execute'), 'grants bo_*: authenticated sim, anon não');
 select public.t_chk(not has_function_privilege('authenticated','public._billing_profile_clean(jsonb)','execute') and not has_function_privilege('authenticated','public._billing_profile_of(uuid)','execute')
-  and not has_function_privilege('authenticated','public._billing_profile_write(uuid,uuid,jsonb,text)','execute') and not has_function_privilege('authenticated','public._bo_billing_guard(boolean)','execute')
+  and not has_function_privilege('authenticated','public._billing_profile_write(uuid,uuid,jsonb,text,uuid)','execute') and not has_function_privilege('authenticated','public._bo_billing_guard(boolean)','execute')
   and has_function_privilege('service_role','public._billing_profile_clean(jsonb)','execute') and has_function_privilege('service_role','public._bo_billing_guard(boolean)','execute'), 'internas _ só service_role');
 select public.t_chk((select bool_and(prosecdef and proconfig::text like '%search_path=%') from pg_proc where proname in ('partner_billing_profile_get','partner_billing_profile_save','bo_billing_profile_get','bo_billing_profile_save','_billing_profile_of','_billing_profile_write','_bo_billing_guard')), 'SECURITY DEFINER com search_path fixo');
 -- 2) admin do fundo A: sem perfil
@@ -33,7 +33,12 @@ select public.t_chk(public.t_err(public.t_p('{"emails":["a@b.com","c@d.com","e@f
 select public.t_chk(jsonb_array_length(public.partner_billing_profile_get()->'emails') = 5, '5 e-mails persistidos');
 select public.t_chk(public.t_err(public.t_p('{"emails":["semarroba"]}')) = 'invalid_email', 'e-mail inválido');
 select public.t_chk(public.t_err(public.t_p('{"emails":["a@b.com","x y@z.com"]}')) = 'invalid_email', 'e-mail com espaço');
-select public.t_chk(public.t_err(public.t_p('{"emails":[1]}')) = 'invalid_email', 'e-mail não-texto');
+select public.t_chk(public.t_err(public.t_p('{"emails":[1]}')) = 'invalid_input' and public.t_hint(public.t_p('{"emails":[{}]}')) = 'emails', 'e-mail não-texto: invalid_input');
+select public.t_chk(public.t_err(public.t_p('{"billing_name":{"a":1}}')) = 'invalid_input' and public.t_hint(public.t_p('{"billing_name":{"a":1}}')) = 'billing_name', 'texto como objeto: invalid_input (hint)');
+select public.t_chk(public.t_err(public.t_p('{"logradouro":123}')) = 'invalid_input' and public.t_err(public.t_p('{"numero":["1"]}')) = 'invalid_input' and public.t_err(public.t_p('{"billing_doc":11222333000181}')) = 'invalid_input', 'texto como número/array: invalid_input');
+select public.t_chk(public.t_err(public.t_p('{"billing_doc":"11.222.333/0001-81abc"}')) = 'invalid_cnpj' and public.t_err(public.t_p('{"billing_doc":"11222333000181x"}')) = 'invalid_cnpj', 'CNPJ com letras/símbolos: invalid_cnpj');
+select public.t_chk(public.t_err(public.t_p('{"billing_doc":" 11.222.333/0001-81 "}')) = 'OK', 'CNPJ com pontuação padrão e espaços ok');
+select public.t_chk(public.t_err(public.t_p('{"cep":"01310-100x"}')) = 'invalid_cep' and public.t_err(public.t_p('{"contact_phone":"11 9123a4567"}')) = 'invalid_phone', 'CEP/telefone com letras recusados');
 select public.t_chk(public.t_err(public.t_p('{"emails":"a@b.com"}')) = 'invalid_input', 'emails não-array');
 select public.t_chk(public.t_err(public.t_p('{"emails":[]}')) = 'required' and public.t_hint(public.t_p('{"emails":[]}')) = 'emails', 'sem e-mail: required (hint emails)');
 select public.t_chk(public.t_err(public.t_p('{}','{emails}')) = 'required', 'emails ausente: required');
@@ -104,6 +109,13 @@ select public.t_chk(public.t_err($q$select public.bo_billing_profile_save('00000
 select public.t_chk(public.bo_billing_profile_get('00000000-0000-0000-0000-0000000000f1')->>'uf' = 'RJ' and (public.bo_billing_profile_get('00000000-0000-0000-0000-0000000000f1')->>'complete')::boolean, 'bo_save normaliza e fica complete');
 reset role;
 select public.t_chk(exists (select 1 from public.funder_changes where action='billing_profile_saved' and member_id is null and details->>'source'='admin' and funder_id='00000000-0000-0000-0000-0000000000f1'), 'auditoria da save do Admin (member_id nulo, source admin)');
+select public.t_chk(exists (select 1 from public.funder_changes where action='billing_profile_saved' and details->>'source'='admin' and details->>'staff_id'='00000000-0000-0000-0000-0000000000d2') and not exists (select 1 from public.funder_changes where details->>'source'='partners' and details ? 'staff_id'), 'auditoria do Admin tem staff_id (approver); do Partners não');
+select public.t_chk((select count(*) from public.funder_changes where action='billing_profile_saved' and details->'fields'='[]'::jsonb) = 0, 'nunca grava auditoria com fields vazio');
+-- B2: save idêntica não audita
+set test.uid = '00000000-0000-0000-0000-0000000000e2'; set role authenticated;
+select public.t_chk(public.t_err($q$select public.bo_billing_profile_save('00000000-0000-0000-0000-0000000000f1','{"emails":["cob@fundo.com"],"billing_name":"Fundo A Admin","billing_doc":"11444777000161","cep":"20040-020","logradouro":"Rua A","numero":"S/N","bairro":"Centro","cidade":"Rio","uf":"rj"}')$q$) = 'OK', 'save idêntica ok');
+reset role;
+select public.t_chk((select count(*) from public.funder_changes where action='billing_profile_saved' and details->>'source'='admin') = 1, 'save idêntica não gera nova linha de auditoria');
 -- 6) anon
 set role anon;
 select public.t_chk(public.t_err('select public.partner_billing_profile_get()') like 'permission denied%', 'anon negado (partner get)');

@@ -40,6 +40,7 @@ begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'funder_changes' and column_name = 'member_id' and is_nullable = 'NO') then
     raise exception 'pre_check: funder_changes.member_id é NOT NULL (a save do Admin grava member_id nulo): ajustar a migração';
   end if;
+  if to_regclass('public.staff_users') is null then raise exception 'pre_check: staff_users não encontrada (tipo de retorno de _staff)'; end if;
   if (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'funder_changes' and column_name in ('funder_id', 'member_id', 'action', 'details')) <> 4 then
     raise exception 'pre_check: funder_changes sem as colunas funder_id, member_id, action, details';
   end if;
@@ -88,10 +89,14 @@ begin
   if p is null or jsonb_typeof(p) <> 'object' then raise exception 'invalid_input'; end if;
   for k in select jsonb_object_keys(p) loop if not (k = any (v_known)) then raise exception 'unknown_field'; end if; end loop;
   -- e-mails: array de texto; vazios descartados; minúsculas; duplicatas removidas antes de contar
-  if p ? 'emails' and jsonb_typeof(p->'emails') not in ('array', 'null') then raise exception 'invalid_input'; end if;
+  -- tipos: texto = string, emails = array de strings (null = vazio); qualquer outro tipo => invalid_input (hint = campo)
+  foreach f in array array['billing_name','billing_doc','cep','logradouro','numero','complemento','bairro','cidade','uf','contact_name','contact_phone','billing_im'] loop
+    if p ? f and jsonb_typeof(p->f) not in ('string', 'null') then raise exception 'invalid_input' using hint = f; end if;
+  end loop;
+  if p ? 'emails' and jsonb_typeof(p->'emails') not in ('array', 'null') then raise exception 'invalid_input' using hint = 'emails'; end if;
   if jsonb_typeof(p->'emails') = 'array' then
     for e in select * from jsonb_array_elements(p->'emails') loop
-      if jsonb_typeof(e) <> 'string' then raise exception 'invalid_email'; end if;
+      if jsonb_typeof(e) <> 'string' then raise exception 'invalid_input' using hint = 'emails'; end if;
       v_e := lower(btrim(e #>> '{}'));
       if v_e = '' then continue; end if;
       if char_length(v_e) > 120 or v_e !~ '^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$' then raise exception 'invalid_email'; end if;
@@ -105,10 +110,12 @@ begin
   if v_name is null then raise exception 'required' using hint = 'billing_name'; end if;
   if char_length(v_name) not between 2 and 150 or v_name ~ '[<>\u0001-\u001f]' then raise exception 'invalid_name'; end if;
   -- CNPJ
+  if coalesce(p->>'billing_doc', '') !~ '^[0-9./ -]*$' then raise exception 'invalid_cnpj'; end if;   -- só dígitos, pontuação padrão (. / -) e espaços
   v_doc := nullif(regexp_replace(coalesce(p->>'billing_doc', ''), '\D', '', 'g'), '');
   if v_doc is null then raise exception 'required' using hint = 'billing_doc'; end if;
   if v_doc !~ '^[0-9]{14}$' or not public._cnpj_ok(v_doc) then raise exception 'invalid_cnpj'; end if;
   -- CEP
+  if coalesce(p->>'cep', '') !~ '^[0-9 -]*$' then raise exception 'invalid_cep'; end if;
   v_cep := nullif(regexp_replace(coalesce(p->>'cep', ''), '\D', '', 'g'), '');
   if v_cep is null then raise exception 'required' using hint = 'cep'; end if;
   if v_cep !~ '^[0-9]{8}$' then raise exception 'invalid_cep'; end if;
@@ -125,6 +132,7 @@ begin
     v_txt := v_txt || jsonb_build_object(f, v_val);
   end loop;
   -- telefone (opcional)
+  if coalesce(p->>'contact_phone', '') !~ '^[0-9 ()+-]*$' then raise exception 'invalid_phone'; end if;
   v_tel := nullif(regexp_replace(coalesce(p->>'contact_phone', ''), '\D', '', 'g'), '');
   if v_tel is not null and v_tel !~ '^[0-9]{10,13}$' then raise exception 'invalid_phone'; end if;
   return v_txt || jsonb_build_object('emails', to_jsonb(v_em), 'billing_name', v_name, 'billing_doc', v_doc, 'cep', v_cep, 'uf', v_uf, 'contact_phone', v_tel);
@@ -146,13 +154,13 @@ begin
 end $function$;
 
 -- Guarda do Admin: ÚNICO ponto a ajustar. Níveis (suposição, padrão das bo_*): leitura 'analyst', escrita 'approver'. _staff(nível) levanta se não autorizado.
-create or replace function public._bo_billing_guard(p_write boolean) returns void language plpgsql stable security definer set search_path to '' as $function$
+create or replace function public._bo_billing_guard(p_write boolean) returns public.staff_users language plpgsql stable security definer set search_path to '' as $function$
 begin
-  perform public._staff(case when p_write then 'approver' else 'analyst' end);
+  return public._staff(case when p_write then 'approver' else 'analyst' end);
 end $function$;
 
 -- Gravação comum (upsert + auditoria). p_member nulo = chamada do Admin.
-create or replace function public._billing_profile_write(p_funder uuid, p_member uuid, p jsonb, p_source text) returns jsonb language plpgsql security definer set search_path to '' as $function$
+create or replace function public._billing_profile_write(p_funder uuid, p_member uuid, p jsonb, p_source text, p_staff uuid default null) returns jsonb language plpgsql security definer set search_path to '' as $function$
 declare c jsonb := public._billing_profile_clean(p); old jsonb; v_changed text[];
 begin
   old := public._billing_profile_of(p_funder);
@@ -164,21 +172,25 @@ begin
       contact_phone = excluded.contact_phone, billing_im = excluded.billing_im, updated_at = now(), updated_by = auth.uid();
   select coalesce(array_agg(key order by key), '{}') into v_changed from jsonb_each(public._billing_profile_of(p_funder)) n(key, value)
    where key not in ('updated_at', 'exists', 'complete', 'missing', 'funder_id') and n.value is distinct from old->key;
-  insert into public.funder_changes (funder_id, member_id, action, details)
-  values (p_funder, p_member, 'billing_profile_saved', jsonb_build_object('fields', to_jsonb(v_changed), 'source', p_source));
+  -- B2: sem campo alterado não há linha de auditoria (o upsert segue e só atualiza updated_at/updated_by: decisão mais simples).
+  -- B1: save do Admin registra staff_id (uuid opaco de staff_users.id), sem dado pessoal.
+  if cardinality(v_changed) > 0 then
+    insert into public.funder_changes (funder_id, member_id, action, details)
+    values (p_funder, p_member, 'billing_profile_saved', jsonb_build_object('fields', to_jsonb(v_changed), 'source', p_source) || case when p_staff is not null then jsonb_build_object('staff_id', p_staff) else '{}'::jsonb end);
+  end if;
   return public._billing_profile_of(p_funder) || jsonb_build_object('ok', true);
 end $function$;
 
 revoke execute on function public._billing_emails_ok(text[]), public._billing_profile_clean(jsonb), public._billing_profile_of(uuid), public._bo_billing_guard(boolean),
-  public._billing_profile_write(uuid, uuid, jsonb, text) from public, anon, authenticated;
+  public._billing_profile_write(uuid, uuid, jsonb, text, uuid) from public, anon, authenticated;
 grant execute on function public._billing_emails_ok(text[]), public._billing_profile_clean(jsonb), public._billing_profile_of(uuid), public._bo_billing_guard(boolean),
-  public._billing_profile_write(uuid, uuid, jsonb, text) to service_role;
+  public._billing_profile_write(uuid, uuid, jsonb, text, uuid) to service_role;
 
 -- 3) RPCs Partners ------------------------------------------------------------------------------------------------------------------------------
 create or replace function public.partner_billing_profile_get() returns jsonb language plpgsql stable security definer set search_path to '' as $function$
 declare m public.funder_members := public._partner(); v_admin boolean := true;
 begin
-  begin perform public._partner_admin(); exception when others then v_admin := false; end;
+  begin perform public._partner_admin(); exception when others then if sqlerrm <> 'forbidden' then raise; end if; v_admin := false; end;
   return public._billing_profile_of(m.funder_id) || jsonb_build_object('can_edit', v_admin);
 end $function$;
 
@@ -197,10 +209,11 @@ begin
 end $function$;
 
 create or replace function public.bo_billing_profile_save(p_funder uuid, p jsonb) returns jsonb language plpgsql security definer set search_path to '' as $function$
+declare s public.staff_users;
 begin
-  perform public._bo_billing_guard(true);
+  s := public._bo_billing_guard(true);
   if p_funder is null or not exists (select 1 from public.funders where id = p_funder) then raise exception 'funder_not_found'; end if;
-  return public._billing_profile_write(p_funder, null, p, 'admin');
+  return public._billing_profile_write(p_funder, null, p, 'admin', s.id);
 end $function$;
 
 revoke execute on function public.partner_billing_profile_get(), public.partner_billing_profile_save(jsonb), public.bo_billing_profile_get(uuid), public.bo_billing_profile_save(uuid, jsonb) from public, anon;
