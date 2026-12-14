@@ -100,7 +100,7 @@
     const emailRows = () => V.emails.map((x, i) => `<div class="fat-erow"><div class="fat-ecell"><input class="input" type="email" id="fat-email-${i}" data-email="${i}" value="${esc(x)}" maxlength="120" autocomplete="email" placeholder="financeiro@empresa.com.br"
         aria-label="E-mail de faturamento ${i + 1} de ${V.emails.length}" aria-describedby="fat-ee-${i}" ${dis()}><div class="ferr" id="fat-ee-${i}" role="alert"></div></div>
       ${can() ? `<button type="button" class="btn ghost sm fat-rm" data-rm="${i}" aria-label="Remover e-mail ${i + 1}" ${V.emails.length === 1 && !x.trim() ? 'disabled' : ''}>Remover</button>` : ''}</div>`).join('');
-    const emailsCard = () => `<fieldset class="card stack fat-set" id="fat-emails"><legend class="fat-legend">E-mails de faturamento</legend>
+    const emailsCard = () => `<fieldset class="fsec fat-set" id="fat-emails"><legend class="fat-legend">E-mails de faturamento</legend>
       <div class="help" id="fat-h-emails">Até 5 e-mails. Letras maiúsculas viram minúsculas e e-mails repetidos são unidos.</div>
       <div class="stack fat-elist" id="fat-elist">${emailRows()}</div>
       <div class="ferr" id="fat-e-emails" role="alert"></div>
@@ -111,18 +111,18 @@
       const note = !data.exists ? (can() ? '<div class="note-box">Ainda não há dados de faturamento. Preencha para a Lottus enviar notas fiscais e boletos.</div>' : '<div class="note-box">Só administradores do fundo alteram os dados de faturamento. O faturamento ainda não foi preenchido. Peça a um administrador do fundo.</div>')
         : !can() ? '<div class="note-box">Só administradores do fundo alteram os dados de faturamento.</div>'
         : (data.complete === false && miss.length ? `<div class="note-box">Faltam dados para completar o faturamento: ${esc(miss.join(', '))}.</div>` : '');
-      return `<div class="stack fat">
+      return `<div class="card stack fat">
         <div><h2 class="u-m0" id="fat-title" tabindex="-1">Faturamento</h2><p class="u-m4t small muted">Para onde a Lottus envia as notas fiscais e os boletos do seu fundo.</p></div>
         <p class="small muted u-m0">Pedimos estes dados para emitir as notas fiscais e os boletos da Lottus em nome do seu fundo. Enviaremos notas fiscais e boletos para estes e-mails.</p>
         <div id="fat-note">${note}</div>
         <form class="stack" id="fat-form" novalidate aria-label="Dados de faturamento">
           ${emailsCard()}
-          <div class="card stack"><h2 class="u-m0">Quem será faturado</h2>
+          <div class="fsec"><h3>Quem será faturado</h3>
             ${field('billing_name', 'Razão social', inp('billing_name', V.billing_name, 'maxlength="150" autocomplete="organization"'), 'Exatamente como no CNPJ.')}
             <div class="grid-2">
               ${field('billing_doc', 'CNPJ', inp('billing_doc', V.billing_doc, 'data-mask="cnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off"'), 'O CNPJ que aparecerá nas notas fiscais e boletos.')}
               ${field('billing_im', 'Inscrição municipal (opcional)', inp('billing_im', V.billing_im, 'maxlength="30" autocomplete="off"'), 'Se o seu município exigir na nota fiscal.')}</div></div>
-          <div class="card stack"><h2 class="u-m0">Endereço de cobrança</h2>
+          <div class="fsec"><h3>Endereço de cobrança</h3>
             <div class="fat-addr">
               ${field('cep', 'CEP', inp('cep', V.cep, 'data-mask="cep" inputmode="numeric" maxlength="9" placeholder="12345-678" autocomplete="postal-code"'))}
               ${field('logradouro', 'Logradouro', inp('logradouro', V.logradouro, 'maxlength="120" autocomplete="address-line1"'))}
@@ -131,7 +131,7 @@
               ${field('bairro', 'Bairro', inp('bairro', V.bairro, 'maxlength="80" autocomplete="off"'))}
               ${field('cidade', 'Cidade', inp('cidade', V.cidade, 'maxlength="80" autocomplete="address-level2"'))}
               ${field('uf', 'UF', `<select class="input" id="fat-uf" data-k="uf" data-nocombo autocomplete="address-level1" ${dis()}><option value="">Selecione</option>${UFS.map((u) => `<option value="${u}" ${V.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select>`)}</div></div>
-          <div class="card stack"><h2 class="u-m0">Contato (opcional)</h2>
+          <div class="fsec"><h3>Contato (opcional)</h3>
             <div class="grid-2">
               ${field('contact_name', 'Nome do contato', inp('contact_name', V.contact_name, 'maxlength="80" autocomplete="name"'), 'Quem a Lottus procura se houver dúvida sobre uma cobrança.')}
               ${field('contact_phone', 'Telefone do contato', inp('contact_phone', V.contact_phone, 'data-mask="phone" inputmode="tel" maxlength="15" placeholder="(11) 91234-5678" autocomplete="tel-national"'))}</div></div>

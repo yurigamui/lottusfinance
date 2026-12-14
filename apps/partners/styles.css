@@ -1864,7 +1864,8 @@ dl.pc dt, dl.pc dd { margin: 0; }
 /* ---------- Configurações › Faturamento (perfil de faturamento do fundo) e aviso no portal ---------- */
 .fat { max-width: 960px; min-width: 0; }
 .fat-set { min-width: 0; margin: 0; }
-.fat-legend { font-size: 18px; font-weight: 800; padding: 0; }
+.fat-legend { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); padding: 0; }
+.fat-set.fsec { border-left: 0; border-right: 0; border-bottom: 0; }
 .fat-elist { gap: 10px; }
 .fat-erow { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
 .fat-ecell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }

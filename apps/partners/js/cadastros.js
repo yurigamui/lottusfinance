@@ -278,6 +278,12 @@
     const list = await rpc('partner_parties_list', { p_kind: kind });
     const scoreList = kind === 'cedente' ? await rpc('partner_cedentes_scores').catch(() => []) : [];
     const sc = Object.fromEntries(scoreList.map((x) => [x.cnpj, x]));
+    // coluna de valor: cedente = "Valor em aberto"; investidor = "Valor integralizado" (some se a consulta não existir ainda)
+    const money = kind === 'cedente' ? await rpc('partner_cedentes_open').then((r) => Object.fromEntries(r.map((x) => [String(x.cnpj).replace(/\D/g, ''), x]))).catch(() => null)
+      : kind === 'investidor' ? await rpc('partner_investors_integralized').then((r) => Object.fromEntries(r.map((x) => [x.investor_id, x]))).catch(() => null) : null;
+    const moneyHead = kind === 'cedente' ? 'Valor em aberto' : 'Valor integralizado';
+    const moneyCell = (x) => { const m = kind === 'cedente' ? money[String(x.cnpj).replace(/\D/g, '')] : money[x.id]; const v = m ? Number(kind === 'cedente' ? m.open_amount : m.integralized) : 0;
+      return `<td class="num" style="white-space:nowrap">${v > 0 ? `<b>${B.brl(v)}</b>${kind === 'cedente' && Number(m.overdue_amount) > 0 ? `<div class="small" style="color:var(--bad,#b3261e)">${B.brl(m.overdue_amount)} vencido</div>` : ''}` : '<span class="muted">—</span>'}</td>`; };
     const scoreCell = (x) => { const s = sc[x.cnpj]; if (!s || !(Number(s.coverage) > 0)) return '<span class="small muted">sem dados</span>'; return `${B.tierTag ? B.tierTag(s.tier) : esc(s.tier)} <span class="small muted">${Math.round(Number(s.score))} · ${Math.round(Number(s.coverage) * 100)}% dos dados</span>`; };
     frame(el, tab, kind, NEW_LABEL[kind] || 'Nova empresa', '<input class="input search" id="q" type="search" placeholder="Buscar por nome ou documento" aria-label="Buscar">');
     const doc = kind === 'investidor' || kind === 'outro' ? 'CPF/CNPJ' : 'CNPJ';
@@ -285,10 +291,11 @@
       const t = (q || '').trim().toLowerCase(), qd = digits(q || '');
       const rows = list.map((x, i) => [x, i]).filter(([x]) => !t || String(x.legal_name || '').toLowerCase().includes(t) || (qd && x.cnpj.includes(qd)));
       const counter = kind === 'investidor' ? 'Integralizações' : kind === 'cedente' || kind === 'sacado' ? 'Operações' : '';
-      const pg = B.ui.pager('cad:' + kind, rows, { unit: rows.length === 1 ? 'cadastro' : 'cadastros', sig: t, cols: [([x]) => x.legal_name, ([x]) => x.cnpj, counter ? ([x]) => Number(x.operations || 0) : null] });
-      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr><th>${kind === 'investidor' ? 'Investidor' : kind === 'outro' ? 'Nome' : 'Empresa'}</th><th>${doc}</th>${kind === 'cedente' ? '<th>Score</th>' : ''}${counter ? `<th class="num">${counter}</th>` : ''}<th></th></tr></thead><tbody>
+      const pg = B.ui.pager('cad:' + kind, rows, { unit: rows.length === 1 ? 'cadastro' : 'cadastros', sig: t, cols: [([x]) => x.legal_name, ([x]) => x.cnpj, ...(kind === 'cedente' ? [([x]) => (sc[x.cnpj] ? Number(sc[x.cnpj].score) : -1)] : []), counter ? ([x]) => Number(x.operations || 0) : null, money ? ([x]) => { const m = kind === "cedente" ? money[String(x.cnpj).replace(/\D/g, "")] : money[x.id]; return m ? Number(kind === "cedente" ? m.open_amount : m.integralized) : 0; } : null] });
+      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr><th>${kind === 'investidor' ? 'Investidor' : kind === 'outro' ? 'Nome' : 'Empresa'}</th><th>${doc}</th>${kind === 'cedente' ? '<th>Score</th>' : ''}${counter ? `<th class="num">${counter}</th>` : ''}${money ? `<th class="num">${moneyHead}</th>` : ''}<th></th></tr></thead><tbody>
         ${pg.rows.map(([x, i]) => `<tr><td><b>${esc(x.legal_name || '—')}</b></td><td class="mono" style="white-space:nowrap">${esc(fmtCnpj(x.cnpj))}</td>${kind === 'cedente' ? `<td style="white-space:nowrap">${scoreCell(x)}</td>` : ''}
           ${counter ? `<td class="num">${esc(x.operations)}</td>` : ''}
+          ${money ? moneyCell(x) : ''}
           <td class="num">${kind === 'cedente' && sc[x.cnpj] ? `<button class="btn ghost sm" data-sc="${i}">Score</button> ` : ''}${x.id && kind === 'investidor' ? `<button class="btn ghost sm" data-inv="${i}">Convidar</button> ` : ''}${x.id ? `<button class="btn ghost sm" data-e="${i}">Editar</button> <button class="btn ghost sm" data-d="${i}">Excluir</button>` : `<button class="btn ghost sm" data-e="${i}">Editar</button>`}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(list.length ? 'Nada encontrado para essa busca.' : 'Nenhum cadastro ainda.')}</div>`;
       B.ui.pagerBind(el, 'cad:' + kind, () => draw(q));

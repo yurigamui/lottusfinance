@@ -95,13 +95,13 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       shown = all.filter((o) => o.stage === stage && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q)));
       const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q, cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
-        <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Término</th><th class="num">Valor</th><th class="num" title="Valor da operação mais os juros apropriados até hoje, corrigido todo dia">Valor atualizado</th><th class="num">Líquido</th><th></th></tr></thead><tbody>
+        <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Término</th><th class="num">Valor</th><th class="num" title="Valor para quitar hoje as parcelas em aberto: desconto se pagar antes do vencimento (taxa da operação) e multa + mora se estiver atrasado">Valor atualizado</th><th class="num">Líquido</th><th></th></tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
           <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}</td>
           <td>${esc(OP_TIPO[o.instrument] || '—')}</td>
           <td>${o.start_date ? date(o.start_date) : '—'}</td><td>${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td class="num"><b>${brl(o.gross)}</b></td>
-          <td class="num">${o.updated && o.updated.value != null ? `<b>${brl(o.updated.value)}</b>` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'}</td>
+          <td class="num">${(() => { const u = 'payoff' in o ? o.payoff : o.updated; return u && u.value != null ? `<b>${brl(u.value)}</b>${u.overdue_count ? `<div class="small muted">${u.overdue_count} em atraso</div>` : ''}` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'; })()}</td>
           <td class="num">${o.net != null ? brl(o.net) : '—'}</td>
           <td class="num">${o.mine === false ? '' : '<span class="kc-go">Abrir ›</span>'}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(all.some((o) => o.stage === stage) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;

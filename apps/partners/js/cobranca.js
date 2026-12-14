@@ -14,7 +14,8 @@
     const total = items.reduce((t, x) => t + Number(x.amount), 0);
     const box = B.drawer({ title: 'Dar baixa', subtitle: `${items.length} ${items.length === 1 ? 'parcela' : 'parcelas'} · ${brl(total)}`,
       body: `<form id="bf" novalidate>
-        <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)} · vence ${esc(date(x.due_date))}</div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table></div>
+        <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)}${x.parcelas_total ? '/' + esc(x.parcelas_total) : ''} · vence ${esc(date(x.due_date))}</div><div class="small" data-pay="${esc(x.installment_id)}"></div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table>
+          <div class="note-box small" id="pay-total" hidden></div></div>
         <div class="fsec"><h3>Extrato do banco</h3>
           <div class="small muted" style="margin-bottom:8px">Selecione os créditos recebidos. A baixa é feita na data da transação.</div>
           <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="bx-all"> Mostrar todos os créditos pendentes (não só os do CNPJ/nome do sacado e cedente)</label>
@@ -23,7 +24,24 @@
         <div class="fsec" id="bx-manual"><h3>Sem extrato (baixa manual)</h3><div class="small muted" style="margin-bottom:6px">Use só se o crédito não estiver no extrato. Informe a data do recebimento.</div><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
         <div class="error-box" id="bf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Confirmar baixa</button>' });
-    const lines = []; const sel = new Set(); let showAll = false, excess = 'juros';
+    const lines = []; const sel = new Set(); let showAll = false, excess = 'juros'; let payoffTotal = null;
+    rpc('partner_installments_payoff', { p_installments: items.map((x) => x.installment_id) }).then((r) => {
+      const by = Object.fromEntries(((r && r.items) || []).map((x) => [x.installment_id, x]));
+      let sum = 0, n = 0;
+      items.forEach((x) => {
+        const c = by[x.installment_id], el = box.querySelector(`[data-pay="${CSS.escape(String(x.installment_id))}"]`); if (!c || !el) return;
+        sum += Number(c.value); n++;
+        const d = Number(c.days);
+        const why = d > 0 ? `desconto de ${brl(c.discount)} por pagar ${d} ${d === 1 ? 'dia' : 'dias'} antes` : d < 0 ? `multa ${brl(c.fine)} + mora ${brl(c.mora)} · ${-d} ${d === -1 ? 'dia' : 'dias'} de atraso` : 'vence hoje';
+        el.innerHTML = `Valor atualizado: <b>${brl(c.value)}</b> <span class="muted">(${why})</span>`;
+      });
+      if (n) {
+        payoffTotal = Math.round(sum * 100) / 100;
+        const t = box.querySelector('#pay-total'); t.hidden = false;
+        t.innerHTML = `Valor atualizado hoje: <b>${brl(payoffTotal)}</b> <span class="muted">· valor das parcelas ${brl(total)}${payoffTotal < total ? ' · desconto por antecipação' : payoffTotal > total ? ' · multa e mora por atraso' : ''}</span>`;
+        if (!sel.size && lines.length) { const ex = lines.filter((l) => l.match && Math.abs(Number(l.amount) - payoffTotal) < 0.005); if (ex.length === 1) { sel.add(ex[0].id); paint(); } }
+      }
+    }).catch(() => { /* sem valor atualizado: a baixa segue pelo valor das parcelas */ });
     const listEl = box.querySelector('#bx-list'), sumEl = box.querySelector('#bx-sum'), manualEl = box.querySelector('#bx-manual'), okBtn = box.querySelector('[data-act=ok]');
     const diffInfo = () => {
       const rec = lines.filter((l) => sel.has(l.id)).reduce((t, l) => t + Number(l.amount), 0), diff = Math.round((rec - total) * 100) / 100;
@@ -45,7 +63,7 @@
     rpc('partner_baixa_lines', { p_installments: items.map((x) => x.installment_id) }).then((r) => {
       lines.push(...(r || []));
       // pré-seleciona o crédito único que bate exatamente com o total
-      const ex = lines.filter((l) => l.match && Math.abs(Number(l.amount) - total) < 0.005);
+      const ex = lines.filter((l) => l.match && (Math.abs(Number(l.amount) - total) < 0.005 || (payoffTotal != null && Math.abs(Number(l.amount) - payoffTotal) < 0.005)));
       if (ex.length === 1) sel.add(ex[0].id);
       paint();
     }).catch((e) => { listEl.textContent = B.message(e); });
@@ -165,9 +183,9 @@
     const t = d.totals || {};
     const kpi = (l, v, sub, bad) => `<div class="card kpi${bad && Number(v) > 0 ? ' alert' : ''}"><span class="lbl">${l}</span><span class="big">${brl(v)}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`;
     el.innerHTML = head('Cobrança', 'Parcelas a receber das operações pagas pelo fundo') + `<div class="kpis">${kpi('A receber', t.open, `${t.open_count} ${t.open_count === 1 ? 'parcela' : 'parcelas'}`)}${kpi('Vencido', t.overdue, `${t.overdue_count} ${t.overdue_count === 1 ? 'parcela' : 'parcelas'}`, true)}${kpi('Vence em 7 dias', t.next7)}${kpi('Recebido em 30 dias', t.received30)}</div>`
-      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
+      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
     const uniq = (k) => [...new Set(d.items.map((x) => x[k]).filter(Boolean))].sort((a, b2) => String(a).localeCompare(String(b2), 'pt-BR')).map((v) => [v, k === 'instrument' ? (INSTR[v] || v) : v]);
-    const FIELDS = [{ k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
+    const FIELDS = [{ k: 'op_code', label: 'Operação', type: 'select', all: 'Todas as operações', options: uniq('op_code') }, { k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
       { k: 'instrument', label: 'Tipo de operação', type: 'select', all: 'Todos os tipos', options: uniq('instrument') }, { k: 'series', label: 'Série', type: 'select', all: 'Todas as séries', options: uniq('series') },
       { k: 'due', label: 'Vencimento', type: 'range', future: true }];
     el.querySelector('#list').insertAdjacentHTML('beforebegin', B.ui.filters.html('cobr', FIELDS, cf));
@@ -176,15 +194,17 @@
     const picked = new Set();
     const paint = () => {
       const q = norm(el.querySelector('#q').value), qd = q.replace(/\D/g, '');
-      const rows = d.items.filter((x) => (!q || norm(x.sacado).includes(q) || norm(x.cedente).includes(q) || (qd && (String(x.sacado_cnpj).includes(qd) || String(x.cedente_cnpj).includes(qd))))
-        && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || x.sacado === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
+      const rows = d.items.filter((x) => (!q || norm(x.sacado).includes(q) || norm(x.cedente).includes(q) || norm(x.op_code).includes(q) || (qd && (String(x.sacado_cnpj).includes(qd) || String(x.cedente_cnpj).includes(qd))))
+        && (!cf.op_code || x.op_code === cf.op_code) && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || x.sacado === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
         && (!cf.from || String(x.due_date) >= cf.from) && (!cf.to || String(x.due_date) <= cf.to));
       const openRow = (x) => x.status !== 'paid' && x.status !== 'cancelled';
-      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
-      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
+      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
           <td><b>${esc(date(x.due_date))}</b></td>
-          <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')} · parcela ${esc(x.parcela)}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
+          <td class="mono" style="white-space:nowrap"><b>${esc(x.op_code || '—')}</b></td>
+          <td class="num" style="white-space:nowrap">${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}</td>
+          <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
           <td>${esc(x.cedente)}</td>
           <td>${esc(INSTR[x.instrument] || '—')}</td>
           <td class="num"><b>${brl(x.amount)}</b></td>

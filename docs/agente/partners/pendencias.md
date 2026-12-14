@@ -181,3 +181,9 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - P-CON-04: limite de uso 120/min por chave (janela fixa); operações expostas: approved, paid, settled.
 - P-CON-05: Etapa 2 pendente: importação de operações de outro sistema (escrita) e webhooks de saída.
 - P-CON-06: função `partners-api` PUBLICADA em 14/12/2026 com o OK do Yuri (verify_jwt desligado, versão 1). Não testei por HTTP: o ambiente do agente não alcança o Supabase. Yuri deve testar com uma chave real (curl da aba Conexões).
+
+## Correções de 14/12/2026
+- **P-VAL-10** Confirmar com o Yuri a regra do valor de quitação (desconto à taxa da operação; multa uma vez; mora pro-rata dias/30) e se vale também para nota comercial com juros pagos no período.
+- **P-VAL-11** Migração `20261219100000_partners_correcoes_listas.sql` NÃO aplicada (aguarda OK). Enquanto isso o front esconde as colunas de Cedentes/Investidores e cai no valor antigo em Operações; Cobrança mostra "—" no código.
+- **P-VAL-12** Operações liquidadas com parcela ainda aberta em Cobrança entram na lista de quitação (igual à Cobrança); a coluna de Operações só soma operações `paid`.
+- **P-GERAL-02** Faturamento/Marca: conferência visual (captura) das abas com o novo cartão ainda por fazer.

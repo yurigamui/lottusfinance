@@ -87,3 +87,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 14/12/2026 — Faturamento Etapa B e ritmo de trabalho
 - Etapa B (NF e boleto por e-mail) fica a cargo do Yuri: emissão manual com base nos dados do perfil de faturamento vistos no Admin; ele criará essa parte depois. Nada a construir agora.
 - Ritmo (Yuri, 14/12): para seções novas, construir e avisar; não precisa do ciclo completo de especificar/verificar por seção. Regras de produção continuam: nada em produção sem OK explícito; dizer o que não foi testado.
+
+## 14/12/2026 · Correções pedidas pelo Yuri (6 itens)
+- **Valor atualizado = valor de quitação hoje** (substitui a leitura "juros apropriados" na lista de Operações quando a migração 20261219100000 estiver aplicada). Regra técnica adotada, a confirmar: antes do vencimento, parcela ÷ (1 + taxa efetiva da operação)^(dias/30) (desconto); depois, parcela + multa (`late_fine_percent`, uma vez) + mora (`late_interest_percent` a.m., pro-rata dias/30). Aparece no "Dar baixa" (por parcela e total) via `partner_installments_payoff`.
+- **Código da operação** (Cobrança): código da nota comercial (`operation_note_terms.code`) quando existir; senão os 8 primeiros caracteres do id em maiúsculas (o mesmo já usado no contrato de cessão).
+- **Valor em aberto** (Cedentes) = soma das parcelas em aberto (mesmo critério de "A receber" da Cobrança), com o vencido em destaque. **Valor integralizado** (Investidores) = aportes pagos × P.U. atual (mesma regra da série).
+- Faturamento e Marca passam a usar um único cartão com seções `.fsec`, como as demais abas.
