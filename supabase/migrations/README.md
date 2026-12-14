@@ -29,3 +29,6 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Partners (11/12/2026)
 - `20261211100000_partners_resgate_juros.sql`: pagamento só dos juros das debêntures (pagar o rendimento e manter as debêntures): `debenture_redemptions.kind`, tabela `debenture_redemption_lots`, base do rendimento por aporte (`_lot_pu_of`, `_lot_bases`), `partner_interest_preview/create/update`, `partner_position_card`, lançamento `jur:` na Contabilidade. Altera 20 funções por substituição exata de trecho. Teste local: `PRODFN=<corpos de produção> bash scripts/partners-local/juros-run.sh`; em branch/transação revertida: `scripts/partners-local/_juros_test.sql`. Reversão: `supabase/rollback/20261211_resgate_juros_reverter.sql`. APLICADA em produção em 09/12/2026 com OK do Yuri. Nota: `docs/agente/partners/nota-construcao-resgate-juros-banco.md`.
+
+## Partners (16/12/2026)
+- `20261216100000_partners_conexoes_api.sql` (**NÃO APLICADA**): Conexões, etapa 1, "API do fundo": tabela `funder_api_keys` (só hash), RPCs `partner_api_keys_list/create/revoke` (admin do fundo) e `fund_api_call` (só service_role, usada pela função `supabase/functions/partners-api`, não publicada). Teste local: `bash scripts/partners-local/conexoes-run.sh`. Reversão: `supabase/rollback/20261216_conexoes_api_reverter.sql`. Doc: `docs/agente/partners/conexoes-api.md`.
