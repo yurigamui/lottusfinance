@@ -108,7 +108,7 @@
       s.weights[i] = (a0 + d) * per; s.weights[i + 1] = (b0 - d) * per;
       layout(t);
     };
-    const persist = () => { const v = { w: s.weights.slice(), f: s.fixed.map(Number).join('') }; mem.set(key, v); store[key] = v; save(); };
+    const persist = () => { if (!s.weights) return; const v = { w: s.weights.slice(), f: s.fixed.map(Number).join('') }; mem.set(key, v); store[key] = v; save(); };
     heads.forEach((h, i) => {
       if (i === n - 1 || fixed[i] || fixed[i + 1]) return;
       const g = document.createElement('span'); g.className = 'rz-h'; g.tabIndex = 0; g.setAttribute('role', 'separator'); g.setAttribute('aria-orientation', 'vertical');

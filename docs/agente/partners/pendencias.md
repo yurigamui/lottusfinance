@@ -187,3 +187,6 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-VAL-11** Migração `20261219100000_partners_correcoes_listas.sql` NÃO aplicada (aguarda OK). Enquanto isso o front esconde as colunas de Cedentes/Investidores e cai no valor antigo em Operações; Cobrança mostra "—" no código.
 - **P-VAL-12** Operações liquidadas com parcela ainda aberta em Cobrança entram na lista de quitação (igual à Cobrança); a coluna de Operações só soma operações `paid`.
 - **P-GERAL-02** Faturamento/Marca: conferência visual (captura) das abas com o novo cartão ainda por fazer.
+- **P-LASTRO-01** Migração `20261219200000_partners_lastro_troca_livre.sql` NÃO aplicada (aguarda OK). Sem ela, o front libera o seletor mas o servidor ainda recusa a troca em operação paga/liquidada/recusada/cancelada (`invalid_status`).
+- **P-LASTRO-02** Se o Yuri viu a debênture "valorizar" por causa de juros de operação em alguma tela, isso não vem do banco que li (P.U., integralizado, alocado). Pedir o caminho da tela para investigar.
+- **P-LASTRO-03** Filtro por série na lista de Operações não existe (Cobrança já filtra por série). Oferecer se quiser.

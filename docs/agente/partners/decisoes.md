@@ -93,3 +93,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Código da operação** (Cobrança): código da nota comercial (`operation_note_terms.code`) quando existir; senão os 8 primeiros caracteres do id em maiúsculas (o mesmo já usado no contrato de cessão).
 - **Valor em aberto** (Cedentes) = soma das parcelas em aberto (mesmo critério de "A receber" da Cobrança), com o vencido em destaque. **Valor integralizado** (Investidores) = aportes pagos × P.U. atual (mesma regra da série).
 - Faturamento e Marca passam a usar um único cartão com seções `.fsec`, como as demais abas.
+
+## 14/12/2026 · Lastro da debênture
+- O lastro (série da operação) serve **só para controle e filtro**. Conferido em produção: nenhuma função usa os juros da operação para valorizar a debênture (P.U. e valorização vêm só de `debenture_valuations`/indexador; `_series_allocated` soma só o valor de face). Nenhuma mudança de dados foi necessária para isso; fica registrado como regra.
+- O lastro pode ser trocado (ou limpo) **em qualquer situação** da operação, inclusive paga, liquidada, recusada e cancelada (migração 20261219200000, não aplicada). A conferência de capacidade só vale para operações que ocupam ou vão ocupar a série. A troca grava a série anterior e a situação na auditoria.
