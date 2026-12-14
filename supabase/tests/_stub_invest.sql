@@ -54,3 +54,14 @@ grant execute on function public.invest_claim(text), public.invest_me(), public.
 create or replace function auth.jwt() returns jsonb language sql stable as $$
   select case when coalesce(current_setting('test.aal', true), '') = '' then '{}'::jsonb else jsonb_build_object('aal', current_setting('test.aal', true)) end $$;
 create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, status text not null, factor_type text not null);
+
+-- Parte 2 (gate): as 3 RPCs legadas de oferta/interesse/resgate. Estado de produção ANTES da migração 20261213100000 (lido em 10/12/2026): definer, search_path vazio, execute só para authenticated.
+-- Os CORPOS reais gravam em invest_interests e não estão no repositório; aqui só a assinatura, o atributo e o grant importam (o teste prova a revogação, não o corpo).
+create or replace function public.invest_interest(p_series uuid, p_amount numeric, p_note text) returns jsonb language plpgsql security definer set search_path to '' as $f$
+begin if not exists (select 1 from public.invest_accounts where user_id = auth.uid()) then raise exception 'forbidden'; end if; return jsonb_build_object('ok', true); end $f$;
+create or replace function public.invest_offers() returns jsonb language plpgsql stable security definer set search_path to '' as $f$
+begin if not exists (select 1 from public.invest_accounts where user_id = auth.uid()) then raise exception 'forbidden'; end if; return '[]'::jsonb; end $f$;
+create or replace function public.invest_redeem_request(p_series uuid, p_quantity bigint, p_note text) returns jsonb language plpgsql security definer set search_path to '' as $f$
+begin if not exists (select 1 from public.invest_accounts where user_id = auth.uid()) then raise exception 'forbidden'; end if; return jsonb_build_object('ok', true); end $f$;
+revoke all on function public.invest_interest(uuid, numeric, text), public.invest_offers(), public.invest_redeem_request(uuid, bigint, text) from public;
+grant execute on function public.invest_interest(uuid, numeric, text), public.invest_offers(), public.invest_redeem_request(uuid, bigint, text) to authenticated;
