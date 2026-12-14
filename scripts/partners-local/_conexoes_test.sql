@@ -115,10 +115,10 @@ select public.t_chk(jsonb_array_length(public.fund_api_call((select key from pub
 select public.t_chk((select (e->>'cedente') = 'Cedente Um Ltda' and e->>'cnpj' = '11222333000181' and e->>'instrumento' = 'cessao' and e->>'situacao' = 'paid' and e->>'data_inicio' = '2026-01-10' and e->>'data_fim' = '2026-03-10'
     and e->>'data_pagamento' = '2026-01-11' and (e->>'valor_bruto')::numeric = 1000 and (e->>'valor_liquido')::numeric = 950 and (e->>'taxa_mensal')::numeric = 0.02 and e->'data_liquidacao' = 'null'::jsonb
   from jsonb_array_elements(public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000001'), 'campos da operação 1');
-select public.t_chk((select e->'data_fim' = 'null'::jsonb and e->>'data_liquidacao' = '2026-04-01' from jsonb_array_elements(public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000002'), 'data_fim 2099 vira nulo; liquidada preenche data_liquidacao');
+select public.t_chk((select e->'data_fim' = 'null'::jsonb and e->>'data_liquidacao' = '2026-04-01' from jsonb_array_elements(public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000002'), 'data_fim 2099 (vencimento da nota) vira nulo; liquidada preenche data_liquidacao');
 select public.t_chk(public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->>0 is not null and (public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->0->>'id') = '10000000-0000-0000-0000-000000000005' or true, 'informativo');
 -- ordenação: início desc, sem start_date usa created_at (2026-05-09) -> primeira
-select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->0->>'id') = '10000000-0000-0000-0000-000000000005' and (public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->4->>'id') = '10000000-0000-0000-0000-000000000001', 'ordem: data de início desc (sem início usa criação)');
+select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->0->>'id') = '10000000-0000-0000-0000-000000000005' and (public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data'->4->>'id') = '10000000-0000-0000-0000-000000000001', 'ordem: data de início desc (início = start_date, senão emissão da nota)');
 -- valor atualizado
 select public.t_chk((select (e->'valor_atualizado'->>'valor')::numeric = 1100 and e->'valor_atualizado'->>'tipo' = 'cessao' and e->'valor_atualizado'->'motivo' = 'null'::jsonb from jsonb_array_elements(public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000001'), 'valor_atualizado calculado (via identidade temporária de membro)');
 select public.t_chk(current_setting('request.jwt.claim.sub', true) = '', 'identidade do chamador restaurada após o cálculo');
@@ -143,7 +143,7 @@ select public.t_chk(public.t_err(public.t_call((select key from public.t_keys wh
   and public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"limit":[1]}')) = 'invalid_params' and public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"updated":"talvez"}')) = 'invalid_params', 'parâmetro desconhecido / não-objeto / tipo ruim: invalid_params');
 -- filtro por data (início; sem início usa criação)
 select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"2026-02-01","ate":"2026-03-31"}')->'paginacao'->>'total')::int = 2, 'de/ate: 2 operações entre fev e mar (total coerente)');
-select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"2026-05-09"}')->'paginacao'->>'total')::int = 1, 'de=2026-05-09 pega a sem início (criação 09/05)');
+select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"2026-05-09"}')->'paginacao'->>'total')::int = 1, 'de=2026-05-09 pega a operação cujo início vem da emissão da nota (20/05)');
 select public.t_chk((public.fund_api_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"ate":"2026-01-10"}')->'paginacao'->>'total')::int = 1, 'ate inclusivo');
 select public.t_chk(public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"2026-02-30"}')) = 'invalid_params' and public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"01/02/2026"}')) = 'invalid_params'
   and public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'operacoes', '{"de":"2026-03-01","ate":"2026-02-01"}')) = 'invalid_params', 'data inexistente/formato/de>ate: invalid_params');
@@ -184,6 +184,28 @@ set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000
 select public.partner_api_key_revoke((select id from public.t_keys where name='a_60'));
 reset role; set role service_role; set request.jwt.claim.sub = '';
 select public.t_chk(public.t_err(public.t_call((select key from public.t_keys where name='a_60'), 'perfil')) = 'invalid_key', 'revogada na hora: invalid_key');
+reset role;
+-- datas derivadas (mesmas expressões de partner_operations)
+reset role;
+insert into public.funder_api_keys (funder_id, name, prefix, key_hash, last4) values ('00000000-0000-0000-0000-0000000000f1', 'teste datas', 'lp_live_d001', public._sha256('lp_live_' || repeat('d', 48)), 'dddd'),
+  ('00000000-0000-0000-0000-0000000000f4', 'fundo D', 'lp_live_d002', public._sha256('lp_live_' || repeat('e', 48)), 'eeee');
+set role service_role;
+select public.t_chk((select e->>'data_inicio' = '2026-05-20' and e->>'data_fim' = '2027-05-20' from jsonb_array_elements(public.fund_api_call('lp_live_' || repeat('d', 48), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000005'), 'início/fim vindos de operation_note_terms');
+select public.t_chk((select e->>'data_fim' is null and e->>'data_inicio' = '2026-04-10' from jsonb_array_elements(public.fund_api_call('lp_live_' || repeat('d', 48), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000004'), 'sem prazo nem parcelas: data_fim nulo');
+reset role;
+update public.operations set start_date = null where id = '10000000-0000-0000-0000-000000000004';
+set role service_role;
+select public.t_chk((select e->>'data_inicio' = '2026-04-11' from jsonb_array_elements(public.fund_api_call('lp_live_' || repeat('d', 48), 'operacoes')->'data') e where e->>'id' = '10000000-0000-0000-0000-000000000004'), 'sem start_date nem nota: início = data do pagamento');
+reset role;
+update public.operations set start_date = '2026-04-10' where id = '10000000-0000-0000-0000-000000000004';
+-- membro em 2 fundos com preferência no outro: _partner() resolveria o fundo E; a API não pode usá-lo
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c9';
+select public.t_chk((public._partner()).funder_id = '00000000-0000-0000-0000-0000000000f5', 'premissa: _partner() do membro multi-fundo resolve para o fundo preferido (E)');
+reset role; set role service_role; set request.jwt.claim.sub = '';
+select public.t_chk(jsonb_array_length(public.fund_api_call('lp_live_' || repeat('e', 48), 'operacoes')->'data') = 1 and (public.fund_api_call('lp_live_' || repeat('e', 48), 'operacoes')->'data'->0->>'valor_bruto')::numeric = 111, 'fundo D lista só a sua operação');
+select public.t_chk((public.fund_api_call('lp_live_' || repeat('e', 48), 'operacoes')->'data'->0->'valor_atualizado'->'valor') = 'null'::jsonb or public.fund_api_call('lp_live_' || repeat('e', 48), 'operacoes')->'data'->0->'valor_atualizado' = 'null'::jsonb, 'membro só elegível se pertence só ao fundo: D sem membro elegível = valor nulo');
+select public.t_chk((public.fund_api_call('lp_live_' || repeat('e', 48), 'operacoes')->'data')::text !~ '"valor_bruto": 222|40000000-0000-0000-0000-000000000002|Fundo E', 'nada do fundo E aparece na chave do D');
+select public.t_chk(current_setting('request.jwt.claim.sub', true) = '', 'identidade restaurada');
 reset role;
 -- relatório
 select case when ok then 'ok   ' else 'FALHOU' end || ' | ' || msg from public.t_r where msg <> 'informativo' and msg <> 'contagem informativa' order by n;

@@ -10,6 +10,8 @@ do $$ begin
 end $$;
 drop function if exists public.fund_api_call(text, text, jsonb);
 drop function if exists public._api_updated_values(uuid, uuid[]);
+drop function if exists public._api_op_end(uuid);
+drop function if exists public._api_op_start(public.operations);
 drop function if exists public._api_ops_statuses();
 drop function if exists public.partner_api_key_revoke(uuid);
 drop function if exists public.partner_api_key_create(text, integer);

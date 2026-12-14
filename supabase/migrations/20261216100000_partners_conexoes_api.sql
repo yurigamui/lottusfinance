@@ -12,7 +12,7 @@
 --      atualiza last_used_at e devolve jsonb de UM recurso do fundo DONO da chave: 'operacoes', 'series' ou 'perfil'. Nunca devolve hash, chave bancária, token ou outro fundo.
 -- DECISÕES / SUPOSIÇÕES (ver também a doc)
 --   * VALOR ATUALIZADO das operações: _op_updated_value(op) exige auth.uid() membro ativo do fundo e (nota comercial) chama partner_operation_note -> _partner(). Para reutilizar a MESMA
---     lógica sem tocar nelas, a função interna _api_updated_values(funder, ids) assume, SÓ dentro da transação e só durante o cálculo, a identidade de um membro ativo do fundo dono da chave
+--     lógica sem tocar nelas, a função interna _api_updated_values(funder, ids) assume, SÓ dentro da transação e só durante o cálculo, a identidade de um membro ativo que pertença SÓ ao fundo dono da chave (porque _partner() ordena por partner_prefs; membro em 2 fundos é ignorado; sem membro elegível o valor sai nulo)
 --     (set_config local de request.jwt.claim.sub, restaurado ao fim). Para trocar por "sempre null" basta recriar essa única função. Se _partner() em produção ainda exigir aal2, o valor sai
 --     null com motivo 'erro' (degradação segura, nada quebra). Parâmetro updated=false desliga o cálculo.
 --   * Operações expostas: status approved, paid e settled (conservador: não expõe pedidos ainda em análise/recusados). Ajustar só em _api_ops_statuses().
@@ -29,8 +29,9 @@ begin
     if to_regprocedure(v_fn) is null then raise exception 'pre_check: função % não encontrada', v_fn; end if;
   end loop;
   foreach v_col in array array['funders.id', 'funders.trade_name', 'funders.legal_name', 'funder_members.id', 'funder_members.funder_id', 'funder_members.user_id', 'funder_members.active', 'funder_members.is_admin',
+      'operation_note_terms.operation_id', 'operation_note_terms.issue_date', 'operation_note_terms.maturity_date', 'operation_items.operation_id', 'operation_items.installment_id', 'invoice_installments.id', 'invoice_installments.due_date',
       'funder_changes.funder_id', 'funder_changes.member_id', 'funder_changes.action', 'funder_changes.details',
-      'operations.id', 'operations.funder_id', 'operations.company_id', 'operations.instrument', 'operations.status', 'operations.start_date', 'operations.end_date', 'operations.paid_at', 'operations.settled_at',
+      'operations.id', 'operations.funder_id', 'operations.company_id', 'operations.instrument', 'operations.status', 'operations.start_date', 'operations.paid_at', 'operations.paid_at', 'operations.settled_at',
       'operations.gross_amount', 'operations.net_amount', 'operations.monthly_rate', 'operations.created_at', 'companies.id', 'companies.legal_name', 'companies.cnpj',
       'debenture_series.id', 'debenture_series.funder_id', 'debenture_series.kind', 'debenture_series.emission', 'debenture_series.series', 'debenture_series.indexer', 'debenture_series.rate',
       'debenture_series.rate_unit', 'debenture_series.maturity', 'debenture_series.status', 'debenture_series.issue_date', 'debenture_series.total_amount', 'debenture_series.unit_price', 'debenture_series.created_at',
@@ -118,13 +119,24 @@ create or replace function public._api_ops_statuses() returns text[] language sq
   select array['approved', 'paid', 'settled']::text[];
 $function$;
 
+-- Datas da operação: MESMAS expressões de partner_operations (produção, lidas em 14/12/2026). Início = start_date, senão emissão da nota, senão data do pagamento. Fim = vencimento da nota, senão maior vencimento das parcelas.
+create or replace function public._api_op_start(o public.operations) returns date language sql stable security definer set search_path to '' as $function$
+  select coalesce(o.start_date, (select t.issue_date from public.operation_note_terms t where t.operation_id = o.id), o.paid_at::date);
+$function$;
+create or replace function public._api_op_end(p_op uuid) returns date language sql stable security definer set search_path to '' as $function$
+  select coalesce((select t.maturity_date from public.operation_note_terms t where t.operation_id = p_op),
+                  (select max(ii.due_date) from public.operation_items oi join public.invoice_installments ii on ii.id = oi.installment_id where oi.operation_id = p_op));
+$function$;
+
 -- Valor atualizado de várias operações do fundo (reusa _op_updated_value sem duplicar a lógica). Ver "DECISÕES" no topo: assume, só nesta transação, um membro ativo do fundo.
 -- Devolve jsonb { "<op id>": {value, as_of, kind, freq, reason} | null }. Troque o corpo por 'select ''{}''::jsonb' para desligar.
 create or replace function public._api_updated_values(p_funder uuid, p_ops uuid[]) returns jsonb language plpgsql volatile security definer set search_path to '' as $function$
 declare v_uid uuid; v_old text; v_res jsonb;
 begin
   if p_ops is null or cardinality(p_ops) = 0 then return '{}'::jsonb; end if;
-  select m.user_id into v_uid from public.funder_members m where m.funder_id = p_funder and m.active and m.user_id is not null order by m.is_admin desc, m.id limit 1;
+  select m.user_id into v_uid from public.funder_members m where m.funder_id = p_funder and m.active and m.user_id is not null 
+     and not exists (select 1 from public.funder_members m2 where m2.user_id = m.user_id and m2.active and m2.funder_id <> p_funder)   -- só quem pertence apenas a este fundo: _partner() (que ordena por preferência) resolve para ele
+   order by m.is_admin desc, m.id limit 1;
   if v_uid is null then return '{}'::jsonb; end if;
   v_old := current_setting('request.jwt.claim.sub', true);
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
@@ -189,17 +201,17 @@ begin
   if v_res = 'operacoes' then
     select count(*) into v_total from public.operations o
      where o.funder_id = k.funder_id and o.status::text = any (public._api_ops_statuses())
-       and (v_de is null or coalesce(o.start_date, (o.created_at at time zone 'America/Sao_Paulo')::date) >= v_de)
-       and (v_ate is null or coalesce(o.start_date, (o.created_at at time zone 'America/Sao_Paulo')::date) <= v_ate);
+       and (v_de is null or public._api_op_start(o) >= v_de)
+       and (v_ate is null or public._api_op_start(o) <= v_ate);
     v_ids := array(select o.id from public.operations o
        where o.funder_id = k.funder_id and o.status::text = any (public._api_ops_statuses())
-         and (v_de is null or coalesce(o.start_date, (o.created_at at time zone 'America/Sao_Paulo')::date) >= v_de)
-         and (v_ate is null or coalesce(o.start_date, (o.created_at at time zone 'America/Sao_Paulo')::date) <= v_ate)
-       order by coalesce(o.start_date, (o.created_at at time zone 'America/Sao_Paulo')::date) desc, o.id limit v_limit offset v_offset);
+         and (v_de is null or public._api_op_start(o) >= v_de)
+         and (v_ate is null or public._api_op_start(o) <= v_ate)
+       order by public._api_op_start(o) desc nulls last, o.id limit v_limit offset v_offset);
     v_upds := case when v_upd then public._api_updated_values(k.funder_id, v_ids) else '{}'::jsonb end;
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', o.id, 'cedente', c.legal_name, 'cnpj', c.cnpj, 'instrumento', o.instrument::text, 'situacao', o.status::text,
-             'data_inicio', o.start_date, 'data_fim', case when o.end_date < date '2099-01-01' then o.end_date end,
+             'data_inicio', public._api_op_start(o), 'data_fim', case when public._api_op_end(o.id) < date '2099-01-01' then public._api_op_end(o.id) end,
              'data_pagamento', (o.paid_at at time zone 'America/Sao_Paulo')::date, 'data_liquidacao', (o.settled_at at time zone 'America/Sao_Paulo')::date,
              'valor_bruto', o.gross_amount, 'valor_liquido', o.net_amount, 'taxa_mensal', o.monthly_rate,
              'valor_atualizado', case when v_upds ? o.id::text and jsonb_typeof(v_upds->o.id::text) = 'object'
@@ -228,5 +240,5 @@ begin
                             'gerado_em', now());
 end $function$;
 
-revoke execute on function public._api_ops_statuses(), public._api_updated_values(uuid, uuid[]), public.fund_api_call(text, text, jsonb) from public, anon, authenticated;
-grant execute on function public._api_ops_statuses(), public._api_updated_values(uuid, uuid[]), public.fund_api_call(text, text, jsonb) to service_role;
+revoke execute on function public._api_ops_statuses(), public._api_op_start(public.operations), public._api_op_end(uuid), public._api_updated_values(uuid, uuid[]), public.fund_api_call(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public._api_ops_statuses(), public._api_op_start(public.operations), public._api_op_end(uuid), public._api_updated_values(uuid, uuid[]), public.fund_api_call(text, text, jsonb) to service_role;

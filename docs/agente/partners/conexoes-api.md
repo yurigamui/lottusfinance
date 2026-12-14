@@ -20,7 +20,7 @@ Base: `https://<projeto>.supabase.co/functions/v1/partners-api` (a confirmar na 
 
 | Rota | Parâmetros | Conteúdo |
 | --- | --- | --- |
-| `/v1/operacoes` | `limit` (1 a 500, padrão 100), `offset`, `de`, `ate` (AAAA-MM-DD, pela data de início; sem início, pela criação), `updated` (`true` padrão, `false` não calcula o valor atualizado) | Operações do fundo em situação approved, paid ou settled, da mais recente para a mais antiga |
+| `/v1/operacoes` | `limit` (1 a 500, padrão 100), `offset`, `de`, `ate` (AAAA-MM-DD, pela data de início: start_date, senão emissão da nota, senão data do pagamento), `updated` (`true` padrão, `false` não calcula o valor atualizado) | Operações do fundo em situação approved, paid ou settled, da mais recente para a mais antiga |
 | `/v1/series` | `limit`, `offset`, `de`, `ate` (data de emissão) | Debêntures do fundo |
 | `/v1/perfil` | nenhum | `{id, nome, razao_social}` do fundo |
 
@@ -33,7 +33,7 @@ curl -s -H "Authorization: Bearer $LOTTUS_CHAVE" "$BASE/v1/perfil"
 Resposta de lista: `{"data":[…],"paginacao":{"limit":100,"offset":0,"total":123,"tem_mais":true},"gerado_em":"…"}`. Para ler tudo, some `limit` ao `offset` até `tem_mais` ser falso.
 
 ### Campos de `operacoes`
-`id`, `cedente` (razão social), `cnpj` (só dígitos), `instrumento`, `situacao`, `data_inicio`, `data_fim` (nulo se sem fim), `data_pagamento`, `data_liquidacao` (datas de Brasília), `valor_bruto`, `valor_liquido`,
+`id`, `cedente` (razão social), `cnpj` (só dígitos), `instrumento`, `situacao`, `data_inicio`, `data_fim` (vencimento da nota, senão maior vencimento das parcelas; nulo se sem fim ou 2099), `data_pagamento`, `data_liquidacao` (datas de Brasília), `valor_bruto`, `valor_liquido`,
 `taxa_mensal` (fração: 0,02 = 2% a.m.), `valor_atualizado` = `{valor, data_base, tipo, motivo}` ou nulo. `valor` é nulo quando não se aplica (não paga, liquidada) ou não pôde ser calculado (`motivo`: index_unavailable, sem_cronograma, sem_dados, erro).
 O cálculo reutiliza a mesma função da tela do Partners (`_op_updated_value`).
 
@@ -61,4 +61,4 @@ Corpo: `{"erro":{"codigo":"…","mensagem":"…"}}`.
 ## Suposições a conferir (ver relatório de entrega)
 1. Situações expostas: approved, paid, settled (único ponto: `_api_ops_statuses()`).
 2. Valor atualizado: a função de cálculo exige sessão de membro; a API assume, só durante a transação, a identidade de um membro ativo do fundo (`_api_updated_values`). Se isso não for aceito, trocar essa função por um retorno vazio: o campo vira nulo.
-3. Colunas `operations.end_date/monthly_rate`, `debenture_series.rate_unit/maturity/issue_date` e `companies.cnpj` foram inferidas do código do front e de migrações; o bloco 0 da migração aborta se alguma faltar.
+3. Colunas `operations.monthly_rate`, `debenture_series.rate_unit/maturity/issue_date` e `companies.cnpj` foram inferidas do código do front e de migrações; o bloco 0 da migração aborta se alguma faltar.
