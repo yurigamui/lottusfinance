@@ -1,4 +1,4 @@
--- Partners · Conexões › Etapa 1: "API do fundo" (chaves de API de LEITURA para o fundo exportar dados a sistemas externos) · NÃO APLICADA em produção.
+-- Partners · Conexões › Etapa 1: "API do fundo" (chaves de API de LEITURA para o fundo exportar dados a sistemas externos) · APLICADA em produção em 14/12/2026 com o OK do Yuri.
 -- Aplicar só em branch/local e, em produção, só com OK explícito do Yuri. Reversão: supabase/rollback/20261216_conexoes_api_reverter.sql.
 -- Teste local: scripts/partners-local/conexoes-run.sh. Documentação: docs/agente/partners/conexoes-api.md. Função de borda (NÃO publicada): supabase/functions/partners-api.
 --

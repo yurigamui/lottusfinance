@@ -174,7 +174,7 @@ Banco: `20261215100000_partners_faturamento_perfil.sql` (APLICADA em produção 
 - P-GERAL-01: `marca-ui.cjs` (filechooser, bloco teclado/contraste) e `vars-ui.cjs` (ArrowDown/Up/Enter, `orig is not defined`) falham desde antes do faturamento (confirmado no commit 01230b5).
 
 ## Conexões — Etapa 1 (API de leitura do fundo) (14/12/2026)
-Banco: `20261216100000_partners_conexoes_api.sql` (NÃO aplicada; 106 testes locais). Função de borda `supabase/functions/partners-api` (NÃO publicada). Front: aba Conexões (`conexoes.js`). Sem verificação independente (ritmo definido pelo Yuri em 14/12).
+Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/12/2026, OK do Yuri; pós-checagem: RLS ligado, 0 policies, ACLs corretas, 0 chaves; 106 testes locais). Função de borda `supabase/functions/partners-api` (NÃO publicada). Front: aba Conexões (`conexoes.js`). Sem verificação independente (ritmo definido pelo Yuri em 14/12).
 - P-CON-01: nada testado contra banco real nem contra a função de borda (sem deno); endereço base da função é suposição (`supabaseUrl/functions/v1/partners-api`).
 - P-CON-02: valor atualizado na API usa identidade de um membro ativo sem vínculo com outro fundo (nulo se não houver); hoje os 2 fundos têm 1 membro elegível cada.
 - P-CON-03: valor atualizado calculado por página (até 500 operações): desempenho não medido.
