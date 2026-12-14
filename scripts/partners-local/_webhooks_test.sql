@@ -51,7 +51,7 @@ insert into public.t_url values
  ('https://a.com:8443/x', 'url_bad_port'), ('https://a.com:80/x', 'url_bad_port'), ('https://a.com:0443/x', 'url_bad_port'), ('https://a.com:abc/x', 'invalid_url'),
  ('https://a.com/x#frag', 'invalid_url'), ('https://a.com/x y', 'invalid_url'), ('https://a.com/x\y', 'invalid_url'), ('https://a.com/ação', 'invalid_url'), ('https://', 'invalid_url'), ('https:///x', 'invalid_url'), ('https://.com/x', 'invalid_url'), ('https://a..com/x', 'invalid_url'), ('https://-a.com/x', 'invalid_url'), ('https://a.1com/x', 'invalid_url'), ('', 'invalid_url'),
  (E'https://a.com/x\n', 'invalid_url');
-select public.t_chk(public._fwh_url_check(u) is not distinct from esperado, 'url ' || quote_literal(u) || ' => ' || coalesce(esperado, 'ok') || ' (obtido ' || coalesce(public._fwh_url_check(u), 'ok') || ')') from public.t_url;
+select public.t_chk(public._fwh_url_check(u) is not distinct from esperado, 'url ' || replace(quote_literal(u), E'\n', '\n') || ' => ' || coalesce(esperado, 'ok') || ' (obtido ' || coalesce(public._fwh_url_check(u), 'ok') || ')') from public.t_url;
 select public.t_chk(public._fwh_url_check(null) = 'invalid_url' and public._fwh_url_check('https://a.com/' || repeat('x', 500)) = 'invalid_url' and public._fwh_url_check('https://a.com/' || repeat('x', 400)) is null, 'URL nula e tamanho (500)');
 -- 4) salvar / get / segredo
 set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
@@ -61,7 +61,9 @@ select public.t_chk(public.t_err($q$select public.partner_webhook_save('http://a
 select public.t_chk(public.t_err($q$select public.partner_webhook_save('https://a.com.br/x', null)$q$) = 'no_events' and public.t_err($q$select public.partner_webhook_save('https://a.com.br/x', array[]::text[])$q$) = 'no_events'
   and public.t_err($q$select public.partner_webhook_save('https://a.com.br/x', array['operation.paid','foo'])$q$) = 'invalid_events' and public.t_err($q$select public.partner_webhook_save('https://a.com.br/x', array['webhook.test'])$q$) = 'invalid_events'
   and public.t_err($q$select public.partner_webhook_save('https://a.com.br/x', array['operation.paid',null])$q$) = 'invalid_events', 'save recusa eventos vazios/desconhecidos/webhook.test');
-select public.t_chk((select count(*) from public.funder_webhooks) = 0, 'recusas não gravam nada');
+reset role;
+select public.t_chk((select count(*) from public.funder_webhooks) = 0 and (select count(*) from vault.decrypted_secrets where name like 'fwh\_%') = 0, 'recusas não gravam nada (nem no Vault)');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 insert into public.t_s select 'res', public.partner_webhook_save('https://hooks.exemplo.com.br/lottus', array['operation.paid','operation.settled','operation.paid','debenture_series.subscription_paid'])::text;
 select public.t_chk((v::jsonb->>'created')::boolean and (v::jsonb->>'secret') ~ '^whsec_[0-9a-f]{48}$' and jsonb_array_length(v::jsonb->'webhook'->'events') = 3 and (v::jsonb->'webhook'->>'active')::boolean, 'criação: segredo whsec_+48 hex mostrado, eventos sem duplicata, ativo') from public.t_s where k='res';
 insert into public.t_s select 'secret1', v::jsonb->>'secret' from public.t_s where k='res';
@@ -113,7 +115,7 @@ update public.operations set status = 'approved' where id = '10000000-0000-0000-
 select public.t_chk((select count(*) = 2 from public.funder_webhook_events where funder_id = :'A'), 'outra coluna, paid->paid e mudança para não-paid/settled NÃO enfileiram');
 update public.operations set status = 'approved' where id = '10000000-0000-0000-0000-000000000003';
 update public.operations set status = 'paid' where id = '10000000-0000-0000-0000-000000000003';
-select public.t_chk((select count(*) = 3 from public.funder_webhook_events where funder_id = :'A' and entity_id='10000000-0000-0000-0000-000000000003'), 'ida e volta (paid->approved->paid) gera novo evento: 2 no total para a operação') ;
+select public.t_chk((select count(*) = 2 from public.funder_webhook_events where funder_id = :'A' and entity_id='10000000-0000-0000-0000-000000000003'), 'ida e volta (paid->approved->paid) gera novo evento: 2 no total para a operação') ;
 -- fundo sem webhook / fundo B assina só operation.paid e operation.settled
 update public.operations set status = 'settled' where id = '40000000-0000-0000-0000-000000000001';     -- fundo D, sem webhook
 select public.t_chk((select count(*) = 0 from public.funder_webhook_events where entity_id = '40000000-0000-0000-0000-000000000001'), 'fundo sem webhook: nada enfileirado');
@@ -173,7 +175,8 @@ select public.t_chk((select count(*) filter (where attempts = 1) = count(*) from
 -- evento forjado com entidade de outro fundo -> entity_gone
 reset role;
 insert into public.funder_webhook_events (id, webhook_id, funder_id, type, entity_id, next_attempt_at) select '70000000-0000-0000-0000-000000000001', id, funder_id, 'operation.paid', '20000000-0000-0000-0000-000000000001', now() - interval '1 second' from public.funder_webhooks where funder_id = :'A';
-select public.t_chk(jsonb_array_length(public._fwh_due(10)) = 0 and (select status = 'failed' and last_error = 'entity_gone' from public.funder_webhook_events where id = '70000000-0000-0000-0000-000000000001'), 'entidade de outro fundo/inexistente: failed entity_gone, nunca despachada');
+select public._fwh_due(10) as dd \gset
+select public.t_chk(:'dd'::jsonb = '[]'::jsonb and (select status = 'failed' and last_error = 'entity_gone' from public.funder_webhook_events where id = '70000000-0000-0000-0000-000000000001'), 'entidade de outro fundo/inexistente: failed entity_gone, nunca despachada');
 -- 9) resultados
 select public.t_chk(public.t_err($q$select public._fwh_result('00000000-0000-0000-0000-000000000000','xx')$q$) = 'invalid_status', '_fwh_result: status inválido');
 select public.t_chk((public._fwh_result('00000000-0000-0000-0000-000000000000','delivered')->>'ignored')::boolean, '_fwh_result: id inexistente ignorado');

@@ -1,14 +1,15 @@
 -- Stub mínimo para testar 20261218100000_partners_multifundo.sql num Postgres local (NÃO é produção).
--- _partner() é o corpo lido em produção (06/12/2026). partner_signup é uma SIMPLIFICAÇÃO (o corpo real só existe em produção): cria fundo routing=false e membro administrador;
--- recusa CNPJ repetido ('funder_exists'), CNPJ vazio ('cnpj_invalid') e termos ausentes ('terms_required'). Sem limite próprio de 3 (para provar o limite de 5 desta migração).
+-- _partner(), partner_switch_funder e partner_signup: corpos lidos em produção pelo Maestro (14/12/2026), partner_signup SIMPLIFICADO (sem e-mail confirmado, staff, _cnpj_ok/_cpf_ok reais):
+-- recusa CNPJ vazio ('cnpj_invalid'), termos ausentes ('terms_required'), CNPJ repetido ('funder_exists') e 'signup_limit' = count(funder_billing.signup_by = usuário) >= 3; NÃO checa se já tem fundo.
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 create schema auth;
 create function auth.uid() returns uuid language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'))::uuid $$;
 create table public.funders (id uuid primary key default gen_random_uuid(), legal_name text not null, trade_name text, kind text default 'fidc', cnpj text unique, active boolean not null default true, routing boolean not null default false);
 create table public.funder_members (id uuid primary key default gen_random_uuid(), funder_id uuid not null references public.funders, user_id uuid, name text, role text default 'Representante',
-  is_admin boolean default false, can_sign boolean default false, active boolean default true, created_at timestamptz not null default now());
-create table public.partner_prefs (user_id uuid primary key, funder_id uuid references public.funders);
+  is_admin boolean default false, can_sign boolean default false, active boolean default true, created_at timestamptz not null default now(), unique (funder_id, user_id));
+create table public.partner_prefs (user_id uuid primary key, funder_id uuid references public.funders, updated_at timestamptz default now());
+create table public.funder_billing (funder_id uuid primary key references public.funders, origin text, signup_by uuid);
 create table public.funder_changes (id bigserial primary key, funder_id uuid references public.funders on delete cascade, member_id uuid, action text, details jsonb, created_at timestamptz default now());
 create function public._partner() returns public.funder_members language plpgsql stable security definer set search_path to '' as $function$
 declare m public.funder_members%rowtype;
@@ -19,16 +20,28 @@ begin
   if not found then raise exception 'forbidden'; end if;
   return m;
 end; $function$;
-create function public.partner_signup(p jsonb) returns jsonb language plpgsql security definer set search_path to '' as $$
+create function public.partner_switch_funder(p_funder uuid) returns jsonb language plpgsql security definer set search_path to '' as $$
+begin
+  if not exists (select 1 from public.funder_members x join public.funders f on f.id = x.funder_id and f.active where x.user_id = auth.uid() and x.active and x.funder_id = p_funder) then raise exception 'forbidden'; end if;
+  insert into public.partner_prefs (user_id, funder_id, updated_at) values (auth.uid(), p_funder, now()) on conflict (user_id) do update set funder_id = excluded.funder_id, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.partner_switch_funder(uuid) from public, anon;
+grant execute on function public.partner_switch_funder(uuid) to authenticated;
+create function public.partner_signup(p jsonb) returns uuid language plpgsql security definer set search_path to '' as $$
 declare v_f uuid;
 begin
   if auth.uid() is null then raise exception 'unauthorized'; end if;
+  if (select count(*) from public.funder_billing where signup_by = auth.uid()) >= 3 then raise exception 'signup_limit'; end if;
   if coalesce(p->>'cnpj', '') = '' then raise exception 'cnpj_invalid'; end if;
   if coalesce(p->>'terms', '') <> 'true' then raise exception 'terms_required'; end if;
   if exists (select 1 from public.funders where cnpj = p->>'cnpj') then raise exception 'funder_exists'; end if;
   insert into public.funders (legal_name, cnpj, kind, routing, active) values (p->>'legal_name', p->>'cnpj', p->>'kind', false, true) returning id into v_f;
   insert into public.funder_members (funder_id, user_id, role, is_admin, can_sign) values (v_f, auth.uid(), 'Representante', true, true);
-  return jsonb_build_object('ok', true);
+  insert into public.funder_billing (funder_id, origin, signup_by) values (v_f, 'self', auth.uid());
+  insert into public.partner_prefs (user_id, funder_id, updated_at) values (auth.uid(), v_f, now()) on conflict (user_id) do update set funder_id = excluded.funder_id, updated_at = now();
+  insert into public.funder_changes (funder_id, action, details) values (v_f, 'signup', '{}'::jsonb);
+  return v_f;
 end $$;
 grant execute on function public.partner_signup(jsonb) to authenticated;
 -- RPC de exemplo no mesmo padrão de todas as partner_*: lê só pelo fundo de _partner() (prova de isolamento)
@@ -52,7 +65,10 @@ insert into public.funder_members (id, funder_id, user_id, is_admin, active, cre
  ('00000000-0000-0000-0000-0000000000a4','00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000c4', false, false, now() - interval '30 days'),
  ('00000000-0000-0000-0000-0000000000a5','00000000-0000-0000-0000-0000000000f4','00000000-0000-0000-0000-0000000000c5', true,  true, now() - interval '40 days'),
  ('00000000-0000-0000-0000-0000000000a6','00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000c5', false, true, now() - interval '10 days'),
- ('00000000-0000-0000-0000-0000000000a7','00000000-0000-0000-0000-0000000000f5','00000000-0000-0000-0000-0000000000c6', true,  true, now() - interval '30 days');
+ ('00000000-0000-0000-0000-0000000000a7','00000000-0000-0000-0000-0000000000f5','00000000-0000-0000-0000-0000000000c6', true,  true, now() - interval '30 days'),
+ ('00000000-0000-0000-0000-0000000000a8','00000000-0000-0000-0000-0000000000f5','00000000-0000-0000-0000-0000000000c7', true,  true, now() - interval '30 days');
+-- u7 já fez 3 cadastros próprios (teto de partner_signup)
+insert into public.funder_billing (funder_id, origin, signup_by) values ('00000000-0000-0000-0000-0000000000f1','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f2','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f3','self','00000000-0000-0000-0000-0000000000c7');
 insert into public.operations (funder_id, gross_amount) values
  ('00000000-0000-0000-0000-0000000000f1', 100), ('00000000-0000-0000-0000-0000000000f1', 101),
  ('00000000-0000-0000-0000-0000000000f2', 200),

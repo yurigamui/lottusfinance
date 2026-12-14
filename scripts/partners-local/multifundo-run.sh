@@ -17,7 +17,7 @@ echo "--- reaplica (idempotência) ---"
 "${P[@]}" -At -f "$D/_multifundo_test.sql" 2>&1 | grep -v "^SET$\|^GRANT\|^REVOKE\|^INSERT\|^RESET\|^CREATE\|^DO$\|^UPDATE\|^$" | tee "$WORK/out.txt"
 echo "--- rollback ---"
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$RB" && echo "rollback ok"
-"${P[@]}" -At -c "select (select count(*) from pg_proc where proname in ('partner_my_funders','partner_add_funder','_partner_set_pref','_partner_max_funders')) || '|' || (select count(*) from pg_proc where proname='partner_switch_funder')" | sed 's/^/funções restantes (esperado 0|1): /'
+"${P[@]}" -At -c "select (select count(*) from pg_proc where proname in ('partner_my_funders','partner_add_funder','_partner_max_funders')) || '|' || (select count(*) from pg_proc where proname='partner_switch_funder')" | sed 's/^/funções restantes (esperado 0|1): /'
 echo "--- reaplica depois do rollback ---"
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$MIG" >/dev/null 2>&1 && echo "reaplicou ok"
 ! grep -q FALHOU "$WORK/out.txt"

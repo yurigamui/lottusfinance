@@ -54,6 +54,7 @@ create function public.partner_acct_rules() returns jsonb language sql security 
 create function public._acct_sync(p_funder uuid) returns jsonb language sql as $$ select '{}'::jsonb $$;
 revoke execute on all functions in schema public from public;
 grant execute on function public.partner_acct_entry_save(jsonb), public.partner_acct_entry_delete(uuid), public.partner_acct_rules_save(jsonb), public.partner_acct_rules() to authenticated;
+grant select on all tables in schema public to authenticated;
 grant usage on schema public to authenticated, anon, service_role; grant usage on schema auth to authenticated, anon, service_role;
 -- fundos, membros, contas
 insert into public.funders (id) values ('00000000-0000-0000-0000-0000000000f1'), ('00000000-0000-0000-0000-0000000000f2');

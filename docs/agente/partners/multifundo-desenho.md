@@ -9,7 +9,7 @@ Pedido do Yuri: "facilitar adicionar mais fundos dentro da plataforma em uma mes
 | `_partner()` (corpo de produção, em `20261206120000`) | Elege o vínculo ativo em fundo ativo, ordem: `partner_prefs.funder_id` preferido, depois `funder_members.created_at`. Sem vínculo: `forbidden`. **Já suporta usuário com vários fundos.** |
 | `partner_me()` (`20261206150000`) | Já devolve `funder` (em uso, com `routing`) e `funders` (lista dos fundos ativos do usuário, com `role`). |
 | Seletor de fundo no topo (`apps/partners/js/app.js`, linhas ~362 e ~426) | **Já existe**, mas só aparece com `me.funders.length > 1`. Chama `rpc('partner_switch_funder', {p_funder})` e recarrega em `#/painel`. |
-| `partner_switch_funder` | **Não existe em nenhuma migração do repositório.** O front a chama, então ou existe só em produção (provável: o front veio de lá) ou o seletor quebra no 1º usuário com 2 fundos. Verificar (seção 9, consulta 1). |
+| `partner_switch_funder` | **Existe em produção** (corpo lido pelo Maestro): valida vínculo ativo em `funder_members` x `funders` ativos para `auth.uid()`, faz upsert em `partner_prefs(user_id PK, funder_id, updated_at)`, retorna `{ok:true}`, erro `forbidden`. Não está nas migrações do repositório; **esta migração não a recria**. |
 | Como um fundo nasce | Só `partner_signup(p)` (cadastro aberto, `signup.js`): exige e-mail confirmado, bloqueia equipe Lottus, limite de 3 por usuário, cria fundo `routing=false`, membro administrador com `can_sign`, aceite dos termos; `funder_exists` por CNPJ. A tela B1 (`renderCompany`) só abre para conta **sem** fundo (`route()` em `signup.js`: `has_funder=true` vai para "acesso não está ativo"). |
 | Convite | Administrador do fundo convida pessoa por `backoffice-access` (`action: partner_invite`) em Configurações › Equipe (`settings.js`). Se o e-mail já tem conta Lottus, o e-mail não sai e a tela manda a pessoa usar "Esqueci minha senha". |
 | Aprovação | Admin da Lottus liga `routing` (Admin › Parceiros › Roteamento). Até lá o portal mostra o banner "Cadastro em análise" (`me.funder.routing === false`). |
@@ -25,12 +25,12 @@ Pedido do Yuri: "facilitar adicionar mais fundos dentro da plataforma em uma mes
 
 ## 3. Fluxo proposto
 
-1. Usuário logado abre o seletor no topo (mostrado **sempre**, mesmo com 1 fundo; com 1 fundo vira um botão com o nome e "Adicionar fundo"). Lista: nome, papel, selo "Em análise" ou "Aprovado", marca de "Em uso". Último item: **Adicionar fundo** (some se `can_add=false`, com texto "Limite de 5 fundos por conta. Fale com a Lottus").
+1. Usuário logado abre o seletor no topo (mostrado **sempre**, mesmo com 1 fundo; com 1 fundo vira um botão com o nome e "Adicionar fundo"). Lista: nome, papel, selo "Em análise" ou "Aprovado", marca de "Em uso". Último item: **Adicionar fundo** (some se `can_add=false`, com texto "Limite de 3 fundos cadastrados por conta. Fale com a Lottus").
 2. Clicar em outro fundo: `partner_switch_funder(p_funder)`, depois recarrega em `#/painel` (já é o comportamento atual).
 3. **Adicionar fundo**: rota `#/adicionar-fundo` **dentro do portal** (não na tela de login). Reaproveita a mesma tela B1: extrair `renderCompany` para uma função que recebe `{ mode: 'add', st }` e troca só: título "Adicionar fundo", sem "Sair" (botão "Cancelar" volta ao painel), sem cartão de plano (já aceito) e submissão por `partner_add_funder({p})` no lugar de `partner_signup({p})`. Campos, máscaras, validação de DV, mensagens e termos: **os mesmos** (nenhuma regra duplicada). O representante vem pré-preenchido com o nome do usuário. `st` para o formulário (`terms_version`, `name`) vem de `partner_signup_state` (já existe).
 4. Sucesso: toast "Fundo cadastrado. A Lottus vai analisar antes de enviar operações.", recarrega no novo fundo (a RPC já grava a preferência) e o banner de análise aparece.
 5. Aprovação: o novo fundo entra no fluxo normal (`routing=false` até a Lottus ligar). O fundo em análise **não** libera nada do fundo antigo e vice-versa.
-6. Erros novos para `ERRORS` em `core.js` e para `signup.js`: `funder_limit` "Esta conta já tem o máximo de fundos. Fale com a Lottus pelo canal [preencher]."; `rate_limited` "Muitos cadastros em pouco tempo. Tente de novo mais tarde."; `add_failed` "Não foi possível concluir agora. Tente de novo em instantes."; `forbidden` na troca "Você não tem acesso a este fundo." Os demais (`funder_exists` neutro, `cnpj_invalid`, `cpf_invalid`, `terms_required`, `signup_limit`) já têm texto.
+6. Erros novos para `ERRORS` em `core.js` e para `signup.js`: `rate_limited` "Muitos cadastros em pouco tempo. Tente de novo mais tarde."; `add_failed` "Não foi possível concluir agora. Tente de novo em instantes."; `forbidden` na troca "Você não tem acesso a este fundo." Os demais (`funder_exists` neutro, `cnpj_invalid`, `cpf_invalid`, `terms_required`, `signup_limit`) já têm texto.
 7. Estados da tela: carregando (spinner da lista), vazio (não ocorre: há ao menos o fundo em uso), erro de rede ("Sem conexão com o servidor." + tentar de novo), sem permissão (cadastro de fundo não exige ser administrador do fundo atual), sucesso (acima).
 
 ## 4. Banco (migração `20261218100000_partners_multifundo.sql`, NÃO aplicada)
@@ -38,19 +38,19 @@ Pedido do Yuri: "facilitar adicionar mais fundos dentro da plataforma em uma mes
 Só funções novas; nenhuma tabela ou coluna nova. `_partner()`, `partner_me()` e `partner_signup()` **não são alteradas**.
 
 - `partner_my_funders()` retorna `{active, max, can_add, funders:[{id, legal_name, trade_name, kind, role, is_admin, in_use, routing, verification}]}`. `active` vem de `_partner()` (uma só fonte de verdade para "fundo em uso"). `verification` = `approved` (routing=true) ou `in_review`. Sem CNPJ.
-- `partner_switch_funder(p_funder)`: `unauthorized` sem sessão, `invalid` se nulo, `forbidden` se não há vínculo **ativo do próprio `auth.uid()`** em fundo ativo (fundo alheio, inexistente e desativado dão a mesma resposta). Grava `partner_prefs` (update, senão insert, com trava por usuário).
-- `partner_add_funder(p jsonb)`: exige `_partner()` (quem não tem fundo usa o cadastro aberto); `p` objeto e até 20 mil caracteres; trava por usuário (duplo clique/2 abas); `funder_limit` (5 vínculos ativos); `rate_limited` (3 vínculos novos em 24 h); chama **`partner_signup(p)`** (única regra de criação); localiza o vínculo novo por diferença de conjunto (não depende do formato do CNPJ); grava a preferência; audita `funder_added` (`details = {"via":"add_funder"}`, sem dado pessoal) no **novo** fundo. Se `partner_signup` não criar vínculo novo, `add_failed` desfaz tudo.
-- Internas só `service_role`: `_partner_max_funders()` (5, um só lugar) e `_partner_set_pref(user, funder)`.
-- Grants: `revoke all ... from public, anon`; `grant execute ... to authenticated` nas 3 RPCs. Todas `SECURITY DEFINER`, `search_path` vazio, `(select auth.uid())`.
+- `partner_switch_funder(p_funder)`: **já existe em produção; NÃO é recriada** (só `forbidden` para qualquer alvo sem vínculo ativo do próprio usuário, inclusive nulo e sem sessão; retorna `{ok:true}`). O stub de teste reproduz esse corpo.
+- `partner_add_funder(p jsonb)`: **casca fina** sobre o `partner_signup(p)` real (que retorna o uuid do fundo, já aceita quem tem fundo e grava `partner_prefs` e `funder_changes 'signup'`). Soma só: exige `_partner()` (quem não tem fundo usa o cadastro aberto), `p` objeto de até 20 mil caracteres, trava por usuário (duplo clique), `rate_limited` (2 vínculos novos em 24 h) e auditoria `funder_added` (`{"via":"add_funder"}`) no novo fundo. O **teto é o do `partner_signup`: 3 cadastros próprios (`funder_billing.signup_by`)**; o erro devolvido é o dele, `signup_limit`. Sem segundo limite. Se o vínculo não nascer, `add_failed` desfaz tudo.
+- Interna só `service_role`: `_partner_max_funders()` = 3, espelho do teto do `partner_signup`, usada só para `max`/`can_add` na lista (`can_add` = cadastros próprios < 3). Subir para 5 exigiria alterar `partner_signup` e esta função.
+- Grants: `revoke all ... from public, anon`; `grant execute ... to authenticated` nas 2 RPCs novas. Todas `SECURITY DEFINER`, `search_path` vazio, `(select auth.uid())`.
 - Índices: nenhum necessário se `funder_members` já tiver índice por `user_id` (consulta 4, seção 9). `partner_prefs` filtra por `user_id` (PK provável).
-- Rollback: `supabase/rollback/20261218_multifundo_reverter.sql` remove as 2 RPCs novas e as 2 internas; **mantém** `partner_switch_funder` (o front a usa) e não apaga dados.
+- Rollback: `supabase/rollback/20261218_multifundo_reverter.sql` remove as 2 RPCs novas e a interna; não toca `partner_switch_funder` e não apaga dados. Constraints reais: `funder_members UNIQUE(funder_id,user_id)` (sem unique em `user_id`: multi-fundo é possível); hoje 0 usuários com mais de 1 vínculo ativo.
 
 ## 5. Regras de isolamento e segurança
 
 1. **Nunca aceitar `funder_id` como fundo de trabalho.** Toda `partner_*` continua começando por `m := _partner()` e filtrando por `m.funder_id`. O único `funder_id` vindo do cliente é o **alvo** da troca, conferido contra `funder_members` do `auth.uid()`. Testado: `funder_id` dentro de `p` em `partner_add_funder` é ignorado.
 2. RLS: sem mudança. Tabelas por fundo continuam sem leitura direta (RPC definer). Nenhuma policy nova precisa de `funder_id` do cliente.
 3. Quem cria é o usuário logado e vira administrador só do **novo** fundo; não ganha nada nos outros. O novo fundo nasce `routing=false`: não recebe operações até a Lottus aprovar.
-4. Limites: 5 fundos por conta (`_partner_max_funders()`), 3 vínculos novos em 24 h. **O `partner_signup` tem limite próprio de 3** (decisões do cadastro aberto): enquanto não for alterado, **o limite efetivo é 3**, e o 5 só passa a valer se o Yuri decidir subir o do `partner_signup` (pergunta 3).
+4. Limites: **teto de 3 cadastros próprios por conta, do `partner_signup`** (`signup_limit`), mais trava de 2 vínculos novos em 24 h. Subir para 5 exige alterar `partner_signup` (não feito; pergunta 3).
 5. Auditoria: `funder_added` no novo fundo. A troca de fundo não gera linha em `funder_changes` (evita ruído no histórico do fundo, que alimenta notificações); fica só a última escolha em `partner_prefs`. Se o Yuri quiser trilha de trocas, criar tabela própria (não `funder_changes`).
 6. **R1, duas abas (risco real)**: a preferência é global por usuário. Escrita na aba B depois da troca na aba A vai para o fundo de A, enquanto a tela de B mostra o fundo antigo. Mitigação no front, obrigatória antes de liberar: (a) após trocar, avisar as outras abas (`BroadcastChannel`/evento `storage`) para recarregar; (b) ao voltar o foco para a aba (`visibilitychange`) comparar `partner_my_funders().active` com o fundo exibido e recarregar se diferirem; (c) ações destrutivas (aprovar, pagar, excluir) revalidam o fundo exibido contra `active` antes de enviar. Mitigação definitiva no servidor (fundo preso à sessão, não ao usuário) exige alterar `_partner()` e todas as RPCs de escrita: **não feita**; decisão do Maestro/Yuri.
 7. Anti-enumeração: `forbidden` igual para fundo alheio, inexistente e desativado. `funder_exists` continua neutro no front.
@@ -76,7 +76,7 @@ Só funções novas; nenhuma tabela ou coluna nova. `_partner()`, `partner_me()`
 ## 7. Plano de reverificação (regra 14)
 
 Mudança compartilhada = fonte do fundo em uso e portão de todas as `partner_*`. Reverificar, com a conta de teste em 2 fundos (A com dados, B vazio) em branch:
-1. Testes locais: `bash scripts/partners-local/multifundo-run.sh` (67 de 67 neste desenho) e, depois do branch, repetir com o corpo **real** de `partner_signup`.
+1. Testes locais: `bash scripts/partners-local/multifundo-run.sh` (71 de 71) e, depois do branch, repetir com o corpo **real** de `partner_signup`.
 2. Para **cada** `partner_*` de leitura (painel, operações, séries, contabilidade, faturamento, conexões, marca, equipe, notificações, relatórios): trocar A para B e conferir que nada de A aparece; voltar e conferir. Registrar tabela "RPC x fundo A x fundo B".
 3. Escrita: uma criação em cada fundo (ex.: chave de API, modelo, convite) e conferir o `funder_id` gravado.
 4. API de leitura: chave do fundo A e do B, `valor_atualizado` presente/ausente conforme a seção 6.
@@ -92,7 +92,7 @@ Front (seletor sempre visível, rota `#/adicionar-fundo`, parametrizar `renderCo
 
 ## 9. Consultas de leitura para o Maestro (somente SELECT, produção)
 
-1. `select pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('partner_switch_funder','partner_signup','partner_signup_state','partner_my_funders','partner_add_funder');`
+1. (já lido pelo Maestro: `partner_switch_funder`, `partner_signup`, constraints) `select pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('partner_switch_funder','partner_signup','partner_signup_state','partner_my_funders','partner_add_funder');`
 2. `select pg_get_functiondef('public._my_funder_id()'::regprocedure), pg_get_functiondef('public._email_funder()'::regprocedure);` (ajustar assinatura se houver argumento)
 3. `select p.proname, pg_get_functiondef(p.oid) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and pg_get_functiondef(p.oid) ilike '%funder_members%' and pg_get_functiondef(p.oid) not ilike '%_partner()%' and p.prokind='f';` (acha todas as funções que leem vínculo sem passar por `_partner()`)
 4. `select indexdef from pg_indexes where schemaname='public' and tablename in ('funder_members','partner_prefs'); select conname, pg_get_constraintdef(oid) from pg_constraint where conrelid in ('public.funder_members'::regclass,'public.partner_prefs'::regclass);` (confirma se há UNIQUE em `user_id` — se houver, multi-fundo é impossível — e a PK de `partner_prefs`)
@@ -105,6 +105,6 @@ Front (seletor sempre visível, rota `#/adicionar-fundo`, parametrizar `renderCo
 
 1. O fundo adicional passa pela **mesma aprovação** da Lottus (`routing=false` até aprovar)? Recomendo **sim**: é o que a RPC faz; mesma análise, sem exceção por conta antiga.
 2. Fundo adicional paga plano à parte (faixa de PL, faturamento por fundo)? Recomendo **sim, por fundo**, já que o faturamento é por `funder_id`; confirmar se há desconto para o 2º fundo.
-3. Limite de fundos por conta: 3 (regra atual do `partner_signup`) ou 5 (proposta)? Recomendo manter **3** até haver caso real; o 5 exige mudar o `partner_signup`.
+3. Limite de fundos por conta: 3 (regra atual do `partner_signup`) ou 5? Recomendo manter **3** até haver caso real; o 5 exige mudar o `partner_signup`.
 4. Ao adicionar uma pessoa que já tem conta a outro fundo (convite), ela deve receber e-mail avisando? Recomendo **sim**.
 5. Quem tem 2 fundos deve ver um painel consolidado (todos juntos) no futuro? Recomendo **não agora**: o isolamento por fundo é mais seguro; consolidado só com regra própria.
