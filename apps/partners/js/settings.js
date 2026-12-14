@@ -5,7 +5,7 @@
   const { sb, rpc, esc, brl, toast, run, copy, modal, closeModal, confirmAction, dateTime } = B;
   const { head, tabs, onTabs } = B.ui;
 
-  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['equipe', 'Equipe']];
+  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['faturamento', 'Faturamento'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
   const pctIn = (v) => (v == null || v === '' ? '' : (Number(v) * 100).toFixed(2).replace('.', ','));
   const pctOut = (s) => { const t = String(s || '').replace(/\./g, '').replace(',', '.').trim(); return t === '' ? null : Number(t) / 100; };
   const numIn = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
@@ -26,13 +26,21 @@
     if (me && fresh && fresh.account) me.account = fresh.account;
     const adm = s.me.is_admin;
     el.innerHTML = `${head('Configurações', adm ? null : 'Só administradores do fundo alteram estas configurações.')}${tabs(TABS, tab)}<div id="pane"></div>`;
-    onTabs(el, (t) => (location.hash = `#/config/${t}`));
+    onTabs(el, async (t) => {
+      if (tab === 'faturamento' && t !== tab && B.faturamento && B.faturamento.dirty()) {   // alteração pendente: pergunta antes de sair
+        const ok = await confirmAction({ title: 'Sair sem salvar?', text: 'As alterações da aba Faturamento serão perdidas.', confirmLabel: 'Sair sem salvar', danger: true });
+        if (ok == null) return;
+      }
+      location.hash = `#/config/${t}`;
+    });
     const pane = el.querySelector('#pane');
-    if (tab === 'politica') policy(pane, s, adm);
+    if (tab === 'faturamento') B.faturamento.pane(pane, adm, me).catch(fail);
+    else if (tab === 'politica') policy(pane, s, adm);
     else if (tab === 'banco') bank(pane, s, adm);
     else if (tab === 'contabilidade') B.acct.settingsPane(pane, adm, sub).catch(fail);
     else if (tab === 'modelos') modelos(pane, adm, sub, me).catch(fail);
     else if (tab === 'notificacoes') B.notif.pane(pane, adm).catch(fail);
+    else if (tab === 'marca') B.marca.pane(pane, (fresh && fresh.funder) || (me && me.funder) || s.funder).catch(fail);
     else team(pane, s, adm);
   };
 

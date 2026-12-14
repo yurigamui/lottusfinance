@@ -30,8 +30,8 @@
 
   /** Lista de operações da tela, como está filtrada */
   B.operationsCsv = (list, name) => download(name, [
-    ['Operação', 'Pedida em', 'Cedente', 'CNPJ', 'Nota Lottus', 'Valor de face', 'Pago ao cedente', 'Taxa (% a.m.)', 'Parcelas', '1º vencimento', 'Situação'],
-    ...list.map((o) => [o.id, brDate(o.created_at), o.legal_name, cnpj(o.cnpj), o.tier || '', num(o.gross), num(o.net), num(Number(o.monthly_rate) * 100),
+    ['Operação', 'Pedida em', 'Cedente', 'CNPJ', 'Nota Lottus', 'Valor de face', 'Pago ao cedente', 'Valor atualizado', 'Taxa (% a.m.)', 'Parcelas', '1º vencimento', 'Situação'],
+    ...list.map((o) => [o.id, brDate(o.created_at), o.legal_name, cnpj(o.cnpj), o.tier || '', num(o.gross), num(o.net), o.updated && o.updated.value != null ? num(o.updated.value) : '', num(Number(o.monthly_rate) * 100),
       o.items, brDate(o.first_due), o._state || '']),
   ]);
 

@@ -322,13 +322,13 @@
     const typeR = (l) => kindOf(l.description) || (num(l.amount) < 0 ? 'Saída' : 'Entrada');
     const fmtD = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
     const whoL = (l) => {
-      const ps = l.parties || [];
+      // várias partes iguais (mesmo documento ou nome) contam como uma só; só vira "+N" quando as contrapartes são realmente diferentes
+      const seen = new Set(), ps = (l.parties || []).filter((x) => { const k = String(x.doc || '').replace(/\D/g, '') || fold(x.name || ''); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       if (ps.length === 1) return { name: ps[0].name || '', doc: fmtD(ps[0].doc) };
-      if (ps.length > 1) return { name: `${ps.length} contrapartes`, doc: '' };
+      if (ps.length > 1) return { name: ps[0].name || fmtD(ps[0].doc), doc: '', more: ps.length - 1, all: ps.map((x) => x.name || fmtD(x.doc)).join(' · ') };
       const c = cnpjOf(l.description), cpf = (/CPF\s+([\d*.\-]+)/i.exec(l.description || '') || [])[1] || '';
       return { name: nameOf(l) || '', doc: c ? fmtD(c) : cpf };
     };
-    const cnpjFmt = (l) => whoL(l).doc || '—';
     const FIELDS = recFields([...new Set(lines.map(typeR))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((t) => [t, t]));
     body.innerHTML = B.ui.filters.html('recd', FIELDS, cst.f) + '<div id="dl"></div>';
     const host = body.querySelector('#dl');
@@ -336,8 +336,8 @@
       const f = cst.f, q = fold(f.q);
       const shown = lines.filter((l) => (!q || fold(`${nameOf(l)} ${l.description} ${whoL(l).name} ${whoL(l).doc}`).includes(q)) && (!f.type || typeR(l) === f.type) && (!f.dir || (f.dir === 'in' ? num(l.amount) >= 0 : num(l.amount) < 0)) && (!f.from || String(l.date) >= f.from) && (!f.to || String(l.date) <= f.to));
       const pg = B.ui.pager(key, shown, { unit: shown.length === 1 ? 'linha' : 'linhas', sig: JSON.stringify(f), cols: [(l) => l.date, typeR, (l) => nameOf(l) || restOf(l.description), (l) => num(l.amount)] });
-      host.innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>CNPJ da contraparte</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((l) => `<tr><td class="nowrap">${esc(date(l.date))}</td><td class="nowrap">${esc(cnpjFmt(l))}${whoL(l).name ? `<div class="small muted">${esc(whoL(l).name)}</div>` : ''}</td><td>${esc(typeR(l))}</td>
+      host.innerHTML = shown.length ? `<div class="card"><table><thead><tr><th>Data</th><th>Contraparte</th><th>Descrição</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((l) => `<tr><td class="nowrap">${esc(date(l.date))}</td><td class="cp-cell">${(() => { const w2 = whoL(l); return w2.name || w2.doc ? `<div class="cp-name" ${w2.all ? `title="${esc(w2.all)}"` : ''}>${esc(w2.name || w2.doc)}${w2.more ? ` <span class="cp-more">+${w2.more} ${w2.more === 1 ? 'outra' : 'outras'}</span>` : ''}</div>${w2.name && w2.doc ? `<div class="small muted mono">${esc(w2.doc)}</div>` : ''}` : '<span class="muted">—</span>'; })()}</td><td>${esc(typeR(l))}</td>
           <td class="num" style="color:${num(l.amount) < 0 ? 'var(--danger)' : 'var(--success)'}"><b>${brl(l.amount)}</b></td>
           <td class="num">${w ? `<button class="btn ghost sm" data-undo="${esc(l.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table>${pg.bar}</div>` : `<div class="card">${empty(lines.length ? 'Nada com esses filtros.' : 'Nenhuma linha ainda.')}</div>`;
       B.ui.pagerBind(host, key, paint);
@@ -474,7 +474,6 @@
     const evs = events.filter((e) => e.active);
     const cur = { lottus: {}, extrato: {} };
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
-    const seen = [...new Set(['Entrada', 'Saída', ...data.seen, ...Object.keys(cur.extrato)])];
     const ro = adm ? '' : 'disabled';
     const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
@@ -482,9 +481,6 @@
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
         <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
           ${LOTTUS_TYPES.map(([k, l, b]) => `<tr><td><b>${esc(l)}</b></td><td class="small muted">${esc(b)}</td><td>${sel('lottus', k)}</td></tr>`).join('')}</tbody></table></div>
-        <div><h2 class="u-m0">Transações do extrato bancário</h2><p class="u-m4t small muted">Cada tipo de transação que aparece nos extratos importados (juros, rendimentos, tarifas e outros) pode ter seu evento contábil. Ao conciliar uma linha desse tipo, o evento escolhido é aplicado.</p></div>
-        <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de transação</th><th>Evento contábil</th></tr></thead><tbody>
-          ${seen.map((k) => `<tr><td><b>${esc(k)}</b></td><td>${sel('extrato', k)}</td></tr>`).join('') || '<tr><td colspan="2" class="small muted">Nenhuma transação importada ainda.</td></tr>'}</tbody></table></div>
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
@@ -492,6 +488,8 @@
     pane.querySelector('#rf').onsubmit = (e) => {
       e.preventDefault();
       const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
+      // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
+      Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }

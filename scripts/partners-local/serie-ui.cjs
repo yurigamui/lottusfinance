@@ -121,7 +121,7 @@ const smallTargets = (pg, root) => pg.evaluate((r) => [...document.querySelector
     const tagFit = await pg.evaluate(() => [...document.querySelectorAll('[data-acct-tag]')].every((el) => { const td = el.closest('td').getBoundingClientRect(), b = el.getBoundingClientRect(); return el.scrollWidth <= el.clientWidth + 1 && b.right <= td.right + 1 && b.height > 0; }));
     const cols = await pg.evaluate(() => [...document.querySelectorAll('table.deb thead th')].map((th) => Math.round(th.getBoundingClientRect().width)));
     console.log('   larguras das colunas:', cols.join(' / '));
-    const BASE = { 768: [39, 50, 50], 1024: [106, 137, 137], 1280: [108, 139, 139], 1920: [108, 139, 139] }[width];   // largura de P.U./Emitido/Alocado antes da legenda
+    const BASE = { 768: [39, 50, 50], 1024: [106, 137, 134], 1280: [108, 139, 136], 1920: [108, 139, 136] }[width];   // largura de P.U./Emitido/Valor integralizado (antes: Alocado) antes da legenda
     ok(BASE.every((b, i) => cols[3 + i] >= b - 1), `tabela: colunas de valor não ficaram mais estreitas que antes (${cols.slice(3, 6).join('/')} >= ${BASE.join('/')})`);
     if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `serie-tabela-${width}.png`), fullPage: true });
     // editar série 1

@@ -1220,3 +1220,18 @@ a[href^="http"], .url-long { overflow-wrap: anywhere; word-break: break-all; }
 .kpi4 .tile { container-type: inline-size; }
 .kpi4 .tile .tile-value { font-size: clamp(8px, 7.8cqi, 24px); overflow-wrap: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .kpi4 .tile.hero .tile-value, .kpi4 .tile.main .tile-value { font-size: clamp(8px, 7.8cqi, 30px); }
+
+/* ---------- ficha do fundo › Faturamento ---------- */
+.fp { max-width: 960px; min-width: 0; }
+.fp-set { min-width: 0; margin: 0; }
+.fp-legend { font-size: 18px; font-weight: 800; padding: 0; }
+.fp-erow { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.fp-ecell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.fp .btn { min-height: 44px; }
+.fp .btn.sm { min-width: 44px; }
+.fp .input { width: 100%; min-height: 44px; overflow-wrap: anywhere; }
+.fp-addr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; }
+.fp-addr > * { min-width: 0; }
+.fp-lines dd { overflow-wrap: anywhere; }
+.fp-bar { gap: 12px; flex-wrap: wrap; }
+@media (max-width: 420px) { .fp-bar .btn { flex: 1 1 100%; } }

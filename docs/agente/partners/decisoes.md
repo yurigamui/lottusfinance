@@ -80,3 +80,6 @@
 
 ## D-LOT8-01 · Lote 5 aplicado em produção (09/12/2026, OK do Yuri)
 Migrações `20261210100000` (estorno sem regate de aprovação), `20261210110000` (nome do sacado no dashboard) e `20261210120000` (P.U. sem lacunas) aplicadas. Verificado em leitura: corpos com os trechos novos, grants sem anon/authenticated, 6ª Série com P.U. de 03 a 09/12 sem lacunas. Falta: Yuri publicar o front (series.js, cadastros.js, manual.js, docsmk.js, contratos.js) e testar o estorno na tela.
+
+## 13/12/2026 — Faturamento Etapa A
+- Perfil de faturamento em tabela própria 1:1 (não reutiliza `funders.*`); sem pré-preenchimento nesta etapa; Admin: analista lê, aprovador grava (igual `bo_inv_*`, confirmado em produção).

@@ -14,7 +14,7 @@
     funder_created: 'cadastrou um parceiro', funder_updated: 'alterou um parceiro', funder_api_key_set: 'salvou a chave da API de um parceiro',
     funder_api_key_removed: 'removeu a chave da API de um parceiro', funder_webhook_rotated: 'gerou um novo token de aviso de um parceiro',
     funder_default_set: 'mudou o parceiro padrão', funder_member_saved: 'salvou um representante de parceiro',
-    funder_member_removed: 'removeu um representante de parceiro', operation_funder_set: 'escolheu o parceiro da operação',
+    funder_member_removed: 'removeu um representante de parceiro', operation_funder_set: 'escolheu o parceiro da operação', billing_profile_saved: 'alterou dados de faturamento de um parceiro',
   });
 
   // % a.m. digitado ("1,5") <-> fração (0.015)
@@ -129,7 +129,7 @@
   }
 
   // A cobrança é a conta Trio do fundo (Condições → Conta Trio); a aba antiga de cobrança saiu
-  const TABS = [['cadastro', 'Cadastro'], ['condicoes', 'Condições'], ['acesso', 'Acesso'], ['operacoes', 'Operações']];
+  const TABS = [['cadastro', 'Cadastro'], ['condicoes', 'Condições'], ['faturamento', 'Faturamento'], ['acesso', 'Acesso'], ['operacoes', 'Operações']];
 
   async function funderDetail(el, id, tab, me) {
     if (tab === 'cobranca') tab = 'condicoes';
@@ -187,6 +187,8 @@
         } catch { /* já avisado */ }
       };
     };
+
+    if (tab === 'faturamento') B.fatPerfil.pane(host, id, me, f).catch((e) => toast(B.message(e), true));
 
     if (tab === 'cadastro') {
       host.innerHTML = `<form class="card stack" id="tf" novalidate>

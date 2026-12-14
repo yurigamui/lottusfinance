@@ -151,3 +151,24 @@ Veredito do `verificador`: aprovada com ressalvas. `auditor-dados`: sem bloquead
 - P-MARCA-08: `partners_brand_can_write` (helper das policies) é executável por `authenticated`; decisão do arquiteto, confirmar com auditor-dados.
 - P-MARCA-09: textos novos da tela a aprovar (emblema, contraste do destaque, e-mail/telefone inválidos, erro de leitura/gravação parcial); emblema mínimo 64 px a confirmar.
 - Q1–Q4 da spec (crédito "Operado por", logo em documentos de assinatura, rodapé jurídico, remetente) bloqueiam só as Etapas B/C.
+- Marca Etapa A — verificador (aprovada com ressalvas): corrigidos o limite do emblema no servidor (128 KB) e o aviso de falha ao remover arquivos antigos. P-MARCA-10: imagem de 512 KB com dimensões enormes é decodificada antes da checagem (só trava a aba do próprio admin; ler cabeçalho antes). P-MARCA-11: tipo do arquivo no servidor confia no mimetype do Storage (risco só do próprio fundo). P-MARCA-12 (alta antes de produção): testar o Storage real (nomes size/mimetype em metadata, policies via API HTTP, limite do bucket) em branch ou logo após aplicar, com logo de teste e remoção. Não testado: JPEG de câmera (EXIF), falha ambígua de rede, dois admins ao mesmo tempo, leitor de tela, outros navegadores.
+
+## Valor atualizado / Valor integralizado (13/12/2026)
+- Migração `20261214100000_partners_valor_atualizado` APLICADA em produção em 13/12/2026 (OK do Yuri). Verificação: aprovada com ressalvas (64 testes locais; auditor-dados sem achado crítico). Pós-aplicação: ACLs/search_path conferidos; `partner_operations` lida como membro devolve `updated` (nota 25 com valor, 4 sem cronograma, cessão/confissão/fluxo com valor, liquidadas null).
+- P-VAL-05: confissão de dívida = principal × (1+taxa)^(dias/30), sem deduzir pagamentos (todas as taxas em produção = 0). Regra real de saldo da confissão não lida.
+- P-VAL-06: notas multitranche formato 2 (cadeia única): tranche não paga é subtraída só pelo `amount`, sem os juros dela (valor levemente superestimado).
+- P-VAL-07: detecção de formato (1 vs 2) por continuidade opening=closing (tol. 0,01): conferida nas 2 notas reais (0 e 43 quebras). Nova nota multitranche com cronograma atípico pode cair no formato errado sem alarme.
+- P-VAL-08: valor integralizado não deduz resgates (D4); cota FIDC = null (D5). Desempenho real de `partner_operations` não medido (N+1 via partner_operation_note); medir.
+- P-VAL-09: front (coluna "Valor atualizado" em Operações; "Valor integralizado" nas séries e nos CSV) só validado por sintaxe, check.mjs e serie-ui.cjs; Operações não vista no navegador.
+- index.html carrega portal.js duas vezes (linhas 36 e 37, versões 20261212a e 13a): conferir/remover a duplicada.
+
+## Faturamento — Etapa A (perfil de faturamento do fundo) (13/12/2026)
+Banco: `20261215100000_partners_faturamento_perfil.sql` (APLICADA em produção em 13/12/2026, OK do Yuri; pós-checagem: RLS ligado, 0 policies, sem leitura direta, ACLs corretas, 0 linhas). Front: aba Faturamento (Partners), banner, aba na ficha do fundo (Admin). Verificador: aprovada com ressalvas. Auditor: sem achado crítico/alto.
+- P-FAT-01 (jurídico/LGPD, decisão do Yuri): texto sobre uso dos dados de faturamento = [preencher]; base legal e prazo de retenção; não existe caminho de apagar/limpar o perfil.
+- P-FAT-02 (decisão): CNPJ alfanumérico (Receita, desde jul/2026): hoje só dígitos em toda a plataforma (`_cnpj_ok`, CHECKs). Mudança atinge a plataforma inteira.
+- P-FAT-03: duplicidade deliberada entre `billing_name/billing_doc` e `funders.legal_name/cnpj` (finalidades diferentes: faturar a Lottus vs cadastro do fundo). Sem pré-preenchimento (decisão do Maestro, reversível). Sem aviso de divergência.
+- P-FAT-04: `partner_billing_profile_get` devolve o perfil completo a qualquer membro ativo (não só admin); decidir se membro comum deve ver só complete/missing.
+- P-FAT-05: premissas de produção confirmadas em leitura (`_cnpj_ok`, `_staff` analyst/approver, `funder_changes.member_id` nullable); falta provar as 4 RPCs com papéis reais em branch/aplicação. Admin não trata `mfa_required` com mensagem própria.
+- P-FAT-06: testes de UI usam Supabase simulado; Admin testado só em 320/768/1280 (falta 1920/2560 e tema escuro); lógica de validação duplicada em `faturamento.js` e `fatperfil.js` (apps publicados separados).
+- P-FAT-07: Etapa B (NF e boleto por e-mail, Admin) e C (acompanhamento/reenvio) pendentes; dúvida: fatura usa 1º e-mail como destinatário e os demais em cópia (proposta do Maestro).
+- P-GERAL-01: `marca-ui.cjs` (filechooser, bloco teclado/contraste) e `vars-ui.cjs` (ArrowDown/Up/Enter, `orig is not defined`) falham desde antes do faturamento (confirmado no commit 01230b5).

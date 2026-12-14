@@ -141,6 +141,28 @@
     pu_locked_by_interest: 'Há pagamento de juros nesta data ou depois dela: o P.U. dessa data não pode mudar. Exclua antes o pagamento de juros.',
     series_has_interest: 'Esta série já tem pagamento de juros: não dá para mudar o tipo nem o indexador. Exclua antes os pagamentos de juros.',
     interest_no_boletim: 'Pagamento de juros não tem boletim. Consulte os valores no detalhe do pagamento.',
+    /* Configurações › Marca (forbidden e invalid_phone têm texto próprio em js/marca.js, porque outras telas já usam estes códigos com outro sentido) */
+    invalid_input: 'Confira os valores informados.',
+    unknown_field: 'Campo desconhecido. Atualize a página e tente de novo.',
+    invalid_name: 'O nome deve ter de 2 a 60 caracteres, sem < ou >.',
+    invalid_color: 'Cor inválida. Use o formato #RRGGBB.',
+    low_contrast_primary: 'Contraste baixo. A cor principal precisa de pelo menos 4,5:1 com o branco.',
+    low_contrast_accent: 'Contraste baixo. A cor de destaque precisa de pelo menos 3:1 com o branco.',
+    invalid_logo: 'Logo inválida. Envie o arquivo de novo.',
+    logo_not_found: 'A logo enviada não foi encontrada. Envie o arquivo de novo.',
+    logo_too_large: 'A logo passa de 512 KB.',
+    logo_wrong_type: 'A logo precisa ser PNG ou JPEG.',
+    invalid_footer: 'Rodapé inválido: até 200 caracteres, sem < ou >.',
+    invalid_email: 'E-mail inválido.',
+    invalid_website: 'Site inválido. Use um endereço que comece com https://.',
+    invalid_from_name: 'Nome do remetente inválido: até 60 caracteres, sem < > ou aspas.',
+    /* Configurações › Faturamento (forbidden, invalid_name, invalid_email e invalid_phone têm texto próprio em js/faturamento.js) */
+    too_many_emails: 'O máximo é 5 e-mails.',
+    invalid_cnpj: 'CNPJ inválido. Confira os 14 números.',
+    invalid_cep: 'CEP inválido. Use 8 números.',
+    invalid_uf: 'Escolha a UF.',
+    invalid_text: 'Texto inválido ou longo demais, sem < ou >.',
+    not_partner: 'Seu acesso a este fundo não está ativo. Entre de novo.',
   };
   function message(err) {
     const raw = (err && (err.message || err.error_description || err.msg)) || String(err || '');

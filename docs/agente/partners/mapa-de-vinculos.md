@@ -81,3 +81,8 @@ Estado: migração PROPOSTA (`supabase/migrations/20261213100000_partners_marca.
 | Não toca | `w_group_brand` e bucket `brand` (Wealth); `_email_html` atual; tabelas de contabilidade/debêntures |
 | Reverificar depois de aplicar | login e painel do Partners (tema e CSP, 320 px a monitor grande), qualquer e-mail que passe a usar a marca (e-mail padrão sem marca continua idêntico), Sign/Wealth se `_email_html` ganhar overload, RLS/grants de `funder_brand` e de `storage.objects` (policies novas não podem abrir outros buckets), advisors de segurança |
 | Pendências | apagar arquivos de logo órfãos (front remove pela API ao trocar/resetar; sem job no banco); cor escura derivada = mistura de 35% com branco (confirmar com o designer); URL pública base em e-mails (config); `display_name` padrão quando vazio (nome do fundo em `funders`, coluna a confirmar) |
+
+## Faturamento — perfil do fundo (Etapa A)
+- Tabela `funder_billing_profile` (1:1 `funders`; RLS sem policies) ← RPC `partner_billing_profile_get/save` (Partners, admin do fundo grava) e `bo_billing_profile_get/save` (Admin: analyst lê, approver grava; guarda única `_bo_billing_guard`). Validador único `_billing_profile_clean`. Auditoria em `funder_changes` (`billing_profile_saved`, só nomes de campo).
+- Front: Partners `#/config/faturamento` (`faturamento.js`), banner em `app.js` (admin do fundo, perfil incompleto), máscara `cep` em `mask.js`; Admin ficha do fundo aba "Faturamento" (`fatperfil.js`, rota `#/parceiros/<id>/faturamento`).
+- Etapa B usará: `bill_invoices.customer_name/doc/email` ← `billing_name/billing_doc/emails`. Não usar `funders.billing_*`/`beneficiary_*` (cobrança de sacados).

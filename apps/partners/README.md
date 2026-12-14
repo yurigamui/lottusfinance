@@ -33,6 +33,7 @@ Só tema claro. HTML, CSS e JavaScript puro, sem build. Usa o mesmo projeto Supa
 | `js/dashboard.js` | Painel do fundo |
 | `js/reports.js` | Relatório por período (PDF, A4 deitado, com gráficos) e extrato em CSV |
 | `js/settings.js` | Configurações: Conta Lottus e regras dos boletos, política de crédito, equipe e convites |
+| `js/faturamento.js` | Configurações › Faturamento: perfil de faturamento do fundo (e-mails, razão social/CNPJ, endereço de cobrança, contato) e aviso no portal quando incompleto |
 | `js/portal.js` | Lista (busca e abas) e detalhe das operações (checklist, seleção de títulos, alçada, saldo da Conta Lottus, aprovar, recusar com motivo, pagar) |
 | `js/app.js` | Login, segundo fator, menu e navegação |
 | `js/contratos.js` | Modelos de contrato (Configurações › Modelos › Contratos). A central de documentos e a importação de contratos assinados não fazem mais parte do Partners e passam para o Lottus Sign; o contrato vinculado a cada operação continua na tela da operação |
