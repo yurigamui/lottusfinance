@@ -180,4 +180,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - P-CON-03: valor atualizado calculado por página (até 500 operações): desempenho não medido.
 - P-CON-04: limite de uso 120/min por chave (janela fixa); operações expostas: approved, paid, settled.
 - P-CON-05: Etapa 2 pendente: importação de operações de outro sistema (escrita) e webhooks de saída.
-- P-CON-06: publicar a função exige OK do Yuri (verify_jwt desligado, sem segredo extra).
+- P-CON-06: função `partners-api` PUBLICADA em 14/12/2026 com o OK do Yuri (verify_jwt desligado, versão 1). Não testei por HTTP: o ambiente do agente não alcança o Supabase. Yuri deve testar com uma chave real (curl da aba Conexões).

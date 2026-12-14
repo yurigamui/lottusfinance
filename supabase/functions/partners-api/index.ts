@@ -1,4 +1,4 @@
-// Lottus Partners — API do fundo v1 (só leitura). NÃO PUBLICADA: depende da migração 20261216100000 (fund_api_call) e do OK do Yuri.
+// Lottus Partners — API do fundo v1 (só leitura). PUBLICADA em 14/12/2026 (Yuri). Depende da migração 20261216100000 (fund_api_call) e do OK do Yuri.
 // Autenticação: Authorization: Bearer lp_live_… (chave criada pelo admin do fundo em Partners > Conexões). A chave é conferida no banco pelo hash;
 // o banco devolve só dados do fundo dono da chave. A chave NUNCA é registrada em log.
 // Rotas (todas GET):
