@@ -89,8 +89,8 @@
     { id: 'cadastros', label: 'Cadastros', items: [{ id: 'cadastros', label: 'Cadastros' }] },
     { id: 'config', label: 'Configurações', items: [{ id: 'config', label: 'Configurações' }] },
   ];
-  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'debentures', 'series', 'tesouraria', 'config'];
-  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações']]));
+  const PARTNER_VIEWS = ['painel', 'assinar', 'cobranca', 'cadastros', 'debentures', 'series', 'tesouraria', 'config', 'adicionar-fundo'];
+  const SECTION_TITLE = Object.fromEntries(NAV.map((n) => [n.id, n.label]).concat([['assinar', 'Operações'], ['cobranca', 'Cobrança'], ['cadastros', 'Cadastros'], ['debentures', 'Debêntures'], ['tesouraria', 'Tesouraria'], ['series', 'Debêntures'], ['painel', 'Painel'], ['config', 'Configurações'], ['adicionar-fundo', 'Adicionar fundo']]));
   const navGroups = () => (me && me.partner ? PARTNER_GROUPS : NAV_GROUPS);
 
   /** Equipe Lottus ou representante de parceiro */
@@ -359,13 +359,8 @@
           <div class="surface">
             <header class="topbar">
               <div class="org">
-                ${me.partner && (me.funders || []).length > 1 ? `<div class="org-wrap"><button class="org org-btn" id="org-btn" aria-haspopup="true" aria-expanded="false" aria-label="Trocar de fundo">
-                    <div class="org-mark">${esc((me.funder.trade_name || me.funder.legal_name || 'P').trim()[0].toUpperCase())}</div>
-                    <div><div class="org-name">${esc(me.funder.legal_name)} <span class="org-caret" aria-hidden="true">▾</span></div><div class="org-sub" id="crumb">Lottus Partners · ${me.funders.length} fundos</div></div></button>
-                  <div class="menu org-menu" id="org-menu" hidden><div class="menu-head"><div class="menu-sub">Seus fundos e securitizadoras</div></div>
-                    ${me.funders.map((f) => `<button class="menu-item org-item ${f.id === me.funder.id ? 'on' : ''}" data-fund="${esc(f.id)}"><span class="org-dot">${esc((f.trade_name || f.legal_name || 'P').trim()[0].toUpperCase())}</span><span>${esc(f.legal_name)}<small>${f.id === me.funder.id ? 'Em uso' : esc(f.role || 'Representante')}</small></span></button>`).join('')}</div></div>`
-                : `${me.partner ? `<div class="org-mark">${esc((me.funder.trade_name || me.funder.legal_name || 'P').trim()[0].toUpperCase())}</div>` : '<div class="org-mark logo"></div>'}
-                <div><div class="org-name">${me.partner ? esc(me.funder.legal_name) : 'Lottus Finance'}</div><div class="org-sub" id="crumb">${me.partner ? 'Lottus Partners' : 'Admin'}</div></div>`}
+                ${me.partner ? window.BO.multifundo.orgHtml(me) : `<div class="org-mark logo"></div>
+                <div><div class="org-name">Lottus Finance</div><div class="org-sub" id="crumb">Admin</div></div>`}
               </div>
               <div class="topbar-right">
                 <div class="profile">
@@ -421,15 +416,7 @@
       };
       if (me.is_admin === true) rpc('partner_billing_profile_get').then((r) => { if (r && r.complete === false) window.BO.billingBanner(true); }).catch(() => {});
     }
-    const ob = document.getElementById('org-btn'), om = document.getElementById('org-menu');
-    if (ob && om) {
-      ob.onclick = (e) => { e.stopPropagation(); om.hidden = !om.hidden; ob.setAttribute('aria-expanded', String(!om.hidden)); };
-      document.addEventListener('click', (e) => { if (!om.hidden && !om.contains(e.target)) { om.hidden = true; ob.setAttribute('aria-expanded', 'false'); } });
-      om.querySelectorAll('[data-fund]').forEach((b) => (b.onclick = async () => {
-        if (b.dataset.fund === me.funder.id) { om.hidden = true; return; }
-        try { await rpc('partner_switch_funder', { p_funder: b.dataset.fund }); location.hash = '#/painel'; location.reload(); } catch (e) { window.BO.toast(message(e), true); }
-      }));
-    }
+    if (me.partner) window.BO.multifundo.init(me);   // seletor de fundo, adicionar fundo e aviso de outra aba (js/multifundo.js)
     const avatar = document.getElementById('avatar'), menu = document.getElementById('profile-menu');
     avatar.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; avatar.setAttribute('aria-expanded', String(!menu.hidden)); };
     document.addEventListener('click', (e) => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; avatar.setAttribute('aria-expanded', 'false'); } });

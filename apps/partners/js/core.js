@@ -39,6 +39,8 @@
     series_exists: 'Já existe uma série com essa emissão e número.',
     below_allocated: 'O valor total não pode ficar abaixo do que já está alocado em operações.',
     note_required: 'Escreva o motivo. Ele aparece para o cliente.',
+    rate_limited: 'Muitos cadastros em pouco tempo. Tente de novo mais tarde.',
+    add_failed: 'Não foi possível concluir agora. Tente de novo em instantes.',
     invalid: 'Confira os valores informados.',
     invalid_status: 'Esta ação não vale para a situação atual. Atualize a página.',
     reference_required: 'Informe o comprovante do pagamento (ex.: id do Pix ou da TED).',
@@ -335,13 +337,18 @@
                <button class="btn ${danger ? 'danger' : ''}" data-act="ok">${esc(confirmLabel || 'Confirmar')}</button>`,
       });
       el.querySelector('[data-act=cancel]').onclick = () => { closeModal(); resolve(null); };
-      el.querySelector('[data-act=ok]').onclick = () => {
+      el.querySelector('[data-act=ok]').onclick = async (ev) => {
         const v = note ? el.querySelector('#m-note').value.trim() : '';
         if (note && noteRequired && !v) {
           const e = el.querySelector('#m-err'); e.hidden = false; e.textContent = 'Escreva o motivo.'; return;
         }
         const values = {};
         el.querySelectorAll('[data-field]').forEach((i) => (values[i.dataset.field] = i.value));
+        // Duas abas: o fundo desta aba ainda é o fundo em uso da conta? (multifundo.js; sem gancho, segue como antes)
+        if (typeof window.BO.guardFunder === 'function') {
+          ev.currentTarget.disabled = true;
+          if (!(await window.BO.guardFunder())) { closeModal(); resolve(null); return; }
+        }
         closeModal();
         resolve(extra ? { note: v, values } : v);
       };

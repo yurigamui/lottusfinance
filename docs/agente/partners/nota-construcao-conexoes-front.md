@@ -24,3 +24,23 @@ Sem verificação independente (ritmo definido pelo Yuri). Migração 2026121610
 - Contraste medido do tema escuro nos novos blocos (só conferido que fundo e texto diferem; usa as variáveis existentes).
 - Fluxo de clipboard em navegador com permissão negada pelo usuário (simulado com `writeText` rejeitando).
 - Clique do mouse direto no campo da chave seleciona tudo (previsto no código, não exercitado).
+
+# Etapa 2 · Webhooks de saída (front)
+
+Sem verificação independente (ritmo do Yuri). Migração 20261217200000 NÃO aplicada; função `partners-webhooks` não publicada; nada chamou produção.
+
+## O que foi feito
+- `apps/partners/js/conexoes.js`: cartão "Webhooks de saída" no lugar do texto "Em breve" (que agora só tem Importação, com a nota de que depende de decisões). Explicação, "Como verificar a assinatura" (cabeçalhos, HMAC-SHA256, exemplo Node copiável), formulário (URL https, eventos assinados, ativo), segredo mostrado uma vez em modal (mesmo padrão do modal da chave: Esc, X e fundo bloqueados até confirmar), Girar segredo (`confirmAction`, `== null` ao cancelar), Enviar evento de teste (mensagem "na fila" e, ao Atualizar, "Teste entregue (HTTP n)" ou "Teste falhou"), lista dos últimos 50 eventos com Atualizar, aviso de auto-desativação com Reativar (salva a mesma URL/eventos com ativo=true).
+- Erros por código em PT-BR (`url_*`, `invalid_url`, `no_events`, `invalid_events`, `too_many_tests`, `not_found`, `forbidden`); erros de URL aparecem no campo. Códigos curtos de falha de evento traduzidos; desconhecidos aparecem escapados.
+- Não-admin: `partner_webhook_get` devolve `forbidden`, então mostra estado sem permissão (explicação e exemplo continuam visíveis). Se a RPC vier liberada, a tela fica em leitura.
+- `index.html` (conexoes.js `?v=20261217a`, styles.css `?v=20261218c`), `styles.css` (classes `cx-wh-*`, `cx-how`, `cx-ev*`), `README.md` do app.
+- Teste novo `scripts/partners-local/webhooks-ui.cjs` (RPC simulada): larguras 320/768/1280/2560, escuro, salvar, segredo uma vez, rotação, teste, lista, auto-desativado, erros, não-admin, teclado. Passa; `conexoes-ui.cjs`, `faturamento-ui.cjs` e `check.mjs` passam.
+
+## Suposições
+Sem webhook salvo, o formulário abre com todos os eventos marcados e ativo. O teste vai para a URL já salva (não a digitada). A entrega do teste depende do agendador (não existe ainda): na tela, fica "Na fila" até a função rodar.
+
+## NÃO testado
+- Contra o banco real, a função de borda ou um receptor real; a validação de URL do servidor foi simulada de forma parcial (a real é a da migração).
+- O exemplo Node de verificação não foi executado contra uma assinatura real.
+- Leitor de tela, Safari/Firefox, aparelho físico, contraste medido no escuro.
+- Atualização automática da lista (só manual, por Atualizar).

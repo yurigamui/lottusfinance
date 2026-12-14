@@ -11,7 +11,14 @@
   const post = async () => { try { await rpc('partner_acct_post'); } catch (_) { /* sem lançamentos automáticos agora */ } };
   const depth = (code) => code.split('.').length - 1;
   const csvNum = (v) => num(v).toFixed(2).replace('.', ',');
+  /* códigos de erro das RPCs de lançamento (editar, excluir, lote), em português */
+  const ENTRY_ERR = { cannot_sign: 'Seu usuário não tem permissão para lançar, editar ou excluir. Peça a um administrador.', entry_locked: 'Lançamento automático ou de conciliação: não pode ser alterado aqui.', period_closed: 'Período fechado: este lançamento não pode mais ser alterado nem excluído.',
+    not_found: 'Lançamento não encontrado (talvez já tenha sido excluído). Atualize a lista.', unbalanced: 'Os débitos precisam ser iguais aos créditos, com pelo menos duas linhas.', invalid_account: 'Escolha apenas contas analíticas ativas do plano de contas.',
+    invalid_input: 'Confira a data, a descrição (até 200 caracteres) e as linhas: cada linha tem só débito ou só crédito.', future_date: 'A data não pode ser no futuro.', empty_ids: 'Selecione ao menos um lançamento.', too_many_ids: 'Selecione no máximo 200 lançamentos por vez.',
+    batch_refused: 'Algum lançamento selecionado não pode ser excluído, então nada foi apagado.', concurrent_change: 'O lançamento foi alterado por outra pessoa. Atualize a lista e tente de novo.' };
+  const entryMsg = (e) => { const raw = (e && e.message) || ''; return ENTRY_ERR[raw] || (Object.keys(ENTRY_ERR).find((k) => raw.includes(k)) ? ENTRY_ERR[Object.keys(ENTRY_ERR).find((k) => raw.includes(k))] : null); };
   const msg = (e) => (e && e.message === 'duplicate_code' ? 'Já existe um cadastro com este nome ou código.' : e && e.message === 'in_use' ? 'Esta conta tem lançamentos, subcontas ou é do sistema. Desative em vez de excluir.' : e && e.message === 'has_entries' ? 'Conta com lançamentos não pode virar sintética.' : e && e.message === 'system_account' ? 'Conta do sistema: só o nome pode mudar.' : B.message(e));
+  const emsg = (e) => entryMsg(e) || msg(e);
 
   /* ---------------- extrato: OFX e CSV ---------------- */
   const parseNum = (t) => {
@@ -227,10 +234,20 @@
   /* Conciliadas: lista com "Desfazer" */
 
   /* ---------------- Movimentações: um lançamento contábil por linha (sem agrupar), com o evento contábil aplicado ---------------- */
-  const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' } };
+  /* Só lançamento MANUAL (origin 'manual', editable true) se edita e exclui. Extrato e automáticos ficam travados, com o motivo escrito. */
+  const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' }, sel: new Set() };
+  const ORIGIN = { manual: ['Manual', ''], bank: ['Extrato', 'warning'], auto: ['Automático', 'brand'] };
+  const SRC = { pay: 'Pagamento', op: 'Operação', sub: 'Integralização', red: 'Resgate', jur: 'Juros', val: 'Valorização', comop: 'Comissão da operação', comsub: 'Comissão da integralização', escr: 'Escrituração' };
+  const LOCK = { auto: 'Gerado pelo sistema, não pode ser alterado aqui. Para mudar, altere a origem (pagamento, operação ou regra).', bank: 'Vem do extrato conciliado. Para mudar, desfaça a conciliação.' };
+  const eid = (m) => String(m.key || '').slice(2);
+  const originOf = (m) => m.origin || (m.kind === 'Lançamento' ? '' : 'auto');
   async function movimentacoes(host, me) {
     await post();
-    const movs = await rpc('partner_acct_entry_list');
+    let movs;
+    try { movs = await rpc('partner_acct_entry_list'); } catch (e) {
+      host.innerHTML = `<div class="card"><div class="empty" role="alert">Não foi possível carregar as movimentações. ${esc(msg(e))}</div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn secondary" type="button" id="mv-retry">Tentar de novo</button></div></div>`;
+      host.querySelector('#mv-retry').onclick = () => movimentacoes(host, me); return;
+    }
     const fmtDoc = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
     const who = (m) => { const p = (m.parties || [])[0]; return p ? { name: p.name || '', doc: fmtDoc(p.doc) } : { name: '', doc: '' }; };
     const kinds = [...new Set(movs.map((m) => m.kind))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((k) => [k, k]);
@@ -239,12 +256,32 @@
       { k: 'acct', label: 'Conta', type: 'select', all: 'Todas as contas', options: [...accts].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })) },
       { k: 'val', label: 'Valor', type: 'number', placeholder: 'Ex.: 1.000.000,00' }, { k: 'rg', label: 'Data', type: 'range', from: 'from', to: 'to' }];
     const can = canSign(me);
-    host.innerHTML = (can ? '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" type="button" id="mv-new">Nova movimentação</button></div>' : '') + B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="ml"></div>';
-    const list = host.querySelector('#ml');
+    const byId = new Map(movs.map((m) => [eid(m), m]));
+    // a seleção só guarda lançamentos que ainda existem e continuam editáveis
+    [...mst.sel].forEach((id) => { const m = byId.get(id); if (!m || m.editable !== true) mst.sel.delete(id); });
+    const again = () => movimentacoes(host, me);
+    host.innerHTML = (can ? '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" type="button" id="mv-new">Nova movimentação</button></div>' : '<p class="small muted" style="margin:0 0 12px">Seu usuário só consulta: lançar, editar e excluir exigem permissão de assinatura.</p>')
+      + B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="mv-bar"></div><div id="ml"></div>';
+    const list = host.querySelector('#ml'), bar = host.querySelector('#mv-bar');
     const nb = host.querySelector('#mv-new');
-    if (nb) nb.onclick = () => entryDrawer(() => movimentacoes(host, me));
-    // uma linha por conta movimentada: Conta contábil, Data, Descrição, Débito, Crédito e Evento contábil
+    if (nb) nb.onclick = () => entryDrawer(again);
+    // uma linha por conta movimentada: Conta contábil, Data, Descrição, Débito, Crédito, Evento contábil e Origem
     const rows = movs.flatMap((m) => (m.lines || []).map((l, i) => ({ m, l, i })));
+    let editableShown = [];   // ids editáveis do filtro atual (todas as páginas)
+    const syncBar = () => {
+      if (!can) { bar.innerHTML = ''; return; }
+      const nSel = mst.sel.size, nAll = editableShown.length;
+      if (!nAll && !nSel) { bar.innerHTML = ''; return; }
+      const allOn = nAll > 0 && editableShown.every((id) => mst.sel.has(id));
+      const some = editableShown.some((id) => mst.sel.has(id));
+      bar.innerHTML = `<div class="mv-bar" role="group" aria-label="Seleção de lançamentos">
+        <label class="mv-all"><input type="checkbox" id="mv-all" ${allOn ? 'checked' : ''} ${nAll ? '' : 'disabled'} aria-label="Selecionar todos os lançamentos editáveis do filtro"> Selecionar todos os editáveis do filtro (${nAll})</label>
+        <span class="small muted" id="mv-count" role="status" aria-live="polite">${nSel ? `${nSel} ${nSel === 1 ? 'selecionado' : 'selecionados'}` : 'Nenhum selecionado'}</span>
+        <span class="mv-act">${nSel ? '<button class="btn ghost sm" type="button" id="mv-clr">Limpar seleção</button>' : ''}<button class="btn danger sm" type="button" id="mv-bulk" ${nSel ? '' : 'disabled'}>Excluir selecionados (${nSel})</button></span></div>`;
+      const all = bar.querySelector('#mv-all'); if (all) { all.indeterminate = !allOn && some; all.onchange = () => { editableShown.forEach((id) => (all.checked ? mst.sel.add(id) : mst.sel.delete(id))); list.querySelectorAll('[data-msel]').forEach((c) => { c.checked = mst.sel.has(c.dataset.msel); c.closest('tr').classList.toggle('on', c.checked); }); syncBar(); all.focus(); }; }
+      const clr = bar.querySelector('#mv-clr'); if (clr) clr.onclick = () => { mst.sel.clear(); paint(); };
+      const bk = bar.querySelector('#mv-bulk'); if (bk) bk.onclick = () => bulkDelete([...mst.sel], byId, bk, again);
+    };
     const paint = () => {
       const f = mst.f, q = fold(f.q), v = parseNum(f.val), vd = String(f.val || '').replace(/\D/g, '');
       const shown = rows.filter(({ m, l }) => {
@@ -256,43 +293,89 @@
         if (f.val && !(Number.isFinite(v) ? Math.abs(amt - Math.abs(v)) < 0.005 : amt.toFixed(2).replace(/\D/g, '').includes(vd))) return false;
         return (!f.from || String(m.date) >= f.from) && (!f.to || String(m.date) <= f.to);
       });
-      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || ''] });
+      // a primeira linha de cada lançamento (dentro do filtro) leva seleção, origem e ações
+      const lead = new Set(), seen = new Set();
+      shown.forEach((r) => { if (!seen.has(r.m.key)) { seen.add(r.m.key); lead.add(r); } });
+      editableShown = can ? [...lead].filter((r) => r.m.editable === true).map((r) => eid(r.m)) : [];
+      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || '', ({ m }) => originOf(m), null] });
       const cell = (x) => (num(x) > 0 ? brl(x) : '—');
-      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
-        ${pg.rows.map(({ m, l, i }) => `<tr><td><span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td>${can ? `<td class="num">${i === 0 && m.kind === 'Lançamento' ? `<button class="btn ghost sm" type="button" data-mdel="${esc(String(m.key).slice(2))}">Excluir</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
+      const anyEd = can && movs.some((m) => m.editable === true);
+      const originCell = (m) => {
+        const o = originOf(m); if (!o || !ORIGIN[o]) return '<span class="muted">—</span>';
+        const src = o === 'auto' ? (SRC[m.src] || m.src || '') : '';
+        const ref = o === 'auto' && m.ref ? ` · ${String(m.ref).slice(0, 8)}` : '';
+        const why = LOCK[o] || '';
+        return `<span class="tag ${ORIGIN[o][1]}" ${why ? `title="${esc(why)}"` : ''}>${ORIGIN[o][0]}</span>${src ? `<div class="small muted">${esc(src)}${esc(ref)}</div>` : ''}${why ? `<div class="small muted mv-why" title="${esc(why)}">${esc(o === 'auto' ? 'gerado pelo sistema' : 'vem do extrato conciliado')}</div>` : ''}`;
+      };
+      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th><th>Origem</th>${can ? '<th><span class="sr-only">Ações</span></th>' : ''}</tr></thead><tbody>
+        ${pg.rows.map((r) => { const { m, l } = r, isLead = lead.has(r), ed = m.editable === true, id = eid(m), lab = `${date(m.date)}: ${m.description}`;
+          return `<tr class="${isLead && mst.sel.has(id) ? 'on' : ''}"><td>${anyEd ? `<span class="mv-ck">${isLead && ed && can ? `<input type="checkbox" data-msel="${esc(id)}" ${mst.sel.has(id) ? 'checked' : ''} aria-label="${esc('Selecionar o lançamento de ' + lab)}">` : ''}</span>` : ''}<span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td><td>${isLead ? originCell(m) : ''}</td>${can ? `<td class="num nowrap">${isLead && ed ? `<button class="btn ghost sm" type="button" data-medit="${esc(id)}" aria-label="${esc('Editar o lançamento de ' + lab)}">Editar</button> <button class="btn ghost sm" type="button" data-mdel="${esc(id)}" aria-label="${esc('Excluir o lançamento de ' + lab)}">Excluir</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
       B.ui.pagerBind(list, 'mov-ac', paint);
-      list.querySelectorAll('[data-mdel]').forEach((b) => (b.onclick = async () => {
-        const ok = await B.confirmAction({ title: 'Excluir a movimentação', text: 'O lançamento manual é apagado da contabilidade. Lançamentos feitos pelo sistema não podem ser excluídos por aqui.', confirmLabel: 'Excluir' });
-        if (ok == null || ok === false) return;
-        try { await run(b, () => rpc('partner_acct_entry_delete', { p_id: b.dataset.mdel }), 'Movimentação excluída'); movimentacoes(host, me); } catch (_) { /* já avisado */ }
-      }));
+      list.querySelectorAll('[data-msel]').forEach((c) => (c.onchange = () => { c.checked ? mst.sel.add(c.dataset.msel) : mst.sel.delete(c.dataset.msel); c.closest('tr').classList.toggle('on', c.checked); syncBar(); }));
+      list.querySelectorAll('[data-medit]').forEach((b) => (b.onclick = () => entryDrawer(again, byId.get(b.dataset.medit))));
+      list.querySelectorAll('[data-mdel]').forEach((b) => (b.onclick = () => bulkDelete([b.dataset.mdel], byId, b, again)));
+      syncBar();
     };
     B.ui.filters.bind(host, 'mov', FIELDS, mst.f, paint);
     paint();
   }
 
-  /* ---------------- Movimentação contábil manual: partida dobrada (débitos = créditos) ---------------- */
-  async function entryDrawer(done) {
+  /* Excluir 1 ou vários lançamentos manuais: confirmação com quantidade e intervalo, lotes de até 200, recusas explicadas */
+  async function bulkDelete(ids, byId, btn, after) {
+    const n = ids.length; if (!n) return;
+    const ds = ids.map((i) => (byId.get(i) || {}).date).filter(Boolean).sort();
+    const range = ds.length ? (ds[0] === ds[ds.length - 1] ? `em ${date(ds[0])}` : `de ${date(ds[0])} a ${date(ds[ds.length - 1])}`) : '';
+    const ok = await B.confirmAction({ title: n === 1 ? 'Excluir 1 lançamento' : `Excluir ${n} lançamentos`, confirmLabel: n === 1 ? 'Excluir' : `Excluir ${n}`, danger: true,
+      text: `${n === 1 ? '1 lançamento manual será apagado' : `${n} lançamentos manuais serão apagados`} da contabilidade${range ? ` (${esc(range)})` : ''}. Os valores saem do balancete. O sistema guarda o registro do que foi apagado, mas não há como desfazer por aqui. Lançamentos feitos pelo sistema e do extrato não são apagados.` });
+    if (ok == null) return;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    let deleted = 0, fatal = null; const refused = [];
+    for (let i = 0; i < n; i += 200) {
+      try {
+        const r = await rpc('partner_acct_entries_delete', { p_ids: ids.slice(i, i + 200), p_strict: false });
+        deleted += Array.isArray(r && r.deleted) ? r.deleted.length : num(r && r.deleted); refused.push(...((r && r.refused) || []));
+      } catch (e) { fatal = e; break; }
+    }
+    if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    const todo = refused.length || fatal;
+    if (!todo) { toast(deleted === 1 ? '1 lançamento excluído' : `${deleted} lançamentos excluídos`); mst.sel.clear(); after(); return; }
+    after();
+    const REASON = { entry_locked: 'automático ou do extrato, não pode ser apagado', period_closed: 'período fechado', not_found: 'já não existe', concurrent_change: 'foi alterado por outra pessoa' };
+    const line = (r) => { const m = byId.get(r.id); return `<li><b>${esc(m ? `${date(m.date)} · ${m.description}` : String(r.id).slice(0, 8))}</b>: ${esc(REASON[r.reason] || ENTRY_ERR[r.reason] || msg({ message: String(r.reason || 'recusado') }))}</li>`; };
+    const left = fatal ? n - deleted - refused.length : 0;
+    const box = B.modal({ title: deleted ? 'Exclusão parcial' : 'Nada foi excluído',
+      body: `<div class="stack" role="alert"><p class="u-m0">${deleted ? `<b>${deleted}</b> ${deleted === 1 ? 'lançamento foi excluído' : 'lançamentos foram excluídos'}.` : 'Nenhum lançamento foi excluído.'}${refused.length ? ` <b>${refused.length}</b> ${refused.length === 1 ? 'foi recusado' : 'foram recusados'}:` : ''}</p>
+        ${refused.length ? `<ul class="mv-refused">${refused.slice(0, 30).map(line).join('')}${refused.length > 30 ? `<li>e mais ${refused.length - 30}.</li>` : ''}</ul>` : ''}
+        ${fatal ? `<div class="error-box">${esc(emsg(fatal))}${left > 0 ? ` ${left} ${left === 1 ? 'lançamento ficou' : 'lançamentos ficaram'} sem ser processado${left === 1 ? '' : 's'}: tente de novo.` : ''}</div>` : ''}</div>`,
+      foot: '<button class="btn" data-act="ok">Entendi</button>' });
+    const b = box.querySelector('[data-act=ok]'); b.onclick = () => closeModal(); b.focus();
+  }
+
+  /* ---------------- Movimentação contábil manual: partida dobrada (débitos = créditos). Com `entry`, edita o lançamento ---------------- */
+  async function entryDrawer(done, entry) {
     const chart = await rpc('partner_acct_chart');
     const accts = chart.accounts.filter((a) => a.kind === 'analitica' && a.active).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
     if (!accts.length) return toast('Cadastre o plano de contas em Configurações › Contabilidade.', true);
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    const opts = `<option value="">Selecione…</option>${accts.map((a) => `<option value="${esc(a.id)}">${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
-    const line = (n) => `<div class="mv-line" data-ln="${n}"><div class="field"><label>Conta</label><select class="input" name="acc${n}">${opts}</select></div>
-      <div class="grid-2"><div class="field"><label>Débito</label>${B.affix(`<input class="input" name="d${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div>
-      <div class="field"><label>Crédito</label>${B.affix(`<input class="input" name="c${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div></div></div>`;
-    const box = B.drawer({ title: 'Nova movimentação', subtitle: 'Lançamento contábil manual: a soma dos débitos precisa ser igual à dos créditos.',
+    const edit = !!entry, eId = edit ? eid(entry) : null;
+    const opts = (sel, lbl) => `<option value="">Selecione…</option>${accts.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}${sel && !accts.some((a) => a.id === sel) ? `<option value="${esc(sel)}" selected>${esc(lbl || 'Conta atual')} (inativa ou sintética)</option>` : ''}`;
+    const money = (x) => (num(x) > 0 ? B.mask.fmtMoney(num(x)) : '');
+    const line = (n, p) => { p = p || {}; return `<div class="mv-line" data-ln="${n}"><div class="field"><label>Conta</label><select class="input" name="acc${n}">${opts(p.account_id, p.code ? `${p.code} · ${p.name}` : '')}</select></div>
+      <div class="grid-2"><div class="field"><label>Débito</label>${B.affix(`<input class="input" name="d${n}" data-mask="money" placeholder="0,00" inputmode="decimal" value="${esc(money(p.debit))}">`, { pre: 'R$' })}</div>
+      <div class="field"><label>Crédito</label>${B.affix(`<input class="input" name="c${n}" data-mask="money" placeholder="0,00" inputmode="decimal" value="${esc(money(p.credit))}">`, { pre: 'R$' })}</div></div></div>`; };
+    const start = edit && (entry.lines || []).length ? entry.lines : [{}, {}];
+    const box = B.drawer({ title: edit ? 'Editar lançamento' : 'Nova movimentação', subtitle: 'Lançamento contábil manual: a soma dos débitos precisa ser igual à dos créditos.',
       body: `<form id="mvf" novalidate>
-        <div class="field"><label>Data</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today))}"></div>
-        <div class="field"><label>Descrição</label><input class="input" name="hist" maxlength="200" autocomplete="off"></div>
-        <div id="mv-lines">${line(0)}${line(1)}</div>
+        <div class="field"><label>Data</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(edit ? entry.date : today))}"></div>
+        <div class="field"><label>Descrição</label><input class="input" name="hist" maxlength="200" autocomplete="off" value="${esc(edit ? entry.description : '')}"></div>
+        <div id="mv-lines">${start.map((p, i) => line(i, p)).join('')}</div>
         <button class="linkbtn" type="button" id="mv-add">+ Adicionar linha</button>
-        <div class="small u-mt8" id="mv-tot"></div>
-        <div class="error-box" id="mv-err" hidden></div></form>`,
-      foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Lançar</button>' });
+        <div class="small u-mt8" id="mv-tot" role="status" aria-live="polite"></div>
+        <div class="error-box" id="mv-err" role="alert" hidden></div></form>`,
+      foot: `<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">${edit ? 'Salvar' : 'Lançar'}</button>` });
     B.formInit(box); B.mask.attach(box);
     const f = box.querySelector('#mvf'), err = box.querySelector('#mv-err'), wrap = box.querySelector('#mv-lines');
-    let n = 2;
+    let n = start.length;
     const rows = () => [...wrap.querySelectorAll('.mv-line')].map((r) => { const k = r.dataset.ln; return { account_id: f['acc' + k].value, debit: B.mask.parse(f['d' + k].value) || 0, credit: B.mask.parse(f['c' + k].value) || 0 }; });
     const tot = () => {
       const r = rows(), d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0), diff = Math.round((d - c) * 100) / 100;
@@ -313,7 +396,14 @@
       if (r.some((x) => x.debit > 0 && x.credit > 0)) return bad('Cada linha tem débito ou crédito, não os dois.');
       const d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0);
       if (Math.round(d * 100) !== Math.round(c * 100)) return bad('Os débitos precisam ser iguais aos créditos.');
-      try { await run(ev.currentTarget, () => rpc('partner_acct_entry_save', { p: { date: iso, history: f.hist.value.trim(), lines: r } }), 'Movimentação lançada'); closeModal(); done(); } catch (e) { bad(msg(e)); }
+      const lines = r;
+      try {
+        await run(ev.currentTarget, () => (edit ? rpc('partner_acct_entry_update', { p: { id: eId, date: iso, history: f.hist.value.trim(), lines } }) : rpc('partner_acct_entry_save', { p: { date: iso, history: f.hist.value.trim(), lines } })), edit ? 'Lançamento salvo' : 'Movimentação lançada');
+        closeModal(); done();
+      } catch (e) {
+        bad(emsg(e));
+        if (edit && /entry_locked|not_found|period_closed|concurrent_change/.test(String(e && e.message))) done();   // a lista por trás estava desatualizada
+      }
     };
   }
 
@@ -469,18 +559,30 @@
     ['pg_comissao_integralizacao', 'Pagamento de comissão (integralização)', 'valor pago'], ['pg_comissao_operacao', 'Pagamento de comissão (operação)', 'valor pago'],
     ['pg_resgate', 'Pagamento de resgate', 'valor pago'], ['pg_escrituracao', 'Pagamento de escrituração', 'valor pago'], ['pg_avulso', 'Movimentação avulsa sem evento', 'valor da movimentação'],
   ];
+  /* O catálogo vem do servidor (partner_acct_rule_catalog): todos os tipos de lançamento automático possíveis. Se falhar, vale a lista acima. */
+  async function ruleCatalog() {
+    try {
+      const c = await rpc('partner_acct_rule_catalog');
+      if (Array.isArray(c) && c.length) return { list: c.filter((x) => x && x.key).map((x) => ({ key: String(x.key), label: x.label || x.key, base: x.base || '', group: x.group || '', emitted: x.emitted !== false, def: x.default || '', pending: x.pending || '' })), fallback: false };
+    } catch (_) { /* usa a lista fixa */ }
+    return { list: LOTTUS_TYPES.map(([key, label, base]) => ({ key, label, base, group: '', emitted: true, def: '', pending: '' })), fallback: true };
+  }
   async function rulesPane(pane, adm) {
-    const [events, data] = await Promise.all([rpc('partner_acct_events'), rpc('partner_acct_rules')]);
-    const evs = events.filter((e) => e.active);
+    const [events, data, cat] = await Promise.all([rpc('partner_acct_events'), rpc('partner_acct_rules'), ruleCatalog()]);
     const cur = { lottus: {}, extrato: {} };
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
     const ro = adm ? '' : 'disabled';
-    const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+    const sel = (scope, key, lbl, off) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" aria-label="${esc('Evento contábil de ' + lbl)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+    // regras gravadas para tipos que o catálogo não lista continuam valendo (salvar não pode apagá-las)
+    const known = new Set(cat.list.map((x) => x.key));
+    const groups = [...new Set(cat.list.map((x) => x.group))];
+    const rowOf = (t) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}${t.def ? `<div class="small muted">${esc(t.emitted ? 'Padrão: ' : '')}${esc(t.def)}</div>` : ''}${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td class="small muted">${esc(t.base)}</td><td>${sel('lottus', t.key, t.label, !t.emitted && !cur.lottus[t.key])}</td></tr>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
+        ${cat.fallback ? '<div class="help" role="status">Não foi possível carregar o catálogo completo de tipos agora. Mostrando os tipos conhecidos; os demais aparecem quando o catálogo carregar.</div>' : ''}
         <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
-          ${LOTTUS_TYPES.map(([k, l, b]) => `<tr><td><b>${esc(l)}</b></td><td class="small muted">${esc(b)}</td><td>${sel('lottus', k)}</td></tr>`).join('')}</tbody></table></div>
+          ${groups.map((g) => `${g ? `<tr class="grp"><th colspan="3" scope="colgroup">${esc(g)}</th></tr>` : ''}${cat.list.filter((x) => x.group === g).map(rowOf).join('')}`).join('')}</tbody></table></div>
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
@@ -490,6 +592,7 @@
       const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
       // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
       Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
+      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!known.has(k) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }
