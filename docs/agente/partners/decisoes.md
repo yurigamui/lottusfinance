@@ -83,3 +83,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 13/12/2026 — Faturamento Etapa A
 - Perfil de faturamento em tabela própria 1:1 (não reutiliza `funders.*`); sem pré-preenchimento nesta etapa; Admin: analista lê, aprovador grava (igual `bo_inv_*`, confirmado em produção).
+
+## 14/12/2026 — Faturamento Etapa B e ritmo de trabalho
+- Etapa B (NF e boleto por e-mail) fica a cargo do Yuri: emissão manual com base nos dados do perfil de faturamento vistos no Admin; ele criará essa parte depois. Nada a construir agora.
+- Ritmo (Yuri, 14/12): para seções novas, construir e avisar; não precisa do ciclo completo de especificar/verificar por seção. Regras de produção continuam: nada em produção sem OK explícito; dizer o que não foi testado.
