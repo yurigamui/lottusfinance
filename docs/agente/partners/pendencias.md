@@ -190,3 +190,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-LASTRO-01** Migração `20261219200000_partners_lastro_troca_livre.sql` NÃO aplicada (aguarda OK). Sem ela, o front libera o seletor mas o servidor ainda recusa a troca em operação paga/liquidada/recusada/cancelada (`invalid_status`).
 - **P-LASTRO-02** Se o Yuri viu a debênture "valorizar" por causa de juros de operação em alguma tela, isso não vem do banco que li (P.U., integralizado, alocado). Pedir o caminho da tela para investigar.
 - **P-LASTRO-03** Filtro por série na lista de Operações não existe (Cobrança já filtra por série). Oferecer se quiser.
+- **P-GERAL-03** (teste correcoes-ui) Em 320 px as colunas de tabela encolhem a ~6 px por causa de `tables.js` (o app já esconde tudo abaixo de 760 px); em 768 px algumas células de Operação/Parcela saem abreviadas. Sem correção.
