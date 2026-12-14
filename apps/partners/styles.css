@@ -1864,3 +1864,39 @@ dl.pc dt, dl.pc dd { margin: 0; }
 .fat-banner-link { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; font-weight: 700; }
 .fat-banner .fat-banner-x { min-height: 44px; min-width: 44px; margin-left: auto; color: inherit; }
 @media (max-width: 420px) { .fat-bar .btn { flex: 1 1 100%; } .fat-banner .fat-banner-x { margin-left: 0; } }
+
+/* Configurações › Conexões */
+.cx { max-width: 920px; }
+.cx-dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.cx-dl dt { font-weight: 700; font-size: 12px; color: var(--muted); padding-top: 3px; }
+.cx-dl dd { margin: 0; min-width: 0; }
+.cx-code, .cx-key-id code, .cx-res code { font-size: 12.5px; overflow-wrap: anywhere; word-break: break-all; }
+.cx-res { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.cx-pre { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--field); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-all; max-width: 100%; }
+.cx-head { align-items: flex-start; }
+.cx-new { align-items: flex-end; max-width: 260px; text-align: right; }
+.cx-keys, .cx-soon { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cx-key { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); min-width: 0; }
+.cx-key:first-child { border-top: 0; }
+.cx-key-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cx-key-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cx-key-n { overflow-wrap: anywhere; min-width: 0; }
+.cx-meta { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; font-size: 12.5px; }
+.cx-meta div { min-width: 0; }
+.cx-meta dt { display: inline; color: var(--muted); font-weight: 600; }
+.cx-meta dt::after { content: ': '; }
+.cx-meta dd { display: inline; margin: 0; }
+.cx-rv, #cx-copy-ex, .cx-new .btn, .cx-keybox .btn, #cx-close { min-height: 44px; }
+.cx-soon li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line); }
+.cx-soon li:first-child { border-top: 0; }
+.cx-keybox { display: flex; gap: 8px; min-width: 0; }
+.cx-keyin { flex: 1 1 0; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+.cx-conf { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-weight: 600; }
+.cx-conf input { margin-top: 3px; width: 20px; height: 20px; flex: none; }
+@media (max-width: 520px) {
+  .cx-dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cx-dl dd { margin-bottom: 8px; }
+  .cx-key { flex-direction: column; }
+  .cx-new, .cx-head > .cx-new { max-width: none; width: 100%; align-items: stretch; text-align: left; }
+  .cx-keybox { flex-direction: column; }
+}

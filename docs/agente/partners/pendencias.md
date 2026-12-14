@@ -172,3 +172,12 @@ Banco: `20261215100000_partners_faturamento_perfil.sql` (APLICADA em produção 
 - P-FAT-06: testes de UI usam Supabase simulado; Admin testado só em 320/768/1280 (falta 1920/2560 e tema escuro); lógica de validação duplicada em `faturamento.js` e `fatperfil.js` (apps publicados separados).
 - P-FAT-07: Etapa B (NF e boleto por e-mail, Admin) e C (acompanhamento/reenvio) pendentes; dúvida: fatura usa 1º e-mail como destinatário e os demais em cópia (proposta do Maestro).
 - P-GERAL-01: `marca-ui.cjs` (filechooser, bloco teclado/contraste) e `vars-ui.cjs` (ArrowDown/Up/Enter, `orig is not defined`) falham desde antes do faturamento (confirmado no commit 01230b5).
+
+## Conexões — Etapa 1 (API de leitura do fundo) (14/12/2026)
+Banco: `20261216100000_partners_conexoes_api.sql` (NÃO aplicada; 106 testes locais). Função de borda `supabase/functions/partners-api` (NÃO publicada). Front: aba Conexões (`conexoes.js`). Sem verificação independente (ritmo definido pelo Yuri em 14/12).
+- P-CON-01: nada testado contra banco real nem contra a função de borda (sem deno); endereço base da função é suposição (`supabaseUrl/functions/v1/partners-api`).
+- P-CON-02: valor atualizado na API usa identidade de um membro ativo sem vínculo com outro fundo (nulo se não houver); hoje os 2 fundos têm 1 membro elegível cada.
+- P-CON-03: valor atualizado calculado por página (até 500 operações): desempenho não medido.
+- P-CON-04: limite de uso 120/min por chave (janela fixa); operações expostas: approved, paid, settled.
+- P-CON-05: Etapa 2 pendente: importação de operações de outro sistema (escrita) e webhooks de saída.
+- P-CON-06: publicar a função exige OK do Yuri (verify_jwt desligado, sem segredo extra).
