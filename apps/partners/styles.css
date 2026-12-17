@@ -1941,3 +1941,6 @@ table.mov tr.on td { background: var(--rosa-tint); }
 table.mov .mv-why { max-width: 220px; white-space: normal; }
 .mv-refused { margin: 0; padding-left: 18px; font-size: 13px; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }
 @media (max-width: 520px) { .mv-act { margin-left: 0; width: 100%; } .mv-act .btn { flex: 1; } }
+
+/* campo de banco com busca (bank.js): o <select> original nunca aparece, mesmo que outro script mexa no display dele */
+select[data-bank-pick] { display: none !important; }
