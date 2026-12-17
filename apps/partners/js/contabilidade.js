@@ -640,7 +640,7 @@
       pane.innerHTML = `${pills}<div class="card">${head('Plano de contas', `${chart.accounts.length} contas · ${chart.accounts.filter((a) => a.active).length} ativas`, adm ? '<span class="u-g8 row"><button class="btn" id="newacc">Nova conta</button></span>' : '')}
         <table><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th><th></th></tr></thead><tbody>
         ${chart.accounts.map((a) => `<tr class="${a.kind === 'sintetica' ? 'grp' : ''}${a.active ? '' : ' off'}"><td class="mono small">${esc(a.code)}</td><td style="padding-left:${8 + depth(a.code) * 14}px">${esc(a.name)}${a.bank_account_id ? ' <span class="tag">banco</span>' : ''}</td><td>${a.nature === 'D' ? 'Devedora' : 'Credora'}</td>
-          <td class="num">${adm ? `<button class="btn ghost sm" data-acc="${esc(a.id)}">Editar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+          <td class="num" style="white-space:nowrap">${adm ? `<button class="btn ghost sm" data-acc="${esc(a.id)}">Editar</button> ${(() => { const why = accBlock(a, chart.accounts); return `<button class="btn ghost sm" data-accdel="${esc(a.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>Excluir</button>`; })()}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     }
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
     if (!adm) return;
@@ -648,6 +648,12 @@
     if (q('#newev')) q('#newev').onclick = () => eventModal(null, analytic, again);
     if (q('#newacc')) q('#newacc').onclick = () => accModal(null, again);
     pane.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accModal(chart.accounts.find((a) => a.id === b.dataset.acc), again)));
+    pane.querySelectorAll('[data-accdel]').forEach((b) => (b.onclick = async () => {
+      const a = chart.accounts.find((x) => x.id === b.dataset.accdel); if (!a) return;
+      const ok = await B.confirmAction({ title: 'Excluir conta', text: `Excluir a conta <b>${esc(a.code)} · ${esc(a.name)}</b>? Isso não pode ser desfeito.`, confirmLabel: 'Excluir', danger: true });
+      if (ok == null) return;
+      try { await run(b, () => rpc('partner_acct_account_delete', { p_id: a.id }), 'Conta excluída'); again(); } catch (e) { B.toast(msg(e), true); }
+    }));
   }
 
   const EVENT_KIND = { pagamento: 'Pagamento', recebimento: 'Recebimento', apropriacao: 'Apropriação' };
@@ -704,6 +710,14 @@
     };
   }
 
+  /* Por que a conta não pode ser excluída (mesmas regras do servidor: conta do sistema, banco, com lançamentos ou com subcontas) */
+  function accBlock(a, all) {
+    if (a.system_key) return 'Conta do sistema: não pode ser excluída. Você pode inativá-la.';
+    if (a.bank_account_id) return 'Conta ligada a uma conta bancária: exclua a conta bancária em Configurações › Banco.';
+    if (a.used) return 'Tem lançamentos: não pode ser excluída. Você pode inativá-la.';
+    if (all.some((x) => x.id !== a.id && String(x.code).startsWith(a.code + '.'))) return 'Tem subcontas: exclua ou mova as subcontas antes.';
+    return '';
+  }
   function accModal(a, done) {
     const sys = a && (a.system_key || a.bank_account_id);
     const box = B.modal({ title: a ? 'Editar conta' : 'Nova conta',
