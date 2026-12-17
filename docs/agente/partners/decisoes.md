@@ -97,3 +97,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 14/12/2026 · Lastro da debênture
 - O lastro (série da operação) serve **só para controle e filtro**. Conferido em produção: nenhuma função usa os juros da operação para valorizar a debênture (P.U. e valorização vêm só de `debenture_valuations`/indexador; `_series_allocated` soma só o valor de face). Nenhuma mudança de dados foi necessária para isso; fica registrado como regra.
 - O lastro pode ser trocado (ou limpo) **em qualquer situação** da operação, inclusive paga, liquidada, recusada e cancelada (migração 20261219200000, não aplicada). A conferência de capacidade só vale para operações que ocupam ou vão ocupar a série. A troca grava a série anterior e a situação na auditoria.
+
+## 17/12/2026 · Migração 20261219100000 aplicada
+- Aplicada em produção com o OK do Yuri (17/12). Conferido por leitura: 6 funções novas com ACL correta, chaves `payoff` (partner_operations) e `op_code`/`parcelas_total` (partner_receivables), conta de quitação (antecipado 970,87; atrasado 1.030,00 sobre 1.000,00 a 3% a.m.).
+- O Yuri limpou os dados de teste de produção entre 14 e 17/12 (hoje: 10 operações, 1 lançamento contábil, 1 aporte). Conferências antigas com números de produção deixam de valer.

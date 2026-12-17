@@ -184,7 +184,7 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 
 ## Correções de 14/12/2026
 - **P-VAL-10** Confirmar com o Yuri a regra do valor de quitação (desconto à taxa da operação; multa uma vez; mora pro-rata dias/30) e se vale também para nota comercial com juros pagos no período.
-- **P-VAL-11** Migração `20261219100000_partners_correcoes_listas.sql` NÃO aplicada (aguarda OK). Enquanto isso o front esconde as colunas de Cedentes/Investidores e cai no valor antigo em Operações; Cobrança mostra "—" no código.
+- **P-VAL-11** (RESOLVIDA 17/12: aplicada) Migração `20261219100000_partners_correcoes_listas.sql` NÃO aplicada (aguarda OK). Enquanto isso o front esconde as colunas de Cedentes/Investidores e cai no valor antigo em Operações; Cobrança mostra "—" no código.
 - **P-VAL-12** Operações liquidadas com parcela ainda aberta em Cobrança entram na lista de quitação (igual à Cobrança); a coluna de Operações só soma operações `paid`.
 - **P-GERAL-02** Faturamento/Marca: conferência visual (captura) das abas com o novo cartão ainda por fazer.
 - **P-LASTRO-01** Migração `20261219200000_partners_lastro_troca_livre.sql` NÃO aplicada (aguarda OK). Sem ela, o front libera o seletor mas o servidor ainda recusa a troca em operação paga/liquidada/recusada/cancelada (`invalid_status`).

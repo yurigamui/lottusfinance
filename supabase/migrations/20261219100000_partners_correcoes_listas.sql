@@ -1,4 +1,4 @@
--- Partners · correções de 14/12/2026 (pedidos 2, 3, 4, 5 e 6 do Yuri). NÃO APLICADA: aguarda o OK do Yuri.
+-- Partners · correções de 14/12/2026 (pedidos 2, 3, 4, 5 e 6 do Yuri). APLICADA em produção em 17/12/2026 com o OK do Yuri.
 -- Reversão: supabase/rollback/20261219_correcoes_listas_reverter.sql · testes locais: scripts/partners-local/correcoes-run.sh.
 --
 -- O QUE MUDA
