@@ -201,3 +201,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-MULTI-01** Aviso de novo vínculo aplicado (18/12). Falta ver o 1º envio real (email_log kind partner_member_added) e, se o modo de ambientação estiver ligado, o status "paused".
 - **P-MULTI-02** Resolvido em 18/12 (migração 20261218400000). Falta testar o Storage de boletos com uma conta em 2 fundos, depois que o front for publicado. Seguem abertas: "também em N fundos" no Admin, API valor_atualizado com multi-fundo.
 - Equipe x profiles: resolvido (por fundo, decisão do Yuri em 18/12).
+- **P-CONT-03** Tarifa: casar com a linha do extrato para não duplicar (decisão C1). Hoje a regra lança a tarifa e a conciliação do extrato pode lançá-la de novo; ler `partner_bank_reconcile`/`_acct_recon` e decidir o casamento antes de o fundo ligar a regra com extrato.
