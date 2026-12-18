@@ -223,3 +223,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - 21/12/2026: evento do pagamento de escrituração agora debita a conta a pagar (dado, sem migração); desfaz a contagem dupla do custo.
 
 - 21/12/2026: correção — a troca do débito foi primeiro gravada na coluna errada (`acct_events.account_id`); a linha real do evento (`acct_event_lines`) foi corrigida em seguida. Criada a regra `escrituracao` (evento "Custo de escrituração (provisão)": D 5.1.01.002 / C 2.1.01.002) e o pagamento ficou D 2.1.01.002 / C Banco. Conferido por leitura; lançamentos só se refazem na sincronização.
+
+## 2026-12-21 · Contábil C3: baixa dos direitos creditórios no recebimento (migração 20261221600000, APLICADA)
+- Opt-in: só com a regra "Recebimento do sacado (liquidação)" (`recebimento_sacado`) e evento ativo (D Banco / C Direitos creditórios a vencer, base = valor da parcela). Data = dia do recebimento. Diferença a maior: Receita de DC (`rec_dc`); a menor: Descontos concedidos — as mesmas contas da baixa pelo extrato. Parcela já conciliada em lote do extrato é ignorada (a baixa pelo extrato já lança).
+- Teste local 14/14 e rollback idêntico (`recebimento-run.sh`). Em produção: sem regra, nada muda. **Não testado:** caso de a conta `desc_concedidos` não existir (o stub nunca falha; no banco real o desconto é pulado se a conta não existir) e nenhum recebimento real.
+- Fora do escopo desta entrega: recebimento parcial (P-PARC-02) e recompra (P-CONT-07).
