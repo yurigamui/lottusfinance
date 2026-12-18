@@ -45,6 +45,7 @@ function rpcReply(w, fn, a) {
   switch (fn) {
     case 'partner_me': return { funder: { id: 'f1', legal_name: 'Fundo Exemplo FIDC', trade_name: 'Fundo Exemplo' }, name: 'Pessoa Exemplo', email: 'exemplo@example.com', role: 'admin', is_admin: true, can_sign: w.canSign, routing: true };
     case 'partner_settings': return { me: { is_admin: true, can_sign: w.canSign }, funder: {}, members: [] };
+    case 'partner_acct_post': return w.missing ? { ok: true, missing: w.missing } : { ok: true, missing: [] };
     case 'partner_acct_entry_list': return w.entries;
     case 'partner_acct_chart': return { accounts: [{ id: 'a1', code: '1.1.01', name: 'Banco Exemplo', kind: 'analitica', nature: 'D', active: true }, { id: 'a2', code: '3.1.01', name: 'Conta A', kind: 'analitica', nature: 'D', active: true }, { id: 'a3', code: '3.1.02', name: 'Conta B', kind: 'analitica', nature: 'C', active: true }] };
     case 'partner_acct_entries_delete': {
@@ -268,6 +269,18 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     ok(!(await hscroll(pg)), 'regras: sem rolagem horizontal da página');
     ok(errs.length === 0, 'sem erro de JS/CSP' + errs.join('|'));
     await ctx.close();
+  }
+
+  {
+    console.log('\n== eventos não parametrizados: erro pedindo para parametrizar');
+    const w = newWorld(); w.missing = [{ key: 'escrituracao', label: 'Custo de escrituração' }, { key: 'pg_escrituracao', label: 'Pagamento de escrituração' }];
+    const { ctx, pg, errs } = await setup(browser, 1280, w); await openMov(pg, oA); await pg.waitForSelector('#toast-root .toast', { timeout: 5000 });
+    const tt = await txt(pg, '#toast-root');
+    ok(/Parametrize o evento contábil para lançar: Custo de escrituração, Pagamento de escrituração/.test(tt) && /Regras de Lançamento/.test(tt) && /não são lançados/.test(tt), 'toast de erro lista o que falta e aponta Regras de Lançamento');
+    ok(await pg.locator('#toast-root .toast.error').count() >= 1, 'toast é do tipo erro');
+    ok(errs.length === 0, 'sem erro de JS/CSP ' + errs.join(';')); await ctx.close();
+    const w2 = newWorld(); const s2 = await setup(browser, 1280, w2); await openMov(pg === null ? s2.pg : s2.pg, oA); await s2.pg.waitForTimeout(500);
+    ok(await s2.pg.locator('#toast-root .toast.error').count() === 0, 'sem pendências: nenhum erro'); await s2.ctx.close();
   }
 
   await browser.close(); srvA.close(); srvB.close();

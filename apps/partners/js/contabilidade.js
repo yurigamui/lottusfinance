@@ -8,7 +8,18 @@
   const { empty } = B.ui;
   const num = (v) => Number(v || 0);
   const canSign = (me) => me.can_sign !== false;
-  const post = async () => { try { await rpc('partner_acct_post'); } catch (_) { /* sem lançamentos automáticos agora */ } };
+  let lastMissing = '', lastMissingAt = 0;
+  /* Sincroniza os lançamentos automáticos. Tipos sem evento contábil parametrizado NÃO são lançados: mostra o erro pedindo para parametrizar (no máximo 1x a cada 20 s para a mesma lista) */
+  const post = async () => {
+    try {
+      const r = await rpc('partner_acct_post');
+      const miss = (r && r.missing) || [];
+      if (miss.length) {
+        const list = miss.map((m) => m.label || m.key).join(', '), now = Date.now();
+        if (list !== lastMissing || now - lastMissingAt > 20000) { lastMissing = list; lastMissingAt = now; B.toast(`Parametrize o evento contábil para lançar: ${list}. Vá em Contabilidade › Regras de Lançamento. Enquanto isso, esses movimentos não são lançados.`, true); }
+      }
+    } catch (_) { /* sem lançamentos automáticos agora */ }
+  };
   const depth = (code) => code.split('.').length - 1;
   const csvNum = (v) => num(v).toFixed(2).replace('.', ',');
   /* códigos de erro das RPCs de lançamento (editar, excluir, lote), em português */

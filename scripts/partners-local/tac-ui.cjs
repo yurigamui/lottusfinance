@@ -53,6 +53,10 @@ function rpcReply(w, fn, a) {
     case 'partner_acct_events': return w.noEv ? [] : [{ id: 'ev1', name: 'Recebimento de TAC', kind: 'recebimento', active: true, lines: [] }, { id: 'ev2', name: 'Pagamento qualquer', kind: 'pagamento', active: true, lines: [] }];
     case 'partner_bank_accounts': return [{ id: 'acc1', label: 'Banco Exemplo · 1234' }];
     case 'partner_payment_schedule': if (w.failTac) throw new Err('invalid_account'); return { id: 'pay1' };
+    case 'partner_receivables': return { items: [{ operation_id: 'opx', document: 'OP-9', cedente: CED[0].legal_name, status: 'overdue', amount: 1000, due_date: '2026-11-01' }, { operation_id: 'opx', document: 'OP-9', cedente: CED[0].legal_name, status: 'open', amount: 1000, due_date: '2026-12-01' }], totals: {} };
+    case 'partner_confissao_preview': return { saldo: 2000, principal: 2000, total: 2000, schedule: [] };
+    case 'partner_confissao_create': w.cfCreated = a.p; return { operation_id: 'opcf', principal: 2000 };
+    case 'partner_op_tranches_set': w.trSet = a; return { ok: true };
     case 'partner_manual_create': if (w.failCreate) throw new Err(w.failCreate); return { id: 'op9' };
     case 'partner_operations': return [];
     case 'partner_operation': return DET(w);
@@ -138,6 +142,23 @@ const fillBase = async (pg) => { await pg.selectOption('[name=ced]', '0'); if (a
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(700);
     const ps = callsOf(w, 'partner_payment_schedule').pop();
     ok(ps && ps.args.p.amount === 700 && ps.args.p.direction === 'in', 'agenda o valor calculado em reais (700), não o percentual');
+    await c.ctx.close(); }
+
+  console.log('\n== confissão de dívida: tranches e TAC');
+  { const w = newWorld(); const c = await setup(browser, 1280, w); const pg = c.pg;
+    await openNew(pg, OR.A, 'confissao_divida'); await pg.selectOption('[name=ced]', '0'); await pg.waitForSelector('[data-cop]'); await pg.fill('[name=n]', '2'); await pg.fill('[name=first_due]', '10/01/2027'); await pg.waitForTimeout(700);
+    ok(await pg.locator('#tr-sec').isVisible() && await pg.locator('#tac-row').isVisible(), 'confissão mostra tranches e TAC');
+    await pg.click('#tl-add'); await pg.waitForTimeout(200);
+    await pg.fill('.tr-line [data-d]', '15/01/2027'); await pg.fill('.tr-line [data-v]', '1.500'); await pg.waitForTimeout(200);
+    await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);
+    ok(/precisam somar R\$\s*2\.000,00/.test(await pg.locator('#nf-err').textContent()) && callsOf(w, 'partner_confissao_create').length === 0, 'tranches que não somam o valor da confissão: erro, nada criado');
+    await pg.fill('.tr-line [data-v]', '2.000'); await pg.click('[data-seg=tac_k] [data-v=percent]'); await pg.fill('[name=tac_pct]', '5'); await pg.waitForTimeout(300);
+    ok(/R\$\s*100,00 sobre o valor da confissão de R\$\s*2\.000,00/.test(await pg.locator('#tac-calc').textContent()), 'TAC em % usa o valor da confissão (5% = R$ 100,00)');
+    await pg.click('[data-act=ok]'); await pg.waitForSelector('#modal-root [data-act=ok]', { timeout: 3000 }).catch(() => {}); await pg.locator('#modal-root [data-act=ok]').last().click().catch(() => {}); await pg.waitForTimeout(900);
+    ok(callsOf(w, 'partner_confissao_create').length === 1, 'confissão criada');
+    ok(w.trSet && w.trSet.p_op === 'opcf' && w.trSet.p_tranches.length === 1 && w.trSet.p_tranches[0].amount === 2000, 'tranches gravadas na operação criada (R$ 2.000,00)');
+    const ps = callsOf(w, 'partner_payment_schedule').pop();
+    ok(ps && ps.args.p.amount === 100 && ps.args.p.direction === 'in' && ps.args.p.party_kind === 'cedente', 'TAC de R$ 100,00 agendada em Pagamentos');
     await c.ctx.close(); }
 
   console.log('\n== TAC vazia: nada é agendado');

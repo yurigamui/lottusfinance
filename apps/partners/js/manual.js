@@ -109,8 +109,8 @@
     };
     const cfPayload = () => ({ op_ids: [...box.querySelectorAll('[data-cop]:checked')].map((k) => k.dataset.cop), installments: parseInt(f.n.value, 10) || 0, frequency: f.period.value === 'w' ? 'weekly' : 'monthly', first_due: B.mask.iso(f.first_due) || '', monthly_rate: (num(f.rate.value) || 0) / 100, charges: num(f.charges.value) || 0, discount: num(f.discount.value) || 0 });
     let ctm; const cfRefresh = () => { clearTimeout(ctm); ctm = setTimeout(async () => {
-      const prev = box.querySelector('#cf-prev'), p = cfPayload(); if (!p.op_ids.length) { prev.hidden = true; return; }
-      try { const r = await rpc('partner_confissao_preview', { p }); prev.hidden = false;
+      const prev = box.querySelector('#cf-prev'), p = cfPayload(); if (!p.op_ids.length) { prev.hidden = true; lastNet = null; trUpd(); return; }
+      try { const r = await rpc('partner_confissao_preview', { p }); prev.hidden = false; lastNet = Number(r.principal) > 0 ? Number(r.principal) : null; trUpd(); tacSync();
         prev.innerHTML = `Saldo em aberto: <b>${brl(r.saldo)}</b> · Valor inicial da confissão: <b>${brl(r.principal)}</b>${(r.schedule || []).length ? `<div style="margin-top:6px">${r.schedule.map((x) => `${x.n}ª · ${esc(B.date(x.due_date))} · <b>${brl(x.amount)}</b>`).join('<br>')}</div>` : ''}`; } catch (e) { prev.hidden = false; prev.textContent = B.message(e); } }, 300); };
     const sync = () => {
       const cfm = isCf();
@@ -126,14 +126,13 @@
       box.querySelector('#esc-row').style.display = (f.instrument.value === 'nota_comercial' || f.instrument.value === 'ccb') ? '' : 'none';
       box.querySelector('#amt-l').textContent = loan ? 'Valor liberado ao cedente' : 'Valor de face';
       box.querySelector('#xml-row').style.display = loan ? 'none' : '';
-      box.querySelector('#tac-row').style.display = cfm ? 'none' : '';
       [f.n, f.period, f.first_due].forEach((i) => { i.closest('.field').style.display = isFf() ? 'none' : ''; });
       if (isFf()) box.querySelector('#amt-l').textContent = 'Valor inicial liberado';
       const amRow = box.querySelector('#am-row'), amHelp = box.querySelector('#am-help');
       amRow.style.display = isFf() || cfm ? 'none' : '';
       f.amort.disabled = !!manual;
       amHelp.textContent = manual ? 'Parcelas informadas à mão: o tipo de parcelas não se aplica. Para usar Price, SAC ou Bullet, volte ao cálculo automático alterando valor, taxa, parcelas ou datas.' : f.instrument.value === 'cessao' ? 'Em cessão, Price e SAC dividem o valor igualmente e Bullet gera uma parcela única no último vencimento.' : 'Price: parcela fixa. SAC: amortização igual, parcelas decrescentes. Bullet: juros a cada período e principal na última parcela.';
-      box.querySelector('#tr-sec').style.display = cfm ? 'none' : '';
+      box.querySelector('#tr-sec').style.display = '';
       const pos = isFf() && f.rk.value === 'pos';
       box.querySelector('#rk-row').style.display = isFf() ? '' : 'none'; box.querySelector('#ri-row').style.display = pos ? '' : 'none';
       box.querySelector('#rate-l').textContent = pos ? 'Spread (acima do ' + (f.ri.value === 'ipca' ? 'IPCA' : 'CDI') + ')' : 'Taxa';
@@ -158,15 +157,29 @@
     };
     B.commission.bind(f, origs);
     const tacKind = () => (f.tac_k && f.tac_k.value) || 'fixed';
-    const tacValue = () => { if (tacKind() === 'fixed') return B.mask.parse(f.tac.value) || 0; const face = B.mask.parse(f.amount.value) || 0, pc = B.mask.parse(f.tac_pct.value) || 0; return Math.round(face * pc) / 100; };
+    const tacValue = () => { if (tacKind() === 'fixed') return B.mask.parse(f.tac.value) || 0; const face = isCf() ? (lastNet || 0) : (B.mask.parse(f.amount.value) || 0), pc = B.mask.parse(f.tac_pct.value) || 0; return Math.round(face * pc) / 100; };
     const tacSync = () => {
       const pct = tacKind() === 'percent'; box.querySelector('#tac-w-fixed').hidden = pct; box.querySelector('#tac-w-pct').hidden = !pct;
       box.querySelector('#tac-l').textContent = pct ? 'Percentual da TAC' : 'Valor da TAC';
       const v = tacValue(), calc = box.querySelector('#tac-calc');
-      calc.textContent = pct ? (v > 0 ? `TAC de ${brl(v)} sobre a face de ${brl(B.mask.parse(f.amount.value) || 0)}` : ((B.mask.parse(f.amount.value) || 0) > 0 ? '' : 'Informe o valor de face para calcular.')) : '';
+      const baseV = isCf() ? (lastNet || 0) : (B.mask.parse(f.amount.value) || 0); calc.textContent = pct ? (v > 0 ? `TAC de ${brl(v)} sobre ${isCf() ? 'o valor da confissão' : 'a face'} de ${brl(baseV)}` : (baseV > 0 ? '' : isCf() ? 'Selecione as operações para calcular.' : 'Informe o valor de face para calcular.')) : '';
       box.querySelector('#tac-more').hidden = !(v > 0);
     };
     ['input', 'change'].forEach((ev) => { f.addEventListener(ev, (e) => { if (['tac', 'tac_pct', 'tac_k', 'amount'].includes(e.target.name)) tacSync(); }); });
+    /* TAC: valida (devolve a mensagem de erro ou '') e agenda o recebimento em Tesouraria › Pagamentos depois que a operação existe */
+    const tacCheck = () => {
+      if (!(tacValue() > 0)) return '';
+      if (!B.mask.iso(f.tac_on)) return 'Informe a data para receber a TAC.';
+      if (!tacEvs.length) return 'Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis antes de lançar a TAC.';
+      if (!f.tac_acc.value) return 'Cadastre uma conta do fundo em Configurações › Banco para lançar a TAC.';
+      if (!f.tac_ev.value) return 'Escolha o evento contábil da TAC.';
+      return '';
+    };
+    const tacSchedule = async (ced, opCode) => {
+      const v = tacValue(); if (!(v > 0)) return;
+      try { await rpc('partner_payment_schedule', { p: { direction: 'in', who: ced.legal_name || ced.name || ced.cnpj, document: ced.cnpj, party_kind: 'cedente', amount: v, date: B.mask.iso(f.tac_on), event_id: f.tac_ev.value, account_id: f.tac_acc.value, label: 'TAC', note: opCode ? 'TAC · operação ' + opCode : 'TAC · nova operação', paid: false } }); }
+      catch (e3) { B.toast('A operação foi criada, mas a TAC não foi lançada em Pagamentos: ' + B.message(e3) + ' Lance-a em Tesouraria › Pagamentos.', true); }
+    };
     /* Liberação em tranches: linhas data + valor; a soma precisa bater com o líquido (do preview) */
     let lastNet = null;
     const tl = box.querySelector('#tl'), tlSum = box.querySelector('#tl-sum');
@@ -234,9 +247,23 @@
         if (!cp.op_ids.length) return showErr('Selecione ao menos uma operação.');
         if (cp.installments < 1 || cp.installments > 120) return showErr('Informe o número de parcelas (1 a 120).');
         if (!cp.first_due || cp.first_due < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) return showErr('O 1º vencimento deve ser hoje ou depois.');
+        const tacErr0 = tacCheck(); if (tacErr0) return showErr(tacErr0, true);
+        const trs0 = trRead();
+        if (trs0.length) {
+          if (trs0.some((q) => !q.release_date || !(q.amount > 0))) return showErr('Informe data e valor em todas as tranches (ou remova as linhas vazias).', true);
+          if (!(lastNet > 0)) return showErr('Aguarde o cálculo do valor da confissão para conferir as tranches.', true);
+          const tot0 = Math.round(trs0.reduce((n, q) => n + q.amount, 0) * 100) / 100;
+          if (Math.abs(tot0 - lastNet) > 0.01) return showErr(`As tranches somam ${brl(tot0)}, mas precisam somar ${brl(lastNet)} (valor líquido da confissão). ${tot0 < lastNet ? 'Falta' : 'Passou'} ${brl(Math.abs(lastNet - tot0))}.`, true);
+        }
         const okc = await B.confirmAction({ title: 'Gerar confissão de dívida', text: 'As parcelas em aberto das operações selecionadas serão baixadas por novação e a nova operação será criada. Isso não pode ser desfeito por aqui.', confirmLabel: 'Gerar confissão' });
         if (okc == null) return;
-        try { await run(ev.currentTarget, () => rpc('partner_confissao_create', { p: cp }), 'Confissão de dívida criada'); closeModal(); onDone && onDone(); } catch (e) { showErr(B.message(e)); }
+        try {
+          const rc = await run(ev.currentTarget, () => rpc('partner_confissao_create', { p: cp }), 'Confissão de dívida criada');
+          const opId = rc && rc.operation_id;
+          if (opId && trs0.length) { try { await rpc('partner_op_tranches_set', { p_op: opId, p_tranches: trs0.map((q) => ({ release_date: q.release_date, amount: q.amount })) }); } catch (e4) { B.toast('A confissão foi criada, mas as tranches não foram salvas: ' + B.message(e4) + ' Edite a operação para incluí-las.', true); } }
+          await tacSchedule(party(ceds, f.ced) || {}, '');
+          closeModal(); onDone && onDone();
+        } catch (e) { showErr(B.message(e)); }
         return;
       }
       const p = payload();
@@ -246,14 +273,7 @@
       if (!p.start_date) return showErr('Informe a data inicial.');
       if (p.instrument === 'fluxo_futuro' && !(p.monthly_rate > 0)) return showErr('Informe a taxa.');
       if (open.length && !p.series_id) return showErr('Escolha a série (lastro).');
-      const tacV = tacValue(), tacD = B.mask.iso(f.tac_on);
-      if (tacV > 0) {
-        if (p.instrument === 'confissao_divida') return showErr('A TAC não se aplica à confissão de dívida.', true);
-        if (!tacD) return showErr('Informe a data para receber a TAC.', true);
-        if (!tacEvs.length) return showErr('Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis antes de lançar a TAC.', true);
-        if (!f.tac_acc.value) return showErr('Cadastre uma conta do fundo em Configurações › Banco para lançar a TAC.', true);
-        if (!f.tac_ev.value) return showErr('Escolha o evento contábil da TAC.', true);
-      }
+      const tacErr = tacCheck(); if (tacErr) return showErr(tacErr, true);
       const trs = trRead();
       if (trs.length) {
         if (trs.some((q) => !q.release_date || !(q.amount > 0))) return showErr('Informe data e valor em todas as tranches (ou remova as linhas vazias).', true);
@@ -276,11 +296,7 @@
         if (c.originator_id || f.esc.value) { try { await rpc('partner_op_set_meta', { p_op: r.id, p: { escriturador_id: f.esc.value || null, ...c } }); } catch (_) { /* a operação já foi criada */ } }
         const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0;
         if (ec > 0 && f.esc.value) { try { await rpc('partner_op_set_escrituracao', { p_op: r.id, p_amount: ec }); } catch (_) { /* a operação já foi criada */ } }
-        if (tacV > 0) {
-          const ced = p.cedente || {};
-          try { await rpc('partner_payment_schedule', { p: { direction: 'in', who: ced.legal_name || ced.name || ced.cnpj, document: ced.cnpj, party_kind: 'cedente', amount: tacV, date: tacD, event_id: f.tac_ev.value, account_id: f.tac_acc.value, label: 'TAC', note: (r.code || r.op_code) ? 'TAC · operação ' + (r.code || r.op_code) : 'TAC · nova operação', paid: false } }); }
-          catch (e3) { B.toast && B.toast('A operação foi criada, mas a TAC não foi lançada em Pagamentos: ' + B.message(e3) + ' Lance-a em Tesouraria › Pagamentos.', true); }
-        }
+        await tacSchedule(p.cedente || {}, r.code || r.op_code || '');
         closeModal(); onDone && onDone(r);
       } catch (e) { showErr(B.message(e)); }
     };

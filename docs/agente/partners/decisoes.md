@@ -199,3 +199,11 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 2026-12-21 · Cadastro em "Outros" saía como Investidor (corrigido no front)
 - **Causa:** em `cadastros.js` o campo oculto `kind` era fixado em `investidor` para tudo que aceita PF/PJ (investidor e outro), no cadastro novo e na edição. O banco aceita `outro`.
 - **Correção:** o campo oculto usa o tipo da aba. Editar um "outro" também deixa de convertê-lo em investidor. Teste de interface 5/5 (`cadastro-outro-ui.cjs`).
+
+## 2026-12-21 · Só lança com evento contábil parametrizado (P-CONT-04)
+- **Decisão:** vale para todos os lançamentos automáticos. Sem evento ativo, não lança e a Contabilidade mostra "Parametrize o evento contábil para lançar: …" (Regras de Lançamento).
+- **Por que não é exceção do banco:** desfaria os lançamentos que têm evento e travaria o estorno de pagamento e a exclusão de valorização. Teste local 16/16.
+- **Efeito hoje:** o fundo tem 0 regras, então nada novo é lançado até parametrizar.
+
+## 2026-12-21 · Tranches e TAC também na confissão de dívida
+- Nova operação: confissão ganha liberações (soma = principal) e TAC (R$ ou %, base = principal), com recebível em Pagamentos. Teste de interface passou.
