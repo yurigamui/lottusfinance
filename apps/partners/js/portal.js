@@ -287,7 +287,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         ['Prazo', t.term_months && `${t.term_months} meses`], ['Taxa', t.monthly_rate != null && `${pct(t.monthly_rate)} a.m.`], ['Pagamento de juros', t.interest_freq],
         ['Amortização', t.amortization], ['Correção', t.indexer], ['Garantias', t.guarantees], ['Conta de pagamento', t.payment_account]].filter(([, v]) => v);
       const trRows = trs.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
-        <td class="num">${note.can_edit && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Marcar como paga</button>` : ''}</td></tr>`).join('');
+        <td class="num">${note.can_edit && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Registrar pagamento</button>` : ''}</td></tr>`).join('');
       const schRows = sch.map((r) => `<tr><td>${esc(r.seq)}</td>${sch.some((q) => q.tranche_seq) ? `<td>${r.tranche_seq ? `${esc(r.tranche_seq)}ª` : '—'}</td>` : ''}<td>${date(r.due_date)}</td><td class="num">${brl(r.opening)}</td><td class="num">${brl(r.interest)}</td><td class="num">${Number(r.installment) ? `<b>${brl(r.installment)}</b>` : '—'}</td><td class="num">${brl(r.closing)}</td>
         <td>${r.status === 'accrual' ? '<span class="small muted">provisão</span>' : `<span class="tag ${(SS[r.status] || [])[1] || ''}">${esc((SS[r.status] || [r.status])[0])}</span>`}</td></tr>`).join('');
       const rdRows = rds.map((r) => `<tr><td>${date(r.date)}</td><td>${esc(r.investor)}</td><td class="num">${brl(r.principal)}</td><td class="num">${brl(r.interest)}</td><td class="num">${brl(r.ir)}</td><td class="num"><b>${brl(r.net)}</b></td></tr>`).join('');
@@ -302,7 +302,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
       const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
       const rows = trList.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
-        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Marcar como paga</button>` : ''}</td></tr>`).join('');
+        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Registrar pagamento</button>` : ''}</td></tr>`).join('');
       return `<div class="card" id="tr-card"><div class="card-head"><h2>Liberação em tranches</h2><span class="small muted">${trList.length} ${trList.length === 1 ? 'tranche' : 'tranches'} · ${brl(tot)}</span></div>
         <div style="overflow:auto"><table class="mini"><thead><tr><th>#</th><th>Liberação</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     })();
@@ -370,9 +370,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const fb = el.querySelector('#ff-recv'); if (fb) fb.onclick = () => B.ffReceive(ff, B.reload);
     el.querySelectorAll('[data-tpay]').forEach((b) => (b.onclick = async () => {
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
-      const ok = await confirmAction({ title: 'Marcar tranche como paga', text: `Liberação de <b>${brl(r.amount)}</b> prevista para ${date(r.release_date)}. Registra o pagamento com a data de hoje.`, confirmLabel: 'Marcar como paga' });
-      if (ok == null || ok === false) return;
-      run(b, () => rpc('partner_op_tranche_pay', { p_id: r.id, p_date: null }), 'Tranche registrada como paga').then(B.reload).catch(() => null);
+      B.payItem('tranche', r.id, {}, B.reload);
     }));
     const wireTr = () => { const te = el.querySelector('#tr-edit'); if (!te) return; te.onclick = () => {
       const pend = (note.tranches || []).filter((r) => r.status === 'pending');

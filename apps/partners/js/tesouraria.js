@@ -19,7 +19,7 @@
   }
 
   async function payModal(x, accounts, accId, me, again) {
-    const hasEv = x.kind !== 'operacao';
+    const isTr = x.kind === 'tranche', hasEv = x.kind !== 'operacao' && !isTr;
     const [events, rules] = hasEv ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_acct_rules').then((r) => r.rules || []).catch(() => [])]) : [[], []];
     const acc = accounts.find((a) => a.id === accId) || accounts[0];
     const bank = x.bank || {};
@@ -47,9 +47,9 @@
     }
     const f = box.querySelector('#pf'), err = box.querySelector('#pe'), api = box.querySelector('[data-act=api]'), note = box.querySelector('#pm-note');
     const sync = () => {
-      const isApi = !inn && f.acc.selectedOptions[0].dataset.api === '1';
+      const isApi = !inn && !isTr && f.acc.selectedOptions[0].dataset.api === '1';
       api.style.display = isApi ? '' : 'none';
-      note.textContent = isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : 'Esta conta não tem API de pagamento. Pague no banco e marque como pago para registrar.';
+      note.textContent = isTr ? 'Registre aqui o pagamento desta tranche ao cedente: a conta que pagou e a data. O Pix pela API não vale para tranche; pague no banco e registre.' : isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : 'Esta conta não tem API de pagamento. Pague no banco e marque como pago para registrar.';
       api.disabled = isApi && !x.pix_key;
     };
     const feeOf = () => { const a = accounts.find((y) => y.id === f.acc.value) || {}; return Number((a.fees || {})[f.ft.value] || 0); };
