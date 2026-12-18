@@ -137,3 +137,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 18/12/2026 · Migrações 20261218100000 (multi-fundo) e 20261218200000 (limite 5) aplicadas
 - Aplicadas em produção com o OK do Yuri ("Aplicar as duas"). Conferido por leitura: `partner_my_funders`/`partner_add_funder` só `authenticated`; `_partner_max_funders` só `service_role` (=5); `partner_signup` com o teto `>= 5` e ACL inalterada; `partner_switch_funder` intacta; anon sem acesso.
 - NÃO exercitado em produção: listar/trocar/adicionar fundo com sessão real (não criei fundo de teste). O front que usa o seletor só funciona depois que o Yuri publicar o front.
+
+## 18/12/2026 · Aviso por e-mail ao adicionar quem já tem conta (P4) · migração 20261218300000, NÃO APLICADA
+- Leitura em produção: `partner_save_member` exige conta existente (`user_not_found` senão), então toda pessoa adicionada já tem conta e hoje não recebe nada. A função de borda `team-invite` é de convite de EMPRESA (Wealth/Sign), não de fundo: não foi alterada e nenhuma função de borda será publicada para isto.
+- Solução: patch exato em `partner_save_member` (3 pontos, aborta se não ocorrer 1 vez, ACL conferida) que chama `_send_email` (Postmark, `email_log`, respeita o modo de ambientação por fundo via `meta.funder_id`) quando o vínculo passa a ATIVO e quem salva é outra pessoa. Falha de envio nunca desfaz o salvamento. Editar quem já está ativo, desativar e salvar a si mesmo NÃO enviam.
+- Testes locais (corpo REAL da função como stub): 14 de 14 e rollback devolve a função idêntica ao original (`bash scripts/partners-local/aviso-run.sh`). Não testado: envio real pelo Postmark e o modo pausado em produção.
+- TEXTO é RASCUNHO: [preencher] aprovação do Yuri (assunto "Você ganhou acesso a um fundo no Lottus Partners · <fundo>"; corpo com quem adicionou, fundo, acesso, como trocar de fundo, orientação se não esperava).
