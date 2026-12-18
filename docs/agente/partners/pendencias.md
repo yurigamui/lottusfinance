@@ -219,4 +219,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-TAC-03** — Edição da TAC depois de criada e TAC em operações já existentes: só pela tela Pagamentos.
 
 ## Cadastros "Outros" gravados como Investidor (2026-12-21)
-- **P-CAD-01 (aguarda OK do Yuri)** — Cadastros feitos em "Outros" antes da correção podem estar com tipo `investidor` no banco. Candidatos: investidores sem integralização e sem resgate (2 hoje). Conversão = alterar `funder_parties.kind` para `outro`; não feita. Conferir com o Yuri quais são.
+- **P-CAD-01** — RESOLVIDA em 21/12/2026 (OK do Yuri): o cadastro da Junta Comercial (CNPJ, sem movimento) foi convertido de `investidor` para `outro` em produção, por UPDATE pontual por id. O outro investidor sem movimento NÃO foi alterado (não confirmado pelo Yuri).
