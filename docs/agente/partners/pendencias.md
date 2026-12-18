@@ -191,3 +191,6 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-LASTRO-02** Se o Yuri viu a debênture "valorizar" por causa de juros de operação em alguma tela, isso não vem do banco que li (P.U., integralizado, alocado). Pedir o caminho da tela para investigar.
 - **P-LASTRO-03** Filtro por série na lista de Operações não existe (Cobrança já filtra por série). Oferecer se quiser.
 - **P-GERAL-03** (teste correcoes-ui) Em 320 px as colunas de tabela encolhem a ~6 px por causa de `tables.js` (o app já esconde tudo abaixo de 760 px); em 768 px algumas células de Operação/Parcela saem abreviadas. Sem correção.
+- **P-LASTRO-01** (RESOLVIDA 18/12: aplicada).
+- **P-TRANCHE-01** Confirmar com o Yuri as regras de Price/SAC/Bullet (sobretudo cessão: SAC = igual, Bullet = parcela única) e se SAC/Bullet também devem valer na edição de operação existente (hoje só na criação manual; a escolha fica em `operations.amortization`, sem exibição no detalhe ainda).
+- **P-TRANCHE-02** Front de tranches/tipo de parcela em construção (agente); `partner_operation_note` devolve null para operação sem termos e sem tranches, o que esconde o bloco de tranches em cessão/CCB sem tranches: o front precisa tratar.

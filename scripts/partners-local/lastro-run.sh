@@ -15,3 +15,4 @@ cd "$D"
 echo "--- rollback"
 "${P[@]}" -v ON_ERROR_STOP=1 -q -f "$ROOT/supabase/rollback/20261219_lastro_troca_livre_reverter.sql" >/dev/null
 "${P[@]}" -At -c "select 'rollback: volta a recusar paga = '||(pg_get_functiondef('public.partner_set_operation_series(uuid,uuid)'::regprocedure) like '%invalid_status%')"
+"${P[@]}" -At -c "select 'rollback B: preview '||(pg_get_functiondef('public.partner_manual_preview(jsonb)'::regprocedure) not like '%amortization%')||' · create '||(pg_get_functiondef('public.partner_manual_create(jsonb)'::regprocedure) not like '%tranches%')||' · coluna removida '||(not exists (select 1 from information_schema.columns where table_name='operations' and column_name='amortization'))"

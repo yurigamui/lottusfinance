@@ -101,3 +101,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 17/12/2026 · Migração 20261219100000 aplicada
 - Aplicada em produção com o OK do Yuri (17/12). Conferido por leitura: 6 funções novas com ACL correta, chaves `payoff` (partner_operations) e `op_code`/`parcelas_total` (partner_receivables), conta de quitação (antecipado 970,87; atrasado 1.030,00 sobre 1.000,00 a 3% a.m.).
 - O Yuri limpou os dados de teste de produção entre 14 e 17/12 (hoje: 10 operações, 1 lançamento contábil, 1 aporte). Conferências antigas com números de produção deixam de valer.
+
+## 18/12/2026 · Migração 20261219200000 aplicada (lastro livre + tranches + tipo de parcela)
+- Aplicada em produção com o OK do Yuri ("Sim, adicione também nessa migração…"). Parte A: lastro trocável em qualquer situação. Parte B: `operations.amortization` (price|sac|bullet, nulo em operações existentes), `_manual_schedule` com tipo de parcela, `partner_manual_preview/create` aceitam `amortization` e (create) `tranches`.
+- Regras do tipo de parcela (decisão técnica, a confirmar com o Yuri): Price = parcela fixa (cálculo atual); SAC = amortização igual + juros sobre o saldo (parcelas decrescentes); Bullet = juros a cada período e principal na última (taxa 0: parcela única no último vencimento). Cessão: SAC = divisão igual; Bullet = parcela única no último vencimento (desconto continua vindo do preço). Não se aplica a parcelas informadas à mão nem a fluxo futuro.
+- Tranches na criação: soma = líquido da operação (valor pedido; em cessão, o valor presente do preview), erro `tranches_sum`.
+- Conferido em produção só por leitura (funções, ACL, coluna, constraint, cálculo SAC/Bullet/Price); nenhuma operação foi criada para testar.
