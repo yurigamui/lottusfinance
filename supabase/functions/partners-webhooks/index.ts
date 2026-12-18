@@ -1,4 +1,4 @@
-// Lottus Partners — despachante de webhooks de saída do fundo. NÃO PUBLICADA. Depende da migração 20261217200000 (_fwh_due/_fwh_secret/_fwh_result/_fwh_purge) e do OK do Yuri.
+// Lottus Partners — despachante de webhooks de saída do fundo. PUBLICADA em produção em 18/12/2026 com o OK do Yuri (v1; sem WEBHOOKS_CRON_SECRET todo POST dá 401). Depende da migração 20261217200000 (_fwh_due/_fwh_secret/_fwh_result/_fwh_purge) e do OK do Yuri.
 // Chamada por agendador (a definir pelo Maestro: pg_cron + pg_net ou agendador do Supabase) a cada minuto: POST com Authorization: Bearer <WEBHOOKS_CRON_SECRET>.
 // Por evento: reserva no banco (_fwh_due) -> revalida a URL -> resolve DNS e recusa IP privado -> POST assinado (HMAC-SHA256, t=timestamp) com timeout curto, SEM seguir redirects
 // -> informa o resultado (_fwh_result). Retentativas e auto-desativação são do banco. NUNCA registra segredo, corpo enviado ou corpo da resposta.

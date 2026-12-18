@@ -116,3 +116,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 18/12/2026 · Migração 20261217200000 aplicada (webhooks de saída)
 - Aplicada em produção com o OK do Yuri. Conferido por leitura: 2 tabelas (RLS ligado, sem políticas), 3 gatilhos `fwh_*`, 5 RPCs `partner_webhook_*` só para `authenticated`, internas só `service_role`, anon sem acesso. 0 webhooks configurados: os gatilhos não enfileiram nada até um admin salvar um.
 - Não exercitado: salvar/rotacionar/testar (exige sessão de admin e Vault real). A edge function `partners-webhooks` NÃO foi publicada; sem ela a fila não é despachada. Publicar exige OK do Yuri.
+
+## 18/12/2026 · Edge function partners-webhooks publicada (v1, verify_jwt desligado)
+- Publicada com o OK do Yuri. Código idêntico ao do repositório (só o cabeçalho mudou). A função só aceita POST com `Authorization: Bearer <WEBHOOKS_CRON_SECRET>`; esse segredo AINDA NÃO existe, então toda chamada devolve 401 e nada é despachado. Não chamei a função.
+- Para ativar faltam: (1) criar o segredo `WEBHOOKS_CRON_SECRET` na função (valor só do Yuri/painel; eu não crio segredo sem OK), (2) agendar a chamada a cada minuto (pg_cron + pg_net ou agendador do Supabase). Ambos precisam de OK.

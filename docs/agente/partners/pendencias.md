@@ -197,4 +197,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-01** Seis tipos de regra automática ainda não emitem lançamento (tarifa de pagamento, estorno, recebimento do sacado, apropriação, juros de nota comercial, fatura Lottus): precisam de decisão contábil do Yuri.
 - **P-CONT-02** Se existir `funders.acct_closed_until`, lançamentos até essa data ficam congelados; hoje a coluna não existe (sem fechamento de período).
 - **P-TRANCHE-03** Front de tranches/tipo de parcela pronto e testado só com servidor simulado; conferir na tela real: valores de SAC/Bullet no preview, `can_edit` de `partner_operation_note` em operação sem termos, `net` no editor.
-- **P-WEBHOOK-01** Edge function partners-webhooks não publicada e sem agendamento do despacho; RPCs não exercitadas em produção (criar webhook, rotacionar, teste).
+- **P-WEBHOOK-01** Função publicada, mas inerte: falta definir WEBHOOKS_CRON_SECRET e agendar o despacho (1/min). RPCs e despacho real não exercitados em produção (criar webhook, rotacionar, teste, entrega com receptor real).
