@@ -155,6 +155,19 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     ok(pv.args.p.installments && !('amortization' in pv.args.p), 'com parcelas manuais não envia amortization');
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(400);
     ok(!('amortization' in callsOf(w, 'partner_manual_create').pop().args.p), 'create manual sem amortization');
+    {
+      const w3 = newWorld(); const c3 = await setup(browser, 1280, w3); const pg3 = c3.pg;
+      await openNew(pg3, OR.A, 'nota_comercial'); await fillBase(pg3);
+      await pg3.locator('#sched summary').click();
+      const n0 = await pg3.locator('#sched .inst-row').count();
+      ok(n0 >= 2, 'há ' + n0 + ' parcelas na prévia');
+      await pg3.locator('#sched [data-xk]').nth(1).click(); await pg3.waitForTimeout(700);
+      const n1 = await pg3.locator('#sched .inst-row').count();
+      ok(n1 === n0 - 1, 'excluir parcela: ' + n0 + ' -> ' + n1);
+      const pv3 = callsOf(w3, 'partner_manual_preview').pop();
+      ok(pv3.args.p.installments && pv3.args.p.installments.length === n0 - 1, 'a prévia refeita envia só as parcelas restantes');
+      await c3.ctx.close();
+    }
     await c.ctx.close();
     const w2 = newWorld(); const c2 = await setup(browser, 1280, w2); const pg2 = c2.pg;
     await openNew(pg2, OR.A, 'fluxo_futuro');

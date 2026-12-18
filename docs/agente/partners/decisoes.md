@@ -234,3 +234,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Cálculo: rendimento total = face − líquido; repartido entre as parcelas por valor × dias e apropriado de forma linear desde a data do pagamento. A soma fecha exatamente no total. Estorno do pagamento remove as apropriações (a reversão C2 zera o resto).
 - Teste local 14/14 e rollback idêntico (`apropriacao-run.sh`). Em produção: a consulta roda sobre os dados reais (hoje 0 operações pagas, então sem efeito visível); sem a regra nada muda. **Não testado** com operação real.
 - **P-CONT-09:** liquidação antecipada não reconhece o rendimento restante. **P-CONT-10:** o evento escolhido fixa UMA conta de rendimento/receita para todos os instrumentos (sem a divisão por instrumento do lançamento da operação); se quiser por instrumento, uma regra por instrumento exige desenho novo.
+
+## 2026-12-21 · Excluir parcelas (migração 20261221800000, APLICADA) · pedido "em todas as partes com parcelas/tranches"
+- **Operação paga (Editar operação › Parcelas em aberto):** botão "Excluir" por parcela (marca e desfaz antes de salvar). `partner_op_amend` aceita `removes`; recusa parcela com recebimento total/parcial (`installment_paid`) e a última parcela (`last_installment`). Cobranças em aberto viram `cancelled`; boleto já registrado no banco é avisado para cancelar no banco. Registrado como "excluida" no histórico e no aditivo. **Não recalcula** o valor de face/líquido da operação (igual a alterar/incluir hoje).
+- **Nova operação (prévia das parcelas):** botão "Excluir" por linha (mínimo 1). Teste de interface 3/3 (`tranches-ui.cjs`).
+- Tranches já podiam ser removidas linha a linha; a última linha continua não removível nos editores. Tesouraria já tinha "Excluir lançamento".
+- Teste local 11/11 e rollback idêntico (`excluir-run.sh`). **Não testado:** o editor do portal na interface (sem harness) e nenhuma exclusão real em produção.

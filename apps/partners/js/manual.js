@@ -222,9 +222,14 @@
         sched.innerHTML = `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(r.net)}</span>
           <div class="sub"><span>Valor de face <b>${brl(r.gross)}</b></span><span>Deságio <b>${brl(r.discount)}</b></span></div></div>
           <details class="inst"><summary>Parcelas (${r.items.length}) · editar datas e valores</summary>${r.items.map((i, k) => `<div class="inst-row"><span class="n">${esc(i.number)}</span>
-          <input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"><input class="u-right input" data-mask="money" data-k="${k}" data-f="amount" value="${B.mask.fmtMoney(i.amount)}"></div>`).join('')}</details>`;
+          <input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"><input class="u-right input" data-mask="money" data-k="${k}" data-f="amount" value="${B.mask.fmtMoney(i.amount)}"><button type="button" class="btn ghost sm" data-xk="${k}" aria-label="Excluir parcela ${esc(i.number)}" ${r.items.length < 2 ? 'disabled' : ''}>Excluir</button></div>`).join('')}</details>`;
         if (keepOpen) sched.querySelector('details').open = true;
         B.mask.attach(sched);
+        sched.querySelectorAll('[data-xk]').forEach((bt) => (bt.onclick = () => {
+          const list = manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount })));
+          if (list.length < 2) return;
+          list.splice(+bt.dataset.xk, 1); draw(true);
+        }));
         sched.querySelectorAll('[data-k]').forEach((inp) => (inp.onchange = () => {
           const it = (manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount }))))[inp.dataset.k];
           if (inp.dataset.f === 'amount') it.amount = num(inp.value); else { const iso = B.mask.iso(inp); if (!iso) return; it.due_date = iso; }

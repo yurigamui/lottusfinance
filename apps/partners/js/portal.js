@@ -481,7 +481,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         const accOpts = [...(accLabel ? [accLabel] : []), ...(t.payment_account && t.payment_account !== accLabel ? [t.payment_account] : [])];
         let rt = t.rate_type === 'misto' ? 'pos' : (t.rate_type || 'pre'), gl = Array.isArray(t.guarantees_list) ? t.guarantees_list.map((g) => ({ ...g })) : [];
         const opt = (list, cur) => list.map((x) => `<option value="${esc(Array.isArray(x) ? x[0] : x)}" ${String(cur || '').toLowerCase() === String(Array.isArray(x) ? x[0] : x).toLowerCase() ? 'selected' : ''}>${esc(Array.isArray(x) ? x[1] : x)}</option>`).join('');
-        const instRows = open.map((i) => `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${B.affix(`<input class="input" name="a" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(i.amount))}">`, { pre: 'R$' })}</td></tr>`).join('');
+        const instRows = open.map((i) => `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${B.affix(`<input class="input" name="a" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(i.amount))}">`, { pre: 'R$' })}</td><td class="num"><button type="button" class="btn ghost sm" data-prm aria-pressed="false">Excluir</button></td></tr>`).join('');
         const condHtml = !canCond ? '' : `
             <div class="fsec"><h3>Prazo</h3><div class="grid-2"><div class="field"><label>Emissão</label><input class="input" name="issue_date" data-mask="date" value="${t.issue_date ? esc(B.mask.toBr(t.issue_date)) : ''}"></div><div class="field"><label>Vencimento</label><input class="input" name="maturity_date" data-mask="date" value="${t.maturity_date ? esc(B.mask.toBr(t.maturity_date)) : ''}"></div></div>
               <div class="field"><label>Prazo (meses inteiros)</label><input class="input" name="term_months" data-mask="int" inputmode="numeric" value="${V('term_months')}"></div></div>
@@ -492,7 +492,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
               <div class="field"><label>Amortização</label><select class="input" name="amortization">${opt(AMORT, String(t.amortization || '').split(' ')[0])}</select></div></div></div>
             <div class="fsec"><h3>Garantias</h3><div id="g-list"></div><button type="button" class="btn secondary sm" id="g-add">+ Adicionar garantia</button></div>
             <div class="fsec"><h3>Conta de pagamento</h3><select class="input" name="payment_account"><option value="">Selecione…</option>${opt(accOpts, t.payment_account)}</select><a class="linkbtn" href="#/cadastros/cedente" id="acc-add">+ Adicionar conta</a>${bk ? '' : '<div class="help">O cedente ainda não tem conta cadastrada.</div>'}</div>`;
-        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
+        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th></th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
         const [tacEvs, tacAccs] = canBaixa ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]) : [[], []];
         const tacEvL = (tacEvs || []).filter((e) => e && e.active !== false && e.kind === 'recebimento');
         const tacHtml = !canBaixa ? '' : `<div class="fsec"><h3>TAC</h3><p class="small muted">Lança a TAC como recebimento agendado em Tesouraria › Pagamentos.</p>
@@ -535,13 +535,19 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         }
         if (canParc) {
           const addHost = box.querySelector('#am-adds');
+          box.querySelectorAll('[data-prm]').forEach((bt) => (bt.onclick = () => {
+            const trw = bt.closest('tr'), on = trw.dataset.rm !== '1';
+            trw.dataset.rm = on ? '1' : '';
+            trw.style.opacity = on ? '.5' : ''; trw.querySelectorAll('input').forEach((i) => { i.disabled = on; });
+            bt.textContent = on ? 'Desfazer' : 'Excluir'; bt.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }));
           box.querySelector('#am-add').onclick = () => { addHost.insertAdjacentHTML('beforeend', `<div class="grid-2 am-new" style="margin-bottom:6px"><input class="input" name="nd" data-mask="date" placeholder="Vencimento"><div>${B.affix('<input class="input" name="na" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div></div>`); B.mask.attach(addHost); };
         }
         box.querySelector('[data-act=cancel]').onclick = () => B.closeModal();
         box.querySelector('[data-act=ok]').onclick = async (ev) => {
           const err = box.querySelector('#tf-err'), bad = (m2) => { err.hidden = false; err.textContent = m2; }; err.hidden = true;
           const aditivo = f.adt.value === '1', reasons = [];
-          let terms = null, changes = [], adds = [];
+          let terms = null, changes = [], adds = [], removes = [];
           if (canCond) {
             const dt = (el2) => (el2.value.trim() ? B.mask.iso(el2) : null);
             const iss = dt(f.issue_date), mat = dt(f.maturity_date); if ((f.issue_date.value.trim() && !iss) || (f.maturity_date.value.trim() && !mat)) return bad('Confira as datas.');
@@ -558,6 +564,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           }
           if (canParc) {
             for (const trw of box.querySelectorAll('tr[data-inst]')) {
+              if (trw.dataset.rm === '1') { removes.push(trw.dataset.inst); continue; }
               const d = B.mask.iso(trw.querySelector('[name=d]')), a2 = B.mask.parse(trw.querySelector('[name=a]').value);
               if (!d || !(a2 > 0)) return bad('Confira as datas e os valores das parcelas.');
               if (d !== trw.dataset.d0 || Math.abs(a2 - Number(trw.dataset.a0)) > 0.004) changes.push({ installment_id: trw.dataset.inst, due_date: d, amount: a2 });
@@ -567,24 +574,24 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
               if (!d || !(a2 > 0)) return bad('Preencha data e valor de cada parcela incluída.');
               adds.push({ due_date: d, amount: a2 });
             }
-            if (changes.length || adds.length) reasons.push('Parcelas');
+            if (changes.length || adds.length || removes.length) reasons.push('Parcelas');
           }
           const trr = tr.get(); if (trr && trr.error) return bad(trr.error);
           if (trr && trr.list) reasons.push('Liberações');
           const serSel = box.querySelector('#es-series'), serChanged = !!(serSel && !serSel.disabled && serSel.value && serSel.value !== ((sv && sv.current) || ''));
           if (!reasons.length && !serChanged) { B.closeModal(); return; }
           const reason = 'Alteração de: ' + reasons.join(', ');
-          const doParc = changes.length || adds.length;
+          const doParc = changes.length || adds.length || removes.length;
           try {
             const r = await run(ev.currentTarget, async () => {
               let out = null;
               if (serChanged) await rpc('partner_set_operation_series', { p_id: id, p_series: serSel.value });
               if (terms || (trr && trr.list && canCond)) await rpc('partner_op_note_update', { p_op: id, p: { terms: terms || {}, aditivo: aditivo && !doParc, reason, tranches: trr && trr.list ? trr.list : undefined } });
               else if (trr && trr.list) await rpc('partner_op_tranches_set', { p_op: id, p_tranches: trr.list });
-              if (doParc) out = await rpc('partner_op_amend', { p_op: id, p: { reason, aditivo, changes, adds } });
+              if (doParc) out = await rpc('partner_op_amend', { p_op: id, p: { reason, aditivo, changes, adds, removes } });
               return out;
             }, aditivo && reasons.length && (canCond || doParc) ? 'Aditivo gerado' : 'Alterações salvas');
-            B.closeModal(); if (r && r.reissue) toast && toast(`${r.reissue} boleto(s) já emitido(s) precisam ser reemitidos.`); B.reload();
+            B.closeModal(); if (r && r.reissue) toast && toast(removes.length ? `${r.reissue} boleto(s) já registrado(s) no banco: cancele-os no banco, o sistema só marcou como cancelado.` : `${r.reissue} boleto(s) já emitido(s) precisam ser reemitidos.`); B.reload();
           } catch (e) { bad(B.message(e)); }
         };
       };
