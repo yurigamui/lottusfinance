@@ -133,3 +133,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - P4 (convite de quem já tem conta): a pessoa recebe e-mail avisando que ganhou acesso a outro fundo. Implementação pendente: ajustar a função de borda de convite (`team-invite`/`backoffice-access`; corpo só existe em produção, ler antes) e o texto do front ("Esta pessoa já tem conta..."). Publicar a função exige OK.
 - P5 (consolidado): NÃO. Um fundo por vez; o isolamento por fundo é mantido. Consolidado só no futuro, com regra própria.
 - Leitura em produção (18/12): `_my_funder_id()` ordena por `fm.created_at limit 1` (fundo mais antigo, determinístico), diferente de `_partner()` (usa a preferência). Só afeta `_email_funder(p_meta)` quando o metadado não traz `funder_id` nem `operation_id`: o e-mail sairia com a identidade do fundo mais antigo. Registrado como P-MULTI-02; não alterado.
+
+## 18/12/2026 · Migrações 20261218100000 (multi-fundo) e 20261218200000 (limite 5) aplicadas
+- Aplicadas em produção com o OK do Yuri ("Aplicar as duas"). Conferido por leitura: `partner_my_funders`/`partner_add_funder` só `authenticated`; `_partner_max_funders` só `service_role` (=5); `partner_signup` com o teto `>= 5` e ACL inalterada; `partner_switch_funder` intacta; anon sem acesso.
+- NÃO exercitado em produção: listar/trocar/adicionar fundo com sessão real (não criei fundo de teste). O front que usa o seletor só funciona depois que o Yuri publicar o front.

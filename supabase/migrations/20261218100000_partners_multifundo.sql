@@ -1,4 +1,4 @@
--- Partners · MULTI-FUNDO: vários fundos na MESMA conta (login) · NÃO APLICADA em produção: só em branch/local e, em produção, só com OK explícito do Yuri.
+-- Partners · MULTI-FUNDO: vários fundos na MESMA conta (login) · APLICADA em produção em 18/12/2026 com o OK do Yuri.
 -- Desenho, lacunas, impactos e plano de reverificação: docs/agente/partners/multifundo-desenho.md. Reversão: supabase/rollback/20261218_multifundo_reverter.sql.
 -- Teste local: bash scripts/partners-local/multifundo-run.sh
 --

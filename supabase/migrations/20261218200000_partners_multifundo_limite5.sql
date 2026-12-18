@@ -1,4 +1,4 @@
--- Partners · Multi-fundo: sobe o teto de cadastros próprios por conta de 3 para 5 (decisão do Yuri, 18/12/2026) · NÃO APLICADA.
+-- Partners · Multi-fundo: sobe o teto de cadastros próprios por conta de 3 para 5 (decisão do Yuri, 18/12/2026) · APLICADA em produção em 18/12/2026 com o OK do Yuri.
 -- Altera SÓ public.partner_signup (função compartilhada com o cadastro aberto): troca ">= 3 then raise exception 'signup_limit'" por ">= 5 ...".
 -- Técnica patch exato: aborta se o trecho antigo não ocorrer exatamente 1 vez; ACL/owner/security definer comparados antes e depois. Reversão: supabase/rollback/20261218_multifundo_limite5_reverter.sql.
 -- Depende de: 20261218100000_partners_multifundo.sql (aplicar ANTES ou junto; ela define _partner_max_funders = 5 para a lista "pode adicionar").
