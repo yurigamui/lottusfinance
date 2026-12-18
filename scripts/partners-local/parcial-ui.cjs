@@ -31,6 +31,7 @@ function reply(w, fn, a) {
     case 'partner_my_funders': return { active: 'f1', max: 5, can_add: true, funders: [] };
     case 'partner_signup_state': return { staff: false, email_confirmed: true, has_funder: true, email: 'e@example.com', name: 'Pessoa', terms_version: '2026-12' };
     case 'partner_receivables': return { totals: { open: 2000, open_count: 2, overdue: 2000, overdue_count: 2, next7: 0, received30: 0 }, items: [item(I1, 1), item(I2, 2)] };
+    case 'partner_receivables_ff': return a.p_view === 'open' ? [{ installment_id: 'ffi1', operation_id: 'ffop1', op_code: 'FF000001', parcelas_total: 1, instrument: 'fluxo_futuro', due_date: '2026-12-21', amount: 167130.76, balance: 167130.76, parcela: '', document: '', sacado: 'Credit Ltda', sacado_cnpj: '11111111000191', cedente: 'Credit Ltda', cedente_cnpj: '11111111000191', series: null, status: 'open', ff: true }] : [];
     case 'partner_installments_payoff': return { items: a.p_installments.map((id) => ({ installment_id: id, value: 1030, days: -30, fine: 20, mora: 10, discount: 0 })) };
     case 'partner_installments_balance': return { items: a.p_installments.map((id) => id === I1 && w.partials.length ? { installment_id: id, value: w.saldo, paid_total: w.partials.reduce((t, x) => t + x.amount, 0), n_partials: w.partials.length } : { installment_id: id, value: 1030, paid_total: 0, n_partials: 0 }) };
     case 'partner_installment_partials': return w.partials.map((x, i) => ({ id: 'p' + i, paid_on: x.paid_on, amount: x.amount, applied_charges: 30, applied_principal: x.amount - 30 }));
@@ -133,6 +134,21 @@ const srv = serve(false), srvN = serve(true);
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);
     ok(/Há parcela com recebimento parcial/.test(await txt(pg, '#bf-err')) && callsOf(w, 'partner_mark_received').length === 0, 'baixa total recusada com mensagem e sem chamar partner_mark_received');
     ok(errs.length === 0, 'sem erro de JS/CSP'); await ctx.close(); }
+
+  console.log('\n== fluxo futuro aparece em Cobrança');
+  {
+    const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
+    await pg.goto(originA + '/#/cobranca'); await pg.waitForSelector('[data-ffr]', { timeout: 10000 });
+    ok(await pg.locator('tr:has([data-ffr]) :text("Saldo de hoje")').count() >= 1, 'linha do fluxo futuro com "Saldo de hoje"');
+    ok(/167\.130,76/.test(await txt(pg, 'tr:has([data-ffr])')), 'mostra o saldo atualizado R$ 167.130,76');
+    ok(await pg.locator('tr:has([data-ffr]) [data-pick]').count() === 0, 'fluxo futuro não entra na seleção em lote');
+    ok(/Fluxo futuro/.test(await txt(pg, 'tr:has([data-ffr])')), 'tipo: Fluxo futuro');
+    ok(/3\.130|R\$\s*169\.130,76/.test(await txt(pg, '.kpis')), 'KPI "A receber" soma o saldo do fluxo futuro (' + (await txt(pg, '.kpis')).slice(0, 80) + ')');
+    await pg.locator('[data-ffr]').click(); await pg.waitForSelector('#fr', { timeout: 5000 });
+    ok(/Saldo atualizado hoje: R\$\s*167\.130,76/.test(await txt(pg, '.drawer, [role=dialog], body')), 'Receber abre a gaveta de recebimento com o saldo');
+    ok(callsOf(w, 'partner_installments_balance').every((c) => !(c.args.p_installments || []).includes('ffi1')), 'o saldo parcial não é consultado para o fluxo futuro');
+    ok(errs.length === 0, 'sem erro de JS/CSP'); await ctx.close();
+  }
 
   console.log('\n== larguras 320 / 375 / 768 / 1280 (gaveta aberta, parcial marcado)');
   for (const wd of [320, 375, 768, 1280]) {

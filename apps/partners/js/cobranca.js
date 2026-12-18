@@ -238,8 +238,11 @@
   B.views.cobranca = async (el, [rawTab], me) => {
     const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'open';
     const canBaixa = me.can_sign !== false;
-    const d = await rpc('partner_receivables', { p_view: tab });
-    const t = d.totals || {};
+    const [d, ffItems] = await Promise.all([rpc('partner_receivables', { p_view: tab }), ['open', 'paid', 'all'].includes(tab) ? rpc('partner_receivables_ff', { p_view: tab }).catch(() => []) : Promise.resolve([])]);
+    const ffl = Array.isArray(ffItems) ? ffItems : [];
+    d.items = (d.items || []).concat(ffl);
+    const t = Object.assign({}, d.totals || {});
+    if (tab === 'open') { t.open = Number(t.open || 0) + ffl.reduce((n, x) => n + Number(x.amount || 0), 0); t.open_count = Number(t.open_count || 0) + ffl.length; }
     const kpi = (l, v, sub, bad) => `<div class="card kpi${bad && Number(v) > 0 ? ' alert' : ''}"><span class="lbl">${l}</span><span class="big">${brl(v)}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`;
     el.innerHTML = head('Cobrança', 'Parcelas a receber das operações pagas pelo fundo') + `<div class="kpis">${kpi('A receber', t.open, `${t.open_count} ${t.open_count === 1 ? 'parcela' : 'parcelas'}`)}${kpi('Vencido', t.overdue, `${t.overdue_count} ${t.overdue_count === 1 ? 'parcela' : 'parcelas'}`, true)}${kpi('Vence em 7 dias', t.next7)}${kpi('Recebido em 30 dias', t.received30)}</div>`
       + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
@@ -259,19 +262,20 @@
       const openRow = (x) => x.status !== 'paid' && x.status !== 'cancelled';
       const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
       el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
-          <td><b>${esc(date(x.due_date))}</b></td>
+        ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) && !x.ff ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
+          <td>${x.ff ? '<b>Saldo de hoje</b><div class="small muted">Fluxo futuro</div>' : `<b>${esc(date(x.due_date))}</b>`}</td>
           <td class="mono" style="white-space:nowrap"><b>${esc(x.op_code || '—')}</b></td>
           <td class="num" style="white-space:nowrap">${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}</td>
           <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
           <td>${esc(x.cedente)}</td>
           <td>${esc(INSTR[x.instrument] || '—')}</td>
           <td class="num"><b>${brl(x.amount)}</b>${parc[x.installment_id] ? `<div class="small muted">Parcial · recebido ${brl(parc[x.installment_id].paid_total)} · saldo ${brl(parc[x.installment_id].value)}</div>` : ''}</td>
-          <td class="num">${openRow(x) ? `${canBaixa ? `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>` : ''}` : ''}</td></tr>`).join('')}
+          <td class="num">${openRow(x) ? `${canBaixa ? (x.ff ? `<button class="btn sm" data-ffr="${esc(x.operation_id)}">Receber</button>` : `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>`) : ''}` : ''}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(d.items.length ? 'Nada encontrado com esses filtros.' : 'Nenhuma parcela nesta lista.')}</div>`;
       B.ui.pagerBind(el, 'cobr:' + tab, paint);
       el.querySelectorAll('[data-pick]').forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); sync(); }));
       el.querySelectorAll('[data-one]').forEach((b) => (b.onclick = () => baixa(d.items.filter((x) => x.installment_id === b.dataset.one), reload)));
+      el.querySelectorAll('[data-ffr]').forEach((b) => (b.onclick = () => { const f = d.items.find((x) => x.ff && x.operation_id === b.dataset.ffr); if (f) B.ffReceive({ operation_id: f.operation_id, installment_id: f.installment_id, balance: f.balance }, reload); }));
       sync();
     };
     const sync = () => {
@@ -283,7 +287,7 @@
     B.ui.filters.bind(el, 'cobr', FIELDS, cf, paint);
     paint();
     /* parcelas com recebimento parcial: mostra o saldo (até 200 parcelas em aberto por consulta; falha não atrapalha a lista) */
-    const ids = d.items.filter((x) => x.status !== 'paid' && x.status !== 'cancelled').slice(0, 200).map((x) => x.installment_id);
+    const ids = d.items.filter((x) => x.status !== 'paid' && x.status !== 'cancelled' && !x.ff).slice(0, 200).map((x) => x.installment_id);
     if (ids.length && tab !== 'paid') rpc('partner_installments_balance', { p_installments: ids }).then((r) => {
       let any = false; ((r && r.items) || []).forEach((b) => { if (Number(b.n_partials) > 0) { parc[b.installment_id] = b; any = true; } });
       if (any && el.isConnected) paint();
