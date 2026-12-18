@@ -18,7 +18,7 @@ for fn in "_acct_post(uuid,date,text,text,jsonb,uuid,uuid)" "_acct_sync(uuid)" "
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$MIG" >/dev/null 2>&1 && echo "ERRO: reaplicou sem falhar" || echo "não reaplica (âncoras já trocadas): ok"
 "${P[@]}" -At -f "$D/_regrastipo_test.sql" 2>&1 | grep "ok  \|FALHOU\|ERROR" | tee "$WORK/out.txt"
 echo "--- rollback ---"
-"${P[@]}" -v ON_ERROR_STOP=1 -f "$RB" && echo "rollback ok"
+"${P[@]}" -c "update public.acct_event_lines set base = null" >/dev/null; "${P[@]}" -v ON_ERROR_STOP=1 -f "$RB" && echo "rollback ok"
 for fn in "_acct_post(uuid,date,text,text,jsonb,uuid,uuid)" "_acct_sync(uuid)" "_acct_rule_catalog()" "partner_acct_events()" "partner_acct_event_save(jsonb)"; do
   "${P[@]}" -At -c "select pg_get_functiondef('public.$fn'::regprocedure)" > "$WORK/depois_$fn.txt"
   diff -q "$WORK/antes_$fn.txt" "$WORK/depois_$fn.txt" >/dev/null && echo "$fn voltou idêntica ao original: ok" || { echo "DIFERENTE após rollback: $fn"; diff "$WORK/antes_$fn.txt" "$WORK/depois_$fn.txt" | head -10; exit 1; }

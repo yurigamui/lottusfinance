@@ -238,7 +238,7 @@
   B.views.cobranca = async (el, [rawTab], me) => {
     const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'open';
     const canBaixa = me.can_sign !== false;
-    const [d, ffItems] = await Promise.all([rpc('partner_receivables', { p_view: tab }), ['open', 'paid', 'all'].includes(tab) ? rpc('partner_receivables_ff', { p_view: tab }).catch(() => []) : Promise.resolve([])]);
+    const [d, ffItems] = await Promise.all([rpc('partner_receivables', { p_view: tab }), ['open', 'paid', 'all'].includes(tab) ? rpc('partner_receivables_ff', { p_view: tab }).catch(() => { B.toast('Não foi possível carregar as cobranças de fluxo futuro agora. Os valores a receber acima podem estar incompletos; recarregue a página.', true); return []; }) : Promise.resolve([])]);
     const ffl = Array.isArray(ffItems) ? ffItems : [];
     d.items = (d.items || []).concat(ffl);
     const t = Object.assign({}, d.totals || {});

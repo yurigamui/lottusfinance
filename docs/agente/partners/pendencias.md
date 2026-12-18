@@ -229,3 +229,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-12** — para ativar o C5: criar o evento e a regra "Juros de nota comercial e CCB". Ao editar o valor/vencimento de parcela de nota, `discount` e `days` não são recalculados (afeta os juros do C5 e o rendimento do C4).
 - **P-CONT-13** — regras por tipo: "Criar eventos padrão" JÁ EXECUTADO em produção em 22/12 (23 regras, 5 tipos); falta revisar as contas de cada evento. Isso liga recebimento, provisão mensal e juros efetivos por tipo (afeta operações futuras/pagas). Publicar `contabilidade.js` v20261222a.
 - **P-CONT-14** — editor de evento com "Base" (face/líquido/deságio) sem teste de UI dedicado.
+- **P-FF-01** — `partner_receivables_ff` sem teste SQL local (só UI simulada) e sem paginação/busca `p_q` na tela. Verificador (22/12): aprovado com ressalvas; erro da RPC agora avisa na tela e o rollback foi criado.
