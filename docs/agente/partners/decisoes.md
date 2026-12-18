@@ -190,3 +190,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Como:** só front (`manual.js`): valor, data para receber, evento contábil (só eventos ATIVOS de recebimento) e conta do fundo; depois de criar a operação chama `partner_payment_schedule` (direction `in`, `paid:false`, label "TAC", party_kind cedente). Sem migração. Sem evento de recebimento ou sem conta: erro pedindo para parametrizar e a operação NÃO é criada. Se o agendamento falhar depois da operação criada: aviso claro (a operação fica; lançar em Pagamentos).
 - **Testes:** interface 18/18 (`tac-ui.cjs`), tranches-ui sem regressão. Não testado com sessão real.
 - Atualização: TAC também em % da face (Yuri, 21/12); o % vira R$ na criação da operação. Teste de interface 23/23.
+
+## 2026-12-21 · "Aplique tudo": 3 migrações aplicadas em produção (OK explícito do Yuri)
+- `20261220100000_partners_contabil_tarifa` (tarifa só com regra; fatura da Lottus fora do catálogo), `20261221100000_partners_baixa_parcial` (tabela `receivable_partials` + 5 RPCs + 2 internas) e `20261221200000_partners_contabil_data_operacao` (escr/comop/pay de operação datados no dia da operação). Aplicadas nessa ordem, cada uma com pré-checagem de âncoras e ACL conferida.
+- Verificação em produção SÓ POR LEITURA: RLS ligado e sem acesso direto à tabela; RPCs novas só `authenticated`; internas e `_acct_sync` sem acesso de `anon`/`authenticated`; `_acct_sync` contém os trechos da tarifa e da data da operação; `fatura_lottus` fora do catálogo; nenhum período fechado (`_acct_closed_until` nulo). Não exercitei nenhuma RPC com sessão real.
+- Proteção extra no front (P-PARC-03): baixa total (manual ou extrato) é recusada quando alguma parcela tem recebimento parcial.

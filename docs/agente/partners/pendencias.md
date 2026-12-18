@@ -206,8 +206,8 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 ## Baixa parcial (2026-12-21)
 - **P-PARC-01** — Recebimento parcial **pelo extrato** (`partner_baixa_extrato_v2`) não existe: só a baixa manual aceita parcial. Decidir se o crédito do extrato pode ser parcial.
 - **P-PARC-02** — **Lançamentos contábeis** do parcial não são gerados (`_acct_sync` ainda trata a parcela como aberta até fechar). Definir regra (recebimento de direitos creditórios por parcial) antes de aplicar.
-- **P-PARC-03** — Baixa total em lote (várias parcelas) ignora parciais já feitos: `partner_mark_received` usa o valor cheio. Antes de aplicar em produção, decidir se bloqueia a baixa total de parcela com parcial (recomendado: usar o saldo).
-- **P-PARC-04** — Não testado com sessão real nem com dados de produção; a migração não foi aplicada.
+- **P-PARC-03** — (mitigada no front em 21/12: a baixa total é recusada se houver parcial; o banco ainda não bloqueia, só a tela) Baixa total em lote (várias parcelas) ignora parciais já feitos: `partner_mark_received` usa o valor cheio. Antes de aplicar em produção, decidir se bloqueia a baixa total de parcela com parcial (recomendado: usar o saldo).
+- **P-PARC-04** — Migração APLICADA em 21/12; não testada com sessão real nem com dados de produção.
 
 ## Contábil · data e evento (2026-12-21)
 - **P-CONT-04 (aguarda o Yuri)** — "Só movimentar o que tiver evento contábil parametrizado; sem evento, dar erro pedindo para parametrizar". Hoje o fundo tem **0 regras** e os lançamentos automáticos usam contas padrão. Decidir: vale para **todos** os lançamentos automáticos (recomendado) ou só escrituração e pagamento da operação. Efeito: sem regra o `_acct_sync` falha com mensagem "Parametrize o evento «…»" (e a tela de Contabilidade precisa mostrar o erro, hoje ela engole). Não construído.

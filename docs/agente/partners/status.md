@@ -41,3 +41,6 @@ Construída e testada localmente (SQL 30/30, interface 20/20). **Não aplicada.*
 
 ## 2026-12-21 · Data da operação (contábil)
 Migração 20261221200000 pronta e testada local (11/11), NÃO aplicada. Aguardando: OK para aplicar e resposta de P-CONT-04 (evento obrigatório).
+
+## 2026-12-21 · Aplicadas em produção: tarifa, baixa parcial, data da operação
+Próximo passo: Yuri publica o front (cobranca.js?v=20261221b, manual.js?v=20261221c, core.js?v=20261221a) e testa: baixa parcial, nova operação com TAC, data de escrituração/pagamentos. Aguarda resposta de P-CONT-04 (evento obrigatório).

@@ -133,6 +133,9 @@
           const payload = items.map((x) => ({ operation_id: x.operation_id, installment_id: x.installment_id }));
           await run(ev.currentTarget, () => rpc('partner_baixa_extrato_v2', { p_items: payload, p_lines: [...sel], p_excess: diffInfo().diff > 0 ? excess : 'juros' }), 'Baixa registrada');
         } else {
+          /* parcela com recebimento parcial: a baixa total usaria o valor cheio; o restante deve ser registrado como parcial até zerar o saldo */
+          const bal = await rpc('partner_installments_balance', { p_installments: items.map((x) => x.installment_id) }).catch(() => null);
+          if (bal && (bal.items || []).some((b) => Number(b.n_partials) > 0)) { err.hidden = false; err.textContent = 'Há parcela com recebimento parcial. Dê baixa uma parcela por vez, marcando "Recebi só uma parte" e informando o valor do saldo: a parcela fecha quando o saldo zera.'; return; }
           const d = B.mask.iso(f.paid_on);
           if (!d || d > today()) { B.fieldError(f.paid_on, 'Use uma data até hoje'); return; }
           const byOp = {}; items.forEach((x) => { (byOp[x.operation_id] = byOp[x.operation_id] || []).push(x.installment_id); });

@@ -1,4 +1,4 @@
--- Partners · Contabilidade: lançamentos de OPERAÇÃO (custo de escrituração, comissão da operação e PAGAMENTOS ligados à operação) passam a ser datados no DIA DA OPERAÇÃO · NÃO APLICADA.
+-- Partners · Contabilidade: lançamentos de OPERAÇÃO (custo de escrituração, comissão da operação e PAGAMENTOS ligados à operação) passam a ser datados no DIA DA OPERAÇÃO · APLICADA em produção em 21/12/2026 com OK do Yuri ("Aplique tudo").
 -- Pedido do Yuri (18/12/2026): "O custo de escrituração deve ser lançado no dia da operação, e não no dia atual" e "Os lançamentos em Pagamentos devem ser lançados no dia da operação, não no dia atual".
 -- Hoje: 'escr:' e 'comop:' usam a data de APROVAÇÃO (= hoje, quando a operação é aprovada hoje com data antiga) e 'pay:' usa a data em que o pagamento foi registrado.
 -- Depois: data da operação = coalesce(operations.start_date, paid_at, approved_at, created_at). Vale para 'escr:', 'comop:' e para 'pay:' dos tipos operacao, comissao_operacao e escrituracao (ref_id = operação).

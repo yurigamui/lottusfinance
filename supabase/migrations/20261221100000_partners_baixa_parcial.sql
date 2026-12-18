@@ -1,4 +1,4 @@
--- Partners · Cobrança: BAIXA PARCIAL de parcela (receber parte do valor e manter o saldo em aberto) · NÃO APLICADA.
+-- Partners · Cobrança: BAIXA PARCIAL de parcela (receber parte do valor e manter o saldo em aberto) · APLICADA em produção em 21/12/2026 com OK do Yuri ("Aplique tudo").
 -- Decisão do Yuri (18/12/2026): "Sim, valor parcial" e imputação "juros primeiro" (multa, mora e juros acumulados são abatidos antes do principal; Código Civil art. 354).
 -- SÓ funções e tabela NOVAS: nenhuma função existente é alterada (partner_mark_received, partner_baixa_extrato_v2, partner_installments_payoff e _close_charge ficam como estão). Reversão: supabase/rollback/20261221_baixa_parcial_reverter.sql.
 -- Teste local: bash scripts/partners-local/parcial-run.sh

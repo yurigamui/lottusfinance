@@ -1,4 +1,4 @@
--- Partners · Contabilidade: C1 TARIFA DE PAGAMENTO gera lançamento SÓ COM REGRA (opt-in) + C6 tira a "Fatura da Lottus" do catálogo · NÃO APLICADA.
+-- Partners · Contabilidade: C1 TARIFA DE PAGAMENTO gera lançamento SÓ COM REGRA (opt-in) + C6 tira a "Fatura da Lottus" do catálogo · APLICADA em produção em 21/12/2026 com OK do Yuri ("Aplique tudo").
 -- Decisões do Yuri (18/12/2026): C1 "Sim, só com regra"; C6 "Não entra". Reversão: supabase/rollback/20261220_contabil_tarifa_reverter.sql. Teste local: bash scripts/partners-local/tarifa-run.sh
 -- Altera SÓ 2 funções (patch exato; aborta se o trecho não ocorrer exatamente 1 vez; ACL conferida antes/depois): public._acct_sync(uuid) e public._acct_rule_catalog().
 -- COMO FUNCIONA: se o fundo tem a regra 'tarifa_pagamento' (escopo lottus, evento ATIVO), cada tarifa > 0 de fund_payment_fees vira o lançamento 'fee:<kind>:<ref_id>', datado no PAGAMENTO

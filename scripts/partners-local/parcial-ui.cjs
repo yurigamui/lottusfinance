@@ -126,6 +126,14 @@ const srv = serve(false), srvN = serve(true);
     ok(errs.length === 0, 'sem erro de JS/CSP ' + errs.join(';')); await ctx.close();
   }
 
+  console.log('\n== baixa total bloqueada em parcela com recebimento parcial');
+  { const w = newWorld({ partials: [{ amount: 100, paid_on: '2026-12-10' }], saldo: 930 }); const { ctx, pg, errs } = await setup(browser, 1280, w);
+    await pg.goto(originA + '/#/cobranca'); await pg.waitForSelector('[data-one]');
+    await pg.locator('[data-one]').first().click(); await pg.waitForSelector('#bf'); await pg.waitForTimeout(400);
+    await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);
+    ok(/Há parcela com recebimento parcial/.test(await txt(pg, '#bf-err')) && callsOf(w, 'partner_mark_received').length === 0, 'baixa total recusada com mensagem e sem chamar partner_mark_received');
+    ok(errs.length === 0, 'sem erro de JS/CSP'); await ctx.close(); }
+
   console.log('\n== larguras 320 / 375 / 768 / 1280 (gaveta aberta, parcial marcado)');
   for (const wd of [320, 375, 768, 1280]) {
     const w = newWorld({ partials: [{ amount: 100, paid_on: '2026-12-10' }], saldo: 930 }); const { ctx, pg } = await setup(browser, wd, w); const origin = wd < 768 ? originN : originA;
