@@ -574,10 +574,11 @@
   async function ruleCatalog() {
     try {
       const c = await rpc('partner_acct_rule_catalog');
-      if (Array.isArray(c) && c.length) return { list: c.filter((x) => x && x.key).map((x) => ({ key: String(x.key), label: x.label || x.key, base: x.base || '', group: x.group || '', emitted: x.emitted !== false, def: x.default || '', pending: x.pending || '' })), fallback: false };
+      if (Array.isArray(c) && c.length) return { list: c.filter((x) => x && x.key).map((x) => ({ key: String(x.key), label: x.label || x.key, base: x.base || '', group: x.group || '', matrix: x.matrix === true, emitted: x.emitted !== false, def: x.default || '', pending: x.pending || '' })), fallback: false };
     } catch (_) { /* usa a lista fixa */ }
-    return { list: LOTTUS_TYPES.map(([key, label, base]) => ({ key, label, base, group: '', emitted: true, def: '', pending: '' })), fallback: true };
+    return { list: LOTTUS_TYPES.map(([key, label, base]) => ({ key, label, base, group: '', matrix: false, emitted: true, def: '', pending: '' })), fallback: true };
   }
+  const INSTR = [['cessao', 'Cessão'], ['nota_comercial', 'Nota comercial'], ['ccb', 'CCB'], ['confissao_divida', 'Confissão de dívida'], ['fluxo_futuro', 'Fluxo futuro']];
   async function rulesPane(pane, adm) {
     const [events, data, cat] = await Promise.all([rpc('partner_acct_events'), rpc('partner_acct_rules'), ruleCatalog()]);
     const cur = { lottus: {}, extrato: {} };
@@ -586,24 +587,36 @@
     const sel = (scope, key, lbl, off) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" aria-label="${esc('Evento contábil de ' + lbl)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     // regras gravadas para tipos que o catálogo não lista continuam valendo (salvar não pode apagá-las)
     const known = new Set(cat.list.map((x) => x.key));
-    const groups = [...new Set(cat.list.map((x) => x.group))];
+    const flat = cat.list.filter((x) => !x.matrix), mx = cat.list.filter((x) => x.matrix);
+    const groups = [...new Set(flat.map((x) => x.group))];
+    const cell = (key, lbl, col) => `<td>${sel('lottus', key, `${lbl} (${col})`, false).replace('Selecione o evento contábil', key.includes(':') ? 'Usar o padrão' : 'Sem evento')}</td>`;
+    const matrixRow = (t) => `<tr><th scope="row" class="u-tl"><b>${esc(t.label)}</b>${t.def ? `<div class="small muted">${esc(t.def)}</div>` : ''}</th>${cell(t.key, t.label, 'padrão').replace('<td>', '<td data-col="padrao">')}${INSTR.map(([i, l]) => cell(t.key + ':' + i, t.label, l)).join('')}</tr>`;
     const rowOf = (t) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}${t.def ? `<div class="small muted">${esc(t.emitted ? 'Padrão: ' : '')}${esc(t.def)}</div>` : ''}${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td class="small muted">${esc(t.base)}</td><td>${sel('lottus', t.key, t.label, !t.emitted && !cur.lottus[t.key])}</td></tr>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
         ${cat.fallback ? '<div class="help" role="status">Não foi possível carregar o catálogo completo de tipos agora. Mostrando os tipos conhecidos; os demais aparecem quando o catálogo carregar.</div>' : ''}
         <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
-          ${groups.map((g) => `${g ? `<tr class="grp"><th colspan="3" scope="colgroup">${esc(g)}</th></tr>` : ''}${cat.list.filter((x) => x.group === g).map(rowOf).join('')}`).join('')}</tbody></table></div>
+          ${groups.map((g) => `${g ? `<tr class="grp"><th colspan="3" scope="colgroup">${esc(g)}</th></tr>` : ''}${flat.filter((x) => x.group === g).map(rowOf).join('')}`).join('')}</tbody></table></div>
+        ${mx.length ? `<div><h2 class="u-m0">Por tipo de operação</h2><p class="u-m4t small muted">Escolha o evento de cada movimento para cada tipo de operação. Vale o evento do tipo; se estiver vazio, vale a coluna “Padrão (todos)”. Nas colunas de tipo, “Usar o padrão” herda a coluna Padrão. Recebimento de juros e desconto, sem evento, lançam com as contas padrão. No pagamento da operação, o evento pode usar valor de face, líquido e deságio como base de cada linha.</p></div>
+        <div class="table-wrap"><table class="pol" id="mxt"><thead><tr><th>Movimento</th><th>Padrão (todos)</th>${INSTR.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${mx.map(matrixRow).join('')}</tbody></table></div>
+        ${adm ? '<div class="row"><button class="btn secondary" type="button" id="seed">Criar eventos padrão para os tipos sem regra</button></div>' : ''}` : ''}
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
     if (!adm) return;
+    const seed = pane.querySelector('#seed');
+    if (seed) seed.onclick = async () => {
+      const ok = await B.confirmAction({ title: 'Criar eventos padrão por tipo', text: 'Cria, para cada tipo de operação que ainda não tem regra, os eventos padrão (contas do plano do tipo) e as regras de Pagamento, Recebimento de principal, juros, desconto e provisão. Regras já existentes não são trocadas. Isso LIGA o lançamento automático desses movimentos.', confirmLabel: 'Criar eventos' });
+      if (ok == null) return;
+      try { const r = await run(seed, () => rpc('partner_acct_rules_seed', {}), 'Eventos padrão criados'); toast(`${r && r.created != null ? r.created : 0} regra(s) criada(s); ${r && r.kept != null ? r.kept : 0} já existiam`); rulesPane(pane, adm); } catch (_) { /* run já mostra o erro */ }
+    };
     pane.querySelector('#rf').onsubmit = (e) => {
       e.preventDefault();
       const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
       // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
       Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
-      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!known.has(k) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
+      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!known.has(k.split(':')[0]) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }
@@ -671,6 +684,7 @@
   const EVENT_NOTE = { apropriacao: 'Usado na valorização das debêntures (Debêntures › Séries › Contabilidade). Não tem linha “Banco”: use só contas do plano. Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.', recebimento: 'Usado também na integralização das séries (precisa de uma linha “Banco”).', pagamento: '' };
   function eventModal(e, analytic, done) {
     const isApr = () => !!f && f.kind.value === 'apropriacao';
+    const isPag = () => !!f && (f.kind.value || (f.querySelector('[name=kind]:checked') || {}).value) === 'pagamento';
     const opts = (sel) => `${isApr() ? '' : '<option value="">Banco</option>'}${analytic.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
     const start = e ? e.lines : [{ account_id: analytic[0] ? analytic[0].id : '', side: 'D', pct: 100 }, { account_id: '', side: 'C', pct: 100 }];
     let f = null;
@@ -686,18 +700,20 @@
     f = box.querySelector('#ef');
     const err = box.querySelector('#ee'), help = box.querySelector('#eh'), ln = box.querySelector('#ln'), ek = box.querySelector('#ek');
     B.formInit(box);
-    let lines = start.map((l) => ({ account_id: l.account_id || '', side: l.side, pct: num(l.pct) || 100 }));
+    let lines = start.map((l) => ({ account_id: l.account_id || '', side: l.side, pct: num(l.pct) || 100, base: l.base || '' }));
     const draw = () => {
       ln.innerHTML = lines.map((l, i) => `<div class="row" style="gap:6px;margin-bottom:6px;align-items:center">
         <select class="input" data-i="${i}" data-k="side" style="max-width:110px" aria-label="Débito ou crédito"><option value="D" ${l.side === 'D' ? 'selected' : ''}>Débito</option><option value="C" ${l.side === 'C' ? 'selected' : ''}>Crédito</option></select>
         <select class="u-flex1 input" data-i="${i}" data-k="account_id" aria-label="Conta">${opts(l.account_id)}</select>
         <input class="input" data-i="${i}" data-k="pct" value="${l.pct}" inputmode="decimal" style="max-width:76px" aria-label="Percentual do valor"><span class="small muted">%</span>
+        ${isPag() ? `<select class="input" data-i="${i}" data-k="base" style="max-width:150px" aria-label="Base do valor (só no pagamento da operação)"><option value="" ${l.base ? '' : 'selected'}>Valor padrão</option><option value="bruto" ${l.base === 'bruto' ? 'selected' : ''}>Valor de face</option><option value="liquido" ${l.base === 'liquido' ? 'selected' : ''}>Líquido pago</option><option value="desagio" ${l.base === 'desagio' ? 'selected' : ''}>Deságio</option></select>` : ''}
         ${lines.length > 2 ? `<button class="btn ghost sm" type="button" data-rm="${i}" aria-label="Remover">×</button>` : ''}</div>`).join('');
       ln.querySelectorAll('[data-k]').forEach((x) => (x.onchange = () => { const L = lines[+x.dataset.i]; L[x.dataset.k] = x.dataset.k === 'pct' ? num(String(x.value).replace(',', '.')) : x.value; check(); }));
       ln.querySelectorAll('[data-rm]').forEach((x) => (x.onclick = () => { lines.splice(+x.dataset.rm, 1); draw(); }));
       check();
     };
     const check = () => {
+      if (lines.some((l) => l.base)) { help.textContent = 'Com base definida, cada linha usa o valor de face, líquido ou deságio da operação (percentual sobre essa base). O lançamento precisa fechar: face = líquido + deságio.'; help.style.color = ''; return; }
       const d = lines.filter((l) => l.side === 'D').reduce((t, l) => t + num(l.pct), 0), c = lines.filter((l) => l.side === 'C').reduce((t, l) => t + num(l.pct), 0);
       help.textContent = Math.abs(d - c) < 0.0001 && d > 0 ? 'Débitos e créditos batem. Cada percentual é sobre o valor da movimentação.' : `Débitos somam ${d}% e créditos ${c}%: precisam ser iguais.`;
       help.style.color = Math.abs(d - c) < 0.0001 && d > 0 ? '' : 'var(--danger)';
@@ -715,7 +731,7 @@
       if (!f.name.value.trim()) { err.hidden = false; err.textContent = 'Dê um nome ao evento.'; return; }
       const kind = f.kind.value || (f.querySelector('[name=kind]:checked') || {}).value;
       try {
-        await run(ev.currentTarget, () => rpc('partner_acct_event_save', { p: { id: e ? e.id : null, name: f.name.value.trim(), kind, lines: lines.map((l) => ({ account_id: l.account_id || null, side: l.side, pct: l.pct })) } }), 'Evento salvo');
+        await run(ev.currentTarget, () => rpc('partner_acct_event_save', { p: { id: e ? e.id : null, name: f.name.value.trim(), kind, lines: lines.map((l) => ({ account_id: l.account_id || null, side: l.side, pct: l.pct, base: isPag() && l.base ? l.base : null })) } }), 'Evento salvo');
         closeModal(); done();
       } catch (x) { err.hidden = false; err.textContent = /unbalanced/.test(String(x && (x.message || x))) ? 'Débitos e créditos precisam somar o mesmo percentual, com no máximo uma linha “Banco”.' : msg(x); }
     };

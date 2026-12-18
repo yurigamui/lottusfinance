@@ -23,10 +23,11 @@ const LINES = (a, b, v) => [{ account_id: a, code: a === 'a2' ? '3.1.01' : '1.1.
 const entry = (n, o) => ({ key: 'e:' + uid(n), date: o.date || '2026-12-01', kind: o.kind || 'Lançamento', description: o.desc, amount: o.v, event_id: null, event: o.event || null, parties: [], lines: LINES('a2', 'a3', o.v), editable: !!o.editable, origin: o.origin, src: o.src || null, ref: o.ref || null });
 const CATALOG = [
   ...['integralizacao', 'valorizacao', 'resgate', 'juros'].map((k, i) => ({ key: k, label: ['Integralização recebida', 'Valorização de debêntures', 'Resgate de debêntures', 'Pagamento de juros de debêntures'][i], base: 'valor', group: 'Debêntures', emitted: true, default: 'D Banco / C Debêntures' })),
-  ...['operacao', 'comissao_operacao'].map((k) => ({ key: k, label: k === 'operacao' ? 'Operação paga ao cedente' : 'Comissão de originação (operação)', base: 'valor de face', group: 'Operações', emitted: true, default: 'D Direitos / C Banco' })),
+  ...['operacao', 'comissao_operacao'].map((k) => ({ key: k, label: k === 'operacao' ? 'Operação paga ao cedente' : 'Comissão de originação (operação)', base: 'valor de face', group: 'Operações', matrix: k === 'operacao', emitted: true, default: 'D Direitos / C Banco' })),
   ...['pg_resgate', 'pg_juros', 'pg_avulso'].map((k) => ({ key: k, label: 'Tesouraria ' + k, base: 'valor pago', group: 'Tesouraria', emitted: true, default: 'D A pagar / C Banco' })),
   { key: 'tarifa_pagamento', label: 'Tarifa de pagamento (Pix/TED)', base: 'tarifa', group: 'Tesouraria', emitted: false, default: 'Não gera lançamento hoje', pending: 'Qual conta de despesa bancária? A tarifa entra por este lançamento ou pelo extrato?' },
   { key: 'estorno_operacao', label: 'Estorno de operação', base: 'valor de face', group: 'Operações', emitted: false, default: 'Não gera lançamento', pending: 'O estorno deve aparecer como lançamento de reversão?' },
+  { key: 'recebimento_sacado', label: 'Recebimento de principal', base: 'valor da parcela', group: 'Operações', matrix: true, emitted: true, default: 'Sem evento: não lança' },
   { key: 'fatura_lottus', label: 'Fatura da Lottus ao fundo', base: 'valor da fatura', group: 'Tesouraria', emitted: false, default: 'Não gera lançamento hoje', pending: 'A fatura entra na contabilidade do fundo?' },
 ];
 function newWorld(o = {}) {
@@ -60,6 +61,7 @@ function rpcReply(w, fn, a) {
     case 'partner_acct_rules': return { rules: w.rules };
     case 'partner_acct_rule_catalog': return CATALOG;
     case 'partner_acct_rules_save': return { ok: true };
+    case 'partner_acct_rules_seed': return { ok: true, created: 3, kept: 1 };
     default: return [];
   }
 }
@@ -230,13 +232,22 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     console.log('\n== regras');
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
     await pg.goto(oA + '/#/config/contabilidade/regras'); await pg.waitForSelector('#rf table.pol');
-    const n = await pg.locator('#rf tbody select').count();
-    ok(n === CATALOG.length, 'todos os tipos do catálogo listados (' + n + ' de ' + CATALOG.length + ')');
+    const n = await pg.locator('#rf table.pol:not(#mxt) tbody select').count(); const nFlat = CATALOG.filter((x) => !x.matrix).length;
+    ok(n === nFlat, 'tipos do catálogo (fora da matriz) listados (' + n + ' de ' + nFlat + ')');
+    ok(await pg.locator('#mxt tbody tr').count() === 2 && await pg.locator('#mxt tbody select').count() === 12, 'matriz por tipo de operação: 2 movimentos × (padrão + 5 tipos)');
+    ok(await pg.inputValue('#mxt select[data-k=operacao]') === 'ev1' && await pg.inputValue('#mxt select[data-k="operacao:ccb"]') === '', 'matriz mostra a regra padrão gravada e o tipo CCB vazio');
     ok(await pg.locator('#rf .tag:text("Ainda não gera lançamento")').count() === 3 && /Qual conta de despesa bancária/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=tarifa_pagamento]').isDisabled(), 'emitted=false: selo, pergunta pendente do catálogo e seletor desabilitado');
     ok(await pg.locator('#rf select[data-k=juros]').isEnabled() && await pg.inputValue('#rf select[data-k=juros]') === 'ev1', 'tipo novo (juros) editável e com a regra gravada');
+    await pg.selectOption('#mxt select[data-k="operacao:ccb"]', 'ev1'); await pg.selectOption('#mxt select[data-k="recebimento_sacado:cessao"]', 'ev1');
     await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
     const sv = calls(w, 'partner_acct_rules_save').pop().args.p.rules;
+    ok(sv.some((r) => r.tx_type === 'operacao:ccb') && sv.some((r) => r.tx_type === 'recebimento_sacado:cessao') && sv.filter((r) => r.tx_type === 'operacao').length === 1, 'salvar envia a regra por tipo (operacao:ccb) sem duplicar a padrão');
     ok(sv.some((r) => r.scope === 'extrato' && r.tx_type === 'tarifa_x') && sv.some((r) => r.scope === 'lottus' && r.tx_type === 'operacao') && sv.some((r) => r.tx_type === 'juros'), 'salvar reenvia as regras do extrato e as já gravadas');
+    w.rules.push({ scope: 'lottus', tx_type: 'operacao:cessao', event_id: 'ev1' });
+    await pg.reload(); await pg.waitForSelector('#mxt'); await pg.selectOption('#mxt select[data-k="operacao:cessao"]', ''); await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
+    ok(!calls(w, 'partner_acct_rules_save').pop().args.p.rules.some((r) => r.tx_type === 'operacao:cessao'), 'limpar a célula de um tipo remove a regra (não volta ao salvar)');
+    await pg.click('#seed'); await pg.waitForSelector('#modal-root .modal'); await pg.click('#modal-root [data-act=ok]'); await pg.waitForTimeout(400);
+    ok(calls(w, 'partner_acct_rules_seed').length === 1, 'botão "Criar eventos padrão" confirma e chama partner_acct_rules_seed');
     if (SHOTS) await shot(pg, 'regras', 1280);
     ok(errs.length === 0, 'sem erro de JS/CSP' + errs.join('|'));
     await ctx.close();
