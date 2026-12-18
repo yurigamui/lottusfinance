@@ -221,3 +221,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Pendência P-CONT-06 (parametrização, aguarda o Yuri):** o evento de pagamento de escrituração debita "Custo de escrituração" e o `escr:` também debita o custo na data da operação, o que conta a despesa duas vezes. Para a divisão correta, o evento do pagamento deve debitar "Escrituração e honorários a pagar" (baixa da obrigação). Não alterei o evento.
 
 - 21/12/2026: evento do pagamento de escrituração agora debita a conta a pagar (dado, sem migração); desfaz a contagem dupla do custo.
+
+- 21/12/2026: correção — a troca do débito foi primeiro gravada na coluna errada (`acct_events.account_id`); a linha real do evento (`acct_event_lines`) foi corrigida em seguida. Criada a regra `escrituracao` (evento "Custo de escrituração (provisão)": D 5.1.01.002 / C 2.1.01.002) e o pagamento ficou D 2.1.01.002 / C Banco. Conferido por leitura; lançamentos só se refazem na sincronização.
