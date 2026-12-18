@@ -125,3 +125,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Com o OK do Yuri. O segredo `WEBHOOKS_CRON_SECRET` (maiúsculas) foi criado pelo Yuri em Edge Functions → Secrets e no Vault; o agendador lê do Vault (`vault.decrypted_secrets`), o valor não está no comando nem passou pelo chat.
 - Verificado por leitura: 2 disparos consecutivos com HTTP 200 e `{"recebidos":0,...}` (nenhum webhook configurado). Prova que o segredo da função e o do Vault coincidem.
 - Para desligar: `select cron.unschedule('partners-webhooks-dispatch');`. Rotacionar o segredo exige trocar nos dois lugares.
+
+## 18/12/2026 · Multi-fundo: respostas do Yuri
+- P1 (aprovação): o fundo adicional passa pela MESMA aprovação da Lottus (`routing=false` até aprovar), sem exceção para conta antiga.
