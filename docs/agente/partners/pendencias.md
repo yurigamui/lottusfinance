@@ -198,3 +198,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-02** Se existir `funders.acct_closed_until`, lançamentos até essa data ficam congelados; hoje a coluna não existe (sem fechamento de período).
 - **P-TRANCHE-03** Front de tranches/tipo de parcela pronto e testado só com servidor simulado; conferir na tela real: valores de SAC/Bullet no preview, `can_edit` de `partner_operation_note` em operação sem termos, `net` no editor.
 - **P-WEBHOOK-01** Despacho ativo (job 52, 1/min, 200 OK com 0 eventos). Falta exercitar com receptor real: criar webhook na tela, enviar teste, rotacionar segredo, entrega de operação paga.
+- **P-MULTI-01** E-mail de aviso a quem já tem conta e é adicionado a outro fundo (decisão P4): ler o corpo real da função de convite em produção, propor o patch e o texto do e-mail ([preencher] remetente/assunto aprovados), testar sem enviar e-mail real, publicar só com OK.
