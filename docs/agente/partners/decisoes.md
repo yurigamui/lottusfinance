@@ -271,3 +271,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Nomes de contraparte (razão social, originador/escriturador) em maiúsculas ao digitar e ao salvar (só front; cadastros antigos não convertidos).
 - Pagamento (operação, tranche, agenda): mesmo modal, com "Conta de destino" e "+ Adicionar conta nova".
 - Análise de UX completa em `ux-analise.md`.
+- 22/12/2026 (Yuri): "Operação já assinada" com PDF opcional. Data da assinatura continua obrigatória; sem PDF a evidência registra que vale a declaração de quem registrou. Migração 20261222400000 aplicada (rollback em `supabase/rollback/20261222_assinado_sem_pdf_reverter.sql`).

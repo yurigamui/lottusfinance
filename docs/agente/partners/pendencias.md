@@ -232,5 +232,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-FF-01** — `partner_receivables_ff`: teste SQL local criado (`ff-run.sh`, 12 verificações, `_ff_state` simulado). A busca da tela (nome, CNPJ, código) e a paginação já valem para o fluxo futuro (feitas no navegador, testadas em `parcial-ui.cjs`); o `p_q` da RPC não é usado. Resolvida. Verificador (22/12): aprovado com ressalvas; erro da RPC agora avisa na tela e o rollback foi criado.
 
 - P-UX-01: Yuri escolher a onda da análise de UX (`ux-analise.md`) e decidir o escopo mobile.
-- P-ASS-01: "contrato já assinado" opcional exige decisão jurídica (aprovar sem PDF de evidência?).
 - P-UX-02: maiúsculas em nomes de representantes e conversão no servidor; teste de UI do select "Conta de destino".
+- P-ASS-02: teste de UI do modal 'Operação já assinada' sem PDF não foi escrito; validado só em SQL (transação revertida).

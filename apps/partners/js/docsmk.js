@@ -463,14 +463,14 @@
     const kindName = { cessao: 'Termo de cessão', nota_comercial: 'Termo da nota comercial', ccb: 'CCB' }[ck.kind] || 'Termo da operação';
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     const row = (key, label) => `<div class="fsec"><h3>${label}</h3><div class="fgrid">
-        <div class="field full"><label class="filebox"><input type="file" name="${key}_file" accept="application/pdf,.pdf" hidden><span class="btn secondary sm">Escolher PDF assinado</span><span class="fname" data-name="${key}">Nenhum arquivo escolhido</span></label></div>
+        <div class="field full"><label class="filebox"><input type="file" name="${key}_file" accept="application/pdf,.pdf" hidden><span class="btn secondary sm">Anexar PDF assinado <span class="small muted">(opcional)</span></span><span class="fname" data-name="${key}">Nenhum arquivo escolhido</span></label></div>
         <div class="field"><label>Data da assinatura</label><input class="input" name="${key}_date" data-mask="date" value="${B.mask.toBr(today)}"></div></div></div>`;
     const box = B.modal({ title: 'Operação já assinada',
       subtitle: 'Os documentos foram assinados em outra plataforma. Nada é enviado para assinatura nem por e-mail.',
       body: `<form id="ms" class="stack" novalidate>
         <div class="field"><label>Plataforma de assinatura <span class="small muted">(opcional)</span></label><input class="input" name="platform" maxlength="80" placeholder="Ex.: ClickSign, D4Sign, DocuSign"></div>
         ${row('term', kindName)}${needMaster ? row('master', 'Contrato-mãe <span class="small muted">(opcional)</span>') : ''}
-        <div class="note-box small">Use o PDF final, com as assinaturas e, se tiver, o relatório de assinaturas. Até 5 MB por arquivo. A data informada é a da assinatura original e fica no registro.</div>
+        <div class="note-box small">O PDF é opcional: se tiver o arquivo final com as assinaturas, anexe (até 5 MB). Sem PDF, vale a sua declaração de que o documento foi assinado na data informada, e isso fica no registro.</div>
         <div class="error-box" id="ms-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Registrar e aprovar</button>' });
     B.mask.attach(box);
@@ -484,13 +484,12 @@
       for (const [k, label] of parts) {
         const file = f[k + '_file'].files[0], iso = B.mask.iso(f[k + '_date']);
         if (!file && k === 'master') continue;
-        if (!file) return showErr(`Escolha o PDF do ${label}.`);
-        if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return showErr(`O arquivo do ${label} precisa ser um PDF.`);
-        if (file.size > 5 * 1024 * 1024) return showErr(`O PDF do ${label} passa de 5 MB.`);
+        if (file && !/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return showErr(`O arquivo do ${label} precisa ser um PDF.`);
+        if (file && file.size > 5 * 1024 * 1024) return showErr(`O PDF do ${label} passa de 5 MB.`);
         if (!iso) return showErr(`Informe a data da assinatura do ${label}.`);
         if (iso > today) return showErr(`A data da assinatura do ${label} não pode ser no futuro.`);
         if (iso < '2000-01-01') return showErr(`A data da assinatura do ${label} é anterior a 2000.`);
-        data[k] = { file, signed_on: iso };
+        data[k] = { file: file || null, signed_on: iso };
       }
       if (before && (await before()) === false) return;
       try {
@@ -499,6 +498,7 @@
           const base = `${me.funder.id}/assinados/${opId}`;
           const p = { platform: f.platform.value.trim() };
           for (const k of Object.keys(data)) {
+            if (!data[k].file) { p[k] = { signed_on: data[k].signed_on }; continue; }
             const path = `${base}/${k}-${Date.now()}.pdf`;
             const { error } = await B.sb.storage.from('boletos').upload(path, data[k].file, { contentType: 'application/pdf', upsert: false });
             if (error) throw new Error('Não conseguimos enviar o PDF: ' + error.message);
@@ -610,7 +610,7 @@
         let st = legacy.signed || done ? ['Assinado', 'success'] : c ? (c.status === 'draft' ? ['Rascunho', ''] : [`${c.signers.filter((s) => s.status === 'signed').length} de ${c.signers.length} assinaram`, 'warning']) : legacy.doc ? ['Documento antigo', 'warning'] : [k === 'contrato_mae' ? 'Opcional, não anexado' : 'Gerado ao aprovar', ''];
         const xd = extOf(k);
         if (xd) st = [`Assinado externamente · ${B.mask.toBr(xd.signed_on)}`, 'success'];
-        const act = xd ? `<button class="linkbtn" data-ext="${esc(xd.path)}">Ver PDF</button>` : c ? `<button class="linkbtn" data-see="${esc(c.id)}">Ver</button>`
+        const act = xd ? (xd.path ? `<button class="linkbtn" data-ext="${esc(xd.path)}">Ver PDF</button>` : '<span class="small muted">Sem PDF</span>') : c ? `<button class="linkbtn" data-see="${esc(c.id)}">Ver</button>`
           : legacy.doc ? `<button class="linkbtn" data-legacy="${esc(legacy.doc.id)}">Ver</button>` : '';
         return `<div class="docrow"><div><b>${label}</b></div><span class="tag ${st[1]}">${st[0]}</span><span>${act}</span></div>`;
       }).join('')}${files.map((f) => { const lc = f.collection_id ? cols.find((c) => c.id === f.collection_id) : null; const all = lc && lc.signers.length && lc.signers.every((x) => x.status === 'signed');
