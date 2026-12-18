@@ -220,3 +220,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 
 ## Cadastros "Outros" gravados como Investidor (2026-12-21)
 - **P-CAD-01** — RESOLVIDA em 21/12/2026 (OK do Yuri): o cadastro da Junta Comercial (CNPJ, sem movimento) foi convertido de `investidor` para `outro` em produção, por UPDATE pontual por id. O outro investidor sem movimento NÃO foi alterado (não confirmado pelo Yuri).
+- **P-CONT-06** — evento de pagamento de escrituração debita o custo (conta a despesa 2x com o lançamento da operação). Trocar o débito para a conta a pagar. Aguarda o Yuri.
