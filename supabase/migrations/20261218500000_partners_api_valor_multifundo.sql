@@ -1,4 +1,4 @@
--- Partners · API de leitura com multi-fundo: _api_updated_values elege QUALQUER membro ativo do fundo da chave · NÃO APLICADA.
+-- Partners · API de leitura com multi-fundo: _api_updated_values elege QUALQUER membro ativo do fundo da chave · APLICADA em produção em 18/12/2026 com o OK do Yuri.
 -- Problema (lido em produção, 18/12/2026): _api_updated_values só elegia membro que NÃO tem outro fundo ativo. Com multi-fundo, se todos os membros do fundo têm outro fundo, valor_atualizado saía vazio ({}) SEM aviso.
 -- Evidência de que a restrição é desnecessária: a cadeia chamada (_op_updated_value -> _op_note, _note_chain_value, _ff_state, _today_br) NÃO usa _partner()/_partner_admin()/_my_funder_id();
 --   o único uso de auth.uid() é em _op_updated_value, que confere se o usuário é membro ATIVO do fundo DA PRÓPRIA OPERAÇÃO (não do "fundo em uso"). O isolamento continua garantido por 2 filtros: o.funder_id = p_funder
