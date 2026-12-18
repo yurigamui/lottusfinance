@@ -128,3 +128,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 18/12/2026 · Multi-fundo: respostas do Yuri
 - P1 (aprovação): o fundo adicional passa pela MESMA aprovação da Lottus (`routing=false` até aprovar), sem exceção para conta antiga.
+- P2 (plano): cada fundo paga o plano à parte (faturamento por `funder_id`), sem desconto para o 2º fundo.
