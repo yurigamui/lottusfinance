@@ -1,4 +1,4 @@
--- Partners · Multi-fundo (P-MULTI-02): _my_funder_id() passa a respeitar o fundo EM USO (partner_prefs), igual a _partner() · NÃO APLICADA.
+-- Partners · Multi-fundo (P-MULTI-02): _my_funder_id() passa a respeitar o fundo EM USO (partner_prefs), igual a _partner() · APLICADA em produção em 18/12/2026 com o OK do Yuri.
 -- Por quê (lido em produção, 18/12/2026): _my_funder_id() devolve o vínculo MAIS ANTIGO (order by created_at limit 1). Ela é usada por (1) as 3 políticas do Storage "partners: boletos do fundo" (enviar/ler/trocar),
 --   (2) _partner_can_read('boletos') e (3) _email_funder(p_meta) como último recurso. Com 2+ fundos, quem está no fundo B (em uso) só conseguiria enviar/ler boletos do fundo A (o mais antigo).
 -- O QUE MUDA: só a cláusula ORDER BY, que passa a ser a mesma de _partner(): fundo da preferência primeiro, depois o mais antigo. Quem tem 1 fundo, ou nenhuma preferência, continua com o mesmo resultado.
