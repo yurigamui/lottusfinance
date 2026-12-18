@@ -120,3 +120,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 18/12/2026 · Edge function partners-webhooks publicada (v1, verify_jwt desligado)
 - Publicada com o OK do Yuri. Código idêntico ao do repositório (só o cabeçalho mudou). A função só aceita POST com `Authorization: Bearer <WEBHOOKS_CRON_SECRET>`; esse segredo AINDA NÃO existe, então toda chamada devolve 401 e nada é despachado. Não chamei a função.
 - Para ativar faltam: (1) criar o segredo `WEBHOOKS_CRON_SECRET` na função (valor só do Yuri/painel; eu não crio segredo sem OK), (2) agendar a chamada a cada minuto (pg_cron + pg_net ou agendador do Supabase). Ambos precisam de OK.
+
+## 18/12/2026 · Despacho de webhooks agendado (pg_cron job 52 `partners-webhooks-dispatch`, a cada minuto)
+- Com o OK do Yuri. O segredo `WEBHOOKS_CRON_SECRET` (maiúsculas) foi criado pelo Yuri em Edge Functions → Secrets e no Vault; o agendador lê do Vault (`vault.decrypted_secrets`), o valor não está no comando nem passou pelo chat.
+- Verificado por leitura: 2 disparos consecutivos com HTTP 200 e `{"recebidos":0,...}` (nenhum webhook configurado). Prova que o segredo da função e o do Vault coincidem.
+- Para desligar: `select cron.unschedule('partners-webhooks-dispatch');`. Rotacionar o segredo exige trocar nos dois lugares.
