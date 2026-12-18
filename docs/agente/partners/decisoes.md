@@ -107,3 +107,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Regras do tipo de parcela (decisão técnica, a confirmar com o Yuri): Price = parcela fixa (cálculo atual); SAC = amortização igual + juros sobre o saldo (parcelas decrescentes); Bullet = juros a cada período e principal na última (taxa 0: parcela única no último vencimento). Cessão: SAC = divisão igual; Bullet = parcela única no último vencimento (desconto continua vindo do preço). Não se aplica a parcelas informadas à mão nem a fluxo futuro.
 - Tranches na criação: soma = líquido da operação (valor pedido; em cessão, o valor presente do preview), erro `tranches_sum`.
 - Conferido em produção só por leitura (funções, ACL, coluna, constraint, cálculo SAC/Bullet/Price); nenhuma operação foi criada para testar.
+- 18/12/2026: o Yuri confirmou as regras de Price/SAC/Bullet (inclusive cessão: SAC = divisão igual, Bullet = parcela única no último vencimento).
