@@ -112,3 +112,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 18/12/2026 · Migração 20261217100000 aplicada (contábil: manuais editáveis, lote, regras)
 - Aplicada em produção com o OK do Yuri. Conferido por leitura: 9 funções com ACL correta (internas só `service_role`, RPCs só `authenticated`), `_acct_post` com `jur→juros` e `pg_juros`, `partner_acct_entry_list` com `editable/origin/src/ref`, catálogo com 20 tipos. Nenhum lançamento foi alterado ou apagado para testar.
 - "Manual" = source nulo ou `manual:`; `bank:` e automáticos travados. Seis tipos de regra seguem sem emitir lançamento até decisão contábil do Yuri (docs/agente/partners/contabil-regras-automaticas.md).
+
+## 18/12/2026 · Migração 20261217200000 aplicada (webhooks de saída)
+- Aplicada em produção com o OK do Yuri. Conferido por leitura: 2 tabelas (RLS ligado, sem políticas), 3 gatilhos `fwh_*`, 5 RPCs `partner_webhook_*` só para `authenticated`, internas só `service_role`, anon sem acesso. 0 webhooks configurados: os gatilhos não enfileiram nada até um admin salvar um.
+- Não exercitado: salvar/rotacionar/testar (exige sessão de admin e Vault real). A edge function `partners-webhooks` NÃO foi publicada; sem ela a fila não é despachada. Publicar exige OK do Yuri.

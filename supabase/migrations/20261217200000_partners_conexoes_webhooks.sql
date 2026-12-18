@@ -1,4 +1,4 @@
--- Partners · Conexões › Etapa 2, parte 1: WEBHOOKS DE SAÍDA do fundo · NÃO APLICADA. Função de borda (NÃO publicada): supabase/functions/partners-webhooks.
+-- Partners · Conexões › Etapa 2, parte 1: WEBHOOKS DE SAÍDA do fundo · APLICADA em produção em 18/12/2026 com o OK do Yuri (edge function partners-webhooks NÃO publicada). Função de borda (NÃO publicada): supabase/functions/partners-webhooks.
 -- Aplicar só em branch/local e, em produção, só com OK explícito do Yuri. Reversão: supabase/rollback/20261217_conexoes_webhooks_reverter.sql.
 -- Teste local: scripts/partners-local/webhooks-run.sh. Documentação: docs/agente/partners/conexoes-webhooks.md. Depende de 20261216100000 (_api_op_start/_api_op_end).
 --
