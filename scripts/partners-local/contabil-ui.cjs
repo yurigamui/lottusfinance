@@ -233,7 +233,8 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     const hs = await pg.locator('#rf h2').allTextContents();
     ok(hs.join('|') === 'Comissionamento|Cessão|Nota comercial|CCB|Confissão de dívida|Fluxo futuro|Tesouraria|Operações', 'seções: Comissionamento, uma por tipo de operação e as demais (' + hs.join('|') + ')');
     ok(!/Debêntures|Padrão \(todos\)|Por tipo de operação/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=resgate]').count() === 0, 'sem Debêntures, sem coluna "Padrão" e sem "Por tipo de operação"');
-    ok(await pg.locator('#rf table.pol').count() === 8 && await pg.locator('#rf table.pol thead th').count() === 24, 'todas as seções usam a mesma tabela (3 colunas)');
+    ok(await pg.locator('#rf details.rl-sec').count() === 8 && await pg.locator('#rf table.pol thead th').count() === 16, 'todas as seções usam o mesmo bloco recolhível e a mesma tabela (2 colunas)');
+    ok(/regras sem evento/.test(await txt(pg, '.rl-sum')) && await pg.locator('#rf details.rl-sec[open]').count() >= 1, 'resumo no topo mostra quantas regras faltam e abre só as seções incompletas');
     ok(await pg.locator('#rf select[data-k="operacao:ccb"]').count() === 1 && await pg.locator('#rf select[data-k="recebimento_sacado:fluxo_futuro"]').count() === 1, 'cada tipo tem seus movimentos');
     ok(await pg.inputValue('#rf select[data-k="operacao:ccb"]') === 'ev1' && await pg.inputValue('#rf select[data-k="recebimento_sacado:ccb"]') === '', 'regra padrão antiga vem preenchida no tipo; sem regra, vazio');
     ok(await pg.locator('#rf .tag:text("Ainda não gera lançamento")').count() === 3 && /Qual conta de despesa bancária/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=tarifa_pagamento]').isDisabled(), 'emitted=false: selo, pergunta pendente do catálogo e seletor desabilitado');

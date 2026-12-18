@@ -265,3 +265,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Tranche (migração 20261222300000, APLICADA): `_treasury_items` lista cada tranche (kind `tranche`, favorecido = cedente) e deixa de listar a linha `operacao` das operações com tranches; `partner_treasury_pay` aceita `tranche` (conta do fundo + data até hoje; marca a tranche paga, guarda a conta em `operation_tranches.account_id`, define `paid_at` da operação se ainda vazio); `partner_treasury_list` devolve data/conta/método. Contabilidade não muda (sem `fund_payments`; o lançamento da operação segue em `op:`). Pix pela API não vale para tranche (só registro manual). O botão da operação abre o mesmo modal (conta, data, tarifa).
 - Testada em transação revertida em produção com uma tranche real (nada gravado) e em UI simulada (`tranches-ui.cjs`). **Não testado** com pagamento real, nem a tarifa de tranche.
 - Painel: "Carteira a receber" agora = `partner_receivables(open).totals.open` + saldo atualizado do fluxo futuro (igual ao "A receber" de Cobranças). Se a lista de fluxo futuro falhar, mantém o valor antigo do painel. O relatório (`reports.js`, "Carteira a receber" do `partner_report`) NÃO foi alterado. **Sem teste de UI** do painel.
+
+## 22/12/2026 — Regras contábeis simplificadas, nomes em maiúsculas, UX
+- Regras de lançamento: seções recolhíveis (abertas só se faltar evento), 2 colunas, resumo no topo com "Criar eventos padrão".
+- Nomes de contraparte (razão social, originador/escriturador) em maiúsculas ao digitar e ao salvar (só front; cadastros antigos não convertidos).
+- Pagamento (operação, tranche, agenda): mesmo modal, com "Conta de destino" e "+ Adicionar conta nova".
+- Análise de UX completa em `ux-analise.md`.

@@ -230,3 +230,7 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-13** — regras por tipo: "Criar eventos padrão" JÁ EXECUTADO em produção em 22/12 (23 regras, 5 tipos); falta revisar as contas de cada evento. Isso liga recebimento, provisão mensal e juros efetivos por tipo (afeta operações futuras/pagas). Publicar `contabilidade.js` v20261222a.
 - **P-CONT-14** — editor de evento com "Base" (face/líquido/deságio) sem teste de UI dedicado.
 - **P-FF-01** — `partner_receivables_ff`: teste SQL local criado (`ff-run.sh`, 12 verificações, `_ff_state` simulado). A busca da tela (nome, CNPJ, código) e a paginação já valem para o fluxo futuro (feitas no navegador, testadas em `parcial-ui.cjs`); o `p_q` da RPC não é usado. Resolvida. Verificador (22/12): aprovado com ressalvas; erro da RPC agora avisa na tela e o rollback foi criado.
+
+- P-UX-01: Yuri escolher a onda da análise de UX (`ux-analise.md`) e decidir o escopo mobile.
+- P-ASS-01: "contrato já assinado" opcional exige decisão jurídica (aprovar sem PDF de evidência?).
+- P-UX-02: maiúsculas em nomes de representantes e conversão no servidor; teste de UI do select "Conta de destino".
