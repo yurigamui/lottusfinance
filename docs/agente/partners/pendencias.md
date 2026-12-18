@@ -208,3 +208,7 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-PARC-02** — **Lançamentos contábeis** do parcial não são gerados (`_acct_sync` ainda trata a parcela como aberta até fechar). Definir regra (recebimento de direitos creditórios por parcial) antes de aplicar.
 - **P-PARC-03** — Baixa total em lote (várias parcelas) ignora parciais já feitos: `partner_mark_received` usa o valor cheio. Antes de aplicar em produção, decidir se bloqueia a baixa total de parcela com parcial (recomendado: usar o saldo).
 - **P-PARC-04** — Não testado com sessão real nem com dados de produção; a migração não foi aplicada.
+
+## Contábil · data e evento (2026-12-21)
+- **P-CONT-04 (aguarda o Yuri)** — "Só movimentar o que tiver evento contábil parametrizado; sem evento, dar erro pedindo para parametrizar". Hoje o fundo tem **0 regras** e os lançamentos automáticos usam contas padrão. Decidir: vale para **todos** os lançamentos automáticos (recomendado) ou só escrituração e pagamento da operação. Efeito: sem regra o `_acct_sync` falha com mensagem "Parametrize o evento «…»" (e a tela de Contabilidade precisa mostrar o erro, hoje ela engole). Não construído.
+- **P-CONT-05** — Aplicar `20261221200000` regera os lançamentos de escrituração/pagamento já existentes com a data da operação (efeito em períodos já fechados: conferir `_acct_closed_until` antes). Não testado em produção.

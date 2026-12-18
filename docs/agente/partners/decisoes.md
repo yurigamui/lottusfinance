@@ -179,3 +179,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **RPCs:** `partner_installments_balance`, `partner_installment_partials`, `partner_baixa_parcial_preview`, `partner_baixa_parcial` (só quem assina; operação paga; parcela aberta), `partner_baixa_parcial_undo` (só o último parcial de parcela ainda aberta). Quando o saldo zera, a parcela fecha pelo mesmo `_close_charge` da baixa total.
 - **Front:** na gaveta "Dar baixa" de **uma** parcela há "Recebimento parcial" (valor, data, prévia do saldo, histórico com "Desfazer"); a lista mostra "Parcial · recebido … · saldo …".
 - **Testes:** local 30/30 + rollback idêntico (`scripts/partners-local/parcial-run.sh`); interface 20/20 com Supabase simulado (`parcial-ui.cjs`, 320/375/768/1280 px).
+
+## 2026-12-21 · Contábil: lançamentos de operação no DIA DA OPERAÇÃO
+- **Pedido do Yuri:** o custo de escrituração e os lançamentos em "Pagamentos" ligados à operação devem ser datados no dia da operação, não no dia em que foram aprovados/registrados.
+- **Achado (leitura em produção):** `escr:` usava `approved_at` (18/12/2026) enquanto a operação é de `start_date` 25/03/2025; `pay:` usava a data do registro do pagamento.
+- **Construído (NÃO aplicado):** migração `20261221200000_partners_contabil_data_operacao` (patch exato do `_acct_sync`): data da operação = `coalesce(start_date, paid_at, approved_at, created_at)` para `escr:`, `comop:` e `pay:` dos tipos operacao/comissao_operacao/escrituracao. Avulso, resgate e comissão de integralização seguem datados no pagamento. `op:` não muda. Teste local 11/11 + rollback idêntico (`dataoperacao-run.sh`).

@@ -38,3 +38,6 @@ Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o 
 
 ## 2026-12-21 · Baixa parcial
 Construída e testada localmente (SQL 30/30, interface 20/20). **Não aplicada.** Próximo passo: OK do Yuri para aplicar `20261221100000` (e decidir P-PARC-03 antes). Continua pendente a pergunta sobre aplicar `20261220100000` (tarifa, casamento com extrato pendente: P-CONT-03).
+
+## 2026-12-21 · Data da operação (contábil)
+Migração 20261221200000 pronta e testada local (11/11), NÃO aplicada. Aguardando: OK para aplicar e resposta de P-CONT-04 (evento obrigatório).
