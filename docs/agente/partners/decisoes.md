@@ -210,3 +210,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 2026-12-21 · TAC em operação já existente
 - Editar operação ganhou a seção "TAC" (valor, data, evento de recebimento, conta do fundo) e o botão "Lançar TAC", que cria o recebimento em Pagamentos. Resolve P-TAC-03. **Não testado em interface** (só `node --check` e `check.mjs`); falta um teste do editor do portal.
+
+## 2026-12-21 · Contábil C2: estorno do pagamento gera reversão datada (migração 20261221400000, APLICADA)
+- Ao estornar o pagamento de uma operação, o lançamento original `op:` é mantido (foto em `acct_op_reversals`) na data original e a reversão (sinais invertidos, mesmas contas) é lançada na data do estorno. Só existe reversão se havia lançamento `op:` (sem evento parametrizado não havia).
+- Teste local 19/19 e rollback idêntico (`bash scripts/partners-local/estorno-run.sh`). Em produção: conferido por leitura (RLS, sem grants, ACLs iguais, patches presentes). **Não exercitado:** nenhum estorno real; nada de interface mudou.
+- Efeito: lançamentos de estorno antigos (antes de hoje) não são recuperados; vale a partir do próximo estorno.
