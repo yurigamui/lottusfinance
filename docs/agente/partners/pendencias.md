@@ -227,5 +227,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-10** — a apropriação mensal usa as contas do evento (uma só para todos os instrumentos); o lançamento da operação usa contas por instrumento.
 - **P-CONT-11** — para ativar o C4: criar o evento (D Rendimentos a apropriar / C Rendimentos de direitos creditórios) e a regra "Apropriação do rendimento de operações".
 - **P-CONT-12** — para ativar o C5: criar o evento e a regra "Juros de nota comercial e CCB". Ao editar o valor/vencimento de parcela de nota, `discount` e `days` não são recalculados (afeta os juros do C5 e o rendimento do C4).
-- **P-CONT-13** — regras por tipo: decidir se roda "Criar eventos padrão" (liga pagamento, recebimento, provisão e juros efetivos por tipo) e revisar as contas de cada evento. Publicar `contabilidade.js` v20261222a.
+- **P-CONT-13** — regras por tipo: "Criar eventos padrão" JÁ EXECUTADO em produção em 22/12 (23 regras, 5 tipos); falta revisar as contas de cada evento. Isso liga recebimento, provisão mensal e juros efetivos por tipo (afeta operações futuras/pagas). Publicar `contabilidade.js` v20261222a.
 - **P-CONT-14** — editor de evento com "Base" (face/líquido/deságio) sem teste de UI dedicado.
