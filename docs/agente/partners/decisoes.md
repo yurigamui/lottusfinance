@@ -254,3 +254,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - O evento de Pagamento da operação aceita **base por linha** (face / líquido / deságio): D Direitos creditórios = face, C Banco = líquido, C Rendimento a apropriar = deságio. Se não fechar, não lança e aparece em "faltam eventos".
 - Botão "Criar eventos padrão": `partner_acct_rules_seed` cria eventos e regras do tipo que faltam, sem trocar regra existente. **Liga** o lançamento automático desses movimentos (pede confirmação).
 - Teste local 27/27 e rollback idêntico (`regrastipo-run.sh`); UI `contabil-ui.cjs` tudo certo. **Não testado** em produção com operação real; o editor de evento com base não tem teste de UI próprio; nenhuma regra por tipo foi criada em produção (o seed não foi executado).
+
+## 2026-12-22 · Regras de lançamento reorganizadas, calendário padronizado, Origem removida, "Tudo" na Tesouraria
+- Regras de Lançamento: saiu "Debêntures" da tela (as regras gravadas continuam valendo, a tela só não as mostra); nova seção "Comissionamento" (integralização e operação); saiu a coluna "Padrão" e o bloco "Por tipo de operação": uma seção por tipo (Cessão, Nota comercial, CCB, Confissão de dívida, Fluxo futuro) com a mesma tabela das demais. Comissionamento e tipos de operação exigem evento em todas as linhas para salvar; regra padrão antiga vem preenchida no tipo e vira regra do tipo ao salvar. Tesouraria e demais seguem opcionais (hoje vazias; exigir bloquearia o salvar).
+- Calendário: os 4 campos de data nativos (tranches na edição e na criação, filtro De/Até do histórico da série) passaram para o mesmo campo com máscara e calendário próprio (dd/mm/aaaa) usado nas outras telas.
+- Movimentações: removida a coluna "Origem"; o motivo do travamento ficou como dica na descrição.
+- Tesouraria: filtro de datas ganhou "Tudo" (sem limite). **Sem teste de UI** (não há teste da Tesouraria).

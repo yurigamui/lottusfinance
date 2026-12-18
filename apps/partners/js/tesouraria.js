@@ -152,7 +152,7 @@
       try {
         await run(ev.currentTarget, () => rpc('partner_payment_schedule', { p: { direction: dir(), who: p.name, document: p.document, party_kind: p.kind, amount: v, date: d, event_id: f.event.value, account_id: f.acc.value, note: f.note.value.trim(),
           paid: f.done.checked, pix_key: cp ? (cp.pix_key || '') : '', cp_bank: cp || null, fee_method: out ? f.ft.value : null, fee: out ? (B.mask.parse(f.fee.value) || 0) : 0 } }), f.done.checked ? (out ? 'Pagamento registrado' : 'Recebimento registrado') : 'Transferência agendada');
-        closeModal(); if (state.pf) { state.pf.st = 'all'; if (!f.done.checked && (d < state.pf.from || d > state.pf.to)) { state.pf.from = d < state.pf.from ? d : state.pf.from; state.pf.to = d > state.pf.to ? d : state.pf.to; } } done();
+        closeModal(); if (state.pf) { state.pf.st = 'all'; if (!f.done.checked && state.pf.from && state.pf.to && (d < state.pf.from || d > state.pf.to)) { state.pf.from = d < state.pf.from ? d : state.pf.from; state.pf.to = d > state.pf.to ? d : state.pf.to; } } done();
       } catch (e) { bad(B.message(e)); }
     };
   }
@@ -266,7 +266,7 @@
     const isPaid = (x) => x.status === 'paid';
     const dayOf = (x) => String(isPaid(x) ? (x.paid_at || x.date) : (x.date || x.due_date)).slice(0, 10);
     const shown = list.filter((x) => !x.ext && (pf.dir === 'all' || (pf.dir === 'in') === (x.direction === 'in'))
-      && (pf.st === 'all' ? (x.status === 'pending' || isPaid(x)) : pf.st === 'paid' ? isPaid(x) : x.status === 'pending') && dayOf(x) >= pf.from && dayOf(x) <= pf.to)
+      && (pf.st === 'all' ? (x.status === 'pending' || isPaid(x)) : pf.st === 'paid' ? isPaid(x) : x.status === 'pending') && (!pf.from || dayOf(x) >= pf.from) && (!pf.to || dayOf(x) <= pf.to))
       .sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
     const sumOut = shown.filter((x) => x.direction !== 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0), sumIn = shown.filter((x) => x.direction === 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0);
     const situ = (x) => (isPaid(x) ? (x.direction !== 'in' ? 'Pago' : 'Recebido') : (dayOf(x) < t0 ? 'Atrasado' : 'Pendente'));
@@ -302,8 +302,8 @@
     if (q('#pf-range')) {
       const addD = (n) => { const d = new Date(`${t0}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
       const mEnd = () => { const d = new Date(`${t0.slice(0, 7)}-01T12:00:00`); d.setMonth(d.getMonth() + 1); d.setDate(0); return d.toISOString().slice(0, 10); };
-      B.mask.rangePicker(q('#pf-range'), { get: () => ({ from: pf.from, to: pf.to }), set: (f, t) => { if (!f || !t) return; pf.from = f; pf.to = t; reload(); },
-        presets: () => [{ label: 'Hoje', from: t0, to: t0 }, { label: 'Próximos 7 dias', from: t0, to: addD(6) }, { label: 'Este mês', from: `${t0.slice(0, 7)}-01`, to: mEnd() }, { label: 'Próximos 30 dias', from: t0, to: addD(29) }] });
+      B.mask.rangePicker(q('#pf-range'), { get: () => ({ from: pf.from, to: pf.to }), emptyLabel: 'Tudo', set: (f, t) => { if (!!f !== !!t) return; pf.from = f || ''; pf.to = t || ''; reload(); },
+        presets: () => [{ label: 'Tudo', from: '', to: '' }, { label: 'Hoje', from: t0, to: t0 }, { label: 'Próximos 7 dias', from: t0, to: addD(6) }, { label: 'Este mês', from: `${t0.slice(0, 7)}-01`, to: mEnd() }, { label: 'Próximos 30 dias', from: t0, to: addD(29) }] });
     }
     if (q('#pf-new')) q('#pf-new').onclick = () => recurringDrawer(null, reload);
     if (q('#pf-av')) q('#pf-av').onclick = () => moveDrawer(reload);

@@ -246,10 +246,11 @@
       const hf = { from: '', to: '' };
       const drawHist = () => {
         const rows = hist.filter((h) => (!hf.from || h.on_date >= hf.from) && (!hf.to || h.on_date <= hf.to));
-        histBox.innerHTML = `<h3>Histórico</h3><div class="row" style="gap:8px;align-items:end;margin-bottom:8px"><div class="field u-m0"><label class="small muted">De</label><input class="input" type="date" id="h-from" value="${esc(hf.from)}"></div><div class="field u-m0"><label class="small muted">Até</label><input class="input" type="date" id="h-to" value="${esc(hf.to)}"></div><button type="button" class="btn ghost sm" id="h-clear">Limpar</button></div>
+        histBox.innerHTML = `<h3>Histórico</h3><div class="row" style="gap:8px;align-items:end;margin-bottom:8px"><div class="field u-m0"><label class="small muted">De</label><input class="input" data-mask="date" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" id="h-from" value="${esc(hf.from ? B.mask.toBr(hf.from) : '')}"></div><div class="field u-m0"><label class="small muted">Até</label><input class="input" data-mask="date" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" id="h-to" value="${esc(hf.to ? B.mask.toBr(hf.to) : '')}"></div><button type="button" class="btn ghost sm" id="h-clear">Limpar</button></div>
           ${rows.length ? `<table class="mini"><thead><tr><th>Data</th><th>Tipo</th><th class="num">P.U.</th><th>Observação</th><th></th></tr></thead><tbody>${rows.map((h) => `<tr><td>${date(h.on_date)}</td><td><span class="tag ${/^Automático/.test(h.note || '') ? '' : 'info'}">${/^Automático/.test(h.note || '') ? 'Automática' : 'Manual'}</span></td><td class="num"><b>R$ ${pu2(h.unit_price)}</b></td><td class="small muted">${esc(h.note || '')}</td><td class="num nowrap"><button type="button" class="btn ghost sm" data-hedit="${esc(h.on_date)}">Editar</button> <button type="button" class="btn ghost sm" data-hdel="${esc(h.on_date)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="small muted">Nenhuma valorização no período.</div>'}`;
-        histBox.querySelector('#h-from').onchange = (e) => { hf.from = e.target.value; drawHist(); };
-        histBox.querySelector('#h-to').onchange = (e) => { hf.to = e.target.value; drawHist(); };
+        B.mask.attach(histBox);
+        histBox.querySelector('#h-from').onchange = (e) => { hf.from = e.target.value.trim() ? B.mask.iso(e.target) : ''; drawHist(); };
+        histBox.querySelector('#h-to').onchange = (e) => { hf.to = e.target.value.trim() ? B.mask.iso(e.target) : ''; drawHist(); };
         histBox.querySelector('#h-clear').onclick = () => { hf.from = ''; hf.to = ''; drawHist(); };
         histBox.querySelectorAll('[data-hedit]').forEach((b) => (b.onclick = () => {
           const h = hist.find((y) => y.on_date === b.dataset.hedit); if (!h) return;
