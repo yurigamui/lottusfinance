@@ -195,3 +195,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - `20261220100000_partners_contabil_tarifa` (tarifa só com regra; fatura da Lottus fora do catálogo), `20261221100000_partners_baixa_parcial` (tabela `receivable_partials` + 5 RPCs + 2 internas) e `20261221200000_partners_contabil_data_operacao` (escr/comop/pay de operação datados no dia da operação). Aplicadas nessa ordem, cada uma com pré-checagem de âncoras e ACL conferida.
 - Verificação em produção SÓ POR LEITURA: RLS ligado e sem acesso direto à tabela; RPCs novas só `authenticated`; internas e `_acct_sync` sem acesso de `anon`/`authenticated`; `_acct_sync` contém os trechos da tarifa e da data da operação; `fatura_lottus` fora do catálogo; nenhum período fechado (`_acct_closed_until` nulo). Não exercitei nenhuma RPC com sessão real.
 - Proteção extra no front (P-PARC-03): baixa total (manual ou extrato) é recusada quando alguma parcela tem recebimento parcial.
+
+## 2026-12-21 · Cadastro em "Outros" saía como Investidor (corrigido no front)
+- **Causa:** em `cadastros.js` o campo oculto `kind` era fixado em `investidor` para tudo que aceita PF/PJ (investidor e outro), no cadastro novo e na edição. O banco aceita `outro`.
+- **Correção:** o campo oculto usa o tipo da aba. Editar um "outro" também deixa de convertê-lo em investidor. Teste de interface 5/5 (`cadastro-outro-ui.cjs`).
