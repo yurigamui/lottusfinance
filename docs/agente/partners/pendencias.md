@@ -226,3 +226,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-09** — liquidação antecipada: o rendimento ainda não apropriado de parcela paga antes do vencimento continua em "Rendimentos a apropriar".
 - **P-CONT-10** — a apropriação mensal usa as contas do evento (uma só para todos os instrumentos); o lançamento da operação usa contas por instrumento.
 - **P-CONT-11** — para ativar o C4: criar o evento (D Rendimentos a apropriar / C Rendimentos de direitos creditórios) e a regra "Apropriação do rendimento de operações".
+- **P-CONT-12** — para ativar o C5: criar o evento e a regra "Juros de nota comercial e CCB". Ao editar o valor/vencimento de parcela de nota, `discount` e `days` não são recalculados (afeta os juros do C5 e o rendimento do C4).

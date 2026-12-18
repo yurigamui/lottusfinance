@@ -240,3 +240,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Nova operação (prévia das parcelas):** botão "Excluir" por linha (mínimo 1). Teste de interface 3/3 (`tranches-ui.cjs`).
 - Tranches já podiam ser removidas linha a linha; a última linha continua não removível nos editores. Tesouraria já tinha "Excluir lançamento".
 - Teste local 11/11 e rollback idêntico (`excluir-run.sh`). **Não testado:** o editor do portal na interface (sem harness) e nenhuma exclusão real em produção.
+
+## 2026-12-21 · Contábil C5: juros de nota comercial/CCB (migração 20261221900000, APLICADA)
+- **Achado:** não foi preciso gravar um cronograma novo na criação. O juro de cada parcela já está em `operation_items.discount` (parcela − valor presente à taxa mensal, dias/30). Calcular a partir dali fica coerente com edição e exclusão de parcelas; um cronograma materializado ficaria desatualizado. (`operation_schedule` segue sendo só o cronograma importado de notas antigas, vazio em produção.)
+- Opt-in: regra "Juros de nota comercial e CCB" (`juros_nota_comercial`) com evento ativo (contas do evento; base = juros do mês). Último dia de cada mês encerrado, método dos juros efetivos por parcela, soma fechando exatamente no total. Com a regra, a apropriação linear do C4 deixa de valer para nota comercial e CCB (sem lançar duas vezes); cessão e fluxo futuro continuam no C4.
+- Baixa da provisão no pagamento: não há lançamento próprio; o recebimento da parcela baixa os direitos creditórios pelo valor cheio (C3 ou baixa pelo extrato).
+- Teste local 11/11 e rollback idêntico (`jurosnc-run.sh`). Em produção nenhuma operação paga: sem efeito visível. **Não testado** com operação real; parcelas editadas à mão mantêm o desconto original da criação (mesma limitação de alterar/incluir parcela hoje).
