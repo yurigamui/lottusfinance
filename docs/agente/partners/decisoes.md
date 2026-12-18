@@ -219,3 +219,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 2026-12-21 · Pagamento volta à data do pagamento; custo fica na data da operação (migração 20261221500000, APLICADA)
 - Motivo: pagamento de escrituração feito em 22/04/2025 saía em 25/03/2025 (data da operação) e movia o Banco antes de o dinheiro sair. Agora `pay:` usa a data do pagamento; `escr:` e `comop:` continuam na data da operação. Supera o item "pay:" de 20261221200000. Teste local 5/5 e rollback idêntico (`pagdata-run.sh`). Os lançamentos são regenerados na próxima sincronização da Contabilidade.
 - **Pendência P-CONT-06 (parametrização, aguarda o Yuri):** o evento de pagamento de escrituração debita "Custo de escrituração" e o `escr:` também debita o custo na data da operação, o que conta a despesa duas vezes. Para a divisão correta, o evento do pagamento deve debitar "Escrituração e honorários a pagar" (baixa da obrigação). Não alterei o evento.
+
+- 21/12/2026: evento do pagamento de escrituração agora debita a conta a pagar (dado, sem migração); desfaz a contagem dupla do custo.
