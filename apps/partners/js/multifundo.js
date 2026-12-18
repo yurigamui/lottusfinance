@@ -27,7 +27,7 @@
   let me = null, data = null, loadFailed = false, stale = false, checking = null, last = 0, bound = false, chan = null;
   const initial = (f) => esc(String((f && (f.trade_name || f.legal_name)) || 'P').trim()[0] || 'P').toUpperCase();
   const roleOf = (f) => (f.is_admin ? 'Administrador' : f.role || 'Representante');
-  const maxOf = () => (data && Number(data.max)) || 3;
+  const maxOf = () => (data && Number(data.max)) || 5;
 
   /* ---------- cabeçalho: seletor sempre visível ---------- */
   function orgHtml(m) {
@@ -201,7 +201,7 @@
     if (!list || !st || typeof st !== 'object') { fail('Não foi possível abrir agora. Tente de novo em instantes.'); return; }
     if (list.can_add === false) {
       el.innerHTML = `<div class="card su-add-card"><h1 class="u-m0" id="add-h">Adicionar fundo</h1>
-        <p class="u-mt12" role="status">${esc(TEXT.limit(Number(list.max) || 3))}</p><div class="u-mt12 su-add-actions">${back}</div></div>`;
+        <p class="u-mt12" role="status">${esc(TEXT.limit(Number(list.max) || 5))}</p><div class="u-mt12 su-add-actions">${back}</div></div>`;
       const h = el.querySelector('#add-h'); h.setAttribute('tabindex', '-1'); h.focus();
       return;
     }

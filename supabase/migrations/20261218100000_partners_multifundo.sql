@@ -7,8 +7,8 @@
 --   2) partner_add_funder(p jsonb)     CASCA FINA sobre a public.partner_signup(p) real (que já aceita quem tem fundo: exige e-mail confirmado, não-staff, valida kind/CNPJ/CPF/campos,
 --                                      'funder_exists', cria funders routing=false, membro admin, funder_billing(origin 'self', signup_by), grava partner_prefs e funder_changes 'signup').
 --                                      Soma só: trava de rajada, trava por usuário (duplo clique), auditoria 'funder_added' e exige vínculo ativo atual. O TETO de fundos é o do
---                                      partner_signup (3, count(funder_billing.signup_by = usuário)): o erro é o dele, 'signup_limit'. Subir para 5 exige alterar partner_signup (não feito).
---   3) _partner_max_funders()          interna (só service_role): 3, ESPELHO do teto do partner_signup, só para o can_add/max da lista. Se o teto do partner_signup mudar, mudar aqui.
+--                                      partner_signup (3, count(funder_billing.signup_by = usuário)): o erro é o dele, 'signup_limit'. O teto sobe para 5 pela migração 20261218200000 (separada; aplicar junto).
+--   3) _partner_max_funders()          interna (só service_role): 5, ESPELHO do teto do partner_signup, só para o can_add/max da lista. Se o teto do partner_signup mudar, mudar aqui.
 -- partner_switch_funder(uuid) JÁ EXISTE em produção (valida vínculo ativo em fundo ativo, upsert em partner_prefs, retorna {ok:true}, 'forbidden'): NÃO é recriada; o bloco 0 exige que exista.
 -- REGRA DE OURO: nenhuma função recebe funder_id como "fundo de trabalho".
 -- Auditoria: 'funder_added' em funder_changes do NOVO fundo (sem dado pessoal), além do 'signup' que o partner_signup já grava. A troca de fundo não gera linha.
@@ -43,10 +43,10 @@ end $$;
 
 -- 1) Interna -----------------------------------------------------------------------------------------------------------------------------------
 create or replace function public._partner_max_funders() returns integer
-language sql immutable security definer set search_path to '' as $function$ select 3 $function$;   -- espelho do teto de partner_signup
+language sql immutable security definer set search_path to '' as $function$ select 5 $function$;   -- espelho do teto de partner_signup (5 após 20261218200000)
 
 -- 2) partner_my_funders -------------------------------------------------------------------------------------------------------------------------
--- { active: <fundo em uso, o mesmo de _partner()>, max: 3, can_add: bool, funders: [ {id, legal_name, trade_name, kind, role, is_admin, in_use, routing, verification} ] }
+-- { active: <fundo em uso, o mesmo de _partner()>, max: 5, can_add: bool, funders: [ {id, legal_name, trade_name, kind, role, is_admin, in_use, routing, verification} ] }
 -- can_add: cadastros feitos por este usuário (funder_billing.signup_by) abaixo do teto. verification: 'approved' (routing=true) ou 'in_review'. Sem CNPJ.
 create or replace function public.partner_my_funders() returns jsonb
 language plpgsql stable security definer set search_path to '' as $function$

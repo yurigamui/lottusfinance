@@ -87,15 +87,20 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"77777777000100","terms":true,"legal_name":"Fundo Sete","kind":"fidc"}'::jsonb)$q$) = 'OK', 'u1: 2ª criação em 24 h');
 select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"88888888000100","terms":true,"legal_name":"Fundo Oito","kind":"fidc"}'::jsonb)$q$) = 'rate_limited', 'u1: 3ª criação em 24 h = rate_limited');
 select public.t_chk(public.t_cnt($q$select count(*) from public.funders where cnpj='88888888000100'$q$) = 0, 'rajada bloqueada não criou fundo');
-select public.t_chk(jsonb_array_length(public.partner_my_funders()->'funders') = 4 and (public.partner_my_funders()->>'can_add')::boolean and (public.partner_my_funders()->>'max')::int = 3, 'u1 com 4 vínculos (2 antigos + 2 próprios): can_add (2 de 3), max = 3');
+select public.t_chk(jsonb_array_length(public.partner_my_funders()->'funders') = 4 and (public.partner_my_funders()->>'can_add')::boolean and (public.partner_my_funders()->>'max')::int = 5, 'u1 com 4 vínculos (2 antigos + 2 próprios): can_add, max = 5');
 -- u1 passa 24 h: o 3º cadastro próprio passa; o 4º cai no teto de partner_signup
 reset role; update public.funder_members set created_at = now() - interval '2 days' where user_id = '00000000-0000-0000-0000-0000000000c1'; set role authenticated;
 select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"88888888000100","terms":true,"legal_name":"Fundo Oito","kind":"fidc"}'::jsonb)$q$) = 'OK', 'u1: 3º cadastro próprio (no teto)');
+select public.t_chk((public.partner_my_funders()->>'can_add')::boolean, 'com 3 cadastros próprios (teto 5): can_add = true');
+reset role; update public.funder_members set created_at = now() - interval '2 days' where user_id = '00000000-0000-0000-0000-0000000000c1'; set role authenticated;
+select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"99999999000100","terms":true,"legal_name":"Fundo Nove","kind":"fidc"}'::jsonb)$q$) = 'OK', 'u1: 4º cadastro próprio passa (teto 5)');
+reset role; update public.funder_members set created_at = now() - interval '2 days' where user_id = '00000000-0000-0000-0000-0000000000c1'; set role authenticated;
+select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"99999999000200","terms":true,"legal_name":"Fundo Dez","kind":"fidc"}'::jsonb)$q$) = 'OK', 'u1: 5º cadastro próprio (no teto)');
 select public.t_chk(not (public.partner_my_funders()->>'can_add')::boolean, 'no teto: can_add = false');
 reset role; update public.funder_members set created_at = now() - interval '2 days' where user_id = '00000000-0000-0000-0000-0000000000c1'; set role authenticated;
-select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"99999999000100","terms":true,"legal_name":"Fundo Nove","kind":"fidc"}'::jsonb)$q$) = 'signup_limit', 'u1: 4º cadastro = signup_limit (erro do partner_signup)');
-select public.t_chk(public.t_cnt($q$select count(*) from public.funders where cnpj='99999999000100'$q$) = 0, 'teto não criou fundo');
--- u7: já tem 3 cadastros próprios
+select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"99999999000300","terms":true,"legal_name":"Fundo Onze","kind":"fidc"}'::jsonb)$q$) = 'signup_limit', 'u1: 6º cadastro = signup_limit (erro do partner_signup)');
+select public.t_chk(public.t_cnt($q$select count(*) from public.funders where cnpj='99999999000300'$q$) = 0, 'teto não criou fundo');
+-- u7: já tem 5 cadastros próprios
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c7';
 select public.t_chk(public.t_err($q$select public.partner_add_funder('{"cnpj":"10000000000199","terms":true,"legal_name":"U7","kind":"fidc"}'::jsonb)$q$) = 'signup_limit', 'u7: signup_limit');
 select public.t_chk(not (public.partner_my_funders()->>'can_add')::boolean, 'u7: can_add = false');

@@ -29,10 +29,11 @@ end $$;
 revoke all on function public.partner_switch_funder(uuid) from public, anon;
 grant execute on function public.partner_switch_funder(uuid) to authenticated;
 create function public.partner_signup(p jsonb) returns uuid language plpgsql security definer set search_path to '' as $$
-declare v_f uuid;
+declare v_f uuid; u record;
 begin
-  if auth.uid() is null then raise exception 'unauthorized'; end if;
-  if (select count(*) from public.funder_billing where signup_by = auth.uid()) >= 3 then raise exception 'signup_limit'; end if;
+  select auth.uid() as id into u;
+  if u.id is null then raise exception 'unauthorized'; end if;
+  if (select count(*) from public.funder_billing where signup_by = u.id) >= 3 then raise exception 'signup_limit'; end if;
   if coalesce(p->>'cnpj', '') = '' then raise exception 'cnpj_invalid'; end if;
   if coalesce(p->>'terms', '') <> 'true' then raise exception 'terms_required'; end if;
   if exists (select 1 from public.funders where cnpj = p->>'cnpj') then raise exception 'funder_exists'; end if;
@@ -67,8 +68,8 @@ insert into public.funder_members (id, funder_id, user_id, is_admin, active, cre
  ('00000000-0000-0000-0000-0000000000a6','00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000c5', false, true, now() - interval '10 days'),
  ('00000000-0000-0000-0000-0000000000a7','00000000-0000-0000-0000-0000000000f5','00000000-0000-0000-0000-0000000000c6', true,  true, now() - interval '30 days'),
  ('00000000-0000-0000-0000-0000000000a8','00000000-0000-0000-0000-0000000000f5','00000000-0000-0000-0000-0000000000c7', true,  true, now() - interval '30 days');
--- u7 já fez 3 cadastros próprios (teto de partner_signup)
-insert into public.funder_billing (funder_id, origin, signup_by) values ('00000000-0000-0000-0000-0000000000f1','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f2','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f3','self','00000000-0000-0000-0000-0000000000c7');
+-- u7 já fez 5 cadastros próprios (teto de partner_signup)
+insert into public.funder_billing (funder_id, origin, signup_by) values ('00000000-0000-0000-0000-0000000000f1','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f2','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f3','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f4','self','00000000-0000-0000-0000-0000000000c7'),('00000000-0000-0000-0000-0000000000f5','self','00000000-0000-0000-0000-0000000000c7');
 insert into public.operations (funder_id, gross_amount) values
  ('00000000-0000-0000-0000-0000000000f1', 100), ('00000000-0000-0000-0000-0000000000f1', 101),
  ('00000000-0000-0000-0000-0000000000f2', 200),

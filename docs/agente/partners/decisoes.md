@@ -129,3 +129,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 18/12/2026 · Multi-fundo: respostas do Yuri
 - P1 (aprovação): o fundo adicional passa pela MESMA aprovação da Lottus (`routing=false` até aprovar), sem exceção para conta antiga.
 - P2 (plano): cada fundo paga o plano à parte (faturamento por `funder_id`), sem desconto para o 2º fundo.
+- P3 (limite): sobe de 3 para 5 cadastros próprios por conta. Exige alterar `partner_signup` (compartilhada com o cadastro aberto): migração própria `20261218200000_partners_multifundo_limite5.sql` (patch exato, ACL conferida; rollback `supabase/rollback/20261218_multifundo_limite5_reverter.sql`), NÃO APLICADA. `_partner_max_funders` na migração multifundo agora devolve 5. Testes locais 74/74 (patch, não reaplica, rollback volta a 3). O trecho do teto em produção foi lido (ocorre 1 vez, `>= 3 then raise exception 'signup_limit'`). Aplicar as duas migrações juntas, só com OK.

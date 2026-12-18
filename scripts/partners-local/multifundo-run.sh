@@ -12,6 +12,12 @@ P=(psql -X -q -h "$WORK" -p "$PORT" -U postgres -d postgres)
 MIG="$ROOT/supabase/migrations/20261218100000_partners_multifundo.sql"; RB="$ROOT/supabase/rollback/20261218_multifundo_reverter.sql"
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$D/_multifundo_stub.sql" >/dev/null
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$MIG"
+L5="$ROOT/supabase/migrations/20261218200000_partners_multifundo_limite5.sql"; L5RB="$ROOT/supabase/rollback/20261218_multifundo_limite5_reverter.sql"
+"${P[@]}" -v ON_ERROR_STOP=1 -f "$L5" && echo "limite5 aplicado"
+"${P[@]}" -v ON_ERROR_STOP=1 -f "$L5" >/dev/null 2>&1 && echo "ERRO: limite5 reaplicou sem falhar" || echo "limite5 não reaplica (trecho já trocado): ok"
+"${P[@]}" -v ON_ERROR_STOP=1 -f "$L5RB" && echo "rollback limite5 ok"
+"${P[@]}" -At -c "select position('>= 3 then raise exception ''signup_limit' in pg_get_functiondef('public.partner_signup(jsonb)'::regprocedure)) > 0" | sed 's/^/teto voltou a 3 (esperado t): /'
+"${P[@]}" -v ON_ERROR_STOP=1 -f "$L5" && echo "limite5 reaplicado após rollback"
 echo "--- reaplica (idempotência) ---"
 "${P[@]}" -v ON_ERROR_STOP=1 -f "$MIG" 2>&1 | { grep -v "NOTICE" || true; }; echo "reaplicou ok"
 "${P[@]}" -At -f "$D/_multifundo_test.sql" 2>&1 | grep -v "^SET$\|^GRANT\|^REVOKE\|^INSERT\|^RESET\|^CREATE\|^DO$\|^UPDATE\|^$" | tee "$WORK/out.txt"
