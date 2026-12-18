@@ -184,3 +184,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Pedido do Yuri:** o custo de escrituração e os lançamentos em "Pagamentos" ligados à operação devem ser datados no dia da operação, não no dia em que foram aprovados/registrados.
 - **Achado (leitura em produção):** `escr:` usava `approved_at` (18/12/2026) enquanto a operação é de `start_date` 25/03/2025; `pay:` usava a data do registro do pagamento.
 - **Construído (NÃO aplicado):** migração `20261221200000_partners_contabil_data_operacao` (patch exato do `_acct_sync`): data da operação = `coalesce(start_date, paid_at, approved_at, created_at)` para `escr:`, `comop:` e `pay:` dos tipos operacao/comissao_operacao/escrituracao. Avulso, resgate e comissão de integralização seguem datados no pagamento. `op:` não muda. Teste local 11/11 + rollback idêntico (`dataoperacao-run.sh`).
+
+## 2026-12-21 · TAC na nova operação
+- **Decidido pelo Yuri:** ao inserir a operação, campo "TAC" que faz um **lançamento em Tesouraria › Pagamentos, a receber** (recebimento agendado do cedente). Não desconta do valor líquido da operação.
+- **Como:** só front (`manual.js`): valor, data para receber, evento contábil (só eventos ATIVOS de recebimento) e conta do fundo; depois de criar a operação chama `partner_payment_schedule` (direction `in`, `paid:false`, label "TAC", party_kind cedente). Sem migração. Sem evento de recebimento ou sem conta: erro pedindo para parametrizar e a operação NÃO é criada. Se o agendamento falhar depois da operação criada: aviso claro (a operação fica; lançar em Pagamentos).
+- **Testes:** interface 18/18 (`tac-ui.cjs`), tranches-ui sem regressão. Não testado com sessão real.

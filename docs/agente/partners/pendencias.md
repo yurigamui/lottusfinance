@@ -212,3 +212,8 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 ## Contábil · data e evento (2026-12-21)
 - **P-CONT-04 (aguarda o Yuri)** — "Só movimentar o que tiver evento contábil parametrizado; sem evento, dar erro pedindo para parametrizar". Hoje o fundo tem **0 regras** e os lançamentos automáticos usam contas padrão. Decidir: vale para **todos** os lançamentos automáticos (recomendado) ou só escrituração e pagamento da operação. Efeito: sem regra o `_acct_sync` falha com mensagem "Parametrize o evento «…»" (e a tela de Contabilidade precisa mostrar o erro, hoje ela engole). Não construído.
 - **P-CONT-05** — Aplicar `20261221200000` regera os lançamentos de escrituração/pagamento já existentes com a data da operação (efeito em períodos já fechados: conferir `_acct_closed_until` antes). Não testado em produção.
+
+## TAC (2026-12-21)
+- **P-TAC-01** — O recebimento da TAC não fica ligado à operação (aparece em Pagamentos pelo texto "TAC · operação …"). Se o Yuri quiser ver a TAC no detalhe da operação ou bloquear exclusão, precisa de coluna/vínculo (migração).
+- **P-TAC-02** — Valor em % da face não existe (só R$). Perguntar se quer.
+- **P-TAC-03** — Edição da TAC depois de criada e TAC em operações já existentes: só pela tela Pagamentos.

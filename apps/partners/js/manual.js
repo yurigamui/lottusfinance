@@ -38,6 +38,9 @@
     const [series, ceds, sacs, escs, origs] = await Promise.all([rpc('partner_series_list').catch(() => []), Promise.all([rpc('partner_parties_list', { p_kind: 'cedente' }).catch(() => []), rpc('partner_app_cedentes').catch(() => [])]).then(([a, b]) => [...a, ...b]), rpc('partner_parties_list', { p_kind: 'sacado' }).catch(() => []),
       rpc('partner_parties_list', { p_kind: 'escriturador' }).catch(() => []), rpc('partner_originators_list').catch(() => [])]);
     const open = series.filter((s) => s.status === 'open');
+    /* TAC: vira um recebimento agendado em Tesouraria › Pagamentos (partner_payment_schedule, direção "in"); precisa de evento contábil de recebimento e conta do fundo */
+    const [tacEvents, tacAccounts] = await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]);
+    const tacEvs = (tacEvents || []).filter((e) => e.active && e.kind === 'recebimento');
     const partyOpts = (list) => `<option value="">Selecione…</option>` + list.map((x, i) => `<option value="${i}">${esc(x.legal_name || x.cnpj)} · ${esc(fmtCnpj(x.cnpj))}${x.source === 'app' ? ' · do app' : ''}</option>`).join('');
     const box = B.drawer({ title: 'Nova operação', subtitle: 'Escolha as partes; o sistema calcula as parcelas.',
       body: `<form id="nf" novalidate>
@@ -54,6 +57,12 @@
         <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
           <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
           <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
+        <div class="fsec" id="tac-row"><h3>TAC (opcional)</h3>
+          <div class="grid-2"><div class="field"><label>Valor da TAC</label>${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div>
+            <div class="field"><label>Data para receber</label><input class="input" name="tac_on" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div></div>
+          <div id="tac-more" hidden><div class="grid-2 u-mt8"><div class="field"><label>Evento contábil</label><select class="input" name="tac_ev">${tacEvs.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>Conta do fundo</label><select class="input" name="tac_acc">${(tacAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div></div>
+          <div class="help">Cria um recebimento a receber do cedente em Tesouraria › Pagamentos. Não altera o valor líquido da operação.</div></div></div>
         <div class="fsec" id="xml-row"><h3>Nota fiscal (opcional)</h3><label class="filebox"><input type="file" id="xml-file" accept=".xml,text/xml,application/xml" hidden><span class="btn secondary sm">Importar XML da NF-e</span><span class="fname" id="xml-name">Preenche valores e vencimentos</span></label></div>
         <div class="fsec"><h3>Valores</h3><div class="fgrid">
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
@@ -116,6 +125,7 @@
       box.querySelector('#esc-row').style.display = (f.instrument.value === 'nota_comercial' || f.instrument.value === 'ccb') ? '' : 'none';
       box.querySelector('#amt-l').textContent = loan ? 'Valor liberado ao cedente' : 'Valor de face';
       box.querySelector('#xml-row').style.display = loan ? 'none' : '';
+      box.querySelector('#tac-row').style.display = cfm ? 'none' : '';
       [f.n, f.period, f.first_due].forEach((i) => { i.closest('.field').style.display = isFf() ? 'none' : ''; });
       if (isFf()) box.querySelector('#amt-l').textContent = 'Valor inicial liberado';
       const amRow = box.querySelector('#am-row'), amHelp = box.querySelector('#am-help');
@@ -146,6 +156,8 @@
       if (ci < 0 || si < 0) showErr('O cedente ou o sacado da nota ainda não está cadastrado. Cadastre e selecione para continuar.');
     };
     B.commission.bind(f, origs);
+    const tacSync = () => { box.querySelector('#tac-more').hidden = !((B.mask.parse(f.tac.value) || 0) > 0); };
+    f.tac.addEventListener('input', tacSync);
     /* Liberação em tranches: linhas data + valor; a soma precisa bater com o líquido (do preview) */
     let lastNet = null;
     const tl = box.querySelector('#tl'), tlSum = box.querySelector('#tl-sum');
@@ -225,6 +237,14 @@
       if (!p.start_date) return showErr('Informe a data inicial.');
       if (p.instrument === 'fluxo_futuro' && !(p.monthly_rate > 0)) return showErr('Informe a taxa.');
       if (open.length && !p.series_id) return showErr('Escolha a série (lastro).');
+      const tacV = B.mask.parse(f.tac.value) || 0, tacD = B.mask.iso(f.tac_on);
+      if (tacV > 0) {
+        if (p.instrument === 'confissao_divida') return showErr('A TAC não se aplica à confissão de dívida.', true);
+        if (!tacD) return showErr('Informe a data para receber a TAC.', true);
+        if (!tacEvs.length) return showErr('Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis antes de lançar a TAC.', true);
+        if (!f.tac_acc.value) return showErr('Cadastre uma conta do fundo em Configurações › Banco para lançar a TAC.', true);
+        if (!f.tac_ev.value) return showErr('Escolha o evento contábil da TAC.', true);
+      }
       const trs = trRead();
       if (trs.length) {
         if (trs.some((q) => !q.release_date || !(q.amount > 0))) return showErr('Informe data e valor em todas as tranches (ou remova as linhas vazias).', true);
@@ -247,6 +267,11 @@
         if (c.originator_id || f.esc.value) { try { await rpc('partner_op_set_meta', { p_op: r.id, p: { escriturador_id: f.esc.value || null, ...c } }); } catch (_) { /* a operação já foi criada */ } }
         const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0;
         if (ec > 0 && f.esc.value) { try { await rpc('partner_op_set_escrituracao', { p_op: r.id, p_amount: ec }); } catch (_) { /* a operação já foi criada */ } }
+        if (tacV > 0) {
+          const ced = p.cedente || {};
+          try { await rpc('partner_payment_schedule', { p: { direction: 'in', who: ced.legal_name || ced.name || ced.cnpj, document: ced.cnpj, party_kind: 'cedente', amount: tacV, date: tacD, event_id: f.tac_ev.value, account_id: f.tac_acc.value, label: 'TAC', note: (r.code || r.op_code) ? 'TAC · operação ' + (r.code || r.op_code) : 'TAC · nova operação', paid: false } }); }
+          catch (e3) { B.toast && B.toast('A operação foi criada, mas a TAC não foi lançada em Pagamentos: ' + B.message(e3) + ' Lance-a em Tesouraria › Pagamentos.', true); }
+        }
         closeModal(); onDone && onDone(r);
       } catch (e) { showErr(B.message(e)); }
     };
