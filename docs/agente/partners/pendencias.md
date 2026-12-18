@@ -215,5 +215,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 
 ## TAC (2026-12-21)
 - **P-TAC-01** — O recebimento da TAC não fica ligado à operação (aparece em Pagamentos pelo texto "TAC · operação …"). Se o Yuri quiser ver a TAC no detalhe da operação ou bloquear exclusão, precisa de coluna/vínculo (migração).
-- **P-TAC-02** — Valor em % da face não existe (só R$). Perguntar se quer.
+- **P-TAC-02** — RESOLVIDA (21/12): a TAC aceita R$ ou % da face (convertida em reais na criação; o recebimento agendado guarda só o valor em reais).
 - **P-TAC-03** — Edição da TAC depois de criada e TAC em operações já existentes: só pela tela Pagamentos.

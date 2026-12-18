@@ -58,7 +58,8 @@
           <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
           <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
         <div class="fsec" id="tac-row"><h3>TAC (opcional)</h3>
-          <div class="grid-2"><div class="field"><label>Valor da TAC</label>${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div>
+          <div class="field" style="margin-bottom:12px">${B.seg('tac_k', [['fixed', 'Valor em R$'], ['percent', '% da face']], 'fixed')}</div>
+          <div class="grid-2"><div class="field"><label id="tac-l">Valor da TAC</label><div id="tac-w-fixed">${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div><div id="tac-w-pct" hidden>${B.affix('<input class="input" name="tac_pct" data-mask="rate" placeholder="0,00" inputmode="decimal">', { suf: '% da face' })}</div><div class="help" id="tac-calc" aria-live="polite"></div></div>
             <div class="field"><label>Data para receber</label><input class="input" name="tac_on" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div></div>
           <div id="tac-more" hidden><div class="grid-2 u-mt8"><div class="field"><label>Evento contábil</label><select class="input" name="tac_ev">${tacEvs.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
             <div class="field"><label>Conta do fundo</label><select class="input" name="tac_acc">${(tacAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div></div>
@@ -156,8 +157,16 @@
       if (ci < 0 || si < 0) showErr('O cedente ou o sacado da nota ainda não está cadastrado. Cadastre e selecione para continuar.');
     };
     B.commission.bind(f, origs);
-    const tacSync = () => { box.querySelector('#tac-more').hidden = !((B.mask.parse(f.tac.value) || 0) > 0); };
-    f.tac.addEventListener('input', tacSync);
+    const tacKind = () => (f.tac_k && f.tac_k.value) || 'fixed';
+    const tacValue = () => { if (tacKind() === 'fixed') return B.mask.parse(f.tac.value) || 0; const face = B.mask.parse(f.amount.value) || 0, pc = B.mask.parse(f.tac_pct.value) || 0; return Math.round(face * pc) / 100; };
+    const tacSync = () => {
+      const pct = tacKind() === 'percent'; box.querySelector('#tac-w-fixed').hidden = pct; box.querySelector('#tac-w-pct').hidden = !pct;
+      box.querySelector('#tac-l').textContent = pct ? 'Percentual da TAC' : 'Valor da TAC';
+      const v = tacValue(), calc = box.querySelector('#tac-calc');
+      calc.textContent = pct ? (v > 0 ? `TAC de ${brl(v)} sobre a face de ${brl(B.mask.parse(f.amount.value) || 0)}` : ((B.mask.parse(f.amount.value) || 0) > 0 ? '' : 'Informe o valor de face para calcular.')) : '';
+      box.querySelector('#tac-more').hidden = !(v > 0);
+    };
+    ['input', 'change'].forEach((ev) => { f.addEventListener(ev, (e) => { if (['tac', 'tac_pct', 'tac_k', 'amount'].includes(e.target.name)) tacSync(); }); });
     /* Liberação em tranches: linhas data + valor; a soma precisa bater com o líquido (do preview) */
     let lastNet = null;
     const tl = box.querySelector('#tl'), tlSum = box.querySelector('#tl-sum');
@@ -237,7 +246,7 @@
       if (!p.start_date) return showErr('Informe a data inicial.');
       if (p.instrument === 'fluxo_futuro' && !(p.monthly_rate > 0)) return showErr('Informe a taxa.');
       if (open.length && !p.series_id) return showErr('Escolha a série (lastro).');
-      const tacV = B.mask.parse(f.tac.value) || 0, tacD = B.mask.iso(f.tac_on);
+      const tacV = tacValue(), tacD = B.mask.iso(f.tac_on);
       if (tacV > 0) {
         if (p.instrument === 'confissao_divida') return showErr('A TAC não se aplica à confissão de dívida.', true);
         if (!tacD) return showErr('Informe a data para receber a TAC.', true);

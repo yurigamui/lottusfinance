@@ -126,6 +126,20 @@ const fillBase = async (pg) => { await pg.selectOption('[name=ced]', '0'); if (a
     ok(await pg.locator('#nf').count() === 0, 'gaveta fechou');
     await common(pg, c, 'tac-ok'); await c.ctx.close(); }
 
+  console.log('\n== TAC em % da face');
+  { const w = newWorld(); const c = await setup(browser, 1280, w); const pg = c.pg;
+    await openNew(pg, OR.A, 'cessao'); await fillBase(pg);
+    await pg.click('[data-seg=tac_k] [data-v=percent]'); await pg.waitForTimeout(200);
+    ok(await pg.locator('#tac-w-pct').isVisible() && await pg.locator('#tac-w-fixed').isHidden(), 'modo %: campo de percentual visível, o de R$ escondido');
+    await pg.fill('[name=tac_pct]', '3,5'); await pg.waitForTimeout(250);
+    ok(/TAC de R\$\s*350,00 sobre a face de R\$\s*10\.000,00/.test(await pg.locator('#tac-calc').textContent()) && await pg.locator('#tac-more').isVisible(), '3,5% de R$ 10.000,00 = R$ 350,00 mostrado na tela');
+    await pg.fill('[name=amount]', '20.000,00'); await pg.waitForTimeout(250);
+    ok(/R\$\s*700,00/.test(await pg.locator('#tac-calc').textContent()), 'mudar a face recalcula (R$ 700,00)');
+    await pg.click('[data-act=ok]'); await pg.waitForTimeout(700);
+    const ps = callsOf(w, 'partner_payment_schedule').pop();
+    ok(ps && ps.args.p.amount === 700 && ps.args.p.direction === 'in', 'agenda o valor calculado em reais (700), não o percentual');
+    await c.ctx.close(); }
+
   console.log('\n== TAC vazia: nada é agendado');
   { const w = newWorld(); const c = await setup(browser, 1280, w); const pg = c.pg;
     await openNew(pg, OR.A, 'cessao'); await fillBase(pg); await pg.click('[data-act=ok]'); await pg.waitForTimeout(600);

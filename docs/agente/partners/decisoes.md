@@ -189,3 +189,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Decidido pelo Yuri:** ao inserir a operação, campo "TAC" que faz um **lançamento em Tesouraria › Pagamentos, a receber** (recebimento agendado do cedente). Não desconta do valor líquido da operação.
 - **Como:** só front (`manual.js`): valor, data para receber, evento contábil (só eventos ATIVOS de recebimento) e conta do fundo; depois de criar a operação chama `partner_payment_schedule` (direction `in`, `paid:false`, label "TAC", party_kind cedente). Sem migração. Sem evento de recebimento ou sem conta: erro pedindo para parametrizar e a operação NÃO é criada. Se o agendamento falhar depois da operação criada: aviso claro (a operação fica; lançar em Pagamentos).
 - **Testes:** interface 18/18 (`tac-ui.cjs`), tranches-ui sem regressão. Não testado com sessão real.
+- Atualização: TAC também em % da face (Yuri, 21/12); o % vira R$ na criação da operação. Teste de interface 23/23.
