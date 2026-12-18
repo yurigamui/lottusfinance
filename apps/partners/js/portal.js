@@ -287,7 +287,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         ['Prazo', t.term_months && `${t.term_months} meses`], ['Taxa', t.monthly_rate != null && `${pct(t.monthly_rate)} a.m.`], ['Pagamento de juros', t.interest_freq],
         ['Amortização', t.amortization], ['Correção', t.indexer], ['Garantias', t.guarantees], ['Conta de pagamento', t.payment_account]].filter(([, v]) => v);
       const trRows = trs.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
-        <td class="num">${note.can_edit && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Marcar como paga</button>` : ''}</td></tr>`).join('');
+        <td class="num">${note.can_edit && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Registrar pagamento</button>` : ''}</td></tr>`).join('');
       const schRows = sch.map((r) => `<tr><td>${esc(r.seq)}</td>${sch.some((q) => q.tranche_seq) ? `<td>${r.tranche_seq ? `${esc(r.tranche_seq)}ª` : '—'}</td>` : ''}<td>${date(r.due_date)}</td><td class="num">${brl(r.opening)}</td><td class="num">${brl(r.interest)}</td><td class="num">${Number(r.installment) ? `<b>${brl(r.installment)}</b>` : '—'}</td><td class="num">${brl(r.closing)}</td>
         <td>${r.status === 'accrual' ? '<span class="small muted">provisão</span>' : `<span class="tag ${(SS[r.status] || [])[1] || ''}">${esc((SS[r.status] || [r.status])[0])}</span>`}</td></tr>`).join('');
       const rdRows = rds.map((r) => `<tr><td>${date(r.date)}</td><td>${esc(r.investor)}</td><td class="num">${brl(r.principal)}</td><td class="num">${brl(r.interest)}</td><td class="num">${brl(r.ir)}</td><td class="num"><b>${brl(r.net)}</b></td></tr>`).join('');
@@ -302,7 +302,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
       const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
       const rows = trList.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
-        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Marcar como paga</button>` : ''}</td></tr>`).join('');
+        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Registrar pagamento</button>` : ''}</td></tr>`).join('');
       return `<div class="card" id="tr-card"><div class="card-head"><h2>Liberação em tranches</h2><span class="small muted">${trList.length} ${trList.length === 1 ? 'tranche' : 'tranches'} · ${brl(tot)}</span></div>
         <div style="overflow:auto"><table class="mini"><thead><tr><th>#</th><th>Liberação</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     })();
@@ -370,21 +370,19 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const fb = el.querySelector('#ff-recv'); if (fb) fb.onclick = () => B.ffReceive(ff, B.reload);
     el.querySelectorAll('[data-tpay]').forEach((b) => (b.onclick = async () => {
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
-      const ok = await confirmAction({ title: 'Marcar tranche como paga', text: `Liberação de <b>${brl(r.amount)}</b> prevista para ${date(r.release_date)}. Registra o pagamento com a data de hoje.`, confirmLabel: 'Marcar como paga' });
-      if (ok == null || ok === false) return;
-      run(b, () => rpc('partner_op_tranche_pay', { p_id: r.id, p_date: null }), 'Tranche registrada como paga').then(B.reload).catch(() => null);
+      B.payItem('tranche', r.id, {}, B.reload);
     }));
     const wireTr = () => { const te = el.querySelector('#tr-edit'); if (!te) return; te.onclick = () => {
       const pend = (note.tranches || []).filter((r) => r.status === 'pending');
       const paid = (note.tranches || []).filter((r) => r.status === 'paid').reduce((n, r) => n + Number(r.amount), 0);
       const remain = Math.round((Number(note.net) - paid) * 100) / 100;
-      const rowHtml = (r) => `<div class="row tr-line" style="gap:8px;margin-bottom:8px"><input class="input" type="date" data-d value="${esc(r.release_date || '')}" aria-label="Data"><input class="input" data-v inputmode="decimal" aria-label="Valor" value="${esc(r.amount != null ? B.mask.fmtMoney(Number(r.amount), 2, 2) : '')}"><button type="button" class="btn ghost sm" data-rm aria-label="Remover">✕</button></div>`;
+      const rowHtml = (r) => `<div class="row tr-line" style="gap:8px;margin-bottom:8px"><input class="input" data-mask="date" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" data-d value="${esc(r.release_date ? B.mask.toBr(r.release_date) : '')}" aria-label="Data"><input class="input" data-v inputmode="decimal" aria-label="Valor" value="${esc(r.amount != null ? B.mask.fmtMoney(Number(r.amount), 2, 2) : '')}"><button type="button" class="btn ghost sm" data-rm aria-label="Remover">✕</button></div>`;
       const box = modal({ title: 'Editar liberações', subtitle: `Parcelamento do pagamento da nota. Falta distribuir ${brl(remain)} (as já pagas ficam).`,
         body: `<div class="stack"><div id="tr-lines">${(pend.length ? pend : [{}]).map(rowHtml).join('')}</div><div class="row between"><button type="button" class="btn secondary sm" id="tr-add">+ Tranche</button><span class="small" id="tr-sum"></span></div><div class="error-box" id="tr-err" hidden></div></div>`,
         foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
       const lines = box.querySelector('#tr-lines');
-      const bind = () => lines.querySelectorAll('[data-v]').forEach((i) => { if (!i._m) { i._m = 1; B.mask.money(i, 2); i.addEventListener('input', sum); } });
-      const vals = () => [...lines.querySelectorAll('.tr-line')].map((l) => ({ release_date: l.querySelector('[data-d]').value, amount: B.mask.parse(l.querySelector('[data-v]').value) || 0 }));
+      const bind = () => { B.mask.attach(lines); lines.querySelectorAll('[data-d]').forEach((i) => { if (!i._c) { i._c = 1; i.addEventListener('change', sum); } }); lines.querySelectorAll('[data-v]').forEach((i) => { if (!i._m) { i._m = 1; B.mask.money(i, 2); i.addEventListener('input', sum); } }); };
+      const vals = () => [...lines.querySelectorAll('.tr-line')].map((l) => ({ release_date: l.querySelector('[data-d]').value.trim() ? B.mask.iso(l.querySelector('[data-d]')) : '', amount: B.mask.parse(l.querySelector('[data-v]').value) || 0 }));
       const sum = () => { const t = vals().reduce((n, v) => n + v.amount, 0); const diff = Math.round((remain - t) * 100) / 100; box.querySelector('#tr-sum').innerHTML = diff === 0 ? '<span class="u-success">Soma confere</span>' : `<span class="u-danger">${diff > 0 ? 'Falta' : 'Passou'} ${brl(Math.abs(diff))}</span>`; };
       const rm = () => lines.querySelectorAll('[data-rm]').forEach((x) => (x.onclick = () => { if (lines.children.length > 1) { x.closest('.tr-line').remove(); sum(); } }));
       bind(); rm(); sum();
@@ -442,10 +440,10 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         const remain = Math.round((netTr - paid) * 100) / 100;
         const host = box.querySelector('#tr-host');
         let dirty = false;
-        const line = (r) => `<div class="tr-line" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center"><input class="input" type="date" data-d value="${esc(r.release_date || '')}" aria-label="Data"><div>${B.affix(`<input class="input" data-v data-mask="money" inputmode="decimal" value="${r.amount ? esc(B.mask.fmtMoney(r.amount)) : ''}" aria-label="Valor">`, { pre: 'R$' })}</div><button type="button" class="btn ghost sm" data-rm aria-label="Remover">✕</button></div>`;
+        const line = (r) => `<div class="tr-line" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center"><input class="input" data-mask="date" inputmode="numeric" placeholder="dd/mm/aaaa" autocomplete="off" data-d value="${esc(r.release_date ? B.mask.toBr(r.release_date) : '')}" aria-label="Data"><div>${B.affix(`<input class="input" data-v data-mask="money" inputmode="decimal" value="${r.amount ? esc(B.mask.fmtMoney(r.amount)) : ''}" aria-label="Valor">`, { pre: 'R$' })}</div><button type="button" class="btn ghost sm" data-rm aria-label="Remover">✕</button></div>`;
         host.innerHTML = `<div class="fsec"><h3>Liberação em tranches</h3><div class="small muted" style="margin-bottom:8px">${none ? 'Sem tranches: a liberação é única. Adicione datas e valores para liberar ao cedente em várias etapas. ' : ''}Falta distribuir ${brl(remain)} ${paid ? `(já pagas: ${brl(paid)})` : ''}</div><div id="tl">${(pend.length ? pend : [{}]).map(line).join('')}</div><div class="row between"><button type="button" class="btn secondary sm" id="tl-add">+ Tranche</button><span class="small muted" id="tl-sum"></span></div></div>`;
         const tl = host.querySelector('#tl');
-        const vals = () => [...tl.querySelectorAll('.tr-line')].map((l) => ({ release_date: l.querySelector('[data-d]').value, amount: B.mask.parse(l.querySelector('[data-v]').value) || 0 }));
+        const vals = () => [...tl.querySelectorAll('.tr-line')].map((l) => ({ release_date: l.querySelector('[data-d]').value.trim() ? B.mask.iso(l.querySelector('[data-d]')) : '', amount: B.mask.parse(l.querySelector('[data-v]').value) || 0 }));
         const sum = () => { const t = vals().reduce((n, q) => n + q.amount, 0); host.querySelector('#tl-sum').textContent = `Soma ${brl(t)}${Math.abs(t - remain) > 0.01 ? ` · diferença ${brl(remain - t)}` : ''}`; };
         const wire = () => { B.mask.attach(host); tl.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { if (tl.querySelectorAll('.tr-line').length > 1) { b.closest('.tr-line').remove(); dirty = true; sum(); } })); tl.querySelectorAll('input').forEach((i) => { i.oninput = () => { dirty = true; sum(); }; i.onchange = () => { dirty = true; sum(); }; }); };
         host.querySelector('#tl-add').onclick = () => { tl.insertAdjacentHTML('beforeend', line({})); wire(); dirty = true; sum(); };

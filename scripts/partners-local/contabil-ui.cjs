@@ -104,11 +104,9 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     console.log('\n== funcional 1280');
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
     await openMov(pg, oA);
-    const tags = await pg.locator('table.mov .tag').allTextContents();
-    ok(tags.filter((t) => t === 'Manual').length === 3 && tags.filter((t) => t === 'Extrato').length === 1 && tags.filter((t) => t === 'Automático').length === 1, 'selos de origem: 3 Manual, 1 Extrato, 1 Automático (' + tags.join(',') + ')');
     const body = await txt(pg, 'table.mov');
-    ok(/gerado pelo sistema/.test(body) && /vem do extrato conciliado/.test(body) && /Pagamento · abcdef12/.test(body), 'travados mostram a legenda do motivo e a origem (Pagamento · abcdef12)');
-    ok(await pg.locator('.tag:text("Automático")').getAttribute('title').then((t) => /não pode ser alterado aqui/.test(t)) && await pg.locator('.tag:text("Extrato")').getAttribute('title').then((t) => /extrato conciliado/.test(t)), 'tooltip (title) do motivo nos selos travados');
+    ok(!/<th>Origem<\/th>/.test(await pg.content()) && !/gerado pelo sistema/.test(body), 'coluna Origem removida da tabela de movimentações');
+    ok(await pg.locator('table.mov td[title*="não pode ser alterado aqui"]').count() >= 1 && await pg.locator('table.mov td[title*="extrato conciliado"]').count() >= 1, 'motivo do travamento aparece como dica (title) na descrição');
     ok(await pg.locator('[data-medit]').count() === 3 && await pg.locator('[data-mdel]').count() === 3 && await pg.locator('[data-msel]').count() === 3, 'Editar, Excluir e checkbox só nos 3 editáveis');
     const rowAuto = pg.locator('table.mov tbody tr', { hasText: 'Pagamento de comissão' });
     ok(await rowAuto.locator('button, input').count() === 0, 'linha automática: nenhum botão nem checkbox');
@@ -218,7 +216,7 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     console.log('\n== estados');
     const w = newWorld({ canSign: false }); const { ctx, pg } = await setup(browser, 1280, w);
     await openMov(pg, oA);
-    ok(await pg.locator('[data-medit], [data-mdel], [data-msel], #mv-new, #mv-bulk').count() === 0 && /só consulta/.test(await txt(pg, '#app')) && await pg.locator('.tag:text("Manual")').count() === 3, 'sem permissão de assinar: sem botões nem checkbox, texto explicativo, selos continuam');
+    ok(await pg.locator('[data-medit], [data-mdel], [data-msel], #mv-new, #mv-bulk').count() === 0 && /só consulta/.test(await txt(pg, '#app')), 'sem permissão de assinar: sem botões nem checkbox e com texto explicativo');
     await ctx.close();
     const w2 = newWorld(); w2.fail.partner_acct_entry_list = 'boom'; w2.failOnce = true; const s2 = await setup(browser, 1280, w2);
     await openMov(s2.pg, oA);
@@ -232,20 +230,21 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     console.log('\n== regras');
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
     await pg.goto(oA + '/#/config/contabilidade/regras'); await pg.waitForSelector('#rf table.pol');
-    const n = await pg.locator('#rf table.pol:not(#mxt) tbody select').count(); const nFlat = CATALOG.filter((x) => !x.matrix).length;
-    ok(n === nFlat, 'tipos do catálogo (fora da matriz) listados (' + n + ' de ' + nFlat + ')');
-    ok(await pg.locator('#mxt tbody tr').count() === 2 && await pg.locator('#mxt tbody select').count() === 12, 'matriz por tipo de operação: 2 movimentos × (padrão + 5 tipos)');
-    ok(await pg.inputValue('#mxt select[data-k=operacao]') === 'ev1' && await pg.inputValue('#mxt select[data-k="operacao:ccb"]') === '', 'matriz mostra a regra padrão gravada e o tipo CCB vazio');
+    const hs = await pg.locator('#rf h2').allTextContents();
+    ok(hs.join('|') === 'Comissionamento|Cessão|Nota comercial|CCB|Confissão de dívida|Fluxo futuro|Tesouraria|Operações', 'seções: Comissionamento, uma por tipo de operação e as demais (' + hs.join('|') + ')');
+    ok(!/Debêntures|Padrão \(todos\)|Por tipo de operação/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=resgate]').count() === 0, 'sem Debêntures, sem coluna "Padrão" e sem "Por tipo de operação"');
+    ok(await pg.locator('#rf table.pol').count() === 8 && await pg.locator('#rf table.pol thead th').count() === 24, 'todas as seções usam a mesma tabela (3 colunas)');
+    ok(await pg.locator('#rf select[data-k="operacao:ccb"]').count() === 1 && await pg.locator('#rf select[data-k="recebimento_sacado:fluxo_futuro"]').count() === 1, 'cada tipo tem seus movimentos');
+    ok(await pg.inputValue('#rf select[data-k="operacao:ccb"]') === 'ev1' && await pg.inputValue('#rf select[data-k="recebimento_sacado:ccb"]') === '', 'regra padrão antiga vem preenchida no tipo; sem regra, vazio');
     ok(await pg.locator('#rf .tag:text("Ainda não gera lançamento")').count() === 3 && /Qual conta de despesa bancária/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=tarifa_pagamento]').isDisabled(), 'emitted=false: selo, pergunta pendente do catálogo e seletor desabilitado');
-    ok(await pg.locator('#rf select[data-k=juros]').isEnabled() && await pg.inputValue('#rf select[data-k=juros]') === 'ev1', 'tipo novo (juros) editável e com a regra gravada');
-    await pg.selectOption('#mxt select[data-k="operacao:ccb"]', 'ev1'); await pg.selectOption('#mxt select[data-k="recebimento_sacado:cessao"]', 'ev1');
+    const before = calls(w, 'partner_acct_rules_save').length;
+    await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
+    ok(calls(w, 'partner_acct_rules_save').length === before && /Falta escolher o evento contábil em 6 regras/.test(await txt(pg, '#rferr')) && await pg.locator('#rf select[aria-invalid=true]').count() === 6, 'salvar com regra sem evento é recusado e marca as 6 pendentes');
+    for (const el of await pg.locator('#rf select[data-req]').elementHandles()) { if (!(await el.inputValue())) await el.selectOption('ev1'); }
     await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
     const sv = calls(w, 'partner_acct_rules_save').pop().args.p.rules;
-    ok(sv.some((r) => r.tx_type === 'operacao:ccb') && sv.some((r) => r.tx_type === 'recebimento_sacado:cessao') && sv.filter((r) => r.tx_type === 'operacao').length === 1, 'salvar envia a regra por tipo (operacao:ccb) sem duplicar a padrão');
-    ok(sv.some((r) => r.scope === 'extrato' && r.tx_type === 'tarifa_x') && sv.some((r) => r.scope === 'lottus' && r.tx_type === 'operacao') && sv.some((r) => r.tx_type === 'juros'), 'salvar reenvia as regras do extrato e as já gravadas');
-    w.rules.push({ scope: 'lottus', tx_type: 'operacao:cessao', event_id: 'ev1' });
-    await pg.reload(); await pg.waitForSelector('#mxt'); await pg.selectOption('#mxt select[data-k="operacao:cessao"]', ''); await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
-    ok(!calls(w, 'partner_acct_rules_save').pop().args.p.rules.some((r) => r.tx_type === 'operacao:cessao'), 'limpar a célula de um tipo remove a regra (não volta ao salvar)');
+    ok(sv.some((r) => r.tx_type === 'operacao:ccb') && sv.some((r) => r.tx_type === 'recebimento_sacado:cessao') && sv.filter((r) => r.tx_type === 'operacao').length === 1, 'salvar envia a regra por tipo (operacao:ccb) e mantém a padrão antiga uma vez');
+    ok(sv.some((r) => r.scope === 'extrato' && r.tx_type === 'tarifa_x') && sv.some((r) => r.tx_type === 'juros') && sv.some((r) => r.tx_type === 'comissao_operacao'), 'salvar reenvia as regras do extrato e as já gravadas (inclusive as que a tela não mostra)');
     await pg.click('#seed'); await pg.waitForSelector('#modal-root .modal'); await pg.click('#modal-root [data-act=ok]'); await pg.waitForTimeout(400);
     ok(calls(w, 'partner_acct_rules_seed').length === 1, 'botão "Criar eventos padrão" confirma e chama partner_acct_rules_seed');
     if (SHOTS) await shot(pg, 'regras', 1280);
@@ -253,7 +252,8 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     await ctx.close();
     const w2 = newWorld(); w2.fail.partner_acct_rule_catalog = 'boom'; const s2 = await setup(browser, 1280, w2);
     await s2.pg.goto(oA + '/#/config/contabilidade/regras'); await s2.pg.waitForSelector('#rf table.pol');
-    ok(await s2.pg.locator('#rf tbody select').count() === 12 && /catálogo completo/.test(await txt(s2.pg, '#rf')), 'RPC do catálogo falha: usa a lista de 12 tipos e avisa');
+    ok(await s2.pg.locator('#rf tbody select').count() === 9 && /catálogo completo/.test(await txt(s2.pg, '#rf')), 'RPC do catálogo falha: usa a lista conhecida (9 visíveis) e avisa');
+    for (const el of await s2.pg.locator('#rf select[data-req]').elementHandles()) { if (!(await el.inputValue())) await el.selectOption('ev1'); }
     await s2.pg.click('#rf [type=submit]'); await s2.pg.waitForTimeout(300);
     ok(calls(w2, 'partner_acct_rules_save').pop().args.p.rules.some((r) => r.tx_type === 'juros'), 'fallback: regra gravada fora da lista fixa (juros) não é apagada ao salvar');
     await s2.ctx.close();

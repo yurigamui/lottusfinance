@@ -263,9 +263,9 @@
       const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
       el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) && !x.ff ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
-          <td>${x.ff ? '<b>Saldo de hoje</b><div class="small muted">Fluxo futuro</div>' : `<b>${esc(date(x.due_date))}</b>`}</td>
+          <td>${x.ff ? '<span class="muted">—</span>' : `<b>${esc(date(x.due_date))}</b>`}</td>
           <td class="mono" style="white-space:nowrap"><b>${esc(x.op_code || '—')}</b></td>
-          <td class="num" style="white-space:nowrap">${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}</td>
+          <td class="num" style="white-space:nowrap">${x.ff ? '<span class="muted">—</span>' : `${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}`}</td>
           <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
           <td>${esc(x.cedente)}</td>
           <td>${esc(INSTR[x.instrument] || '—')}</td>

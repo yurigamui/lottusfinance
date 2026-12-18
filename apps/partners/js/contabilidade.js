@@ -308,19 +308,13 @@
       const lead = new Set(), seen = new Set();
       shown.forEach((r) => { if (!seen.has(r.m.key)) { seen.add(r.m.key); lead.add(r); } });
       editableShown = can ? [...lead].filter((r) => r.m.editable === true).map((r) => eid(r.m)) : [];
-      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || '', ({ m }) => originOf(m), null] });
+      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || '', null] });
       const cell = (x) => (num(x) > 0 ? brl(x) : '—');
       const anyEd = can && movs.some((m) => m.editable === true);
-      const originCell = (m) => {
-        const o = originOf(m); if (!o || !ORIGIN[o]) return '<span class="muted">—</span>';
-        const src = o === 'auto' ? (SRC[m.src] || m.src || '') : '';
-        const ref = o === 'auto' && m.ref ? ` · ${String(m.ref).slice(0, 8)}` : '';
-        const why = LOCK[o] || '';
-        return `<span class="tag ${ORIGIN[o][1]}" ${why ? `title="${esc(why)}"` : ''}>${ORIGIN[o][0]}</span>${src ? `<div class="small muted">${esc(src)}${esc(ref)}</div>` : ''}${why ? `<div class="small muted mv-why" title="${esc(why)}">${esc(o === 'auto' ? 'gerado pelo sistema' : 'vem do extrato conciliado')}</div>` : ''}`;
-      };
-      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th><th>Origem</th>${can ? '<th><span class="sr-only">Ações</span></th>' : ''}</tr></thead><tbody>
+      const whyOf = (m) => LOCK[originOf(m)] || '';
+      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th>${can ? '<th><span class="sr-only">Ações</span></th>' : ''}</tr></thead><tbody>
         ${pg.rows.map((r) => { const { m, l } = r, isLead = lead.has(r), ed = m.editable === true, id = eid(m), lab = `${date(m.date)}: ${m.description}`;
-          return `<tr class="${isLead && mst.sel.has(id) ? 'on' : ''}"><td>${anyEd ? `<span class="mv-ck">${isLead && ed && can ? `<input type="checkbox" data-msel="${esc(id)}" ${mst.sel.has(id) ? 'checked' : ''} aria-label="${esc('Selecionar o lançamento de ' + lab)}">` : ''}</span>` : ''}<span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td><td>${isLead ? originCell(m) : ''}</td>${can ? `<td class="num nowrap">${isLead && ed ? `<button class="btn ghost sm" type="button" data-medit="${esc(id)}" aria-label="${esc('Editar o lançamento de ' + lab)}">Editar</button> <button class="btn ghost sm" type="button" data-mdel="${esc(id)}" aria-label="${esc('Excluir o lançamento de ' + lab)}">Excluir</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
+          return `<tr class="${isLead && mst.sel.has(id) ? 'on' : ''}"><td>${anyEd ? `<span class="mv-ck">${isLead && ed && can ? `<input type="checkbox" data-msel="${esc(id)}" ${mst.sel.has(id) ? 'checked' : ''} aria-label="${esc('Selecionar o lançamento de ' + lab)}">` : ''}</span>` : ''}<span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td ${isLead && whyOf(m) ? `title="${esc(whyOf(m))}"` : ''}>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td>${can ? `<td class="num nowrap">${isLead && ed ? `<button class="btn ghost sm" type="button" data-medit="${esc(id)}" aria-label="${esc('Editar o lançamento de ' + lab)}">Editar</button> <button class="btn ghost sm" type="button" data-mdel="${esc(id)}" aria-label="${esc('Excluir o lançamento de ' + lab)}">Excluir</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
       B.ui.pagerBind(list, 'mov-ac', paint);
       list.querySelectorAll('[data-msel]').forEach((c) => (c.onchange = () => { c.checked ? mst.sel.add(c.dataset.msel) : mst.sel.delete(c.dataset.msel); c.closest('tr').classList.toggle('on', c.checked); syncBar(); }));
       list.querySelectorAll('[data-medit]').forEach((b) => (b.onclick = () => entryDrawer(again, byId.get(b.dataset.medit))));
@@ -584,23 +578,34 @@
     const cur = { lottus: {}, extrato: {} };
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
     const ro = adm ? '' : 'disabled';
-    const sel = (scope, key, lbl, off) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" aria-label="${esc('Evento contábil de ' + lbl)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
-    // regras gravadas para tipos que o catálogo não lista continuam valendo (salvar não pode apagá-las)
-    const known = new Set(cat.list.map((x) => x.key));
-    const flat = cat.list.filter((x) => !x.matrix), mx = cat.list.filter((x) => x.matrix);
+    // regras gravadas para tipos que a tela não mostra (ex.: debêntures, regra padrão antiga) continuam valendo: salvar não pode apagá-las
+    const DEB = new Set(['integralizacao', 'resgate', 'valorizacao', 'juros']), COM = ['comissao_integralizacao', 'comissao_operacao'];
+    const mx = cat.list.filter((x) => x.matrix), flat = cat.list.filter((x) => !x.matrix && !DEB.has(x.key) && !COM.includes(x.key));
+    const com = COM.map((k) => cat.list.find((x) => x.key === k)).filter(Boolean);
+    // Cada linha: evento contábil do movimento. Em tipo de operação, vale a regra do tipo; se só existir a regra padrão antiga, ela vem preenchida (e vira regra do tipo ao salvar).
+    const selRow = (key, t, req, fb) => {
+      const v = cur.lottus[key] || (fb && cur.lottus[fb]) || '';
+      const off = !t.emitted && !v;
+      return `<select class="input" data-scope="lottus" data-k="${esc(key)}" ${req && !off ? 'data-req="1"' : ''} aria-label="${esc('Evento contábil de ' + t.label)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === v).map((e) => `<option value="${esc(e.id)}" ${v === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+    };
+    const rowFor = (t, key, req, fb) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}${t.def ? `<div class="small muted">${esc(t.emitted ? 'Padrão: ' : '')}${esc(t.def)}</div>` : ''}${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td class="small muted">${esc(t.base)}</td><td>${selRow(key, t, req, fb)}</td></tr>`;
+    const section = (title, note, rows, id) => `<div ${id ? `id="${id}"` : ''}><h2 class="u-m0">${esc(title)}</h2>${note ? `<p class="u-m4t small muted">${note}</p>` : ''}</div>
+      <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    const typeSections = mx.length ? INSTR.map(([ins, lab]) => {
+      const rows = mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => rowFor(t, t.key + ':' + ins, true, t.key)).join('');
+      return section(lab, ins === 'cessao' ? 'Escolha o evento contábil de cada movimento deste tipo de operação. Todos precisam de um evento: sem evento, o movimento não é lançado.' : '', rows);
+    }).join('') : '';
     const groups = [...new Set(flat.map((x) => x.group))];
-    const cell = (key, lbl, col) => `<td>${sel('lottus', key, `${lbl} (${col})`, false).replace('Selecione o evento contábil', key.includes(':') ? 'Usar o padrão' : 'Sem evento')}</td>`;
-    const matrixRow = (t) => `<tr><th scope="row" class="u-tl"><b>${esc(t.label)}</b>${t.def ? `<div class="small muted">${esc(t.def)}</div>` : ''}</th>${cell(t.key, t.label, 'padrão').replace('<td>', '<td data-col="padrao">')}${INSTR.map(([i, l]) => cell(t.key + ':' + i, t.label, l)).join('')}</tr>`;
-    const rowOf = (t) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}${t.def ? `<div class="small muted">${esc(t.emitted ? 'Padrão: ' : '')}${esc(t.def)}</div>` : ''}${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td class="small muted">${esc(t.base)}</td><td>${sel('lottus', t.key, t.label, !t.emitted && !cur.lottus[t.key])}</td></tr>`;
+    const otherSections = groups.map((g) => section(g || 'Outras regras', '', flat.filter((x) => x.group === g).map((t) => rowFor(t, t.key, false)).join(''))).join('');
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
-        <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
+        <p class="small muted u-m0">O evento contábil decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento.</p>
         ${cat.fallback ? '<div class="help" role="status">Não foi possível carregar o catálogo completo de tipos agora. Mostrando os tipos conhecidos; os demais aparecem quando o catálogo carregar.</div>' : ''}
-        <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
-          ${groups.map((g) => `${g ? `<tr class="grp"><th colspan="3" scope="colgroup">${esc(g)}</th></tr>` : ''}${flat.filter((x) => x.group === g).map(rowOf).join('')}`).join('')}</tbody></table></div>
-        ${mx.length ? `<div><h2 class="u-m0">Por tipo de operação</h2><p class="u-m4t small muted">Escolha o evento de cada movimento para cada tipo de operação. Vale o evento do tipo; se estiver vazio, vale a coluna “Padrão (todos)”. Nas colunas de tipo, “Usar o padrão” herda a coluna Padrão. Recebimento de juros e desconto, sem evento, lançam com as contas padrão. No pagamento da operação, o evento pode usar valor de face, líquido e deságio como base de cada linha.</p></div>
-        <div class="table-wrap"><table class="pol" id="mxt"><thead><tr><th>Movimento</th><th>Padrão (todos)</th>${INSTR.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${mx.map(matrixRow).join('')}</tbody></table></div>
-        ${adm ? '<div class="row"><button class="btn secondary" type="button" id="seed">Criar eventos padrão para os tipos sem regra</button></div>' : ''}` : ''}
+        ${com.length ? section('Comissionamento', 'Evento contábil da comissão de originação, nas integralizações e nas operações.', com.map((t) => rowFor(t, t.key, true)).join('')) : ''}
+        ${typeSections}
+        ${adm && mx.length ? '<div class="row"><button class="btn secondary" type="button" id="seed">Criar eventos padrão para os tipos sem regra</button></div>' : ''}
+        ${otherSections}
+        <div class="error-box" id="rferr" hidden></div>
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
@@ -613,10 +618,17 @@
     };
     pane.querySelector('#rf').onsubmit = (e) => {
       e.preventDefault();
-      const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
+      const sels = [...pane.querySelectorAll('select[data-scope]')];
+      const miss = sels.filter((x) => x.dataset.req && !x.value);
+      sels.forEach((x) => x.removeAttribute('aria-invalid')); miss.forEach((x) => x.setAttribute('aria-invalid', 'true'));
+      const eb = pane.querySelector('#rferr');
+      if (miss.length) { eb.hidden = false; eb.textContent = `Falta escolher o evento contábil em ${miss.length} ${miss.length === 1 ? 'regra' : 'regras'}. Todas as regras de comissionamento e de tipo de operação precisam de um evento.`; miss[0].focus(); return; }
+      eb.hidden = true;
+      const rules = sels.filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
+      const shown = new Set(sels.map((x) => x.dataset.k));
       // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
       Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
-      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!known.has(k.split(':')[0]) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
+      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!shown.has(k) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }

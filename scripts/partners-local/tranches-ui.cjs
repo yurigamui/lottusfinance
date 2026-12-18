@@ -57,7 +57,9 @@ function rpcReply(w, fn, a) {
     case 'partner_operation_note': return w.note;
     case 'partner_operation_series': return { series: [], current: null };
     case 'partner_op_versions': return { versions: [], can_edit: false };
-    case 'partner_op_tranches_set': case 'partner_op_tranche_pay': return { ok: true };
+    case 'partner_op_tranches_set': case 'partner_op_tranche_pay': case 'partner_treasury_pay': case 'partner_payment_fee_set': return { ok: true };
+    case 'partner_treasury_list': return [{ kind: 'tranche', ref_id: 't2', op_id: 'op9', label: 'Pagamento da operação · tranche 2', who: 'Cedente X', document: '11222333000144', pix_key: '11222333000144', bank: {}, amount: 5000, date: '2027-02-05', direction: 'out', status: 'pending' }];
+    case 'partner_bank_accounts': return [{ id: 'ac1', label: 'Conta Celcoin', provider: 'manual', fees: {} }];
     default: return [];
   }
 }
@@ -230,10 +232,10 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     ok(/SAC/.test(await txt(pg, '#sel-amort')), 'mostra o tipo de parcelas (SAC) quando o servidor devolve');
     await pg.click('#op-edit'); await pg.waitForSelector('#tr-host .fsec');
     ok(/Liberação em tranches/.test(await txt(pg, '#tr-host h3')) && /Falta distribuir/.test(await txt(pg, '#tr-host')), 'seção de tranches aparece (sem nota): ' + (await txt(pg, '#tr-host')).slice(0, 120));
-    await pg.locator('#tl [data-d]').first().fill('2027-02-01'); await pg.locator('#tl [data-v]').first().fill('4.000,00');
+    await pg.locator('#tl [data-d]').first().fill('01/02/2027'); await pg.locator('#tl [data-v]').first().fill('4.000,00');
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(300);
     ok(/precisam somar/.test(await txt(pg, '#tf-err')) && callsOf(w, 'partner_op_tranches_set').length === 0, 'soma errada: não salva');
-    await pg.click('#tl-add'); await pg.locator('#tl [data-d]').nth(1).fill('2027-03-01'); await pg.locator('#tl [data-v]').nth(1).fill('5.000,00');
+    await pg.click('#tl-add'); await pg.locator('#tl [data-d]').nth(1).fill('01/03/2027'); await pg.locator('#tl [data-v]').nth(1).fill('5.000,00');
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);
     const tc = callsOf(w, 'partner_op_tranches_set').pop();
     ok(tc && tc.args.p_op === 'op9' && tc.args.p_tranches.length === 2 && callsOf(w, 'partner_op_note_update').length === 0, 'usa partner_op_tranches_set direto (sem partner_op_note_update): ' + JSON.stringify(tc && tc.args));
@@ -249,10 +251,12 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     const note = { can_edit: false, net: 9000, terms: {}, schedule: [], redemptions: [], tranches: [{ id: 't1', seq: 1, release_date: '2027-01-05', amount: 4000, status: 'paid', paid_at: '2027-01-05' }, { id: 't2', seq: 2, release_date: '2027-02-05', amount: 5000, status: 'pending' }] };
     const w3 = newWorld({ note }); const c3 = await setup(browser, 1280, w3); const pg3 = c3.pg;
     await nav(pg3, OR.A, '#/assinar/op9', '#tr-card');
-    ok((await pg3.locator('#tr-card tbody tr').count()) === 2 && (await pg3.locator('[data-tpay]').count()) === 1, 'card de tranches com 2 linhas e 1 botão "Marcar como paga"');
-    await pg3.click('[data-tpay]'); await pg3.waitForSelector('.modal [data-act=ok], .modal button.btn:not(.secondary)', { timeout: 3000 }).catch(() => null);
-    await pg3.locator('.modal button.btn:not(.secondary):not(.ghost)').last().click(); await pg3.waitForTimeout(500);
-    ok(callsOf(w3, 'partner_op_tranche_pay').length === 1, 'marcar como paga chama partner_op_tranche_pay');
+    ok((await pg3.locator('#tr-card tbody tr').count()) === 2 && (await pg3.locator('[data-tpay]').count()) === 1, 'card de tranches com 2 linhas e 1 botão "Registrar pagamento"');
+    await pg3.click('[data-tpay]'); await pg3.waitForSelector('#pf', { timeout: 5000 });
+    ok(await pg3.locator('#pf [name=acc]').count() === 1 && await pg3.locator('#pf [name=on]').count() === 1 && await pg3.locator('#pf [name=fee]').count() === 1 && await pg3.locator('#pf [name=ev]').count() === 0 && !(await pg3.locator('[data-act=api]').isVisible()), 'mesmo modal da Tesouraria: conta, data e tarifa; sem evento e sem Pix pela API');
+    await pg3.click('[data-act=manual]'); await pg3.waitForTimeout(500);
+    const pc = callsOf(w3, 'partner_treasury_pay');
+    ok(pc.length === 1 && pc[0].args.p.kind === 'tranche' && pc[0].args.p.ref_id === 't2' && pc[0].args.p.account_id === 'ac1' && /^\d{4}-\d\d-\d\d$/.test(pc[0].args.p.date) && callsOf(w3, 'partner_op_tranche_pay').length === 0, 'registrar pagamento chama partner_treasury_pay (kind tranche, conta e data) e não o botão direto');
     await c3.ctx.close();
   }
 
