@@ -35,10 +35,14 @@
     try { rng = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch { rng = null; }
     if (PERIODS.some(([k]) => k === raw)) { rng = { from: isoD(new Date(now.getFullYear(), now.getMonth() - Number(raw) + 1, 1)), to: isoD(now) }; try { localStorage.setItem(RKEY, JSON.stringify(rng)); } catch { /* ok */ } }
     if (!rng || typeof rng !== 'object' || (rng.from == null && rng.to == null && !rng.all)) rng = { from: isoD(new Date(now.getFullYear(), now.getMonth() - 11, 1)), to: isoD(now) };
-    const [d, fs] = await Promise.all([
+    const [d, fs, cobr, cobrFf] = await Promise.all([
       rpc('partner_dashboard_range', { p_from: rng.from || null, p_to: rng.to || null }).catch(() => rpc('partner_dashboard', { p_months: 12 })),
-      rpc('partner_fund_summary').catch(() => null)]);
+      rpc('partner_fund_summary').catch(() => null),
+      rpc('partner_receivables', { p_view: 'open' }).catch(() => null),
+      rpc('partner_receivables_ff', { p_view: 'open' }).catch(() => null)]);
     const p = d.period || {}, pf = d.portfolio || {}, q = d.queue || {};
+    // "Carteira a receber" = soma das cobranças em aberto (mesmo valor do "A receber" da tela Cobranças: parcelas + saldo atualizado do fluxo futuro)
+    if (cobr && cobr.totals && Array.isArray(cobrFf)) pf.open = Number(cobr.totals.open || 0) + cobrFf.reduce((n, x) => n + Number(x.amount || 0), 0);
 
     const actions = [];
     if (Number(q.pending)) actions.push(`<a class="action-card" href="#/assinar/analise"><span class="action-count">${esc(q.pending)}</span>

@@ -260,3 +260,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Calendário: os 4 campos de data nativos (tranches na edição e na criação, filtro De/Até do histórico da série) passaram para o mesmo campo com máscara e calendário próprio (dd/mm/aaaa) usado nas outras telas.
 - Movimentações: removida a coluna "Origem"; o motivo do travamento ficou como dica na descrição.
 - Tesouraria: filtro de datas ganhou "Tudo" (sem limite). **Sem teste de UI** (não há teste da Tesouraria).
+
+## 2026-12-22 · Pagamento de tranche pelo modal da Tesouraria; "Carteira a receber" = soma das cobranças
+- Tranche (migração 20261222300000, APLICADA): `_treasury_items` lista cada tranche (kind `tranche`, favorecido = cedente) e deixa de listar a linha `operacao` das operações com tranches; `partner_treasury_pay` aceita `tranche` (conta do fundo + data até hoje; marca a tranche paga, guarda a conta em `operation_tranches.account_id`, define `paid_at` da operação se ainda vazio); `partner_treasury_list` devolve data/conta/método. Contabilidade não muda (sem `fund_payments`; o lançamento da operação segue em `op:`). Pix pela API não vale para tranche (só registro manual). O botão da operação abre o mesmo modal (conta, data, tarifa).
+- Testada em transação revertida em produção com uma tranche real (nada gravado) e em UI simulada (`tranches-ui.cjs`). **Não testado** com pagamento real, nem a tarifa de tranche.
+- Painel: "Carteira a receber" agora = `partner_receivables(open).totals.open` + saldo atualizado do fluxo futuro (igual ao "A receber" de Cobranças). Se a lista de fluxo futuro falhar, mantém o valor antigo do painel. O relatório (`reports.js`, "Carteira a receber" do `partner_report`) NÃO foi alterado. **Sem teste de UI** do painel.
