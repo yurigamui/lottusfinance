@@ -199,4 +199,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-TRANCHE-03** Front de tranches/tipo de parcela pronto e testado só com servidor simulado; conferir na tela real: valores de SAC/Bullet no preview, `can_edit` de `partner_operation_note` em operação sem termos, `net` no editor.
 - **P-WEBHOOK-01** Despacho ativo (job 52, 1/min, 200 OK com 0 eventos). Falta exercitar com receptor real: criar webhook na tela, enviar teste, rotacionar segredo, entrega de operação paga.
 - **P-MULTI-01** Aviso de novo vínculo aplicado (18/12). Falta ver o 1º envio real (email_log kind partner_member_added) e, se o modo de ambientação estiver ligado, o status "paused".
-- **P-MULTI-02** Resolvido em 18/12 (migração 20261218400000). Falta testar o Storage de boletos com uma conta em 2 fundos, depois que o front for publicado. Seguem abertas: equipe x profiles (decisão do Yuri), "também em N fundos" no Admin, API valor_atualizado com multi-fundo.
+- **P-MULTI-02** Resolvido em 18/12 (migração 20261218400000). Falta testar o Storage de boletos com uma conta em 2 fundos, depois que o front for publicado. Seguem abertas: "também em N fundos" no Admin, API valor_atualizado com multi-fundo.
+- Equipe x profiles: resolvido (por fundo, decisão do Yuri em 18/12).
