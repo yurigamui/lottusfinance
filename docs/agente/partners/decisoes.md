@@ -207,3 +207,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 2026-12-21 · Tranches e TAC também na confissão de dívida
 - Nova operação: confissão ganha liberações (soma = principal) e TAC (R$ ou %, base = principal), com recebível em Pagamentos. Teste de interface passou.
+
+## 2026-12-21 · TAC em operação já existente
+- Editar operação ganhou a seção "TAC" (valor, data, evento de recebimento, conta do fundo) e o botão "Lançar TAC", que cria o recebimento em Pagamentos. Resolve P-TAC-03. **Não testado em interface** (só `node --check` e `check.mjs`); falta um teste do editor do portal.

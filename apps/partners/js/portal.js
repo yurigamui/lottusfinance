@@ -493,11 +493,31 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             <div class="fsec"><h3>Garantias</h3><div id="g-list"></div><button type="button" class="btn secondary sm" id="g-add">+ Adicionar garantia</button></div>
             <div class="fsec"><h3>Conta de pagamento</h3><select class="input" name="payment_account"><option value="">Selecione…</option>${opt(accOpts, t.payment_account)}</select><a class="linkbtn" href="#/cadastros/cedente" id="acc-add">+ Adicionar conta</a>${bk ? '' : '<div class="help">O cedente ainda não tem conta cadastrada.</div>'}</div>`;
         const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
+        const [tacEvs, tacAccs] = canBaixa ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]) : [[], []];
+        const tacEvL = (tacEvs || []).filter((e) => e && e.active !== false && e.kind === 'recebimento');
+        const tacHtml = !canBaixa ? '' : `<div class="fsec"><h3>TAC</h3><p class="small muted">Lança a TAC como recebimento agendado em Tesouraria › Pagamentos.</p>
+          <div class="grid-2"><div class="field"><label>Valor (R$)</label><input class="input" id="tc-v" data-mask="money" inputmode="decimal"></div><div class="field"><label>Receber em</label><input class="input" id="tc-d" data-mask="date" placeholder="dd/mm/aaaa"></div></div>
+          <div class="grid-2"><div class="field"><label>Evento contábil</label><select class="input" id="tc-e">${tacEvL.map((e) => `<option value="${esc(e.id)}">${esc(e.name || e.label || e.id)}</option>`).join('')}</select></div><div class="field"><label>Conta do fundo</label><select class="input" id="tc-a">${(tacAccs || []).map((q) => `<option value="${esc(q.id)}">${esc(q.label || q.name || q.id)}</option>`).join('')}</select></div></div>
+          <button type="button" class="btn secondary sm" id="tc-go">Lançar TAC</button><div class="small u-danger" id="tc-err" role="alert" hidden></div></div>`;
         const box = B.drawer({ title: 'Editar operação', subtitle: 'Condições, parcelas e liberações num só lugar.',
-          body: `<form id="tf" novalidate>${serHtml}${condHtml}${parcHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
+          body: `<form id="tf" novalidate>${serHtml}${condHtml}${parcHtml}${tacHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
           foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
         B.formInit(box); B.mask.attach(box);
         const f = box.querySelector('#tf'), tr = trancheSection(box);
+        const tcGo = box.querySelector('#tc-go');
+        if (tcGo) tcGo.onclick = async (ev) => {
+          const er = box.querySelector('#tc-err'), fail = (m) => { er.textContent = m; er.hidden = false; };
+          er.hidden = true;
+          const v = B.mask.parse(box.querySelector('#tc-v').value), d = B.mask.iso(box.querySelector('#tc-d')), evId = box.querySelector('#tc-e').value, acId = box.querySelector('#tc-a').value;
+          if (!(v > 0)) return fail('Informe o valor da TAC.');
+          if (!d) return fail('Informe a data para receber a TAC.');
+          if (!tacEvL.length) return fail('Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis.');
+          if (!acId) return fail('Cadastre uma conta do fundo em Configurações › Banco.');
+          try {
+            await run(ev.currentTarget, () => rpc('partner_payment_schedule', { p: { direction: 'in', who: c.legal_name, document: c.cnpj, party_kind: 'cedente', amount: v, date: d, event_id: evId, account_id: acId, label: 'TAC', note: 'TAC · operação ' + (o.code || String(id).slice(0, 8)), paid: false } }), 'TAC lançada em Pagamentos');
+            box.querySelector('#tc-v').value = '';
+          } catch (e) { fail(B.message(e)); }
+        };
         if (canCond) {
           const paintG = () => { box.querySelector('#g-list').innerHTML = gl.length ? gl.map((g, i) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g.type)}</b>${Number(g.value) ? ` · ${toBrl(g.value)}` : ''}</span><button type="button" class="btn ghost sm" data-gr="${i}" aria-label="Remover">✕</button></div>`).join('') : '<div class="small muted" style="margin-bottom:6px">Nenhuma garantia.</div>';
             box.querySelectorAll('[data-gr]').forEach((b) => (b.onclick = () => { gl.splice(+b.dataset.gr, 1); paintG(); })); };
