@@ -1,4 +1,4 @@
--- Partners · Multi-fundo: e-mail de aviso a quem é ADICIONADO a um fundo (decisão P4 do Yuri, 18/12/2026) · NÃO APLICADA.
+-- Partners · Multi-fundo: e-mail de aviso a quem é ADICIONADO a um fundo (decisão P4 do Yuri, 18/12/2026) · APLICADA em produção em 18/12/2026 com o OK do Yuri (texto aprovado).
 -- Altera SÓ public.partner_save_member (patch exato em 3 pontos; aborta se algum trecho não ocorrer exatamente 1 vez; ACL conferida antes/depois). Reversão: supabase/rollback/20261218_aviso_novo_vinculo_reverter.sql.
 -- Contexto lido em produção: partner_save_member exige que a pessoa JÁ tenha conta (auth.users; senão 'user_not_found'), então toda pessoa adicionada já tem conta e hoje não recebe nada.
 -- O QUE MUDA: quando o vínculo passa a ficar ATIVO (não existia ou estava inativo) e a pessoa não é quem está salvando, enfileira 1 e-mail pelo mesmo caminho dos demais (public._send_email, Postmark; respeita o
