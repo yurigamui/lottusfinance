@@ -170,7 +170,9 @@
   }
 
   const docMask = (el) => only(el, /[^0-9a-zA-Z]/g, (v) => { const d = v.replace(/\D/g, ''); return /^\d*$/.test(v) && d.length <= 11 ? d.slice(0, 11).replace(/^(\d{3})(\d{0,3})(\d{0,3})(\d{0,2}).*/, (m, a, b, c, d2) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d2 ? '-' + d2 : '')) : v.toUpperCase().slice(0, 14).replace(/^(.{2})(.{0,3})(.{0,3})(.{0,4})(.{0,2}).*/, (m, a, b, c, d3, e) => a + (b ? '.' + b : '') + (c ? '.' + c : '') + (d3 ? '/' + d3 : '') + (e ? '-' + e : '')); });
-  const KINDS = { doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), smoney: (e) => money(e, 2, 2, true), srate: (e) => money(e, 2, 2, true), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, cep: cepMask, date: dateMask };
+  /* nome em MAIÚSCULAS enquanto se digita (mantém a posição do cursor) */
+  const upperMask = (el) => { el.style.textTransform = 'uppercase'; el.autocapitalize = 'characters'; const fix = () => { const v = el.value, u = v.toLocaleUpperCase('pt-BR'); if (v !== u) { const s = el.selectionStart, e2 = el.selectionEnd; el.value = u; try { el.setSelectionRange(s, e2); } catch (_) { /* tipo sem seleção */ } } }; el.addEventListener('input', fix); el.addEventListener('blur', fix); fix(); };
+  const KINDS = { upper: upperMask, doc: docMask, money: (e) => money(e, 2), rate: (e) => money(e, 2), smoney: (e) => money(e, 2, 2, true), srate: (e) => money(e, 2, 2, true), pu: (e) => money(e, 12, 2), int: intMask, cnpj: cnpjMask, cpf: cpfMask, phone: phoneMask, cep: cepMask, date: dateMask };
   function attach(root) {
     (root || document).querySelectorAll('[data-mask]').forEach((el) => { if (el.__masked) return; el.__masked = true; (KINDS[el.dataset.mask] || (() => {}))(el); });
   }
