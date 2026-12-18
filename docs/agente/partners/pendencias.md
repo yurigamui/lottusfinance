@@ -202,3 +202,9 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-MULTI-02** Resolvido em 18/12 (migração 20261218400000). Falta testar o Storage de boletos com uma conta em 2 fundos, depois que o front for publicado. Seguem abertas: "também em N fundos" no Admin, API valor_atualizado com multi-fundo.
 - Equipe x profiles: resolvido (por fundo, decisão do Yuri em 18/12).
 - **P-CONT-03** Tarifa: casar com a linha do extrato para não duplicar (decisão C1). Hoje a regra lança a tarifa e a conciliação do extrato pode lançá-la de novo; ler `partner_bank_reconcile`/`_acct_recon` e decidir o casamento antes de o fundo ligar a regra com extrato.
+
+## Baixa parcial (2026-12-21)
+- **P-PARC-01** — Recebimento parcial **pelo extrato** (`partner_baixa_extrato_v2`) não existe: só a baixa manual aceita parcial. Decidir se o crédito do extrato pode ser parcial.
+- **P-PARC-02** — **Lançamentos contábeis** do parcial não são gerados (`_acct_sync` ainda trata a parcela como aberta até fechar). Definir regra (recebimento de direitos creditórios por parcial) antes de aplicar.
+- **P-PARC-03** — Baixa total em lote (várias parcelas) ignora parciais já feitos: `partner_mark_received` usa o valor cheio. Antes de aplicar em produção, decidir se bloqueia a baixa total de parcela com parcial (recomendado: usar o saldo).
+- **P-PARC-04** — Não testado com sessão real nem com dados de produção; a migração não foi aplicada.

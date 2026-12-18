@@ -124,6 +124,10 @@
     date_in_future: 'Use uma data até hoje.',
     invalid_date: 'Informe uma data válida.',
     too_many_points: 'Limite de 500 datas por série.',
+    /* baixa parcial de parcela */
+    exceeds_balance: 'O valor recebido é maior que o saldo atualizado da parcela. Confira o valor ou dê baixa total.',
+    date_order: 'A data precisa ser igual ou depois do último recebimento parcial desta parcela.',
+    not_last: 'Só o último recebimento parcial pode ser desfeito. Desfaça antes os mais recentes.',
     /* resgate com pagamento só dos juros */
     interest_exists: 'Já existe um pagamento de juros desta posição nesta data. Escolha outra data ou edite o pagamento que já existe.',
     date_before_last_event: 'A data precisa ser depois do último resgate ou pagamento de juros desta posição. Escolha uma data mais recente.',
