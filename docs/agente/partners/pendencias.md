@@ -223,3 +223,6 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-CONT-06 (resolvida em 21/12/2026, com OK do Yuri)** — o evento de pagamento de escrituração passou a debitar "Escrituração e honorários a pagar" (era o custo). Pendente: para novas operações o custo na data da operação só é lançado se houver regra "Custo de escrituração" (`escrituracao`) em Regras de Lançamento; o existente foi mantido.
 - **P-CONT-07** — recompra (cedente como contraparte) ainda não gera baixa dos direitos creditórios; desenho igual ao C3, falta localizar onde a recompra é registrada.
 - **P-CONT-08** — para ativar o C3 o Yuri precisa criar o evento (D Banco / C Direitos creditórios a vencer) e a regra "Recebimento do sacado (liquidação)". Sem a regra nada é lançado.
+- **P-CONT-09** — liquidação antecipada: o rendimento ainda não apropriado de parcela paga antes do vencimento continua em "Rendimentos a apropriar".
+- **P-CONT-10** — a apropriação mensal usa as contas do evento (uma só para todos os instrumentos); o lançamento da operação usa contas por instrumento.
+- **P-CONT-11** — para ativar o C4: criar o evento (D Rendimentos a apropriar / C Rendimentos de direitos creditórios) e a regra "Apropriação do rendimento de operações".
