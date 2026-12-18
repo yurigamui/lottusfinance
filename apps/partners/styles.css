@@ -1944,3 +1944,14 @@ table.mov .mv-why { max-width: 220px; white-space: normal; }
 
 /* campo de banco com busca (bank.js): o <select> original nunca aparece, mesmo que outro script mexa no display dele */
 select[data-bank-pick] { display: none !important; }
+
+/* Regras de lançamento: seções recolhíveis e resumo */
+.rl-sec { border-top: 1px solid var(--line); padding-top: 12px; }
+.rl-sec > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; }
+.rl-sec > summary::-webkit-details-marker { display: none; }
+.rl-sec > summary::before { content: '›'; font-size: 20px; line-height: 1; color: var(--muted, #6b6b6b); transition: transform .15s; }
+.rl-sec[open] > summary::before { transform: rotate(90deg); }
+.rl-sec > summary h2 { font-size: 16px; }
+.rl-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); }
+.rl-sum.warn { border-color: var(--warning); }
+.rl-sum .btn { margin-left: auto; }

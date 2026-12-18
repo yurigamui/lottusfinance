@@ -44,9 +44,9 @@
   const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
   const idFields = (kind, pj, p, ro) => hasP(kind)
     ? `<div class="field"><label>${pj ? 'CNPJ' : 'CPF'}</label><input class="input mono" name="cnpj" data-mask="${pj ? 'cnpj' : 'cpf'}" data-req="Informe o ${pj ? 'CNPJ' : 'CPF'}" placeholder="${pj ? '00.000.000/0000-00' : '000.000.000-00'}" value="${esc(fmtCnpj(p.cnpj || ''))}" ${ro ? 'readonly' : ''}></div>
-       <div class="field"><label>${pj ? 'Razão social' : 'Nome completo'}</label><input class="input" name="legal_name" data-req="Informe o nome" value="${esc(p.legal_name || '')}"></div>`
+       <div class="field"><label>${pj ? 'Razão social' : 'Nome completo'}</label><input class="input" name="legal_name" data-mask="upper" data-req="Informe o nome" value="${esc(p.legal_name || '')}"></div>`
     : `<div class="field"><label>CNPJ</label><input class="input mono" name="cnpj" data-mask="cnpj" data-req="Informe o CNPJ" placeholder="00.000.000/0000-00" value="${esc(fmtCnpj(p.cnpj || ''))}" ${ro ? 'readonly' : ''}></div>
-       <div class="field"><label>Razão social</label><input class="input" name="legal_name" data-req="Informe a razão social" value="${esc(p.legal_name || '')}"></div>`;
+       <div class="field"><label>Razão social</label><input class="input" name="legal_name" data-mask="upper" data-req="Informe a razão social" value="${esc(p.legal_name || '')}"></div>`;
   const addrFields = (a) => { a = a && typeof a === 'object' ? a : {}; const v = (k) => esc(a[k] || '');
     return `<div class="fsec"><h3>Endereço</h3>
       <div class="fgrid"><div class="field"><label>CEP</label><input class="input" name="a_zip" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${v('zip')}"></div><div class="field"><label>Número</label><input class="input" name="a_number" maxlength="12" value="${v('number')}"></div></div>
@@ -174,12 +174,12 @@
       if (ev.target.name !== 'cnpj') return;
       const c = digits(f.cnpj.value);
       if (isNew && (c.length === 11 || c.length === 14)) { try { found = await rpc('partner_party_lookup', { p_doc: c }); } catch (_) { found = []; } applyLookup(); } else { found = []; dupBlock = false; dup.innerHTML = ''; }
-      if (!found.length && (!f.pessoa || f.pessoa.value === 'pj') && c.length === 14 && !f.legal_name.value) { try { const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${c}`); if (r.ok) { const j = await r.json(); f.legal_name.value = j.razao_social || ''; B.fieldError(f.legal_name, ''); if (!f.email.value && j.email) f.email.value = String(j.email).toLowerCase(); } } catch (_) { /* digitação manual */ } }
+      if (!found.length && (!f.pessoa || f.pessoa.value === 'pj') && c.length === 14 && !f.legal_name.value) { try { const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${c}`); if (r.ok) { const j = await r.json(); f.legal_name.value = String(j.razao_social || '').toLocaleUpperCase('pt-BR'); B.fieldError(f.legal_name, ''); if (!f.email.value && j.email) f.email.value = String(j.email).toLowerCase(); } } catch (_) { /* digitação manual */ } }
     }, true);
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
       const representatives = [...reps.querySelectorAll('.rep')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-r]')].map((i) => [i.dataset.r, i.value.trim()]))).filter((r) => r.name || r.email || r.cpf);
-      const body = { kind: kindInput.value, cnpj: digits(f.cnpj.value), legal_name: f.legal_name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), representatives };
+      const body = { kind: kindInput.value, cnpj: digits(f.cnpj.value), legal_name: f.legal_name.value.trim().toLocaleUpperCase('pt-BR'), email: f.email.value.trim(), phone: f.phone.value.trim(), representatives };
       if (pfpj(kind) || kind === 'escriturador') { body.address = { zip: f.a_zip.value.trim(), street: f.a_street.value.trim(), number: f.a_number.value.trim(), compl: f.a_compl.value.trim(), district: f.a_district.value.trim(), city: f.a_city.value.trim(), uf: f.a_uf.value }; if (!Object.values(body.address).some(Boolean)) delete body.address; }
       if ((body.kind === 'cedente' || pfpj(body.kind) || body.kind === 'escriturador') && f.bank_sel && f.bank_sel.value && f.account_number.value) {
         const other = f.bank_sel.value === 'other';
@@ -206,7 +206,7 @@
       body: `<form id="of" novalidate>
         ${o ? '' : `<div class="fsec"><h3>Tipo</h3>${B.seg('kind', [['escriturador', 'Escriturador'], ['originador', 'Originador']], 'originador')}</div>`}
         <div class="fsec"><h3>Dados</h3>
-          <div class="field"><label>Nome</label><input class="input" name="name" data-req="Informe o nome" value="${esc(p.name || '')}"></div>
+          <div class="field"><label>Nome</label><input class="input" name="name" data-mask="upper" data-req="Informe o nome" value="${esc(p.name || '')}"></div>
           <div class="fgrid"><div class="field"><label>CPF ou CNPJ</label><input class="input mono" name="document" inputmode="numeric" value="${esc(fmtCnpj(p.document || ''))}"></div>
             <div class="field"><label>Telefone</label><input class="input" name="phone" data-mask="phone" value="${esc(p.phone || '')}"></div></div>
           <div class="fgrid"><div class="field"><label>E-mail</label><input class="input" type="email" name="email" value="${esc(p.email || '')}"></div>
@@ -226,7 +226,7 @@
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
       if (!f.name.value.trim()) return B.fieldError(f.name, 'Informe o nome');
-      const body = { id: p.id || null, name: f.name.value.trim(), document: digits(f.document.value), email: f.email.value.trim(), phone: f.phone.value.trim(), pix_key: f.pix_key.value.trim(),
+      const body = { id: p.id || null, name: f.name.value.trim().toLocaleUpperCase('pt-BR'), document: digits(f.document.value), email: f.email.value.trim(), phone: f.phone.value.trim(), pix_key: f.pix_key.value.trim(),
         default_kind: f.default_kind.value, default_value: B.mask.parse(f.default_value.value) || 0, active: f.active ? f.active.checked : true };
       if (body.default_kind === 'percent' && body.default_value > 100) { err.hidden = false; err.textContent = 'A porcentagem não pode passar de 100%.'; return; }
       const bank = readBank(f);

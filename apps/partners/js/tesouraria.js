@@ -27,7 +27,8 @@
     const inn = x.direction === 'in';
     const box = B.modal({ title: inn ? 'Receber' : 'Pagar', subtitle: esc(x.label),
       body: `<div class="sumcard"><span class="lbl">${esc(x.who)}</span><span class="big">${brl(x.amount)}</span></div>
-        <div class="small muted" style="margin:10px 0">${x.document ? 'CPF/CNPJ ' + esc(fmtDoc(x.document)) + '<br>' : ''}${dest.length ? dest.join('<br>') : '<span class="u-danger">Sem chave Pix nem conta cadastrada para este favorecido. Complete o cadastro para pagar pela API.</span>'}</div>
+        ${x.document ? `<div class="small muted" style="margin:10px 0 0">CPF/CNPJ ${esc(fmtDoc(x.document))}</div>` : ''}
+        ${inn ? '' : `<div class="field" style="margin:10px 0"><label>Conta de destino</label><select class="input" name="dest" aria-label="Conta bancária de quem recebe"><option value="cur">${dest.length ? dest.join(' · ').replace(/<\/?b>/g, '') : 'Sem conta cadastrada'}</option><option value="new">+ Adicionar conta nova</option></select>${dest.length ? '' : '<div class="help u-danger">Sem chave Pix nem conta cadastrada para este favorecido. Adicione uma conta para pagar pela API.</div>'}</div>`}
         <form id="pf" novalidate><div class="field"><label>${inn ? 'Conta que vai receber' : 'Conta que vai pagar'}</label><select class="input" name="acc">${accounts.map((a) => `<option value="${esc(a.id)}" data-api="${a.provider === 'trio' ? 1 : 0}" ${a.id === acc.id ? 'selected' : ''}>${esc(a.label)} · ${esc(a.provider_name || a.provider)}${a.provider === 'trio' ? ' (API)' : ''}</option>`).join('')}</select></div>
         ${hasEv ? '<div class="field"><label>Evento contábil</label><select class="input" name="ev"></select><div class="help" id="evh"></div></div>' : ''}
         <div class="field"><label>Data do pagamento <span class="small muted">(para o registro manual)</span></label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
@@ -46,6 +47,20 @@
       evSel.addEventListener('change', hint); hint();
     }
     const f = box.querySelector('#pf'), err = box.querySelector('#pe'), api = box.querySelector('[data-act=api]'), note = box.querySelector('#pm-note');
+    if (f.dest) f.dest.addEventListener('change', async () => {
+      if (f.dest.value !== 'new') return;
+      f.dest.value = 'cur';
+      const kind = { operacao: 'cedente', tranche: 'cedente', resgate: 'investidor', escrituracao: 'escriturador' }[x.kind];
+      if (!kind) { closeModal(); toast('Cadastre a conta no cadastro de parceiros (Cadastros › Parceiros) e volte para pagar.', true); return; }
+      try {
+        const doc = String(x.document || '').replace(/\D/g, '');
+        const list = await rpc('partner_parties_list', { p_kind: kind });
+        const party = (list || []).find((y) => String(y.cnpj || '').replace(/\D/g, '') === doc);
+        if (!party) { toast('Não encontrei o cadastro deste favorecido. Abra-o em Cadastros e adicione a conta.', true); return; }
+        closeModal();
+        B.partyForm(kind, party, async () => { try { const l = await rpc('partner_treasury_list'); const nx = (l || []).find((y) => y.kind === x.kind && y.ref_id === x.ref_id); payModal(nx || x, accounts, f.acc.value, me, again); } catch (_) { again(); } });
+      } catch (e) { toast(B.message(e), true); }
+    });
     const sync = () => {
       const isApi = !inn && !isTr && f.acc.selectedOptions[0].dataset.api === '1';
       api.style.display = isApi ? '' : 'none';

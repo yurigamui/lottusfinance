@@ -118,9 +118,10 @@ const srv = serve(false);
     await pg.goto(OR + '/#/cadastros/' + tab); await pg.waitForSelector('#add, [data-add], button.btn', { timeout: 10000 }); await pg.waitForTimeout(500);
     await pg.locator('button.btn:not(.secondary)').filter({ hasText: /Novo|Nova|Adicionar|Cadastrar/ }).first().click(); await pg.waitForSelector('form input[name=cnpj]');
     ok(await pg.locator('input[name=kind]').first().inputValue() === kind, 'campo oculto kind = ' + kind);
-    await pg.fill('[name=cnpj]', '11569579903'); await pg.fill('[name=legal_name]', 'Pessoa Teste'); await pg.fill('[name=email]', 'p@example.com'); await pg.waitForTimeout(300);
+    await pg.fill('[name=cnpj]', '11569579903'); await pg.locator('[name=legal_name]').pressSequentially('Pessoa Teste'); if ((await pg.inputValue('[name=legal_name]')) !== 'PESSOA TESTE') console.log('FALHOU nome nao ficou maiusculo ao digitar'); await pg.fill('[name=email]', 'p@example.com'); await pg.waitForTimeout(300);
     await pg.locator('[data-act=ok]').click(); await pg.waitForTimeout(700);
     ok(w.saved && w.saved.kind === kind, 'partner_party_save enviado com kind=' + kind + ' (veio ' + (w.saved && w.saved.kind) + ')');
+    ok(w.saved && w.saved.legal_name === 'PESSOA TESTE', 'nome da contraparte salvo em MAIÚSCULAS (' + (w.saved && w.saved.legal_name) + ')');
     await c.ctx.close();
   }
   console.log('\n== editar cadastro "outro" existente mantém o tipo');
