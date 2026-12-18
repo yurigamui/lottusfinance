@@ -108,3 +108,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Tranches na criação: soma = líquido da operação (valor pedido; em cessão, o valor presente do preview), erro `tranches_sum`.
 - Conferido em produção só por leitura (funções, ACL, coluna, constraint, cálculo SAC/Bullet/Price); nenhuma operação foi criada para testar.
 - 18/12/2026: o Yuri confirmou as regras de Price/SAC/Bullet (inclusive cessão: SAC = divisão igual, Bullet = parcela única no último vencimento).
+
+## 18/12/2026 · Migração 20261217100000 aplicada (contábil: manuais editáveis, lote, regras)
+- Aplicada em produção com o OK do Yuri. Conferido por leitura: 9 funções com ACL correta (internas só `service_role`, RPCs só `authenticated`), `_acct_post` com `jur→juros` e `pg_juros`, `partner_acct_entry_list` com `editable/origin/src/ref`, catálogo com 20 tipos. Nenhum lançamento foi alterado ou apagado para testar.
+- "Manual" = source nulo ou `manual:`; `bank:` e automáticos travados. Seis tipos de regra seguem sem emitir lançamento até decisão contábil do Yuri (docs/agente/partners/contabil-regras-automaticas.md).

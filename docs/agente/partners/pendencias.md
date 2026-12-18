@@ -194,3 +194,6 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-LASTRO-01** (RESOLVIDA 18/12: aplicada).
 - **P-TRANCHE-01** (regras CONFIRMADAS pelo Yuri em 18/12; resta só a edição de operação existente) Confirmar com o Yuri as regras de Price/SAC/Bullet (sobretudo cessão: SAC = igual, Bullet = parcela única) e se SAC/Bullet também devem valer na edição de operação existente (hoje só na criação manual; a escolha fica em `operations.amortization`, sem exibição no detalhe ainda).
 - **P-TRANCHE-02** Front de tranches/tipo de parcela em construção (agente); `partner_operation_note` devolve null para operação sem termos e sem tranches, o que esconde o bloco de tranches em cessão/CCB sem tranches: o front precisa tratar.
+- **P-CONT-01** Seis tipos de regra automática ainda não emitem lançamento (tarifa de pagamento, estorno, recebimento do sacado, apropriação, juros de nota comercial, fatura Lottus): precisam de decisão contábil do Yuri.
+- **P-CONT-02** Se existir `funders.acct_closed_until`, lançamentos até essa data ficam congelados; hoje a coluna não existe (sem fechamento de período).
+- **P-TRANCHE-03** Front de tranches/tipo de parcela pronto e testado só com servidor simulado; conferir na tela real: valores de SAC/Bullet no preview, `can_edit` de `partner_operation_note` em operação sem termos, `net` no editor.

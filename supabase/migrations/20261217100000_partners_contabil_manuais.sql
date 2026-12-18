@@ -1,4 +1,4 @@
--- Partners · Contabilidade: lançamentos MANUAIS editáveis/excluíveis (inclusive em lote), automáticos travados, regras automáticas completas · NÃO APLICADA.
+-- Partners · Contabilidade: lançamentos MANUAIS editáveis/excluíveis (inclusive em lote), automáticos travados, regras automáticas completas · APLICADA em produção em 18/12/2026 com o OK do Yuri.
 -- Aplicar só em branch/local e, em produção, só com OK explícito do Yuri. Reversão: supabase/rollback/20261217_contabil_manuais_reverter.sql.
 -- Teste local: scripts/partners-local/contabil-run.sh. Documentação: docs/agente/partners/contabil-regras-automaticas.md.
 --
