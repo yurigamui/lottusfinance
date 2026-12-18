@@ -5,7 +5,7 @@
   const { sb, rpc, esc, brl, toast, run, copy, modal, closeModal, confirmAction, dateTime } = B;
   const { head, tabs, onTabs } = B.ui;
 
-  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['faturamento', 'Faturamento'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
+  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['faturamento', 'Faturamento'], ['conexoes', 'Conexões'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
   const pctIn = (v) => (v == null || v === '' ? '' : (Number(v) * 100).toFixed(2).replace('.', ','));
   const pctOut = (s) => { const t = String(s || '').replace(/\./g, '').replace(',', '.').trim(); return t === '' ? null : Number(t) / 100; };
   const numIn = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
@@ -35,6 +35,7 @@
     });
     const pane = el.querySelector('#pane');
     if (tab === 'faturamento') B.faturamento.pane(pane, adm, me).catch(fail);
+    else if (tab === 'conexoes') B.conexoes.pane(pane, adm).catch(fail);
     else if (tab === 'politica') policy(pane, s, adm);
     else if (tab === 'banco') bank(pane, s, adm);
     else if (tab === 'contabilidade') B.acct.settingsPane(pane, adm, sub).catch(fail);

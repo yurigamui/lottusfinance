@@ -172,3 +172,61 @@ Banco: `20261215100000_partners_faturamento_perfil.sql` (APLICADA em produção 
 - P-FAT-06: testes de UI usam Supabase simulado; Admin testado só em 320/768/1280 (falta 1920/2560 e tema escuro); lógica de validação duplicada em `faturamento.js` e `fatperfil.js` (apps publicados separados).
 - P-FAT-07: Etapa B (NF e boleto por e-mail, Admin) e C (acompanhamento/reenvio) pendentes; dúvida: fatura usa 1º e-mail como destinatário e os demais em cópia (proposta do Maestro).
 - P-GERAL-01: `marca-ui.cjs` (filechooser, bloco teclado/contraste) e `vars-ui.cjs` (ArrowDown/Up/Enter, `orig is not defined`) falham desde antes do faturamento (confirmado no commit 01230b5).
+
+## Conexões — Etapa 1 (API de leitura do fundo) (14/12/2026)
+Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/12/2026, OK do Yuri; pós-checagem: RLS ligado, 0 policies, ACLs corretas, 0 chaves; 106 testes locais). Função de borda `supabase/functions/partners-api` (NÃO publicada). Front: aba Conexões (`conexoes.js`). Sem verificação independente (ritmo definido pelo Yuri em 14/12).
+- P-CON-01: nada testado contra banco real nem contra a função de borda (sem deno); endereço base da função é suposição (`supabaseUrl/functions/v1/partners-api`).
+- P-CON-02: valor atualizado na API usa identidade de um membro ativo sem vínculo com outro fundo (nulo se não houver); hoje os 2 fundos têm 1 membro elegível cada.
+- P-CON-03: valor atualizado calculado por página (até 500 operações): desempenho não medido.
+- P-CON-04: limite de uso 120/min por chave (janela fixa); operações expostas: approved, paid, settled.
+- P-CON-05: Etapa 2 pendente: importação de operações de outro sistema (escrita) e webhooks de saída.
+- P-CON-06: função `partners-api` PUBLICADA em 14/12/2026 com o OK do Yuri (verify_jwt desligado, versão 1). Não testei por HTTP: o ambiente do agente não alcança o Supabase. Yuri deve testar com uma chave real (curl da aba Conexões).
+
+## Correções de 14/12/2026
+- **P-VAL-10** Confirmar com o Yuri a regra do valor de quitação (desconto à taxa da operação; multa uma vez; mora pro-rata dias/30) e se vale também para nota comercial com juros pagos no período.
+- **P-VAL-11** (RESOLVIDA 17/12: aplicada) Migração `20261219100000_partners_correcoes_listas.sql` NÃO aplicada (aguarda OK). Enquanto isso o front esconde as colunas de Cedentes/Investidores e cai no valor antigo em Operações; Cobrança mostra "—" no código.
+- **P-VAL-12** Operações liquidadas com parcela ainda aberta em Cobrança entram na lista de quitação (igual à Cobrança); a coluna de Operações só soma operações `paid`.
+- **P-GERAL-02** Faturamento/Marca: conferência visual (captura) das abas com o novo cartão ainda por fazer.
+- **P-LASTRO-01** Migração `20261219200000_partners_lastro_troca_livre.sql` NÃO aplicada (aguarda OK). Sem ela, o front libera o seletor mas o servidor ainda recusa a troca em operação paga/liquidada/recusada/cancelada (`invalid_status`).
+- **P-LASTRO-02** Se o Yuri viu a debênture "valorizar" por causa de juros de operação em alguma tela, isso não vem do banco que li (P.U., integralizado, alocado). Pedir o caminho da tela para investigar.
+- **P-LASTRO-03** Filtro por série na lista de Operações não existe (Cobrança já filtra por série). Oferecer se quiser.
+- **P-GERAL-03** (teste correcoes-ui) Em 320 px as colunas de tabela encolhem a ~6 px por causa de `tables.js` (o app já esconde tudo abaixo de 760 px); em 768 px algumas células de Operação/Parcela saem abreviadas. Sem correção.
+- **P-LASTRO-01** (RESOLVIDA 18/12: aplicada).
+- **P-TRANCHE-01** (regras CONFIRMADAS pelo Yuri em 18/12; resta só a edição de operação existente) Confirmar com o Yuri as regras de Price/SAC/Bullet (sobretudo cessão: SAC = igual, Bullet = parcela única) e se SAC/Bullet também devem valer na edição de operação existente (hoje só na criação manual; a escolha fica em `operations.amortization`, sem exibição no detalhe ainda).
+- **P-TRANCHE-02** (RESOLVIDA 18/12: o front trata o null: `portal.js` linha ~298 libera o editor de tranches para admin quando `partner_operation_note` devolve null; confirmado no corpo real da função em produção, que retorna null sem termos e sem tranches) [histórico:]  `partner_operation_note` devolve null para operação sem termos e sem tranches, o que esconde o bloco de tranches em cessão/CCB sem tranches: o front precisa tratar.
+- **P-CONT-01** Decisões C1 a C6 respondidas em 18/12 (ver decisoes.md). Falta construir C1 a C5 (migração própria, opt-in, teste local) e tirar `fatura_lottus` do catálogo (C6).
+- **P-CONT-02** Se existir `funders.acct_closed_until`, lançamentos até essa data ficam congelados; hoje a coluna não existe (sem fechamento de período).
+- **P-TRANCHE-03** Front de tranches/tipo de parcela pronto e testado só com servidor simulado; conferir na tela real: valores de SAC/Bullet no preview, `can_edit` de `partner_operation_note` em operação sem termos, `net` no editor.
+- **P-WEBHOOK-01** Despacho ativo (job 52, 1/min, 200 OK com 0 eventos). Falta exercitar com receptor real: criar webhook na tela, enviar teste, rotacionar segredo, entrega de operação paga.
+- **P-MULTI-01** Aviso de novo vínculo aplicado (18/12). Falta ver o 1º envio real (email_log kind partner_member_added) e, se o modo de ambientação estiver ligado, o status "paused".
+- **P-MULTI-02** Resolvido em 18/12 (migração 20261218400000). Falta testar o Storage de boletos com uma conta em 2 fundos, depois que o front for publicado. Seguem abertas: "também em N fundos" no Admin, API valor_atualizado com multi-fundo.
+- Equipe x profiles: resolvido (por fundo, decisão do Yuri em 18/12).
+- **P-CONT-03** Tarifa: casar com a linha do extrato para não duplicar (decisão C1). Hoje a regra lança a tarifa e a conciliação do extrato pode lançá-la de novo; ler `partner_bank_reconcile`/`_acct_recon` e decidir o casamento antes de o fundo ligar a regra com extrato.
+
+## Baixa parcial (2026-12-21)
+- **P-PARC-01** — Recebimento parcial **pelo extrato** (`partner_baixa_extrato_v2`) não existe: só a baixa manual aceita parcial. Decidir se o crédito do extrato pode ser parcial.
+- **P-PARC-02** — **Lançamentos contábeis** do parcial não são gerados (`_acct_sync` ainda trata a parcela como aberta até fechar). Definir regra (recebimento de direitos creditórios por parcial) antes de aplicar.
+- **P-PARC-03** — (mitigada no front em 21/12: a baixa total é recusada se houver parcial; o banco ainda não bloqueia, só a tela) Baixa total em lote (várias parcelas) ignora parciais já feitos: `partner_mark_received` usa o valor cheio. Antes de aplicar em produção, decidir se bloqueia a baixa total de parcela com parcial (recomendado: usar o saldo).
+- **P-PARC-04** — Migração APLICADA em 21/12; não testada com sessão real nem com dados de produção.
+
+## Contábil · data e evento (2026-12-21)
+- **P-CONT-04 (resolvida em 21/12/2026, escopo "todos")** — sem evento contábil ativo, o lançamento automático não é feito e a tela de Contabilidade mostra o erro pedindo para parametrizar. Migração `20261221300000` aplicada. Lançamentos antigos sem evento foram mantidos. Não é exceção do banco (desfaria lançamentos válidos e travaria estornos).
+- **P-CONT-05** — Aplicar `20261221200000` regera os lançamentos de escrituração/pagamento já existentes com a data da operação (efeito em períodos já fechados: conferir `_acct_closed_until` antes). Não testado em produção.
+
+## TAC (2026-12-21)
+- **P-TAC-01** — O recebimento da TAC não fica ligado à operação (aparece em Pagamentos pelo texto "TAC · operação …"). Se o Yuri quiser ver a TAC no detalhe da operação ou bloquear exclusão, precisa de coluna/vínculo (migração).
+- **P-TAC-02** — RESOLVIDA (21/12): a TAC aceita R$ ou % da face (convertida em reais na criação; o recebimento agendado guarda só o valor em reais).
+- **P-TAC-03 (construída, sem teste de interface)** — Edição da TAC depois de criada e TAC em operações já existentes: só pela tela Pagamentos.
+
+## Cadastros "Outros" gravados como Investidor (2026-12-21)
+- **P-CAD-01** — RESOLVIDA em 21/12/2026 (OK do Yuri): o cadastro da Junta Comercial (CNPJ, sem movimento) foi convertido de `investidor` para `outro` em produção, por UPDATE pontual por id. O outro investidor sem movimento NÃO foi alterado (não confirmado pelo Yuri).
+- **P-CONT-06 (resolvida em 21/12/2026, com OK do Yuri)** — o evento de pagamento de escrituração passou a debitar "Escrituração e honorários a pagar" (era o custo). Pendente: para novas operações o custo na data da operação só é lançado se houver regra "Custo de escrituração" (`escrituracao`) em Regras de Lançamento; o existente foi mantido.
+- **P-CONT-07** — recompra (cedente como contraparte) ainda não gera baixa dos direitos creditórios; desenho igual ao C3, falta localizar onde a recompra é registrada.
+- **P-CONT-08** — para ativar o C3 o Yuri precisa criar o evento (D Banco / C Direitos creditórios a vencer) e a regra "Recebimento do sacado (liquidação)". Sem a regra nada é lançado.
+- **P-CONT-09** — liquidação antecipada: o rendimento ainda não apropriado de parcela paga antes do vencimento continua em "Rendimentos a apropriar".
+- **P-CONT-10** — a apropriação mensal usa as contas do evento (uma só para todos os instrumentos); o lançamento da operação usa contas por instrumento.
+- **P-CONT-11** — para ativar o C4: criar o evento (D Rendimentos a apropriar / C Rendimentos de direitos creditórios) e a regra "Apropriação do rendimento de operações".
+- **P-CONT-12** — para ativar o C5: criar o evento e a regra "Juros de nota comercial e CCB". Ao editar o valor/vencimento de parcela de nota, `discount` e `days` não são recalculados (afeta os juros do C5 e o rendimento do C4).
+- **P-CONT-13** — regras por tipo: "Criar eventos padrão" JÁ EXECUTADO em produção em 22/12 (23 regras, 5 tipos); falta revisar as contas de cada evento. Isso liga recebimento, provisão mensal e juros efetivos por tipo (afeta operações futuras/pagas). Publicar `contabilidade.js` v20261222a.
+- **P-CONT-14** — editor de evento com "Base" (face/líquido/deságio) sem teste de UI dedicado.
+- **P-FF-01** — `partner_receivables_ff`: teste SQL local criado (`ff-run.sh`, 12 verificações, `_ff_state` simulado). A busca da tela (nome, CNPJ, código) e a paginação já valem para o fluxo futuro (feitas no navegador, testadas em `parcial-ui.cjs`); o `p_q` da RPC não é usado. Resolvida. Verificador (22/12): aprovado com ressalvas; erro da RPC agora avisa na tela e o rollback foi criado.

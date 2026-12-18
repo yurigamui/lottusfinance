@@ -14,16 +14,84 @@
     const total = items.reduce((t, x) => t + Number(x.amount), 0);
     const box = B.drawer({ title: 'Dar baixa', subtitle: `${items.length} ${items.length === 1 ? 'parcela' : 'parcelas'} · ${brl(total)}`,
       body: `<form id="bf" novalidate>
-        <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)} · vence ${esc(date(x.due_date))}</div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table></div>
-        <div class="fsec"><h3>Extrato do banco</h3>
+        <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)}${x.parcelas_total ? '/' + esc(x.parcelas_total) : ''} · vence ${esc(date(x.due_date))}</div><div class="small" data-pay="${esc(x.installment_id)}"></div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table>
+          <div class="note-box small" id="pay-total" hidden></div></div>
+        <div class="fsec" id="bx-extrato"><h3>Extrato do banco</h3>
           <div class="small muted" style="margin-bottom:8px">Selecione os créditos recebidos. A baixa é feita na data da transação.</div>
           <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="bx-all"> Mostrar todos os créditos pendentes (não só os do CNPJ/nome do sacado e cedente)</label>
           <div id="bx-list" class="small muted">Carregando extrato…</div>
           <div id="bx-sum" class="note-box small" style="margin-top:10px" hidden></div></div>
         <div class="fsec" id="bx-manual"><h3>Sem extrato (baixa manual)</h3><div class="small muted" style="margin-bottom:6px">Use só se o crédito não estiver no extrato. Informe a data do recebimento.</div><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
+        ${items.length === 1 ? `<div class="fsec" id="bx-part"><h3>Recebimento parcial</h3>
+          <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pt-on"> Recebi só uma parte: o saldo continua em aberto</label>
+          <div id="pt-box" hidden><div class="small muted" style="margin-bottom:6px">O valor recebido abate primeiro multa, mora e juros; o que sobrar abate o principal. A parcela só fecha quando o saldo zera.</div>
+            <div class="grid-2"><div class="field"><label>Valor recebido</label>${B.affix('<input class="input" name="pt_amount" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div>
+            <div class="field"><label>Data do recebimento</label><input class="input" name="pt_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div></div>
+            <div class="note-box small" id="pt-prev" hidden></div></div>
+          <div id="pt-hist" class="small" style="margin-top:6px"></div></div>` : ''}
         <div class="error-box" id="bf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Confirmar baixa</button>' });
-    const lines = []; const sel = new Set(); let showAll = false, excess = 'juros';
+    const lines = []; const sel = new Set(); let showAll = false, excess = 'juros'; let payoffTotal = null;
+    rpc('partner_installments_payoff', { p_installments: items.map((x) => x.installment_id) }).then((r) => {
+      const by = Object.fromEntries(((r && r.items) || []).map((x) => [x.installment_id, x]));
+      let sum = 0, n = 0;
+      items.forEach((x) => {
+        const c = by[x.installment_id], el = box.querySelector(`[data-pay="${CSS.escape(String(x.installment_id))}"]`); if (!c || !el) return;
+        sum += Number(c.value); n++;
+        const d = Number(c.days);
+        const why = d > 0 ? `desconto de ${brl(c.discount)} por pagar ${d} ${d === 1 ? 'dia' : 'dias'} antes` : d < 0 ? `multa ${brl(c.fine)} + mora ${brl(c.mora)} · ${-d} ${d === -1 ? 'dia' : 'dias'} de atraso` : 'vence hoje';
+        el.innerHTML = `Valor atualizado: <b>${brl(c.value)}</b> <span class="muted">(${why})</span>`;
+      });
+      if (n) {
+        payoffTotal = Math.round(sum * 100) / 100;
+        const t = box.querySelector('#pay-total'); t.hidden = false;
+        t.innerHTML = `Valor atualizado hoje: <b>${brl(payoffTotal)}</b> <span class="muted">· valor das parcelas ${brl(total)}${payoffTotal < total ? ' · desconto por antecipação' : payoffTotal > total ? ' · multa e mora por atraso' : ''}</span>`;
+        if (!sel.size && lines.length) { const ex = lines.filter((l) => l.match && Math.abs(Number(l.amount) - payoffTotal) < 0.005); if (ex.length === 1) { sel.add(ex[0].id); paint(); } }
+      }
+    }).catch(() => { /* sem valor atualizado: a baixa segue pelo valor das parcelas */ });
+    /* Parcial (uma parcela só): saldo atual, histórico, prévia e gravação */
+    const one = items.length === 1 ? items[0] : null; let partial = false;
+    const ptOn = box.querySelector('#pt-on'), ptBox = box.querySelector('#pt-box'), ptPrev = box.querySelector('#pt-prev'), ptHist = box.querySelector('#pt-hist');
+    const bf = box.querySelector('#bf');
+    function applyPartialMode() {
+      partial = !!(ptOn && ptOn.checked); if (ptBox) ptBox.hidden = !partial;
+      const ex = box.querySelector('#bx-extrato'); if (ex) ex.hidden = partial; manualEl.hidden = partial || sel.size > 0;
+      okBtn.textContent = partial ? 'Registrar recebimento parcial' : sel.size ? 'Dar baixa com o extrato' : 'Confirmar baixa manual';
+    }
+    async function loadPartials() {
+      if (!one) return;
+      try {
+        const [bal, hist] = await Promise.all([rpc('partner_installments_balance', { p_installments: [one.installment_id] }), rpc('partner_installment_partials', { p_installment: one.installment_id })]);
+        const b = ((bal && bal.items) || [])[0]; if (!b) return;
+        const h = hist || [];
+        if (Number(b.n_partials) > 0) {
+          const el = box.querySelector(`[data-pay="${CSS.escape(String(one.installment_id))}"]`);
+          if (el) el.innerHTML = `Já recebido: <b>${brl(b.paid_total)}</b> em ${b.n_partials} ${Number(b.n_partials) === 1 ? 'parcial' : 'parciais'} · <b>saldo hoje: ${brl(b.value)}</b>`;
+          const t = box.querySelector('#pay-total'); if (t) { t.hidden = false; t.innerHTML = `Saldo atualizado hoje: <b>${brl(b.value)}</b> <span class="muted">· já recebido ${brl(b.paid_total)}</span>`; }
+          payoffTotal = Number(b.value);
+        }
+        ptHist.innerHTML = h.length ? `<div class="muted" style="margin-bottom:4px">Recebimentos parciais</div>${h.map((x, i) => `<div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line, #e5e5e5)"><div style="min-width:0"><b>${brl(x.amount)}</b> <span class="muted">em ${esc(date(x.paid_on))}</span><div class="small muted">encargos ${brl(x.applied_charges)} · principal ${brl(x.applied_principal)}</div></div>${i === h.length - 1 ? `<button type="button" class="btn sm secondary" data-undo="${esc(x.id)}">Desfazer</button>` : ''}</div>`).join('')}` : '';
+        ptHist.querySelectorAll('[data-undo]').forEach((u) => (u.onclick = async () => {
+          const ok = await B.confirmAction({ title: 'Desfazer recebimento parcial', text: 'O último recebimento parcial será apagado e o saldo volta ao que era antes. Use só se foi lançado por engano.', confirmLabel: 'Desfazer' });
+          if (!ok) return;
+          try { await run(u, () => rpc('partner_baixa_parcial_undo', { p_partial: u.dataset.undo }), 'Recebimento parcial desfeito'); closeModal(); done(); } catch (e) { const er = box.querySelector('#bf-err'); er.hidden = false; er.textContent = B.message(e); }
+        }));
+      } catch (e) { /* sem saldo: a baixa segue pelo valor das parcelas */ }
+    }
+    let ptTimer = null;
+    function previewPartial() {
+      if (!partial || !ptPrev) return; clearTimeout(ptTimer);
+      ptTimer = setTimeout(async () => {
+        const amt = B.mask.parse(bf.pt_amount.value) || 0, d = B.mask.iso(bf.pt_on);
+        if (!(amt > 0) || !d) { ptPrev.hidden = true; return; }
+        try {
+          const r = await rpc('partner_baixa_parcial_preview', { p_installment: one.installment_id, p_amount: amt, p_paid_on: d });
+          const a = r.after || {}; ptPrev.hidden = false;
+          ptPrev.innerHTML = Number(a.value) <= 0.01 ? '<b>Quita a parcela.</b>' : `Saldo depois deste recebimento: <b>${brl(a.value)}</b> <span class="muted">(principal ${brl(a.principal_open)}${Number(a.charges_open) > 0 ? ' + encargos ' + brl(a.charges_open) : ''})</span>`;
+        } catch (e) { ptPrev.hidden = false; ptPrev.innerHTML = `<span class="bad">${esc(B.message(e))}</span>`; }
+      }, 250);
+    }
+    if (ptOn) { ptOn.onchange = () => { applyPartialMode(); previewPartial(); }; ['pt_amount', 'pt_on'].forEach((n) => { bf[n].addEventListener('input', previewPartial); bf[n].addEventListener('change', previewPartial); }); loadPartials(); }
     const listEl = box.querySelector('#bx-list'), sumEl = box.querySelector('#bx-sum'), manualEl = box.querySelector('#bx-manual'), okBtn = box.querySelector('[data-act=ok]');
     const diffInfo = () => {
       const rec = lines.filter((l) => sel.has(l.id)).reduce((t, l) => t + Number(l.amount), 0), diff = Math.round((rec - total) * 100) / 100;
@@ -35,8 +103,9 @@
         : '<div class="small muted">Nenhum crédito pendente encontrado para este CNPJ/nome. Marque "Mostrar todos" ou use a baixa manual.</div>';
       listEl.querySelectorAll('[data-bx]').forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.bx) : sel.delete(c.dataset.bx); paint(); }));
       const has = sel.size > 0; manualEl.hidden = has; sumEl.hidden = !has;
-      okBtn.textContent = has ? 'Dar baixa com o extrato' : 'Confirmar baixa manual';
-      if (has) {
+      okBtn.textContent = partial ? 'Registrar recebimento parcial' : has ? 'Dar baixa com o extrato' : 'Confirmar baixa manual';
+      if (partial) { manualEl.hidden = true; sumEl.hidden = true; }
+      if (has && !partial) {
         const { rec, diff } = diffInfo();
         sumEl.innerHTML = bars([{ l: 'Parcelas', segs: [{ v: total, c: 'ink', n: 'Parcelas' }], t: brl(total) }, { l: 'Extrato', segs: [{ v: Math.min(rec, total), c: 'ok', n: 'Recebido' }, { v: Math.max(0, rec - total), c: 'rosa', n: 'Excedente' }], t: brl(rec) }]) + (diff === 0 ? '<div class="cmp-n ok">Valores conferem.</div>' : diff > 0 ? `Excedente de <b>${brl(diff)}</b>. Destino: <label style="display:block;margin-top:4px"><input type="radio" name="ex" value="juros" ${excess === 'juros' ? 'checked' : ''}> <b>Juros recebidos</b> (Rendimentos de direitos creditórios)</label><label style="display:block"><input type="radio" name="ex" value="devolver" ${excess === 'devolver' ? 'checked' : ''}> <b>A devolver ao sacado</b> (fica em Valores a devolver até o estorno)</label>` : `Faltam <b>${brl(-diff)}</b> → lançado em <b>(-) Descontos concedidos</b>.`);
         sumEl.querySelectorAll('[name=ex]').forEach((x) => (x.onchange = () => { excess = x.value; }));
@@ -45,7 +114,7 @@
     rpc('partner_baixa_lines', { p_installments: items.map((x) => x.installment_id) }).then((r) => {
       lines.push(...(r || []));
       // pré-seleciona o crédito único que bate exatamente com o total
-      const ex = lines.filter((l) => l.match && Math.abs(Number(l.amount) - total) < 0.005);
+      const ex = lines.filter((l) => l.match && (Math.abs(Number(l.amount) - total) < 0.005 || (payoffTotal != null && Math.abs(Number(l.amount) - payoffTotal) < 0.005)));
       if (ex.length === 1) sel.add(ex[0].id);
       paint();
     }).catch((e) => { listEl.textContent = B.message(e); });
@@ -55,10 +124,18 @@
       const f = box.querySelector('#bf'), err = box.querySelector('#bf-err');
       err.hidden = true;
       try {
-        if (sel.size) {
+        if (partial) {
+          const amt = B.mask.parse(f.pt_amount.value) || 0, d = B.mask.iso(f.pt_on);
+          if (!(amt > 0)) { B.fieldError(f.pt_amount, 'Informe o valor recebido'); return; }
+          if (!d || d > today()) { B.fieldError(f.pt_on, 'Use uma data até hoje'); return; }
+          await run(ev.currentTarget, () => rpc('partner_baixa_parcial', { p_op: one.operation_id, p_installment: one.installment_id, p_amount: amt, p_paid_on: d }), 'Recebimento parcial registrado');
+        } else if (sel.size) {
           const payload = items.map((x) => ({ operation_id: x.operation_id, installment_id: x.installment_id }));
           await run(ev.currentTarget, () => rpc('partner_baixa_extrato_v2', { p_items: payload, p_lines: [...sel], p_excess: diffInfo().diff > 0 ? excess : 'juros' }), 'Baixa registrada');
         } else {
+          /* parcela com recebimento parcial: a baixa total usaria o valor cheio; o restante deve ser registrado como parcial até zerar o saldo */
+          const bal = await rpc('partner_installments_balance', { p_installments: items.map((x) => x.installment_id) }).catch(() => null);
+          if (bal && (bal.items || []).some((b) => Number(b.n_partials) > 0)) { err.hidden = false; err.textContent = 'Há parcela com recebimento parcial. Dê baixa uma parcela por vez, marcando "Recebi só uma parte" e informando o valor do saldo: a parcela fecha quando o saldo zera.'; return; }
           const d = B.mask.iso(f.paid_on);
           if (!d || d > today()) { B.fieldError(f.paid_on, 'Use uma data até hoje'); return; }
           const byOp = {}; items.forEach((x) => { (byOp[x.operation_id] = byOp[x.operation_id] || []).push(x.installment_id); });
@@ -161,38 +238,44 @@
   B.views.cobranca = async (el, [rawTab], me) => {
     const tab = TABS.some(([k]) => k === rawTab) ? rawTab : 'open';
     const canBaixa = me.can_sign !== false;
-    const d = await rpc('partner_receivables', { p_view: tab });
-    const t = d.totals || {};
+    const [d, ffItems] = await Promise.all([rpc('partner_receivables', { p_view: tab }), ['open', 'paid', 'all'].includes(tab) ? rpc('partner_receivables_ff', { p_view: tab }).catch(() => { B.toast('Não foi possível carregar as cobranças de fluxo futuro agora. Os valores a receber acima podem estar incompletos; recarregue a página.', true); return []; }) : Promise.resolve([])]);
+    const ffl = Array.isArray(ffItems) ? ffItems : [];
+    d.items = (d.items || []).concat(ffl);
+    const t = Object.assign({}, d.totals || {});
+    if (tab === 'open') { t.open = Number(t.open || 0) + ffl.reduce((n, x) => n + Number(x.amount || 0), 0); t.open_count = Number(t.open_count || 0) + ffl.length; }
     const kpi = (l, v, sub, bad) => `<div class="card kpi${bad && Number(v) > 0 ? ' alert' : ''}"><span class="lbl">${l}</span><span class="big">${brl(v)}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`;
     el.innerHTML = head('Cobrança', 'Parcelas a receber das operações pagas pelo fundo') + `<div class="kpis">${kpi('A receber', t.open, `${t.open_count} ${t.open_count === 1 ? 'parcela' : 'parcelas'}`)}${kpi('Vencido', t.overdue, `${t.overdue_count} ${t.overdue_count === 1 ? 'parcela' : 'parcelas'}`, true)}${kpi('Vence em 7 dias', t.next7)}${kpi('Recebido em 30 dias', t.received30)}</div>`
-      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
+      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
     const uniq = (k) => [...new Set(d.items.map((x) => x[k]).filter(Boolean))].sort((a, b2) => String(a).localeCompare(String(b2), 'pt-BR')).map((v) => [v, k === 'instrument' ? (INSTR[v] || v) : v]);
-    const FIELDS = [{ k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
+    const FIELDS = [{ k: 'op_code', label: 'Operação', type: 'select', all: 'Todas as operações', options: uniq('op_code') }, { k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
       { k: 'instrument', label: 'Tipo de operação', type: 'select', all: 'Todos os tipos', options: uniq('instrument') }, { k: 'series', label: 'Série', type: 'select', all: 'Todas as séries', options: uniq('series') },
       { k: 'due', label: 'Vencimento', type: 'range', future: true }];
     el.querySelector('#list').insertAdjacentHTML('beforebegin', B.ui.filters.html('cobr', FIELDS, cf));
     onTabs(el, (k) => { location.hash = `#/cobranca/${k}`; });
     const reload = () => B.views.cobranca(el, [tab], me);
-    const picked = new Set();
+    const picked = new Set(); const parc = {};
     const paint = () => {
       const q = norm(el.querySelector('#q').value), qd = q.replace(/\D/g, '');
-      const rows = d.items.filter((x) => (!q || norm(x.sacado).includes(q) || norm(x.cedente).includes(q) || (qd && (String(x.sacado_cnpj).includes(qd) || String(x.cedente_cnpj).includes(qd))))
-        && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || x.sacado === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
+      const rows = d.items.filter((x) => (!q || norm(x.sacado).includes(q) || norm(x.cedente).includes(q) || norm(x.op_code).includes(q) || (qd && (String(x.sacado_cnpj).includes(qd) || String(x.cedente_cnpj).includes(qd))))
+        && (!cf.op_code || x.op_code === cf.op_code) && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || x.sacado === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
         && (!cf.from || String(x.due_date) >= cf.from) && (!cf.to || String(x.due_date) <= cf.to));
       const openRow = (x) => x.status !== 'paid' && x.status !== 'cancelled';
-      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
-      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
-        ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
-          <td><b>${esc(date(x.due_date))}</b></td>
-          <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')} · parcela ${esc(x.parcela)}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
+      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => x.sacado, (x) => x.cedente, (x) => INSTR[x.instrument] || '', (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
+      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+        ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) && !x.ff ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
+          <td>${x.ff ? '<b>Saldo de hoje</b><div class="small muted">Fluxo futuro</div>' : `<b>${esc(date(x.due_date))}</b>`}</td>
+          <td class="mono" style="white-space:nowrap"><b>${esc(x.op_code || '—')}</b></td>
+          <td class="num" style="white-space:nowrap">${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}</td>
+          <td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.document || '')}${x.series ? ' · ' + esc(x.series) : ''}</div></td>
           <td>${esc(x.cedente)}</td>
           <td>${esc(INSTR[x.instrument] || '—')}</td>
-          <td class="num"><b>${brl(x.amount)}</b></td>
-          <td class="num">${openRow(x) ? `${canBaixa ? `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>` : ''}` : ''}</td></tr>`).join('')}
+          <td class="num"><b>${brl(x.amount)}</b>${parc[x.installment_id] ? `<div class="small muted">Parcial · recebido ${brl(parc[x.installment_id].paid_total)} · saldo ${brl(parc[x.installment_id].value)}</div>` : ''}</td>
+          <td class="num">${openRow(x) ? `${canBaixa ? (x.ff ? `<button class="btn sm" data-ffr="${esc(x.operation_id)}">Receber</button>` : `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>`) : ''}` : ''}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(d.items.length ? 'Nada encontrado com esses filtros.' : 'Nenhuma parcela nesta lista.')}</div>`;
       B.ui.pagerBind(el, 'cobr:' + tab, paint);
       el.querySelectorAll('[data-pick]').forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); sync(); }));
       el.querySelectorAll('[data-one]').forEach((b) => (b.onclick = () => baixa(d.items.filter((x) => x.installment_id === b.dataset.one), reload)));
+      el.querySelectorAll('[data-ffr]').forEach((b) => (b.onclick = () => { const f = d.items.find((x) => x.ff && x.operation_id === b.dataset.ffr); if (f) B.ffReceive({ operation_id: f.operation_id, installment_id: f.installment_id, balance: f.balance }, reload); }));
       sync();
     };
     const sync = () => {
@@ -203,5 +286,11 @@
     el.querySelector('#q').oninput = paint;
     B.ui.filters.bind(el, 'cobr', FIELDS, cf, paint);
     paint();
+    /* parcelas com recebimento parcial: mostra o saldo (até 200 parcelas em aberto por consulta; falha não atrapalha a lista) */
+    const ids = d.items.filter((x) => x.status !== 'paid' && x.status !== 'cancelled' && !x.ff).slice(0, 200).map((x) => x.installment_id);
+    if (ids.length && tab !== 'paid') rpc('partner_installments_balance', { p_installments: ids }).then((r) => {
+      let any = false; ((r && r.items) || []).forEach((b) => { if (Number(b.n_partials) > 0) { parc[b.installment_id] = b; any = true; } });
+      if (any && el.isConnected) paint();
+    }).catch(() => {});
   };
 })();

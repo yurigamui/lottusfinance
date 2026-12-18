@@ -121,7 +121,7 @@ const srv = serve(false), srvN = serve(true);
     const w = newWorld(); const { ctx, pg, errs, external } = await setup(browser, width, w);
     await open(pg, origin); await ready(pg);
     const tabs = await pg.evaluate(() => [...document.querySelectorAll('.tabs [data-tab]')].map((b) => b.textContent.trim()));
-    const i = tabs.indexOf('Faturamento'); ok(i > 0 && tabs[i - 1] === 'Contabilidade' && tabs[i + 1] === 'Política de crédito', 'AC1: aba entre Contabilidade e Política de crédito: ' + tabs.join(' | '));
+    const i = tabs.indexOf('Faturamento'); ok(i > 0 && tabs[i - 1] === 'Contabilidade' && tabs[i + 1] === 'Conexões', 'AC1: aba entre Contabilidade e Conexões (Conexões vem depois de Faturamento): ' + tabs.join(' | '));
     ok(await pg.locator('[data-tab=faturamento].active').count() === 1 && await pg.evaluate(() => location.hash) === '#/config/faturamento', 'AC1: rota ativa a aba');
     ok(/Ainda não há dados de faturamento\. Preencha para a Lottus enviar notas fiscais e boletos\./.test(await txt(pg, '#fat-note')), 'AC2: aviso de vazio');
     ok(await pg.locator('[data-email]').count() === 1 && await pg.inputValue('#fat-email-0') === '' && await pg.inputValue('#fat-billing_name') === '' && await pg.inputValue('#fat-billing_doc') === '', 'AC2: 1 linha de e-mail e nada pré-preenchido');

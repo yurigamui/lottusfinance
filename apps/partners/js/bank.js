@@ -49,7 +49,8 @@
   function enhance(sel) {
     if (!sel || sel.dataset.bankPick) return;
     sel.dataset.bankPick = '1';
-    for (let n = sel.nextElementSibling; n && n.classList && n.classList.contains('bank-pick'); n = sel.nextElementSibling) n.remove();
+    // se o combo genérico (combo.js) já envolveu este select, tira o campo dele: o de banco é o único que fica
+    for (let n = sel.nextElementSibling; n && n.classList && (n.classList.contains('bank-pick') || n.classList.contains('combo')); n = sel.nextElementSibling) n.remove();
     const hasOther = [...sel.options].some((o) => o.value === 'other');
     const cur = sel.value;
     sel.innerHTML = '<option value="">Selecione…</option>' + list.map(([c, n]) => `<option value="${c}">${B.esc(label(c, n))}</option>`).join('') + (hasOther ? '<option value="other">Outro banco…</option>' : '');

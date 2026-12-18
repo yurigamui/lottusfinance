@@ -8,10 +8,28 @@
   const { empty } = B.ui;
   const num = (v) => Number(v || 0);
   const canSign = (me) => me.can_sign !== false;
-  const post = async () => { try { await rpc('partner_acct_post'); } catch (_) { /* sem lançamentos automáticos agora */ } };
+  let lastMissing = '', lastMissingAt = 0;
+  /* Sincroniza os lançamentos automáticos. Tipos sem evento contábil parametrizado NÃO são lançados: mostra o erro pedindo para parametrizar (no máximo 1x a cada 20 s para a mesma lista) */
+  const post = async () => {
+    try {
+      const r = await rpc('partner_acct_post');
+      const miss = (r && r.missing) || [];
+      if (miss.length) {
+        const list = miss.map((m) => m.label || m.key).join(', '), now = Date.now();
+        if (list !== lastMissing || now - lastMissingAt > 20000) { lastMissing = list; lastMissingAt = now; B.toast(`Parametrize o evento contábil para lançar: ${list}. Vá em Contabilidade › Regras de Lançamento. Enquanto isso, esses movimentos não são lançados.`, true); }
+      }
+    } catch (_) { /* sem lançamentos automáticos agora */ }
+  };
   const depth = (code) => code.split('.').length - 1;
   const csvNum = (v) => num(v).toFixed(2).replace('.', ',');
+  /* códigos de erro das RPCs de lançamento (editar, excluir, lote), em português */
+  const ENTRY_ERR = { cannot_sign: 'Seu usuário não tem permissão para lançar, editar ou excluir. Peça a um administrador.', entry_locked: 'Lançamento automático ou de conciliação: não pode ser alterado aqui.', period_closed: 'Período fechado: este lançamento não pode mais ser alterado nem excluído.',
+    not_found: 'Lançamento não encontrado (talvez já tenha sido excluído). Atualize a lista.', unbalanced: 'Os débitos precisam ser iguais aos créditos, com pelo menos duas linhas.', invalid_account: 'Escolha apenas contas analíticas ativas do plano de contas.',
+    invalid_input: 'Confira a data, a descrição (até 200 caracteres) e as linhas: cada linha tem só débito ou só crédito.', future_date: 'A data não pode ser no futuro.', empty_ids: 'Selecione ao menos um lançamento.', too_many_ids: 'Selecione no máximo 200 lançamentos por vez.',
+    batch_refused: 'Algum lançamento selecionado não pode ser excluído, então nada foi apagado.', concurrent_change: 'O lançamento foi alterado por outra pessoa. Atualize a lista e tente de novo.' };
+  const entryMsg = (e) => { const raw = (e && e.message) || ''; return ENTRY_ERR[raw] || (Object.keys(ENTRY_ERR).find((k) => raw.includes(k)) ? ENTRY_ERR[Object.keys(ENTRY_ERR).find((k) => raw.includes(k))] : null); };
   const msg = (e) => (e && e.message === 'duplicate_code' ? 'Já existe um cadastro com este nome ou código.' : e && e.message === 'in_use' ? 'Esta conta tem lançamentos, subcontas ou é do sistema. Desative em vez de excluir.' : e && e.message === 'has_entries' ? 'Conta com lançamentos não pode virar sintética.' : e && e.message === 'system_account' ? 'Conta do sistema: só o nome pode mudar.' : B.message(e));
+  const emsg = (e) => entryMsg(e) || msg(e);
 
   /* ---------------- extrato: OFX e CSV ---------------- */
   const parseNum = (t) => {
@@ -227,10 +245,20 @@
   /* Conciliadas: lista com "Desfazer" */
 
   /* ---------------- Movimentações: um lançamento contábil por linha (sem agrupar), com o evento contábil aplicado ---------------- */
-  const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' } };
+  /* Só lançamento MANUAL (origin 'manual', editable true) se edita e exclui. Extrato e automáticos ficam travados, com o motivo escrito. */
+  const mst = { f: { q: '', type: '', acct: '', val: '', from: '', to: '' }, sel: new Set() };
+  const ORIGIN = { manual: ['Manual', ''], bank: ['Extrato', 'warning'], auto: ['Automático', 'brand'] };
+  const SRC = { pay: 'Pagamento', op: 'Operação', sub: 'Integralização', red: 'Resgate', jur: 'Juros', val: 'Valorização', comop: 'Comissão da operação', comsub: 'Comissão da integralização', escr: 'Escrituração' };
+  const LOCK = { auto: 'Gerado pelo sistema, não pode ser alterado aqui. Para mudar, altere a origem (pagamento, operação ou regra).', bank: 'Vem do extrato conciliado. Para mudar, desfaça a conciliação.' };
+  const eid = (m) => String(m.key || '').slice(2);
+  const originOf = (m) => m.origin || (m.kind === 'Lançamento' ? '' : 'auto');
   async function movimentacoes(host, me) {
     await post();
-    const movs = await rpc('partner_acct_entry_list');
+    let movs;
+    try { movs = await rpc('partner_acct_entry_list'); } catch (e) {
+      host.innerHTML = `<div class="card"><div class="empty" role="alert">Não foi possível carregar as movimentações. ${esc(msg(e))}</div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn secondary" type="button" id="mv-retry">Tentar de novo</button></div></div>`;
+      host.querySelector('#mv-retry').onclick = () => movimentacoes(host, me); return;
+    }
     const fmtDoc = (d) => { const x = String(d || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x.length === 11 ? x.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : String(d || ''); };
     const who = (m) => { const p = (m.parties || [])[0]; return p ? { name: p.name || '', doc: fmtDoc(p.doc) } : { name: '', doc: '' }; };
     const kinds = [...new Set(movs.map((m) => m.kind))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((k) => [k, k]);
@@ -239,12 +267,32 @@
       { k: 'acct', label: 'Conta', type: 'select', all: 'Todas as contas', options: [...accts].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })) },
       { k: 'val', label: 'Valor', type: 'number', placeholder: 'Ex.: 1.000.000,00' }, { k: 'rg', label: 'Data', type: 'range', from: 'from', to: 'to' }];
     const can = canSign(me);
-    host.innerHTML = (can ? '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" type="button" id="mv-new">Nova movimentação</button></div>' : '') + B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="ml"></div>';
-    const list = host.querySelector('#ml');
+    const byId = new Map(movs.map((m) => [eid(m), m]));
+    // a seleção só guarda lançamentos que ainda existem e continuam editáveis
+    [...mst.sel].forEach((id) => { const m = byId.get(id); if (!m || m.editable !== true) mst.sel.delete(id); });
+    const again = () => movimentacoes(host, me);
+    host.innerHTML = (can ? '<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" type="button" id="mv-new">Nova movimentação</button></div>' : '<p class="small muted" style="margin:0 0 12px">Seu usuário só consulta: lançar, editar e excluir exigem permissão de assinatura.</p>')
+      + B.ui.filters.html('mov', FIELDS, mst.f) + '<div id="mv-bar"></div><div id="ml"></div>';
+    const list = host.querySelector('#ml'), bar = host.querySelector('#mv-bar');
     const nb = host.querySelector('#mv-new');
-    if (nb) nb.onclick = () => entryDrawer(() => movimentacoes(host, me));
-    // uma linha por conta movimentada: Conta contábil, Data, Descrição, Débito, Crédito e Evento contábil
+    if (nb) nb.onclick = () => entryDrawer(again);
+    // uma linha por conta movimentada: Conta contábil, Data, Descrição, Débito, Crédito, Evento contábil e Origem
     const rows = movs.flatMap((m) => (m.lines || []).map((l, i) => ({ m, l, i })));
+    let editableShown = [];   // ids editáveis do filtro atual (todas as páginas)
+    const syncBar = () => {
+      if (!can) { bar.innerHTML = ''; return; }
+      const nSel = mst.sel.size, nAll = editableShown.length;
+      if (!nAll && !nSel) { bar.innerHTML = ''; return; }
+      const allOn = nAll > 0 && editableShown.every((id) => mst.sel.has(id));
+      const some = editableShown.some((id) => mst.sel.has(id));
+      bar.innerHTML = `<div class="mv-bar" role="group" aria-label="Seleção de lançamentos">
+        <label class="mv-all"><input type="checkbox" id="mv-all" ${allOn ? 'checked' : ''} ${nAll ? '' : 'disabled'} aria-label="Selecionar todos os lançamentos editáveis do filtro"> Selecionar todos os editáveis do filtro (${nAll})</label>
+        <span class="small muted" id="mv-count" role="status" aria-live="polite">${nSel ? `${nSel} ${nSel === 1 ? 'selecionado' : 'selecionados'}` : 'Nenhum selecionado'}</span>
+        <span class="mv-act">${nSel ? '<button class="btn ghost sm" type="button" id="mv-clr">Limpar seleção</button>' : ''}<button class="btn danger sm" type="button" id="mv-bulk" ${nSel ? '' : 'disabled'}>Excluir selecionados (${nSel})</button></span></div>`;
+      const all = bar.querySelector('#mv-all'); if (all) { all.indeterminate = !allOn && some; all.onchange = () => { editableShown.forEach((id) => (all.checked ? mst.sel.add(id) : mst.sel.delete(id))); list.querySelectorAll('[data-msel]').forEach((c) => { c.checked = mst.sel.has(c.dataset.msel); c.closest('tr').classList.toggle('on', c.checked); }); syncBar(); all.focus(); }; }
+      const clr = bar.querySelector('#mv-clr'); if (clr) clr.onclick = () => { mst.sel.clear(); paint(); };
+      const bk = bar.querySelector('#mv-bulk'); if (bk) bk.onclick = () => bulkDelete([...mst.sel], byId, bk, again);
+    };
     const paint = () => {
       const f = mst.f, q = fold(f.q), v = parseNum(f.val), vd = String(f.val || '').replace(/\D/g, '');
       const shown = rows.filter(({ m, l }) => {
@@ -256,43 +304,89 @@
         if (f.val && !(Number.isFinite(v) ? Math.abs(amt - Math.abs(v)) < 0.005 : amt.toFixed(2).replace(/\D/g, '').includes(vd))) return false;
         return (!f.from || String(m.date) >= f.from) && (!f.to || String(m.date) <= f.to);
       });
-      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || ''] });
+      // a primeira linha de cada lançamento (dentro do filtro) leva seleção, origem e ações
+      const lead = new Set(), seen = new Set();
+      shown.forEach((r) => { if (!seen.has(r.m.key)) { seen.add(r.m.key); lead.add(r); } });
+      editableShown = can ? [...lead].filter((r) => r.m.editable === true).map((r) => eid(r.m)) : [];
+      const pg = B.ui.pager('mov-ac', shown, { unit: shown.length === 1 ? 'lançamento' : 'lançamentos', sig: JSON.stringify(f), cols: [({ l }) => l.code, ({ m }) => m.date, ({ m }) => m.description, ({ l }) => num(l.debit), ({ l }) => num(l.credit), ({ m }) => m.event || '', ({ m }) => originOf(m), null] });
       const cell = (x) => (num(x) > 0 ? brl(x) : '—');
-      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th>${can ? '<th></th>' : ''}</tr></thead><tbody>
-        ${pg.rows.map(({ m, l, i }) => `<tr><td><span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td>${can ? `<td class="num">${i === 0 && m.kind === 'Lançamento' ? `<button class="btn ghost sm" type="button" data-mdel="${esc(String(m.key).slice(2))}">Excluir</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
+      const anyEd = can && movs.some((m) => m.editable === true);
+      const originCell = (m) => {
+        const o = originOf(m); if (!o || !ORIGIN[o]) return '<span class="muted">—</span>';
+        const src = o === 'auto' ? (SRC[m.src] || m.src || '') : '';
+        const ref = o === 'auto' && m.ref ? ` · ${String(m.ref).slice(0, 8)}` : '';
+        const why = LOCK[o] || '';
+        return `<span class="tag ${ORIGIN[o][1]}" ${why ? `title="${esc(why)}"` : ''}>${ORIGIN[o][0]}</span>${src ? `<div class="small muted">${esc(src)}${esc(ref)}</div>` : ''}${why ? `<div class="small muted mv-why" title="${esc(why)}">${esc(o === 'auto' ? 'gerado pelo sistema' : 'vem do extrato conciliado')}</div>` : ''}`;
+      };
+      list.innerHTML = shown.length ? `<div class="card flush"><div class="table-wrap"><table class="deb mov"><thead><tr><th>Conta contábil</th><th>Data</th><th>Descrição</th><th class="num">Débito</th><th class="num">Crédito</th><th>Evento contábil</th><th>Origem</th>${can ? '<th><span class="sr-only">Ações</span></th>' : ''}</tr></thead><tbody>
+        ${pg.rows.map((r) => { const { m, l } = r, isLead = lead.has(r), ed = m.editable === true, id = eid(m), lab = `${date(m.date)}: ${m.description}`;
+          return `<tr class="${isLead && mst.sel.has(id) ? 'on' : ''}"><td>${anyEd ? `<span class="mv-ck">${isLead && ed && can ? `<input type="checkbox" data-msel="${esc(id)}" ${mst.sel.has(id) ? 'checked' : ''} aria-label="${esc('Selecionar o lançamento de ' + lab)}">` : ''}</span>` : ''}<span class="mono small">${esc(l.code)}</span> · ${esc(l.name)}</td><td class="nowrap">${esc(date(m.date))}</td><td>${esc(m.description)}</td><td class="num">${cell(l.debit)}</td><td class="num">${cell(l.credit)}</td><td>${esc(m.event || '—')}</td><td>${isLead ? originCell(m) : ''}</td>${can ? `<td class="num nowrap">${isLead && ed ? `<button class="btn ghost sm" type="button" data-medit="${esc(id)}" aria-label="${esc('Editar o lançamento de ' + lab)}">Editar</button> <button class="btn ghost sm" type="button" data-mdel="${esc(id)}" aria-label="${esc('Excluir o lançamento de ' + lab)}">Excluir</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>${pg.bar}</div>` : `<div class="card">${empty(movs.length ? 'Nada com esses filtros.' : 'Nenhuma movimentação contábil ainda.')}</div>`;
       B.ui.pagerBind(list, 'mov-ac', paint);
-      list.querySelectorAll('[data-mdel]').forEach((b) => (b.onclick = async () => {
-        const ok = await B.confirmAction({ title: 'Excluir a movimentação', text: 'O lançamento manual é apagado da contabilidade. Lançamentos feitos pelo sistema não podem ser excluídos por aqui.', confirmLabel: 'Excluir' });
-        if (ok == null || ok === false) return;
-        try { await run(b, () => rpc('partner_acct_entry_delete', { p_id: b.dataset.mdel }), 'Movimentação excluída'); movimentacoes(host, me); } catch (_) { /* já avisado */ }
-      }));
+      list.querySelectorAll('[data-msel]').forEach((c) => (c.onchange = () => { c.checked ? mst.sel.add(c.dataset.msel) : mst.sel.delete(c.dataset.msel); c.closest('tr').classList.toggle('on', c.checked); syncBar(); }));
+      list.querySelectorAll('[data-medit]').forEach((b) => (b.onclick = () => entryDrawer(again, byId.get(b.dataset.medit))));
+      list.querySelectorAll('[data-mdel]').forEach((b) => (b.onclick = () => bulkDelete([b.dataset.mdel], byId, b, again)));
+      syncBar();
     };
     B.ui.filters.bind(host, 'mov', FIELDS, mst.f, paint);
     paint();
   }
 
-  /* ---------------- Movimentação contábil manual: partida dobrada (débitos = créditos) ---------------- */
-  async function entryDrawer(done) {
+  /* Excluir 1 ou vários lançamentos manuais: confirmação com quantidade e intervalo, lotes de até 200, recusas explicadas */
+  async function bulkDelete(ids, byId, btn, after) {
+    const n = ids.length; if (!n) return;
+    const ds = ids.map((i) => (byId.get(i) || {}).date).filter(Boolean).sort();
+    const range = ds.length ? (ds[0] === ds[ds.length - 1] ? `em ${date(ds[0])}` : `de ${date(ds[0])} a ${date(ds[ds.length - 1])}`) : '';
+    const ok = await B.confirmAction({ title: n === 1 ? 'Excluir 1 lançamento' : `Excluir ${n} lançamentos`, confirmLabel: n === 1 ? 'Excluir' : `Excluir ${n}`, danger: true,
+      text: `${n === 1 ? '1 lançamento manual será apagado' : `${n} lançamentos manuais serão apagados`} da contabilidade${range ? ` (${esc(range)})` : ''}. Os valores saem do balancete. O sistema guarda o registro do que foi apagado, mas não há como desfazer por aqui. Lançamentos feitos pelo sistema e do extrato não são apagados.` });
+    if (ok == null) return;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+    let deleted = 0, fatal = null; const refused = [];
+    for (let i = 0; i < n; i += 200) {
+      try {
+        const r = await rpc('partner_acct_entries_delete', { p_ids: ids.slice(i, i + 200), p_strict: false });
+        deleted += Array.isArray(r && r.deleted) ? r.deleted.length : num(r && r.deleted); refused.push(...((r && r.refused) || []));
+      } catch (e) { fatal = e; break; }
+    }
+    if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    const todo = refused.length || fatal;
+    if (!todo) { toast(deleted === 1 ? '1 lançamento excluído' : `${deleted} lançamentos excluídos`); mst.sel.clear(); after(); return; }
+    after();
+    const REASON = { entry_locked: 'automático ou do extrato, não pode ser apagado', period_closed: 'período fechado', not_found: 'já não existe', concurrent_change: 'foi alterado por outra pessoa' };
+    const line = (r) => { const m = byId.get(r.id); return `<li><b>${esc(m ? `${date(m.date)} · ${m.description}` : String(r.id).slice(0, 8))}</b>: ${esc(REASON[r.reason] || ENTRY_ERR[r.reason] || msg({ message: String(r.reason || 'recusado') }))}</li>`; };
+    const left = fatal ? n - deleted - refused.length : 0;
+    const box = B.modal({ title: deleted ? 'Exclusão parcial' : 'Nada foi excluído',
+      body: `<div class="stack" role="alert"><p class="u-m0">${deleted ? `<b>${deleted}</b> ${deleted === 1 ? 'lançamento foi excluído' : 'lançamentos foram excluídos'}.` : 'Nenhum lançamento foi excluído.'}${refused.length ? ` <b>${refused.length}</b> ${refused.length === 1 ? 'foi recusado' : 'foram recusados'}:` : ''}</p>
+        ${refused.length ? `<ul class="mv-refused">${refused.slice(0, 30).map(line).join('')}${refused.length > 30 ? `<li>e mais ${refused.length - 30}.</li>` : ''}</ul>` : ''}
+        ${fatal ? `<div class="error-box">${esc(emsg(fatal))}${left > 0 ? ` ${left} ${left === 1 ? 'lançamento ficou' : 'lançamentos ficaram'} sem ser processado${left === 1 ? '' : 's'}: tente de novo.` : ''}</div>` : ''}</div>`,
+      foot: '<button class="btn" data-act="ok">Entendi</button>' });
+    const b = box.querySelector('[data-act=ok]'); b.onclick = () => closeModal(); b.focus();
+  }
+
+  /* ---------------- Movimentação contábil manual: partida dobrada (débitos = créditos). Com `entry`, edita o lançamento ---------------- */
+  async function entryDrawer(done, entry) {
     const chart = await rpc('partner_acct_chart');
     const accts = chart.accounts.filter((a) => a.kind === 'analitica' && a.active).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
     if (!accts.length) return toast('Cadastre o plano de contas em Configurações › Contabilidade.', true);
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    const opts = `<option value="">Selecione…</option>${accts.map((a) => `<option value="${esc(a.id)}">${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
-    const line = (n) => `<div class="mv-line" data-ln="${n}"><div class="field"><label>Conta</label><select class="input" name="acc${n}">${opts}</select></div>
-      <div class="grid-2"><div class="field"><label>Débito</label>${B.affix(`<input class="input" name="d${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div>
-      <div class="field"><label>Crédito</label>${B.affix(`<input class="input" name="c${n}" data-mask="money" placeholder="0,00" inputmode="decimal">`, { pre: 'R$' })}</div></div></div>`;
-    const box = B.drawer({ title: 'Nova movimentação', subtitle: 'Lançamento contábil manual: a soma dos débitos precisa ser igual à dos créditos.',
+    const edit = !!entry, eId = edit ? eid(entry) : null;
+    const opts = (sel, lbl) => `<option value="">Selecione…</option>${accts.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}${sel && !accts.some((a) => a.id === sel) ? `<option value="${esc(sel)}" selected>${esc(lbl || 'Conta atual')} (inativa ou sintética)</option>` : ''}`;
+    const money = (x) => (num(x) > 0 ? B.mask.fmtMoney(num(x)) : '');
+    const line = (n, p) => { p = p || {}; return `<div class="mv-line" data-ln="${n}"><div class="field"><label>Conta</label><select class="input" name="acc${n}">${opts(p.account_id, p.code ? `${p.code} · ${p.name}` : '')}</select></div>
+      <div class="grid-2"><div class="field"><label>Débito</label>${B.affix(`<input class="input" name="d${n}" data-mask="money" placeholder="0,00" inputmode="decimal" value="${esc(money(p.debit))}">`, { pre: 'R$' })}</div>
+      <div class="field"><label>Crédito</label>${B.affix(`<input class="input" name="c${n}" data-mask="money" placeholder="0,00" inputmode="decimal" value="${esc(money(p.credit))}">`, { pre: 'R$' })}</div></div></div>`; };
+    const start = edit && (entry.lines || []).length ? entry.lines : [{}, {}];
+    const box = B.drawer({ title: edit ? 'Editar lançamento' : 'Nova movimentação', subtitle: 'Lançamento contábil manual: a soma dos débitos precisa ser igual à dos créditos.',
       body: `<form id="mvf" novalidate>
-        <div class="field"><label>Data</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today))}"></div>
-        <div class="field"><label>Descrição</label><input class="input" name="hist" maxlength="200" autocomplete="off"></div>
-        <div id="mv-lines">${line(0)}${line(1)}</div>
+        <div class="field"><label>Data</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(edit ? entry.date : today))}"></div>
+        <div class="field"><label>Descrição</label><input class="input" name="hist" maxlength="200" autocomplete="off" value="${esc(edit ? entry.description : '')}"></div>
+        <div id="mv-lines">${start.map((p, i) => line(i, p)).join('')}</div>
         <button class="linkbtn" type="button" id="mv-add">+ Adicionar linha</button>
-        <div class="small u-mt8" id="mv-tot"></div>
-        <div class="error-box" id="mv-err" hidden></div></form>`,
-      foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Lançar</button>' });
+        <div class="small u-mt8" id="mv-tot" role="status" aria-live="polite"></div>
+        <div class="error-box" id="mv-err" role="alert" hidden></div></form>`,
+      foot: `<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">${edit ? 'Salvar' : 'Lançar'}</button>` });
     B.formInit(box); B.mask.attach(box);
     const f = box.querySelector('#mvf'), err = box.querySelector('#mv-err'), wrap = box.querySelector('#mv-lines');
-    let n = 2;
+    let n = start.length;
     const rows = () => [...wrap.querySelectorAll('.mv-line')].map((r) => { const k = r.dataset.ln; return { account_id: f['acc' + k].value, debit: B.mask.parse(f['d' + k].value) || 0, credit: B.mask.parse(f['c' + k].value) || 0 }; });
     const tot = () => {
       const r = rows(), d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0), diff = Math.round((d - c) * 100) / 100;
@@ -313,7 +407,14 @@
       if (r.some((x) => x.debit > 0 && x.credit > 0)) return bad('Cada linha tem débito ou crédito, não os dois.');
       const d = r.reduce((t, x) => t + x.debit, 0), c = r.reduce((t, x) => t + x.credit, 0);
       if (Math.round(d * 100) !== Math.round(c * 100)) return bad('Os débitos precisam ser iguais aos créditos.');
-      try { await run(ev.currentTarget, () => rpc('partner_acct_entry_save', { p: { date: iso, history: f.hist.value.trim(), lines: r } }), 'Movimentação lançada'); closeModal(); done(); } catch (e) { bad(msg(e)); }
+      const lines = r;
+      try {
+        await run(ev.currentTarget, () => (edit ? rpc('partner_acct_entry_update', { p: { id: eId, date: iso, history: f.hist.value.trim(), lines } }) : rpc('partner_acct_entry_save', { p: { date: iso, history: f.hist.value.trim(), lines } })), edit ? 'Lançamento salvo' : 'Movimentação lançada');
+        closeModal(); done();
+      } catch (e) {
+        bad(emsg(e));
+        if (edit && /entry_locked|not_found|period_closed|concurrent_change/.test(String(e && e.message))) done();   // a lista por trás estava desatualizada
+      }
     };
   }
 
@@ -469,27 +570,53 @@
     ['pg_comissao_integralizacao', 'Pagamento de comissão (integralização)', 'valor pago'], ['pg_comissao_operacao', 'Pagamento de comissão (operação)', 'valor pago'],
     ['pg_resgate', 'Pagamento de resgate', 'valor pago'], ['pg_escrituracao', 'Pagamento de escrituração', 'valor pago'], ['pg_avulso', 'Movimentação avulsa sem evento', 'valor da movimentação'],
   ];
+  /* O catálogo vem do servidor (partner_acct_rule_catalog): todos os tipos de lançamento automático possíveis. Se falhar, vale a lista acima. */
+  async function ruleCatalog() {
+    try {
+      const c = await rpc('partner_acct_rule_catalog');
+      if (Array.isArray(c) && c.length) return { list: c.filter((x) => x && x.key).map((x) => ({ key: String(x.key), label: x.label || x.key, base: x.base || '', group: x.group || '', matrix: x.matrix === true, emitted: x.emitted !== false, def: x.default || '', pending: x.pending || '' })), fallback: false };
+    } catch (_) { /* usa a lista fixa */ }
+    return { list: LOTTUS_TYPES.map(([key, label, base]) => ({ key, label, base, group: '', matrix: false, emitted: true, def: '', pending: '' })), fallback: true };
+  }
+  const INSTR = [['cessao', 'Cessão'], ['nota_comercial', 'Nota comercial'], ['ccb', 'CCB'], ['confissao_divida', 'Confissão de dívida'], ['fluxo_futuro', 'Fluxo futuro']];
   async function rulesPane(pane, adm) {
-    const [events, data] = await Promise.all([rpc('partner_acct_events'), rpc('partner_acct_rules')]);
-    const evs = events.filter((e) => e.active);
+    const [events, data, cat] = await Promise.all([rpc('partner_acct_events'), rpc('partner_acct_rules'), ruleCatalog()]);
     const cur = { lottus: {}, extrato: {} };
     data.rules.forEach((r) => { cur[r.scope][r.tx_type] = r.event_id; });
     const ro = adm ? '' : 'disabled';
-    const sel = (scope, key) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" ${ro}><option value="">Selecione o evento contábil</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+    const sel = (scope, key, lbl, off) => `<select class="input" data-scope="${scope}" data-k="${esc(key)}" aria-label="${esc('Evento contábil de ' + lbl)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === cur[scope][key]).map((e) => `<option value="${esc(e.id)}" ${cur[scope][key] === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+    // regras gravadas para tipos que o catálogo não lista continuam valendo (salvar não pode apagá-las)
+    const known = new Set(cat.list.map((x) => x.key));
+    const flat = cat.list.filter((x) => !x.matrix), mx = cat.list.filter((x) => x.matrix);
+    const groups = [...new Set(flat.map((x) => x.group))];
+    const cell = (key, lbl, col) => `<td>${sel('lottus', key, `${lbl} (${col})`, false).replace('Selecione o evento contábil', key.includes(':') ? 'Usar o padrão' : 'Sem evento')}</td>`;
+    const matrixRow = (t) => `<tr><th scope="row" class="u-tl"><b>${esc(t.label)}</b>${t.def ? `<div class="small muted">${esc(t.def)}</div>` : ''}</th>${cell(t.key, t.label, 'padrão').replace('<td>', '<td data-col="padrao">')}${INSTR.map(([i, l]) => cell(t.key + ':' + i, t.label, l)).join('')}</tr>`;
+    const rowOf = (t) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}${t.def ? `<div class="small muted">${esc(t.emitted ? 'Padrão: ' : '')}${esc(t.def)}</div>` : ''}${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td class="small muted">${esc(t.base)}</td><td>${sel('lottus', t.key, t.label, !t.emitted && !cur.lottus[t.key])}</td></tr>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
         <div><h2 class="u-m0">Lançamentos da Lottus</h2><p class="u-m4t small muted">Escolha o evento contábil de cada tipo de lançamento. O evento decide as contas movimentadas, com percentuais sobre o valor-base indicado; “Banco” usa a conta bancária do lançamento. Sem escolha, o lançamento usa as contas padrão da plataforma.</p></div>
+        ${cat.fallback ? '<div class="help" role="status">Não foi possível carregar o catálogo completo de tipos agora. Mostrando os tipos conhecidos; os demais aparecem quando o catálogo carregar.</div>' : ''}
         <div class="table-wrap"><table class="pol"><thead><tr><th>Tipo de lançamento</th><th>Valor-base</th><th>Evento contábil</th></tr></thead><tbody>
-          ${LOTTUS_TYPES.map(([k, l, b]) => `<tr><td><b>${esc(l)}</b></td><td class="small muted">${esc(b)}</td><td>${sel('lottus', k)}</td></tr>`).join('')}</tbody></table></div>
+          ${groups.map((g) => `${g ? `<tr class="grp"><th colspan="3" scope="colgroup">${esc(g)}</th></tr>` : ''}${flat.filter((x) => x.group === g).map(rowOf).join('')}`).join('')}</tbody></table></div>
+        ${mx.length ? `<div><h2 class="u-m0">Por tipo de operação</h2><p class="u-m4t small muted">Escolha o evento de cada movimento para cada tipo de operação. Vale o evento do tipo; se estiver vazio, vale a coluna “Padrão (todos)”. Nas colunas de tipo, “Usar o padrão” herda a coluna Padrão. Recebimento de juros e desconto, sem evento, lançam com as contas padrão. No pagamento da operação, o evento pode usar valor de face, líquido e deságio como base de cada linha.</p></div>
+        <div class="table-wrap"><table class="pol" id="mxt"><thead><tr><th>Movimento</th><th>Padrão (todos)</th>${INSTR.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${mx.map(matrixRow).join('')}</tbody></table></div>
+        ${adm ? '<div class="row"><button class="btn secondary" type="button" id="seed">Criar eventos padrão para os tipos sem regra</button></div>' : ''}` : ''}
         ${adm ? '<div class="save-bar"><button class="btn" type="submit">Salvar regras</button></div>' : ''}
       </form>`;
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
     if (!adm) return;
+    const seed = pane.querySelector('#seed');
+    if (seed) seed.onclick = async () => {
+      const ok = await B.confirmAction({ title: 'Criar eventos padrão por tipo', text: 'Cria, para cada tipo de operação que ainda não tem regra, os eventos padrão (contas do plano do tipo) e as regras de Pagamento, Recebimento de principal, juros, desconto e provisão. Regras já existentes não são trocadas. Isso LIGA o lançamento automático desses movimentos.', confirmLabel: 'Criar eventos' });
+      if (ok == null) return;
+      try { const r = await run(seed, () => rpc('partner_acct_rules_seed', {}), 'Eventos padrão criados'); toast(`${r && r.created != null ? r.created : 0} regra(s) criada(s); ${r && r.kept != null ? r.kept : 0} já existiam`); rulesPane(pane, adm); } catch (_) { /* run já mostra o erro */ }
+    };
     pane.querySelector('#rf').onsubmit = (e) => {
       e.preventDefault();
       const rules = [...pane.querySelectorAll('select[data-scope]')].filter((x) => x.value).map((x) => ({ scope: x.dataset.scope, tx_type: x.dataset.k, event_id: x.value }));
       // regras de extrato já gravadas continuam valendo (a tela não as edita mais; salvar não pode apagá-las)
       Object.entries(cur.extrato).forEach(([k, ev]) => rules.push({ scope: 'extrato', tx_type: k, event_id: ev }));
+      Object.entries(cur.lottus).forEach(([k, ev]) => { if (!known.has(k.split(':')[0]) && !rules.some((r) => r.scope === 'lottus' && r.tx_type === k)) rules.push({ scope: 'lottus', tx_type: k, event_id: ev }); });
       run(e.submitter || pane.querySelector('[type=submit]'), () => rpc('partner_acct_rules_save', { p: { rules } }), 'Regras salvas').catch(() => null);
     };
   }
@@ -537,7 +664,7 @@
       pane.innerHTML = `${pills}<div class="card">${head('Plano de contas', `${chart.accounts.length} contas · ${chart.accounts.filter((a) => a.active).length} ativas`, adm ? '<span class="u-g8 row"><button class="btn" id="newacc">Nova conta</button></span>' : '')}
         <table><thead><tr><th>Código</th><th>Conta</th><th>Natureza</th><th></th></tr></thead><tbody>
         ${chart.accounts.map((a) => `<tr class="${a.kind === 'sintetica' ? 'grp' : ''}${a.active ? '' : ' off'}"><td class="mono small">${esc(a.code)}</td><td style="padding-left:${8 + depth(a.code) * 14}px">${esc(a.name)}${a.bank_account_id ? ' <span class="tag">banco</span>' : ''}</td><td>${a.nature === 'D' ? 'Devedora' : 'Credora'}</td>
-          <td class="num">${adm ? `<button class="btn ghost sm" data-acc="${esc(a.id)}">Editar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+          <td class="num" style="white-space:nowrap">${adm ? `<button class="btn ghost sm" data-acc="${esc(a.id)}">Editar</button> ${(() => { const why = accBlock(a, chart.accounts); return `<button class="btn ghost sm" data-accdel="${esc(a.id)}" ${why ? `disabled title="${esc(why)}"` : ''}>Excluir</button>`; })()}` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     }
     pane.querySelectorAll('[data-csub]').forEach((b) => (b.onclick = () => { location.hash = `#/config/contabilidade/${b.dataset.csub}`; }));
     if (!adm) return;
@@ -545,12 +672,19 @@
     if (q('#newev')) q('#newev').onclick = () => eventModal(null, analytic, again);
     if (q('#newacc')) q('#newacc').onclick = () => accModal(null, again);
     pane.querySelectorAll('[data-acc]').forEach((b) => (b.onclick = () => accModal(chart.accounts.find((a) => a.id === b.dataset.acc), again)));
+    pane.querySelectorAll('[data-accdel]').forEach((b) => (b.onclick = async () => {
+      const a = chart.accounts.find((x) => x.id === b.dataset.accdel); if (!a) return;
+      const ok = await B.confirmAction({ title: 'Excluir conta', text: `Excluir a conta <b>${esc(a.code)} · ${esc(a.name)}</b>? Isso não pode ser desfeito.`, confirmLabel: 'Excluir', danger: true });
+      if (ok == null) return;
+      try { await run(b, () => rpc('partner_acct_account_delete', { p_id: a.id }), 'Conta excluída'); again(); } catch (e) { B.toast(msg(e), true); }
+    }));
   }
 
   const EVENT_KIND = { pagamento: 'Pagamento', recebimento: 'Recebimento', apropriacao: 'Apropriação' };
   const EVENT_NOTE = { apropriacao: 'Usado na valorização das debêntures (Debêntures › Séries › Contabilidade). Não tem linha “Banco”: use só contas do plano. Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.', recebimento: 'Usado também na integralização das séries (precisa de uma linha “Banco”).', pagamento: '' };
   function eventModal(e, analytic, done) {
     const isApr = () => !!f && f.kind.value === 'apropriacao';
+    const isPag = () => !!f && (f.kind.value || (f.querySelector('[name=kind]:checked') || {}).value) === 'pagamento';
     const opts = (sel) => `${isApr() ? '' : '<option value="">Banco</option>'}${analytic.map((a) => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.code)} · ${esc(a.name)}</option>`).join('')}`;
     const start = e ? e.lines : [{ account_id: analytic[0] ? analytic[0].id : '', side: 'D', pct: 100 }, { account_id: '', side: 'C', pct: 100 }];
     let f = null;
@@ -566,18 +700,20 @@
     f = box.querySelector('#ef');
     const err = box.querySelector('#ee'), help = box.querySelector('#eh'), ln = box.querySelector('#ln'), ek = box.querySelector('#ek');
     B.formInit(box);
-    let lines = start.map((l) => ({ account_id: l.account_id || '', side: l.side, pct: num(l.pct) || 100 }));
+    let lines = start.map((l) => ({ account_id: l.account_id || '', side: l.side, pct: num(l.pct) || 100, base: l.base || '' }));
     const draw = () => {
       ln.innerHTML = lines.map((l, i) => `<div class="row" style="gap:6px;margin-bottom:6px;align-items:center">
         <select class="input" data-i="${i}" data-k="side" style="max-width:110px" aria-label="Débito ou crédito"><option value="D" ${l.side === 'D' ? 'selected' : ''}>Débito</option><option value="C" ${l.side === 'C' ? 'selected' : ''}>Crédito</option></select>
         <select class="u-flex1 input" data-i="${i}" data-k="account_id" aria-label="Conta">${opts(l.account_id)}</select>
         <input class="input" data-i="${i}" data-k="pct" value="${l.pct}" inputmode="decimal" style="max-width:76px" aria-label="Percentual do valor"><span class="small muted">%</span>
+        ${isPag() ? `<select class="input" data-i="${i}" data-k="base" style="max-width:150px" aria-label="Base do valor (só no pagamento da operação)"><option value="" ${l.base ? '' : 'selected'}>Valor padrão</option><option value="bruto" ${l.base === 'bruto' ? 'selected' : ''}>Valor de face</option><option value="liquido" ${l.base === 'liquido' ? 'selected' : ''}>Líquido pago</option><option value="desagio" ${l.base === 'desagio' ? 'selected' : ''}>Deságio</option></select>` : ''}
         ${lines.length > 2 ? `<button class="btn ghost sm" type="button" data-rm="${i}" aria-label="Remover">×</button>` : ''}</div>`).join('');
       ln.querySelectorAll('[data-k]').forEach((x) => (x.onchange = () => { const L = lines[+x.dataset.i]; L[x.dataset.k] = x.dataset.k === 'pct' ? num(String(x.value).replace(',', '.')) : x.value; check(); }));
       ln.querySelectorAll('[data-rm]').forEach((x) => (x.onclick = () => { lines.splice(+x.dataset.rm, 1); draw(); }));
       check();
     };
     const check = () => {
+      if (lines.some((l) => l.base)) { help.textContent = 'Com base definida, cada linha usa o valor de face, líquido ou deságio da operação (percentual sobre essa base). O lançamento precisa fechar: face = líquido + deságio.'; help.style.color = ''; return; }
       const d = lines.filter((l) => l.side === 'D').reduce((t, l) => t + num(l.pct), 0), c = lines.filter((l) => l.side === 'C').reduce((t, l) => t + num(l.pct), 0);
       help.textContent = Math.abs(d - c) < 0.0001 && d > 0 ? 'Débitos e créditos batem. Cada percentual é sobre o valor da movimentação.' : `Débitos somam ${d}% e créditos ${c}%: precisam ser iguais.`;
       help.style.color = Math.abs(d - c) < 0.0001 && d > 0 ? '' : 'var(--danger)';
@@ -595,12 +731,20 @@
       if (!f.name.value.trim()) { err.hidden = false; err.textContent = 'Dê um nome ao evento.'; return; }
       const kind = f.kind.value || (f.querySelector('[name=kind]:checked') || {}).value;
       try {
-        await run(ev.currentTarget, () => rpc('partner_acct_event_save', { p: { id: e ? e.id : null, name: f.name.value.trim(), kind, lines: lines.map((l) => ({ account_id: l.account_id || null, side: l.side, pct: l.pct })) } }), 'Evento salvo');
+        await run(ev.currentTarget, () => rpc('partner_acct_event_save', { p: { id: e ? e.id : null, name: f.name.value.trim(), kind, lines: lines.map((l) => ({ account_id: l.account_id || null, side: l.side, pct: l.pct, base: isPag() && l.base ? l.base : null })) } }), 'Evento salvo');
         closeModal(); done();
       } catch (x) { err.hidden = false; err.textContent = /unbalanced/.test(String(x && (x.message || x))) ? 'Débitos e créditos precisam somar o mesmo percentual, com no máximo uma linha “Banco”.' : msg(x); }
     };
   }
 
+  /* Por que a conta não pode ser excluída (mesmas regras do servidor: conta do sistema, banco, com lançamentos ou com subcontas) */
+  function accBlock(a, all) {
+    if (a.system_key) return 'Conta do sistema: não pode ser excluída. Você pode inativá-la.';
+    if (a.bank_account_id) return 'Conta ligada a uma conta bancária: exclua a conta bancária em Configurações › Banco.';
+    if (a.used) return 'Tem lançamentos: não pode ser excluída. Você pode inativá-la.';
+    if (all.some((x) => x.id !== a.id && String(x.code).startsWith(a.code + '.'))) return 'Tem subcontas: exclua ou mova as subcontas antes.';
+    return '';
+  }
   function accModal(a, done) {
     const sys = a && (a.system_key || a.bank_account_id);
     const box = B.modal({ title: a ? 'Editar conta' : 'Nova conta',

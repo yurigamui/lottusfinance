@@ -39,6 +39,8 @@
     series_exists: 'Já existe uma série com essa emissão e número.',
     below_allocated: 'O valor total não pode ficar abaixo do que já está alocado em operações.',
     note_required: 'Escreva o motivo. Ele aparece para o cliente.',
+    rate_limited: 'Muitos cadastros em pouco tempo. Tente de novo mais tarde.',
+    add_failed: 'Não foi possível concluir agora. Tente de novo em instantes.',
     invalid: 'Confira os valores informados.',
     invalid_status: 'Esta ação não vale para a situação atual. Atualize a página.',
     reference_required: 'Informe o comprovante do pagamento (ex.: id do Pix ou da TED).',
@@ -122,6 +124,12 @@
     date_in_future: 'Use uma data até hoje.',
     invalid_date: 'Informe uma data válida.',
     too_many_points: 'Limite de 500 datas por série.',
+    /* baixa parcial de parcela */
+    installment_paid: 'Esta parcela já tem recebimento (total ou parcial). Desfaça o recebimento antes de alterar ou excluir.',
+    last_installment: 'A operação precisa manter pelo menos uma parcela.',
+    exceeds_balance: 'O valor recebido é maior que o saldo atualizado da parcela. Confira o valor ou dê baixa total.',
+    date_order: 'A data precisa ser igual ou depois do último recebimento parcial desta parcela.',
+    not_last: 'Só o último recebimento parcial pode ser desfeito. Desfaça antes os mais recentes.',
     /* resgate com pagamento só dos juros */
     interest_exists: 'Já existe um pagamento de juros desta posição nesta data. Escolha outra data ou edite o pagamento que já existe.',
     date_before_last_event: 'A data precisa ser depois do último resgate ou pagamento de juros desta posição. Escolha uma data mais recente.',
@@ -143,6 +151,7 @@
     interest_no_boletim: 'Pagamento de juros não tem boletim. Consulte os valores no detalhe do pagamento.',
     /* Configurações › Marca (forbidden e invalid_phone têm texto próprio em js/marca.js, porque outras telas já usam estes códigos com outro sentido) */
     invalid_input: 'Confira os valores informados.',
+    tranches_sum: 'A soma das tranches precisa ser igual ao valor líquido da operação. Ajuste os valores e tente de novo.',
     unknown_field: 'Campo desconhecido. Atualize a página e tente de novo.',
     invalid_name: 'O nome deve ter de 2 a 60 caracteres, sem < ou >.',
     invalid_color: 'Cor inválida. Use o formato #RRGGBB.',
@@ -335,13 +344,18 @@
                <button class="btn ${danger ? 'danger' : ''}" data-act="ok">${esc(confirmLabel || 'Confirmar')}</button>`,
       });
       el.querySelector('[data-act=cancel]').onclick = () => { closeModal(); resolve(null); };
-      el.querySelector('[data-act=ok]').onclick = () => {
+      el.querySelector('[data-act=ok]').onclick = async (ev) => {
         const v = note ? el.querySelector('#m-note').value.trim() : '';
         if (note && noteRequired && !v) {
           const e = el.querySelector('#m-err'); e.hidden = false; e.textContent = 'Escreva o motivo.'; return;
         }
         const values = {};
         el.querySelectorAll('[data-field]').forEach((i) => (values[i.dataset.field] = i.value));
+        // Duas abas: o fundo desta aba ainda é o fundo em uso da conta? (multifundo.js; sem gancho, segue como antes)
+        if (typeof window.BO.guardFunder === 'function') {
+          ev.currentTarget.disabled = true;
+          if (!(await window.BO.guardFunder())) { closeModal(); resolve(null); return; }
+        }
         closeModal();
         resolve(extra ? { note: v, values } : v);
       };

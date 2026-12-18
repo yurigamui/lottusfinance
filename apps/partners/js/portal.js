@@ -95,13 +95,13 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       shown = all.filter((o) => o.stage === stage && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q)));
       const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q, cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
-        <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Término</th><th class="num">Valor</th><th class="num" title="Valor da operação mais os juros apropriados até hoje, corrigido todo dia">Valor atualizado</th><th class="num">Líquido</th><th></th></tr></thead><tbody>
+        <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Término</th><th class="num">Valor</th><th class="num" title="Valor para quitar hoje as parcelas em aberto: desconto se pagar antes do vencimento (taxa da operação) e multa + mora se estiver atrasado">Valor atualizado</th><th class="num">Líquido</th><th></th></tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
           <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}</td>
           <td>${esc(OP_TIPO[o.instrument] || '—')}</td>
           <td>${o.start_date ? date(o.start_date) : '—'}</td><td>${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td class="num"><b>${brl(o.gross)}</b></td>
-          <td class="num">${o.updated && o.updated.value != null ? `<b>${brl(o.updated.value)}</b>` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'}</td>
+          <td class="num">${(() => { const u = 'payoff' in o ? o.payoff : o.updated; return u && u.value != null ? `<b>${brl(u.value)}</b>${u.overdue_count ? `<div class="small muted">${u.overdue_count} em atraso</div>` : ''}` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'; })()}</td>
           <td class="num">${o.net != null ? brl(o.net) : '—'}</td>
           <td class="num">${o.mine === false ? '' : '<span class="kc-go">Abrir ›</span>'}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(all.some((o) => o.stage === stage) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;
@@ -232,7 +232,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const IDX = { analise: 0, assinatura: 1, pagamento: 2, ativo: 3, vencido: 3, liquidado: 4 };
     const cur = IDX[o.stage] ?? 0;
     const isManual = items.length > 0 && items.every(loanDoc);
-    const canBaixa = me.can_sign !== false;
+    const canBaixa = me.can_sign !== false, canBaixaTr = canBaixa;
     const payInner = `            ${pay ? `<div><span class="tag ${pay[1]}">${esc(pay[0])}</span></div>` : ''}
             ${x.payout && x.payout.error ? `<div class="u-danger small">${esc(x.payout.error)}</div>` : ''}
             ${x.payout && x.payout.receipt_url ? `<a class="small" href="${esc(B.safeUrl(x.payout.receipt_url))}" target="_blank" rel="noopener">Ver comprovante</a>` : ''}
@@ -293,6 +293,19 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const rdRows = rds.map((r) => `<tr><td>${date(r.date)}</td><td>${esc(r.investor)}</td><td class="num">${brl(r.principal)}</td><td class="num">${brl(r.interest)}</td><td class="num">${brl(r.ir)}</td><td class="num"><b>${brl(r.net)}</b></td></tr>`).join('');
       return '';
     })();
+    /* Liberação em tranches: aparece para qualquer operação que tenha tranches (com ou sem termos de nota) */
+    const trList = (note && note.tranches) || [];
+    const trEditOk = !!(note && note.can_edit) || (canBaixaTr && me.is_admin !== false);
+    const AMORT_LBL = { price: 'Price', sac: 'SAC', bullet: 'Bullet' };
+    const amortOp = AMORT_LBL[String((note && note.amortization) || o.amortization || x.amortization || '').toLowerCase()] || '';
+    const trCardHtml = !trList.length ? '' : (() => {
+      const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
+      const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
+      const rows = trList.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
+        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Marcar como paga</button>` : ''}</td></tr>`).join('');
+      return `<div class="card" id="tr-card"><div class="card-head"><h2>Liberação em tranches</h2><span class="small muted">${trList.length} ${trList.length === 1 ? 'tranche' : 'tranches'} · ${brl(tot)}</span></div>
+        <div style="overflow:auto"><table class="mini"><thead><tr><th>#</th><th>Liberação</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    })();
     const ffHtml = !ff ? '' : `<div class="card" id="ff-card"><div class="card-head"><h2>Fluxo futuro</h2>${ff.can_receive ? '<button class="btn sm" id="ff-recv">Registrar recebimento</button>' : ''}</div>
       <dl class="kv"><dt>Valor inicial</dt><dd>${brl(ff.initial)}</dd><dt>Taxa</dt><dd>${ff.rate_kind === 'pos' ? `${ff.rate_index === 'ipca' ? 'IPCA' : 'CDI'} + ${pct(ff.rate)} a.m. · pós-fixada` : `${pct(ff.rate)} a.m. · pré-fixada`} · juros compostos por dia</dd><dt>Início</dt><dd>${date(ff.start_date)}</dd>
         <dt>Principal em aberto</dt><dd>${brl(ff.principal)}</dd><dt>Juros acumulados</dt><dd>${brl(ff.interest)}</dd><dt>Saldo atualizado em ${date(ff.as_of)}</dt><dd><b>${brl(ff.balance)}</b></dd></dl>
@@ -301,7 +314,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       return `<div class="step ${state}"><button type="button" class="step-h" data-step aria-expanded="false"><span class="step-ico" aria-hidden="true">${state === 'done' ? '✓' : n + 1}</span><span class="grow"><b>${st.t}</b><small>${st.sum}</small></span><span class="step-caret" aria-hidden="true">▾</span></button><div class="step-b">${st.body}</div></div>`; };
     const editOpen = items.filter((i) => !i.charge || !i.charge.status || i.charge.status === 'open');
     const canCond = !!(note && note.can_edit), canParc = canBaixa && ['ativo', 'vencido'].includes(o.stage) && editOpen.length > 0;
-    const editMenuHtml = canCond || canParc ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
+    const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
     el.innerHTML = `
       <div class="page-head"><div><a class="back" href="#/assinar">‹ Operações</a>
         <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''}</div></div>
@@ -316,13 +329,14 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             <dt>Você paga</dt><dd><b id="sel-net">${brl(o.net)}</b></dd>
             ${x.lottus_amount != null && Number(x.lottus_amount) > 0 ? `<dt title="Remuneração da Lottus nesta operação (spread e tarifa), paga junto com o Pix ao cedente">Parte da Lottus</dt><dd id="sel-lottus">${brl(x.lottus_amount)}</dd>` : ''}
             <dt>Taxa</dt><dd>${pct(o.monthly_rate)} a.m.</dd>
+            ${amortOp ? `<dt>Tipo de parcelas</dt><dd id="sel-amort">${esc(amortOp)}</dd>` : ''}
             ${o.start_date ? `<dt>Início</dt><dd>${date(o.start_date)}</dd>` : ''}${o.end_date && o.end_date < '2099' ? `<dt>Término</dt><dd>${date(o.end_date)}</dd>` : ''}
           </dl>
           ${o.stage === 'reprovado' ? (o.decline_note ? `<div class="note-box">${esc(o.decline_note)}</div>` : '') : `<div class="steps">${STEPS.map((st, n) => stepHtml(n, st)).join('')}</div>`}
         </div></aside>
         <div class="stack">
           ${ffHtml}
-          ${noteHtml}
+          ${noteHtml}${trCardHtml}
           ${ff || (note && !items.length) ? '' : `<div class="card titles">
             <div class="card-head"><h2>Títulos</h2>${selectable ? '<label class="small check-all"><input type="checkbox" id="all" checked> Todos</label>' : ''}</div>
             ${groups.map((g) => { const s = byCnpj[g.cnpj] || {}; return `<div class="t-group">
@@ -421,20 +435,22 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       /* tranches (liberações pendentes) dentro do editor */
       const trancheSection = (box) => {
         const trs = (note && note.tranches) || [];
-        if (!note || !trs.length) return { get: () => null };
+        if (!trEditOk) return { get: () => null };
+        const none = !trs.length;
         const pend = trs.filter((r) => r.status === 'pending'), paid = trs.filter((r) => r.status === 'paid').reduce((n, r) => n + Number(r.amount), 0);
-        const remain = Math.round((Number(note.net) - paid) * 100) / 100;
+        const netTr = Number(note && note.net != null ? note.net : o.net);
+        const remain = Math.round((netTr - paid) * 100) / 100;
         const host = box.querySelector('#tr-host');
         let dirty = false;
         const line = (r) => `<div class="tr-line" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px;align-items:center"><input class="input" type="date" data-d value="${esc(r.release_date || '')}" aria-label="Data"><div>${B.affix(`<input class="input" data-v data-mask="money" inputmode="decimal" value="${r.amount ? esc(B.mask.fmtMoney(r.amount)) : ''}" aria-label="Valor">`, { pre: 'R$' })}</div><button type="button" class="btn ghost sm" data-rm aria-label="Remover">✕</button></div>`;
-        host.innerHTML = `<div class="fsec"><h3>Liberação em tranches</h3><div class="small muted" style="margin-bottom:8px">Falta distribuir ${brl(remain)} ${paid ? `(já pagas: ${brl(paid)})` : ''}</div><div id="tl">${(pend.length ? pend : [{}]).map(line).join('')}</div><div class="row between"><button type="button" class="btn secondary sm" id="tl-add">+ Tranche</button><span class="small muted" id="tl-sum"></span></div></div>`;
+        host.innerHTML = `<div class="fsec"><h3>Liberação em tranches</h3><div class="small muted" style="margin-bottom:8px">${none ? 'Sem tranches: a liberação é única. Adicione datas e valores para liberar ao cedente em várias etapas. ' : ''}Falta distribuir ${brl(remain)} ${paid ? `(já pagas: ${brl(paid)})` : ''}</div><div id="tl">${(pend.length ? pend : [{}]).map(line).join('')}</div><div class="row between"><button type="button" class="btn secondary sm" id="tl-add">+ Tranche</button><span class="small muted" id="tl-sum"></span></div></div>`;
         const tl = host.querySelector('#tl');
         const vals = () => [...tl.querySelectorAll('.tr-line')].map((l) => ({ release_date: l.querySelector('[data-d]').value, amount: B.mask.parse(l.querySelector('[data-v]').value) || 0 }));
         const sum = () => { const t = vals().reduce((n, q) => n + q.amount, 0); host.querySelector('#tl-sum').textContent = `Soma ${brl(t)}${Math.abs(t - remain) > 0.01 ? ` · diferença ${brl(remain - t)}` : ''}`; };
         const wire = () => { B.mask.attach(host); tl.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { if (tl.querySelectorAll('.tr-line').length > 1) { b.closest('.tr-line').remove(); dirty = true; sum(); } })); tl.querySelectorAll('input').forEach((i) => { i.oninput = () => { dirty = true; sum(); }; i.onchange = () => { dirty = true; sum(); }; }); };
         host.querySelector('#tl-add').onclick = () => { tl.insertAdjacentHTML('beforeend', line({})); wire(); dirty = true; sum(); };
         wire(); sum();
-        return { get: () => { if (!dirty) return null; const v = vals(); if (v.some((q) => !q.release_date || q.amount <= 0)) return { error: 'Informe data e valor de cada tranche.' }; if (Math.abs(v.reduce((n, q) => n + q.amount, 0) - remain) > 0.01) return { error: `As tranches precisam somar ${brl(remain)}.` }; return { list: v }; } };
+        return { get: () => { if (!dirty) return null; let v = vals(); if (none) { v = v.filter((q) => q.release_date || q.amount > 0); if (!v.length) return null; } if (v.some((q) => !q.release_date || q.amount <= 0)) return { error: 'Informe data e valor de cada tranche.' }; if (Math.abs(v.reduce((n, q) => n + q.amount, 0) - remain) > 0.01) return { error: `As tranches precisam somar ${brl(remain)}.` }; return { list: v }; } };
       };
       const loadAm = async () => {
         const [v2, list] = await Promise.all([rpc('partner_op_versions', { p_op: id }).catch(() => ({ versions: [], can_edit: false })), rpc('partner_op_amendments', { p_op: id }).catch(() => [])]);
@@ -460,12 +476,12 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         const accLabel = bk ? `${bk.bank_name || bk.bank_code || 'Banco'} · Ag ${bk.branch || '—'} · Conta ${bk.account_number}${bk.account_digit ? '-' + bk.account_digit : ''}` : '';
         /* Lastro: série de debênture da operação (editável enquanto a operação não estiver paga, liquidada, recusada ou cancelada) */
         const sv = await rpc('partner_operation_series', { p_id: id }).catch(() => null);
-        const serLocked = ['paid', 'settled', 'rejected', 'cancelled'].includes(x.status || o.status);
-        const serHtml = sv && sv.series && sv.series.length ? `<div class="fsec"><h3>Série (lastro)</h3><div class="field"><label for="es-series">Debênture de lastro da operação</label><select class="input" id="es-series" ${serLocked ? 'disabled' : ''}>${sv.current ? '' : '<option value="">Escolha a série…</option>'}${sv.series.map((q) => `<option value="${esc(q.id)}" ${q.id === (sv.current || '') ? 'selected' : ''} ${!q.fits && q.id !== sv.current ? 'disabled' : ''}>${esc(q.label)} · livre ${brl(q.available)}${q.fits || q.id === sv.current ? '' : ' (não comporta)'}</option>`).join('')}</select><div class="help">${serLocked ? 'Operação já encerrada: o lastro não pode mais ser trocado.' : 'A troca vale na hora e não gera aditivo.'}</div></div></div>` : '';
+        const serLocked = false; // o lastro serve só para controle/filtro e pode ser trocado em qualquer situação da operação (pedido do Yuri, 14/12/2026)
+        const serHtml = sv && sv.series && sv.series.length ? `<div class="fsec"><h3>Série (lastro)</h3><div class="field"><label for="es-series">Debênture de lastro da operação</label><select class="input" id="es-series" ${serLocked ? 'disabled' : ''}>${sv.current ? '' : '<option value="">Escolha a série…</option>'}${sv.series.map((q) => `<option value="${esc(q.id)}" ${q.id === (sv.current || '') ? 'selected' : ''} ${!q.fits && q.id !== sv.current ? 'disabled' : ''}>${esc(q.label)} · livre ${brl(q.available)}${q.fits || q.id === sv.current ? '' : ' (não comporta)'}</option>`).join('')}</select><div class="help">A troca vale na hora e não gera aditivo. O lastro serve só para controle e filtro: os juros da operação não valorizam a debênture.</div></div></div>` : '';
         const accOpts = [...(accLabel ? [accLabel] : []), ...(t.payment_account && t.payment_account !== accLabel ? [t.payment_account] : [])];
         let rt = t.rate_type === 'misto' ? 'pos' : (t.rate_type || 'pre'), gl = Array.isArray(t.guarantees_list) ? t.guarantees_list.map((g) => ({ ...g })) : [];
         const opt = (list, cur) => list.map((x) => `<option value="${esc(Array.isArray(x) ? x[0] : x)}" ${String(cur || '').toLowerCase() === String(Array.isArray(x) ? x[0] : x).toLowerCase() ? 'selected' : ''}>${esc(Array.isArray(x) ? x[1] : x)}</option>`).join('');
-        const instRows = open.map((i) => `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${B.affix(`<input class="input" name="a" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(i.amount))}">`, { pre: 'R$' })}</td></tr>`).join('');
+        const instRows = open.map((i) => `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${B.affix(`<input class="input" name="a" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(i.amount))}">`, { pre: 'R$' })}</td><td class="num"><button type="button" class="btn ghost sm" data-prm aria-pressed="false">Excluir</button></td></tr>`).join('');
         const condHtml = !canCond ? '' : `
             <div class="fsec"><h3>Prazo</h3><div class="grid-2"><div class="field"><label>Emissão</label><input class="input" name="issue_date" data-mask="date" value="${t.issue_date ? esc(B.mask.toBr(t.issue_date)) : ''}"></div><div class="field"><label>Vencimento</label><input class="input" name="maturity_date" data-mask="date" value="${t.maturity_date ? esc(B.mask.toBr(t.maturity_date)) : ''}"></div></div>
               <div class="field"><label>Prazo (meses inteiros)</label><input class="input" name="term_months" data-mask="int" inputmode="numeric" value="${V('term_months')}"></div></div>
@@ -476,12 +492,32 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
               <div class="field"><label>Amortização</label><select class="input" name="amortization">${opt(AMORT, String(t.amortization || '').split(' ')[0])}</select></div></div></div>
             <div class="fsec"><h3>Garantias</h3><div id="g-list"></div><button type="button" class="btn secondary sm" id="g-add">+ Adicionar garantia</button></div>
             <div class="fsec"><h3>Conta de pagamento</h3><select class="input" name="payment_account"><option value="">Selecione…</option>${opt(accOpts, t.payment_account)}</select><a class="linkbtn" href="#/cadastros/cedente" id="acc-add">+ Adicionar conta</a>${bk ? '' : '<div class="help">O cedente ainda não tem conta cadastrada.</div>'}</div>`;
-        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
+        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th></th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
+        const [tacEvs, tacAccs] = canBaixa ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]) : [[], []];
+        const tacEvL = (tacEvs || []).filter((e) => e && e.active !== false && e.kind === 'recebimento');
+        const tacHtml = !canBaixa ? '' : `<div class="fsec"><h3>TAC</h3><p class="small muted">Lança a TAC como recebimento agendado em Tesouraria › Pagamentos.</p>
+          <div class="grid-2"><div class="field"><label>Valor (R$)</label><input class="input" id="tc-v" data-mask="money" inputmode="decimal"></div><div class="field"><label>Receber em</label><input class="input" id="tc-d" data-mask="date" placeholder="dd/mm/aaaa"></div></div>
+          <div class="grid-2"><div class="field"><label>Evento contábil</label><select class="input" id="tc-e">${tacEvL.map((e) => `<option value="${esc(e.id)}">${esc(e.name || e.label || e.id)}</option>`).join('')}</select></div><div class="field"><label>Conta do fundo</label><select class="input" id="tc-a">${(tacAccs || []).map((q) => `<option value="${esc(q.id)}">${esc(q.label || q.name || q.id)}</option>`).join('')}</select></div></div>
+          <button type="button" class="btn secondary sm" id="tc-go">Lançar TAC</button><div class="small u-danger" id="tc-err" role="alert" hidden></div></div>`;
         const box = B.drawer({ title: 'Editar operação', subtitle: 'Condições, parcelas e liberações num só lugar.',
-          body: `<form id="tf" novalidate>${serHtml}${condHtml}${parcHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
+          body: `<form id="tf" novalidate>${serHtml}${condHtml}${parcHtml}${tacHtml}<div id="tr-host"></div>${aditivoQ()}<div class="error-box" id="tf-err" hidden></div></form>`,
           foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
         B.formInit(box); B.mask.attach(box);
         const f = box.querySelector('#tf'), tr = trancheSection(box);
+        const tcGo = box.querySelector('#tc-go');
+        if (tcGo) tcGo.onclick = async (ev) => {
+          const er = box.querySelector('#tc-err'), fail = (m) => { er.textContent = m; er.hidden = false; };
+          er.hidden = true;
+          const v = B.mask.parse(box.querySelector('#tc-v').value), d = B.mask.iso(box.querySelector('#tc-d')), evId = box.querySelector('#tc-e').value, acId = box.querySelector('#tc-a').value;
+          if (!(v > 0)) return fail('Informe o valor da TAC.');
+          if (!d) return fail('Informe a data para receber a TAC.');
+          if (!tacEvL.length) return fail('Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis.');
+          if (!acId) return fail('Cadastre uma conta do fundo em Configurações › Banco.');
+          try {
+            await run(ev.currentTarget, () => rpc('partner_payment_schedule', { p: { direction: 'in', who: c.legal_name, document: c.cnpj, party_kind: 'cedente', amount: v, date: d, event_id: evId, account_id: acId, label: 'TAC', note: 'TAC · operação ' + (o.code || String(id).slice(0, 8)), paid: false } }), 'TAC lançada em Pagamentos');
+            box.querySelector('#tc-v').value = '';
+          } catch (e) { fail(B.message(e)); }
+        };
         if (canCond) {
           const paintG = () => { box.querySelector('#g-list').innerHTML = gl.length ? gl.map((g, i) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(g.type)}</b>${Number(g.value) ? ` · ${toBrl(g.value)}` : ''}</span><button type="button" class="btn ghost sm" data-gr="${i}" aria-label="Remover">✕</button></div>`).join('') : '<div class="small muted" style="margin-bottom:6px">Nenhuma garantia.</div>';
             box.querySelectorAll('[data-gr]').forEach((b) => (b.onclick = () => { gl.splice(+b.dataset.gr, 1); paintG(); })); };
@@ -499,13 +535,19 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         }
         if (canParc) {
           const addHost = box.querySelector('#am-adds');
+          box.querySelectorAll('[data-prm]').forEach((bt) => (bt.onclick = () => {
+            const trw = bt.closest('tr'), on = trw.dataset.rm !== '1';
+            trw.dataset.rm = on ? '1' : '';
+            trw.style.opacity = on ? '.5' : ''; trw.querySelectorAll('input').forEach((i) => { i.disabled = on; });
+            bt.textContent = on ? 'Desfazer' : 'Excluir'; bt.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }));
           box.querySelector('#am-add').onclick = () => { addHost.insertAdjacentHTML('beforeend', `<div class="grid-2 am-new" style="margin-bottom:6px"><input class="input" name="nd" data-mask="date" placeholder="Vencimento"><div>${B.affix('<input class="input" name="na" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div></div>`); B.mask.attach(addHost); };
         }
         box.querySelector('[data-act=cancel]').onclick = () => B.closeModal();
         box.querySelector('[data-act=ok]').onclick = async (ev) => {
           const err = box.querySelector('#tf-err'), bad = (m2) => { err.hidden = false; err.textContent = m2; }; err.hidden = true;
           const aditivo = f.adt.value === '1', reasons = [];
-          let terms = null, changes = [], adds = [];
+          let terms = null, changes = [], adds = [], removes = [];
           if (canCond) {
             const dt = (el2) => (el2.value.trim() ? B.mask.iso(el2) : null);
             const iss = dt(f.issue_date), mat = dt(f.maturity_date); if ((f.issue_date.value.trim() && !iss) || (f.maturity_date.value.trim() && !mat)) return bad('Confira as datas.');
@@ -522,6 +564,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           }
           if (canParc) {
             for (const trw of box.querySelectorAll('tr[data-inst]')) {
+              if (trw.dataset.rm === '1') { removes.push(trw.dataset.inst); continue; }
               const d = B.mask.iso(trw.querySelector('[name=d]')), a2 = B.mask.parse(trw.querySelector('[name=a]').value);
               if (!d || !(a2 > 0)) return bad('Confira as datas e os valores das parcelas.');
               if (d !== trw.dataset.d0 || Math.abs(a2 - Number(trw.dataset.a0)) > 0.004) changes.push({ installment_id: trw.dataset.inst, due_date: d, amount: a2 });
@@ -531,23 +574,24 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
               if (!d || !(a2 > 0)) return bad('Preencha data e valor de cada parcela incluída.');
               adds.push({ due_date: d, amount: a2 });
             }
-            if (changes.length || adds.length) reasons.push('Parcelas');
+            if (changes.length || adds.length || removes.length) reasons.push('Parcelas');
           }
           const trr = tr.get(); if (trr && trr.error) return bad(trr.error);
           if (trr && trr.list) reasons.push('Liberações');
           const serSel = box.querySelector('#es-series'), serChanged = !!(serSel && !serSel.disabled && serSel.value && serSel.value !== ((sv && sv.current) || ''));
           if (!reasons.length && !serChanged) { B.closeModal(); return; }
           const reason = 'Alteração de: ' + reasons.join(', ');
-          const doParc = changes.length || adds.length;
+          const doParc = changes.length || adds.length || removes.length;
           try {
             const r = await run(ev.currentTarget, async () => {
               let out = null;
               if (serChanged) await rpc('partner_set_operation_series', { p_id: id, p_series: serSel.value });
-              if (terms || (trr && trr.list)) await rpc('partner_op_note_update', { p_op: id, p: { terms: terms || {}, aditivo: aditivo && !doParc, reason, tranches: trr && trr.list ? trr.list : undefined } });
-              if (doParc) out = await rpc('partner_op_amend', { p_op: id, p: { reason, aditivo, changes, adds } });
+              if (terms || (trr && trr.list && canCond)) await rpc('partner_op_note_update', { p_op: id, p: { terms: terms || {}, aditivo: aditivo && !doParc, reason, tranches: trr && trr.list ? trr.list : undefined } });
+              else if (trr && trr.list) await rpc('partner_op_tranches_set', { p_op: id, p_tranches: trr.list });
+              if (doParc) out = await rpc('partner_op_amend', { p_op: id, p: { reason, aditivo, changes, adds, removes } });
               return out;
-            }, aditivo && reasons.length ? 'Aditivo gerado' : 'Alterações salvas');
-            B.closeModal(); if (r && r.reissue) toast && toast(`${r.reissue} boleto(s) já emitido(s) precisam ser reemitidos.`); B.reload();
+            }, aditivo && reasons.length && (canCond || doParc) ? 'Aditivo gerado' : 'Alterações salvas');
+            B.closeModal(); if (r && r.reissue) toast && toast(removes.length ? `${r.reissue} boleto(s) já registrado(s) no banco: cancele-os no banco, o sistema só marcou como cancelado.` : `${r.reissue} boleto(s) já emitido(s) precisam ser reemitidos.`); B.reload();
           } catch (e) { bad(B.message(e)); }
         };
       };

@@ -38,6 +38,9 @@
     const [series, ceds, sacs, escs, origs] = await Promise.all([rpc('partner_series_list').catch(() => []), Promise.all([rpc('partner_parties_list', { p_kind: 'cedente' }).catch(() => []), rpc('partner_app_cedentes').catch(() => [])]).then(([a, b]) => [...a, ...b]), rpc('partner_parties_list', { p_kind: 'sacado' }).catch(() => []),
       rpc('partner_parties_list', { p_kind: 'escriturador' }).catch(() => []), rpc('partner_originators_list').catch(() => [])]);
     const open = series.filter((s) => s.status === 'open');
+    /* TAC: vira um recebimento agendado em Tesouraria › Pagamentos (partner_payment_schedule, direção "in"); precisa de evento contábil de recebimento e conta do fundo */
+    const [tacEvents, tacAccounts] = await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]);
+    const tacEvs = (tacEvents || []).filter((e) => e.active && e.kind === 'recebimento');
     const partyOpts = (list) => `<option value="">Selecione…</option>` + list.map((x, i) => `<option value="${i}">${esc(x.legal_name || x.cnpj)} · ${esc(fmtCnpj(x.cnpj))}${x.source === 'app' ? ' · do app' : ''}</option>`).join('');
     const box = B.drawer({ title: 'Nova operação', subtitle: 'Escolha as partes; o sistema calcula as parcelas.',
       body: `<form id="nf" novalidate>
@@ -54,6 +57,13 @@
         <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
           <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
           <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
+        <div class="fsec" id="tac-row"><h3>TAC (opcional)</h3>
+          <div class="field" style="margin-bottom:12px">${B.seg('tac_k', [['fixed', 'Valor em R$'], ['percent', '% da face']], 'fixed')}</div>
+          <div class="grid-2"><div class="field"><label id="tac-l">Valor da TAC</label><div id="tac-w-fixed">${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div><div id="tac-w-pct" hidden>${B.affix('<input class="input" name="tac_pct" data-mask="rate" placeholder="0,00" inputmode="decimal">', { suf: '% da face' })}</div><div class="help" id="tac-calc" aria-live="polite"></div></div>
+            <div class="field"><label>Data para receber</label><input class="input" name="tac_on" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div></div>
+          <div id="tac-more" hidden><div class="grid-2 u-mt8"><div class="field"><label>Evento contábil</label><select class="input" name="tac_ev">${tacEvs.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>Conta do fundo</label><select class="input" name="tac_acc">${(tacAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div></div>
+          <div class="help">Cria um recebimento a receber do cedente em Tesouraria › Pagamentos. Não altera o valor líquido da operação.</div></div></div>
         <div class="fsec" id="xml-row"><h3>Nota fiscal (opcional)</h3><label class="filebox"><input type="file" id="xml-file" accept=".xml,text/xml,application/xml" hidden><span class="btn secondary sm">Importar XML da NF-e</span><span class="fname" id="xml-name">Preenche valores e vencimentos</span></label></div>
         <div class="fsec"><h3>Valores</h3><div class="fgrid">
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
@@ -61,11 +71,18 @@
           <div class="field" id="ri-row" style="display:none"><label>Indexador</label>${B.seg('ri', [['cdi', 'CDI +'], ['ipca', 'IPCA +']], 'cdi')}</div>
           <div class="field"><label id="rate-l">Taxa</label>${B.affix('<input class="input" name="rate" data-mask="rate" placeholder="0,00">', { suf: '% a.m.' })}</div>
           <div class="field"><label>Parcelas</label><input class="input" name="n" data-mask="int" value="1"></div>
+          <div class="field" id="am-row"><label for="am-sel">Tipo de parcelas</label><select class="input" id="am-sel" name="amort"><option value="price">Price (parcela fixa)</option><option value="sac">SAC (amortização igual)</option><option value="bullet">Bullet (principal no fim)</option></select><div class="help" id="am-help"></div></div>
           <div class="field"><label>Periodicidade</label><select class="input" name="period"><option value="1">Mensal</option><option value="2">Bimestral</option><option value="3">Trimestral</option><option value="6">Semestral</option><option value="12">Anual</option></select></div>
           <div class="field"><label>Data inicial</label><input class="input" name="start_date" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div>
           <div class="field"><label>1º vencimento</label><input class="input" name="first_due" data-mask="date"></div>
           <div class="field"><label>Série (lastro)</label><select class="input" name="series">${open.length ? open.map((s) => `<option value="${esc(s.id)}">${esc(B.serie(s.emission, s.series))} · livre ${brl(s.available)}</option>`).join('') : '<option value="">Nenhuma série aberta</option>'}</select></div></div></div>
         <div class="fsec" id="sched" style="display:none"></div>
+        <div class="fsec" id="tr-sec"><h3>Liberação em tranches (opcional)</h3>
+          <div class="help">Use para liberar o valor ao cedente em mais de uma data. A soma das tranches precisa ser igual ao valor líquido da operação. Sem tranches, a liberação é única.</div>
+          <div id="tl" class="u-mt10"></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn secondary sm" id="tl-add">+ Tranche</button>
+            <label class="small muted" for="tl-n">Dividir em</label><input class="input" id="tl-n" data-mask="int" inputmode="numeric" value="2" style="width:64px" aria-label="Número de tranches"><button type="button" class="btn ghost sm" id="tl-eq">Dividir igualmente (mensal)</button></div>
+          <div class="small u-mt10" id="tl-sum" aria-live="polite"></div></div>
         ${B.commission.html(origs)}
         <div class="error-box" id="nf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Criar operação</button>' });
@@ -76,9 +93,9 @@
     const party = (list, sel) => (sel.value === '' ? null : list[+sel.value]);
     const payload = () => { const c = party(ceds, f.ced), s = party(sacs, f.sac);
       return { instrument: f.instrument.value, rate_kind: isFf() ? f.rk.value : 'pre', rate_index: isFf() && f.rk.value === 'pos' ? f.ri.value : null, amount: num(f.amount.value), monthly_rate: B.rateMonthly(f.rate), n: isFf() ? 1 : parseInt(f.n.value, 10) || 1, period_months: isFf() ? 1 : parseInt(f.period.value, 10) || 1, first_due: isFf() ? B.mask.iso(f.start_date) : B.mask.iso(f.first_due), start_date: B.mask.iso(f.start_date),
-        installments: manual, series_id: f.series.value || null,
+        installments: manual, ...(isFf() || manual ? {} : { amortization: f.amort.value }), series_id: f.series.value || null,
         cedente: { cnpj: c ? c.cnpj : '', legal_name: c ? c.legal_name : '' }, sacado: { cnpj: s ? s.cnpj : '', legal_name: s ? s.legal_name : '' } }; };
-    const showErr = (m) => { err.hidden = !m; err.textContent = m || ''; };
+    const showErr = (m, keep) => { err.hidden = !m; err.textContent = m || ''; err.dataset.keep = m && keep ? '1' : ''; };
     const isCf = () => f.instrument.value === 'confissao_divida';
     const periodHtml = f.period.innerHTML;
     let recv = null;
@@ -92,8 +109,8 @@
     };
     const cfPayload = () => ({ op_ids: [...box.querySelectorAll('[data-cop]:checked')].map((k) => k.dataset.cop), installments: parseInt(f.n.value, 10) || 0, frequency: f.period.value === 'w' ? 'weekly' : 'monthly', first_due: B.mask.iso(f.first_due) || '', monthly_rate: (num(f.rate.value) || 0) / 100, charges: num(f.charges.value) || 0, discount: num(f.discount.value) || 0 });
     let ctm; const cfRefresh = () => { clearTimeout(ctm); ctm = setTimeout(async () => {
-      const prev = box.querySelector('#cf-prev'), p = cfPayload(); if (!p.op_ids.length) { prev.hidden = true; return; }
-      try { const r = await rpc('partner_confissao_preview', { p }); prev.hidden = false;
+      const prev = box.querySelector('#cf-prev'), p = cfPayload(); if (!p.op_ids.length) { prev.hidden = true; lastNet = null; trUpd(); return; }
+      try { const r = await rpc('partner_confissao_preview', { p }); prev.hidden = false; lastNet = Number(r.principal) > 0 ? Number(r.principal) : null; trUpd(); tacSync();
         prev.innerHTML = `Saldo em aberto: <b>${brl(r.saldo)}</b> · Valor inicial da confissão: <b>${brl(r.principal)}</b>${(r.schedule || []).length ? `<div style="margin-top:6px">${r.schedule.map((x) => `${x.n}ª · ${esc(B.date(x.due_date))} · <b>${brl(x.amount)}</b>`).join('<br>')}</div>` : ''}`; } catch (e) { prev.hidden = false; prev.textContent = B.message(e); } }, 300); };
     const sync = () => {
       const cfm = isCf();
@@ -111,6 +128,11 @@
       box.querySelector('#xml-row').style.display = loan ? 'none' : '';
       [f.n, f.period, f.first_due].forEach((i) => { i.closest('.field').style.display = isFf() ? 'none' : ''; });
       if (isFf()) box.querySelector('#amt-l').textContent = 'Valor inicial liberado';
+      const amRow = box.querySelector('#am-row'), amHelp = box.querySelector('#am-help');
+      amRow.style.display = isFf() || cfm ? 'none' : '';
+      f.amort.disabled = !!manual;
+      amHelp.textContent = manual ? 'Parcelas informadas à mão: o tipo de parcelas não se aplica. Para usar Price, SAC ou Bullet, volte ao cálculo automático alterando valor, taxa, parcelas ou datas.' : f.instrument.value === 'cessao' ? 'Em cessão, Price e SAC dividem o valor igualmente e Bullet gera uma parcela única no último vencimento.' : 'Price: parcela fixa. SAC: amortização igual, parcelas decrescentes. Bullet: juros a cada período e principal na última parcela.';
+      box.querySelector('#tr-sec').style.display = '';
       const pos = isFf() && f.rk.value === 'pos';
       box.querySelector('#rk-row').style.display = isFf() ? '' : 'none'; box.querySelector('#ri-row').style.display = pos ? '' : 'none';
       box.querySelector('#rate-l').textContent = pos ? 'Spread (acima do ' + (f.ri.value === 'ipca' ? 'IPCA' : 'CDI') + ')' : 'Taxa';
@@ -134,29 +156,86 @@
       if (ci < 0 || si < 0) showErr('O cedente ou o sacado da nota ainda não está cadastrado. Cadastre e selecione para continuar.');
     };
     B.commission.bind(f, origs);
+    const tacKind = () => (f.tac_k && f.tac_k.value) || 'fixed';
+    const tacValue = () => { if (tacKind() === 'fixed') return B.mask.parse(f.tac.value) || 0; const face = isCf() ? (lastNet || 0) : (B.mask.parse(f.amount.value) || 0), pc = B.mask.parse(f.tac_pct.value) || 0; return Math.round(face * pc) / 100; };
+    const tacSync = () => {
+      const pct = tacKind() === 'percent'; box.querySelector('#tac-w-fixed').hidden = pct; box.querySelector('#tac-w-pct').hidden = !pct;
+      box.querySelector('#tac-l').textContent = pct ? 'Percentual da TAC' : 'Valor da TAC';
+      const v = tacValue(), calc = box.querySelector('#tac-calc');
+      const baseV = isCf() ? (lastNet || 0) : (B.mask.parse(f.amount.value) || 0); calc.textContent = pct ? (v > 0 ? `TAC de ${brl(v)} sobre ${isCf() ? 'o valor da confissão' : 'a face'} de ${brl(baseV)}` : (baseV > 0 ? '' : isCf() ? 'Selecione as operações para calcular.' : 'Informe o valor de face para calcular.')) : '';
+      box.querySelector('#tac-more').hidden = !(v > 0);
+    };
+    ['input', 'change'].forEach((ev) => { f.addEventListener(ev, (e) => { if (['tac', 'tac_pct', 'tac_k', 'amount'].includes(e.target.name)) tacSync(); }); });
+    /* TAC: valida (devolve a mensagem de erro ou '') e agenda o recebimento em Tesouraria › Pagamentos depois que a operação existe */
+    const tacCheck = () => {
+      if (!(tacValue() > 0)) return '';
+      if (!B.mask.iso(f.tac_on)) return 'Informe a data para receber a TAC.';
+      if (!tacEvs.length) return 'Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis antes de lançar a TAC.';
+      if (!f.tac_acc.value) return 'Cadastre uma conta do fundo em Configurações › Banco para lançar a TAC.';
+      if (!f.tac_ev.value) return 'Escolha o evento contábil da TAC.';
+      return '';
+    };
+    const tacSchedule = async (ced, opCode) => {
+      const v = tacValue(); if (!(v > 0)) return;
+      try { await rpc('partner_payment_schedule', { p: { direction: 'in', who: ced.legal_name || ced.name || ced.cnpj, document: ced.cnpj, party_kind: 'cedente', amount: v, date: B.mask.iso(f.tac_on), event_id: f.tac_ev.value, account_id: f.tac_acc.value, label: 'TAC', note: opCode ? 'TAC · operação ' + opCode : 'TAC · nova operação', paid: false } }); }
+      catch (e3) { B.toast('A operação foi criada, mas a TAC não foi lançada em Pagamentos: ' + B.message(e3) + ' Lance-a em Tesouraria › Pagamentos.', true); }
+    };
+    /* Liberação em tranches: linhas data + valor; a soma precisa bater com o líquido (do preview) */
+    let lastNet = null;
+    const tl = box.querySelector('#tl'), tlSum = box.querySelector('#tl-sum');
+    const trLine = (r) => `<div class="tr-line" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-bottom:8px;align-items:center"><input class="input" data-d data-mask="date" placeholder="Data" aria-label="Data da liberação" value="${esc(r.release_date ? B.mask.toBr(r.release_date) : '')}"><div>${B.affix(`<input class="input" data-v data-mask="money" inputmode="decimal" placeholder="0,00" aria-label="Valor da tranche" value="${r.amount ? esc(B.mask.fmtMoney(r.amount)) : ''}">`, { pre: 'R$' })}</div><button type="button" class="btn ghost sm" data-rm aria-label="Remover tranche">✕</button></div>`;
+    const trRead = () => [...tl.querySelectorAll('.tr-line')].map((l) => ({ raw: l.querySelector('[data-d]').value.trim() || l.querySelector('[data-v]').value.trim(), release_date: l.querySelector('[data-d]').value.trim() ? B.mask.iso(l.querySelector('[data-d]')) : '', amount: num(l.querySelector('[data-v]').value) || 0 })).filter((q) => q.raw);
+    const trUpd = () => {
+      const rows = trRead(); if (!rows.length) { tlSum.textContent = lastNet > 0 ? `Líquido da operação: ${brl(lastNet)}. Nenhuma tranche: liberação única.` : ''; tlSum.className = 'small u-mt10 muted'; return; }
+      const t = Math.round(rows.reduce((n, q) => n + q.amount, 0) * 100) / 100;
+      if (!(lastNet > 0)) { tlSum.textContent = 'Informe valor, parcelas e o primeiro vencimento para conferir a soma com o líquido da operação.'; tlSum.className = 'small u-mt10 muted'; return; }
+      const diff = Math.round((lastNet - t) * 100) / 100;
+      tlSum.className = 'small u-mt10 ' + (diff === 0 ? 'u-success' : 'u-danger');
+      tlSum.textContent = diff === 0 ? `Soma confere com o líquido (${brl(lastNet)}).` : diff > 0 ? `Falta distribuir ${brl(diff)} (líquido ${brl(lastNet)}).` : `Passou ${brl(-diff)} do líquido (${brl(lastNet)}).`;
+    };
+    const trWire = () => { B.mask.attach(tl); tl.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { b.closest('.tr-line').remove(); trUpd(); })); tl.querySelectorAll('input').forEach((i) => { i.oninput = () => { if (err.dataset.keep) showErr(''); trUpd(); }; i.onchange = i.oninput; }); };
+    box.querySelector('#tl-add').onclick = () => { tl.insertAdjacentHTML('beforeend', trLine({})); trWire(); trUpd(); };
+    box.querySelector('#tl-eq').onclick = () => {
+      const n = Math.min(60, Math.max(2, parseInt(box.querySelector('#tl-n').value, 10) || 0)), base = B.mask.iso(f.start_date);
+      if (!(lastNet > 0)) return showErr('Informe valor, parcelas e o primeiro vencimento antes de dividir as tranches.');
+      if (!base) return showErr('Informe a data inicial para calcular as datas das tranches.');
+      showErr('');
+      const cents = Math.round(lastNet * 100), each = Math.floor(cents / n), [y, m, d] = base.split('-').map(Number), rows = [];
+      for (let i = 0; i < n; i++) { const dt = new Date(Date.UTC(y, m - 1 + i, 1)); const last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(); dt.setUTCDate(Math.min(d, last)); rows.push({ release_date: dt.toISOString().slice(0, 10), amount: (i === n - 1 ? cents - each * (n - 1) : each) / 100 }); }
+      tl.innerHTML = rows.map(trLine).join(''); trWire(); trUpd();
+    };
+    trWire(); trUpd();
+    f.amort.addEventListener('change', () => redo(false));
     const draw = async () => {
       if (isCf()) { sched.style.display = 'none'; sched.innerHTML = ''; return cfRefresh(); }
-      if (isFf()) { const a0 = num(f.amount.value), r0 = B.rateMonthly(f.rate); sched.style.display = a0 > 0 ? '' : 'none';
+      sync();
+      if (isFf()) { const a0 = num(f.amount.value), r0 = B.rateMonthly(f.rate); lastNet = a0 > 0 ? a0 : null; trUpd(); sched.style.display = a0 > 0 ? '' : 'none';
         sched.innerHTML = a0 > 0 ? `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(a0)}</span><div class="sub"><span>${f.rk.value === 'pos' ? `Juros compostos de <b>${f.ri.value === 'ipca' ? 'IPCA' : 'CDI'} + ${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> (spread equivalente a ${((Math.pow(1 + r0, 12) - 1) * 100).toFixed(2).replace('.', ',')}% a.a.), apurados por dia a partir da data inicial` : `Juros compostos de <b>${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> correndo por dia, a partir da data inicial`}</span></div></div><div class="help">Sem data de vencimento: a operação só encerra quando os recebimentos (pelo extrato) cobrirem o valor atualizado.</div>` : ''; return; }
       const p = payload();
-      if (!(p.amount > 0) || !p.first_due) { sched.style.display = 'none'; sched.innerHTML = ''; return; }
+      if (!(p.amount > 0) || !p.first_due) { sched.style.display = 'none'; sched.innerHTML = ''; lastNet = null; trUpd(); return; }
       const keepOpen = !!(sched.querySelector('details') && sched.querySelector('details').open);
       try {
         const r = await rpc('partner_manual_preview', { p });
-        showErr('');
+        if (!err.dataset.keep) showErr('');
+        lastNet = Number(r.net); trUpd();
         sched.style.display = '';
         sched.innerHTML = `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(r.net)}</span>
           <div class="sub"><span>Valor de face <b>${brl(r.gross)}</b></span><span>Deságio <b>${brl(r.discount)}</b></span></div></div>
           <details class="inst"><summary>Parcelas (${r.items.length}) · editar datas e valores</summary>${r.items.map((i, k) => `<div class="inst-row"><span class="n">${esc(i.number)}</span>
-          <input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"><input class="u-right input" data-mask="money" data-k="${k}" data-f="amount" value="${B.mask.fmtMoney(i.amount)}"></div>`).join('')}</details>`;
+          <input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"><input class="u-right input" data-mask="money" data-k="${k}" data-f="amount" value="${B.mask.fmtMoney(i.amount)}"><button type="button" class="btn ghost sm" data-xk="${k}" aria-label="Excluir parcela ${esc(i.number)}" ${r.items.length < 2 ? 'disabled' : ''}>Excluir</button></div>`).join('')}</details>`;
         if (keepOpen) sched.querySelector('details').open = true;
         B.mask.attach(sched);
+        sched.querySelectorAll('[data-xk]').forEach((bt) => (bt.onclick = () => {
+          const list = manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount })));
+          if (list.length < 2) return;
+          list.splice(+bt.dataset.xk, 1); draw(true);
+        }));
         sched.querySelectorAll('[data-k]').forEach((inp) => (inp.onchange = () => {
           const it = (manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount }))))[inp.dataset.k];
           if (inp.dataset.f === 'amount') it.amount = num(inp.value); else { const iso = B.mask.iso(inp); if (!iso) return; it.due_date = iso; }
           draw();
         }));
-      } catch (e) { showErr(B.message(e)); }
+      } catch (e) { lastNet = null; trUpd(); showErr(B.message(e)); }
     };
     ['rk', 'ri'].forEach((k) => f[k].addEventListener('change', () => redo(false)));
     const redo = (reset) => { if (reset) manual = null; sync(); clearTimeout(tmr); tmr = setTimeout(draw, 250); };
@@ -173,9 +252,23 @@
         if (!cp.op_ids.length) return showErr('Selecione ao menos uma operação.');
         if (cp.installments < 1 || cp.installments > 120) return showErr('Informe o número de parcelas (1 a 120).');
         if (!cp.first_due || cp.first_due < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)) return showErr('O 1º vencimento deve ser hoje ou depois.');
+        const tacErr0 = tacCheck(); if (tacErr0) return showErr(tacErr0, true);
+        const trs0 = trRead();
+        if (trs0.length) {
+          if (trs0.some((q) => !q.release_date || !(q.amount > 0))) return showErr('Informe data e valor em todas as tranches (ou remova as linhas vazias).', true);
+          if (!(lastNet > 0)) return showErr('Aguarde o cálculo do valor da confissão para conferir as tranches.', true);
+          const tot0 = Math.round(trs0.reduce((n, q) => n + q.amount, 0) * 100) / 100;
+          if (Math.abs(tot0 - lastNet) > 0.01) return showErr(`As tranches somam ${brl(tot0)}, mas precisam somar ${brl(lastNet)} (valor líquido da confissão). ${tot0 < lastNet ? 'Falta' : 'Passou'} ${brl(Math.abs(lastNet - tot0))}.`, true);
+        }
         const okc = await B.confirmAction({ title: 'Gerar confissão de dívida', text: 'As parcelas em aberto das operações selecionadas serão baixadas por novação e a nova operação será criada. Isso não pode ser desfeito por aqui.', confirmLabel: 'Gerar confissão' });
         if (okc == null) return;
-        try { await run(ev.currentTarget, () => rpc('partner_confissao_create', { p: cp }), 'Confissão de dívida criada'); closeModal(); onDone && onDone(); } catch (e) { showErr(B.message(e)); }
+        try {
+          const rc = await run(ev.currentTarget, () => rpc('partner_confissao_create', { p: cp }), 'Confissão de dívida criada');
+          const opId = rc && rc.operation_id;
+          if (opId && trs0.length) { try { await rpc('partner_op_tranches_set', { p_op: opId, p_tranches: trs0.map((q) => ({ release_date: q.release_date, amount: q.amount })) }); } catch (e4) { B.toast('A confissão foi criada, mas as tranches não foram salvas: ' + B.message(e4) + ' Edite a operação para incluí-las.', true); } }
+          await tacSchedule(party(ceds, f.ced) || {}, '');
+          closeModal(); onDone && onDone();
+        } catch (e) { showErr(B.message(e)); }
         return;
       }
       const p = payload();
@@ -185,6 +278,16 @@
       if (!p.start_date) return showErr('Informe a data inicial.');
       if (p.instrument === 'fluxo_futuro' && !(p.monthly_rate > 0)) return showErr('Informe a taxa.');
       if (open.length && !p.series_id) return showErr('Escolha a série (lastro).');
+      const tacErr = tacCheck(); if (tacErr) return showErr(tacErr, true);
+      const trs = trRead();
+      if (trs.length) {
+        if (trs.some((q) => !q.release_date || !(q.amount > 0))) return showErr('Informe data e valor em todas as tranches (ou remova as linhas vazias).', true);
+        let net = p.amount;
+        if (p.instrument !== 'fluxo_futuro') { try { net = Number((await rpc('partner_manual_preview', { p })).net); } catch (e) { return showErr(B.message(e)); } }
+        const tot = Math.round(trs.reduce((n, q) => n + q.amount, 0) * 100) / 100;
+        if (Math.abs(tot - net) > 0.01) return showErr(`As tranches somam ${brl(tot)}, mas precisam somar ${brl(net)} (valor líquido da operação). ${tot < net ? 'Falta' : 'Passou'} ${brl(Math.abs(net - tot))}.`, true);
+        p.tranches = trs.map((q) => ({ release_date: q.release_date, amount: q.amount }));
+      }
       try {
         const r = await run(ev.currentTarget, () => rpc('partner_manual_create', { p }), 'Operação criada');
         if (p.instrument === 'cessao' && nfe) {
@@ -198,6 +301,7 @@
         if (c.originator_id || f.esc.value) { try { await rpc('partner_op_set_meta', { p_op: r.id, p: { escriturador_id: f.esc.value || null, ...c } }); } catch (_) { /* a operação já foi criada */ } }
         const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0;
         if (ec > 0 && f.esc.value) { try { await rpc('partner_op_set_escrituracao', { p_op: r.id, p_amount: ec }); } catch (_) { /* a operação já foi criada */ } }
+        await tacSchedule(p.cedente || {}, r.code || r.op_code || '');
         closeModal(); onDone && onDone(r);
       } catch (e) { showErr(B.message(e)); }
     };

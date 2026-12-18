@@ -83,3 +83,174 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 13/12/2026 — Faturamento Etapa A
 - Perfil de faturamento em tabela própria 1:1 (não reutiliza `funders.*`); sem pré-preenchimento nesta etapa; Admin: analista lê, aprovador grava (igual `bo_inv_*`, confirmado em produção).
+
+## 14/12/2026 — Faturamento Etapa B e ritmo de trabalho
+- Etapa B (NF e boleto por e-mail) fica a cargo do Yuri: emissão manual com base nos dados do perfil de faturamento vistos no Admin; ele criará essa parte depois. Nada a construir agora.
+- Ritmo (Yuri, 14/12): para seções novas, construir e avisar; não precisa do ciclo completo de especificar/verificar por seção. Regras de produção continuam: nada em produção sem OK explícito; dizer o que não foi testado.
+
+## 14/12/2026 · Correções pedidas pelo Yuri (6 itens)
+- **Valor atualizado = valor de quitação hoje** (substitui a leitura "juros apropriados" na lista de Operações quando a migração 20261219100000 estiver aplicada). Regra técnica adotada, a confirmar: antes do vencimento, parcela ÷ (1 + taxa efetiva da operação)^(dias/30) (desconto); depois, parcela + multa (`late_fine_percent`, uma vez) + mora (`late_interest_percent` a.m., pro-rata dias/30). Aparece no "Dar baixa" (por parcela e total) via `partner_installments_payoff`.
+- **Código da operação** (Cobrança): código da nota comercial (`operation_note_terms.code`) quando existir; senão os 8 primeiros caracteres do id em maiúsculas (o mesmo já usado no contrato de cessão).
+- **Valor em aberto** (Cedentes) = soma das parcelas em aberto (mesmo critério de "A receber" da Cobrança), com o vencido em destaque. **Valor integralizado** (Investidores) = aportes pagos × P.U. atual (mesma regra da série).
+- Faturamento e Marca passam a usar um único cartão com seções `.fsec`, como as demais abas.
+
+## 14/12/2026 · Lastro da debênture
+- O lastro (série da operação) serve **só para controle e filtro**. Conferido em produção: nenhuma função usa os juros da operação para valorizar a debênture (P.U. e valorização vêm só de `debenture_valuations`/indexador; `_series_allocated` soma só o valor de face). Nenhuma mudança de dados foi necessária para isso; fica registrado como regra.
+- O lastro pode ser trocado (ou limpo) **em qualquer situação** da operação, inclusive paga, liquidada, recusada e cancelada (migração 20261219200000, não aplicada). A conferência de capacidade só vale para operações que ocupam ou vão ocupar a série. A troca grava a série anterior e a situação na auditoria.
+
+## 17/12/2026 · Migração 20261219100000 aplicada
+- Aplicada em produção com o OK do Yuri (17/12). Conferido por leitura: 6 funções novas com ACL correta, chaves `payoff` (partner_operations) e `op_code`/`parcelas_total` (partner_receivables), conta de quitação (antecipado 970,87; atrasado 1.030,00 sobre 1.000,00 a 3% a.m.).
+- O Yuri limpou os dados de teste de produção entre 14 e 17/12 (hoje: 10 operações, 1 lançamento contábil, 1 aporte). Conferências antigas com números de produção deixam de valer.
+
+## 18/12/2026 · Migração 20261219200000 aplicada (lastro livre + tranches + tipo de parcela)
+- Aplicada em produção com o OK do Yuri ("Sim, adicione também nessa migração…"). Parte A: lastro trocável em qualquer situação. Parte B: `operations.amortization` (price|sac|bullet, nulo em operações existentes), `_manual_schedule` com tipo de parcela, `partner_manual_preview/create` aceitam `amortization` e (create) `tranches`.
+- Regras do tipo de parcela (decisão técnica, a confirmar com o Yuri): Price = parcela fixa (cálculo atual); SAC = amortização igual + juros sobre o saldo (parcelas decrescentes); Bullet = juros a cada período e principal na última (taxa 0: parcela única no último vencimento). Cessão: SAC = divisão igual; Bullet = parcela única no último vencimento (desconto continua vindo do preço). Não se aplica a parcelas informadas à mão nem a fluxo futuro.
+- Tranches na criação: soma = líquido da operação (valor pedido; em cessão, o valor presente do preview), erro `tranches_sum`.
+- Conferido em produção só por leitura (funções, ACL, coluna, constraint, cálculo SAC/Bullet/Price); nenhuma operação foi criada para testar.
+- 18/12/2026: o Yuri confirmou as regras de Price/SAC/Bullet (inclusive cessão: SAC = divisão igual, Bullet = parcela única no último vencimento).
+
+## 18/12/2026 · Migração 20261217100000 aplicada (contábil: manuais editáveis, lote, regras)
+- Aplicada em produção com o OK do Yuri. Conferido por leitura: 9 funções com ACL correta (internas só `service_role`, RPCs só `authenticated`), `_acct_post` com `jur→juros` e `pg_juros`, `partner_acct_entry_list` com `editable/origin/src/ref`, catálogo com 20 tipos. Nenhum lançamento foi alterado ou apagado para testar.
+- "Manual" = source nulo ou `manual:`; `bank:` e automáticos travados. Seis tipos de regra seguem sem emitir lançamento até decisão contábil do Yuri (docs/agente/partners/contabil-regras-automaticas.md).
+
+## 18/12/2026 · Migração 20261217200000 aplicada (webhooks de saída)
+- Aplicada em produção com o OK do Yuri. Conferido por leitura: 2 tabelas (RLS ligado, sem políticas), 3 gatilhos `fwh_*`, 5 RPCs `partner_webhook_*` só para `authenticated`, internas só `service_role`, anon sem acesso. 0 webhooks configurados: os gatilhos não enfileiram nada até um admin salvar um.
+- Não exercitado: salvar/rotacionar/testar (exige sessão de admin e Vault real). A edge function `partners-webhooks` NÃO foi publicada; sem ela a fila não é despachada. Publicar exige OK do Yuri.
+
+## 18/12/2026 · Edge function partners-webhooks publicada (v1, verify_jwt desligado)
+- Publicada com o OK do Yuri. Código idêntico ao do repositório (só o cabeçalho mudou). A função só aceita POST com `Authorization: Bearer <WEBHOOKS_CRON_SECRET>`; esse segredo AINDA NÃO existe, então toda chamada devolve 401 e nada é despachado. Não chamei a função.
+- Para ativar faltam: (1) criar o segredo `WEBHOOKS_CRON_SECRET` na função (valor só do Yuri/painel; eu não crio segredo sem OK), (2) agendar a chamada a cada minuto (pg_cron + pg_net ou agendador do Supabase). Ambos precisam de OK.
+
+## 18/12/2026 · Despacho de webhooks agendado (pg_cron job 52 `partners-webhooks-dispatch`, a cada minuto)
+- Com o OK do Yuri. O segredo `WEBHOOKS_CRON_SECRET` (maiúsculas) foi criado pelo Yuri em Edge Functions → Secrets e no Vault; o agendador lê do Vault (`vault.decrypted_secrets`), o valor não está no comando nem passou pelo chat.
+- Verificado por leitura: 2 disparos consecutivos com HTTP 200 e `{"recebidos":0,...}` (nenhum webhook configurado). Prova que o segredo da função e o do Vault coincidem.
+- Para desligar: `select cron.unschedule('partners-webhooks-dispatch');`. Rotacionar o segredo exige trocar nos dois lugares.
+
+## 18/12/2026 · Multi-fundo: respostas do Yuri
+- P1 (aprovação): o fundo adicional passa pela MESMA aprovação da Lottus (`routing=false` até aprovar), sem exceção para conta antiga.
+- P2 (plano): cada fundo paga o plano à parte (faturamento por `funder_id`), sem desconto para o 2º fundo.
+- P3 (limite): sobe de 3 para 5 cadastros próprios por conta. Exige alterar `partner_signup` (compartilhada com o cadastro aberto): migração própria `20261218200000_partners_multifundo_limite5.sql` (patch exato, ACL conferida; rollback `supabase/rollback/20261218_multifundo_limite5_reverter.sql`), NÃO APLICADA. `_partner_max_funders` na migração multifundo agora devolve 5. Testes locais 74/74 (patch, não reaplica, rollback volta a 3). O trecho do teto em produção foi lido (ocorre 1 vez, `>= 3 then raise exception 'signup_limit'`). Aplicar as duas migrações juntas, só com OK.
+- P4 (convite de quem já tem conta): a pessoa recebe e-mail avisando que ganhou acesso a outro fundo. Implementação pendente: ajustar a função de borda de convite (`team-invite`/`backoffice-access`; corpo só existe em produção, ler antes) e o texto do front ("Esta pessoa já tem conta..."). Publicar a função exige OK.
+- P5 (consolidado): NÃO. Um fundo por vez; o isolamento por fundo é mantido. Consolidado só no futuro, com regra própria.
+- Leitura em produção (18/12): `_my_funder_id()` ordena por `fm.created_at limit 1` (fundo mais antigo, determinístico), diferente de `_partner()` (usa a preferência). Só afeta `_email_funder(p_meta)` quando o metadado não traz `funder_id` nem `operation_id`: o e-mail sairia com a identidade do fundo mais antigo. Registrado como P-MULTI-02; não alterado.
+
+## 18/12/2026 · Migrações 20261218100000 (multi-fundo) e 20261218200000 (limite 5) aplicadas
+- Aplicadas em produção com o OK do Yuri ("Aplicar as duas"). Conferido por leitura: `partner_my_funders`/`partner_add_funder` só `authenticated`; `_partner_max_funders` só `service_role` (=5); `partner_signup` com o teto `>= 5` e ACL inalterada; `partner_switch_funder` intacta; anon sem acesso.
+- NÃO exercitado em produção: listar/trocar/adicionar fundo com sessão real (não criei fundo de teste). O front que usa o seletor só funciona depois que o Yuri publicar o front.
+
+## 18/12/2026 · Aviso por e-mail ao adicionar quem já tem conta (P4) · migração 20261218300000, NÃO APLICADA
+- Leitura em produção: `partner_save_member` exige conta existente (`user_not_found` senão), então toda pessoa adicionada já tem conta e hoje não recebe nada. A função de borda `team-invite` é de convite de EMPRESA (Wealth/Sign), não de fundo: não foi alterada e nenhuma função de borda será publicada para isto.
+- Solução: patch exato em `partner_save_member` (3 pontos, aborta se não ocorrer 1 vez, ACL conferida) que chama `_send_email` (Postmark, `email_log`, respeita o modo de ambientação por fundo via `meta.funder_id`) quando o vínculo passa a ATIVO e quem salva é outra pessoa. Falha de envio nunca desfaz o salvamento. Editar quem já está ativo, desativar e salvar a si mesmo NÃO enviam.
+- Testes locais (corpo REAL da função como stub): 14 de 14 e rollback devolve a função idêntica ao original (`bash scripts/partners-local/aviso-run.sh`). Não testado: envio real pelo Postmark e o modo pausado em produção.
+- TEXTO é RASCUNHO: [preencher] aprovação do Yuri (assunto "Você ganhou acesso a um fundo no Lottus Partners · <fundo>"; corpo com quem adicionou, fundo, acesso, como trocar de fundo, orientação se não esperava).
+- 18/12/2026: texto do e-mail APROVADO pelo Yuri e migração 20261218300000 APLICADA em produção. Conferido por leitura: aviso e `v_was` presentes no corpo, ACL intacta (anon sem acesso, authenticated com). Não exercitado: nenhum membro foi adicionado em produção, nenhum e-mail real enviado; o primeiro envio real acontecerá quando um admin adicionar alguém (ver `email_log` kind `partner_member_added`).
+
+## 18/12/2026 · P-MULTI-02 ampliado: `_my_funder_id()` também governa o Storage de boletos · migração 20261218400000, NÃO APLICADA
+- Leitura em produção: `_my_funder_id()` (vínculo mais antigo) é usada por 3 políticas do Storage "partners: boletos do fundo" (enviar/ler/trocar), por `_partner_can_read('boletos')` e por `_email_funder`. Com multi-fundo, quem está no fundo B (em uso) só conseguiria enviar/ler boletos do fundo A. Bug real do multi-fundo, não só e-mail.
+- Correção: patch exato só no ORDER BY, igual a `_partner()` (preferência primeiro, depois o mais antigo). Quem tem 1 fundo ou nenhuma preferência: resultado igual. Nenhuma política do Storage é tocada. Testes locais 9/9 + rollback idêntico (`bash scripts/partners-local/myfunder-run.sh`). NÃO testado: o Storage real (upload/leitura de boleto com 2 fundos), só a função.
+- Equipe x `profiles` (lido em produção): hoje 4 membros, 4 pessoas, 0 em vários fundos, 0 nomes divergentes. `partner_save_member` grava nome/CPF/e-mail/telefone em `funder_members` (por fundo) e não escreve em `profiles`. Recomendação ao Yuri: manter por fundo (cadastro do signatário daquele fundo) e NÃO deixar um admin alterar `profiles`, porque isso mudaria o dado de uma pessoa também em outro fundo. Aguardando decisão.
+- 18/12/2026: migração 20261218400000 APLICADA em produção com o OK do Yuri. Conferido por leitura: patch presente, ACL intacta (anon sem acesso, authenticated com), as 3 políticas do Storage seguem existindo e inalteradas. Não exercitado: upload/leitura real de boleto com 2 fundos (hoje ninguém tem 2 fundos).
+- 18/12/2026 · Equipe x `profiles`: DECIDIDO pelo Yuri, nome/CPF/e-mail/telefone da equipe ficam POR FUNDO (cadastro do signatário daquele fundo). `partner_save_member` não escreve em `profiles`; nada a alterar.
+
+## 18/12/2026 · API `valor_atualizado` com multi-fundo · migração 20261218500000, NÃO APLICADA
+- Bug reproduzido localmente com o corpo REAL de `_api_updated_values`: se todos os membros ativos do fundo têm outro fundo, devolve `{}` sem aviso (valor_atualizado sai vazio na API).
+- Evidência lida em produção: a cadeia chamada (`_op_updated_value`, `_op_note`, `_note_chain_value`, `_ff_state`, `_today_br`) não usa `_partner()`/`_my_funder_id()`; o único `auth.uid()` está em `_op_updated_value` e confere membro ATIVO do fundo da PRÓPRIA operação. Logo a restrição "só membro de um fundo" era desnecessária.
+- Correção: remover só essa cláusula (patch exato, ACL conferida). Isolamento mantido por `o.funder_id = p_funder` + a conferência de membro. Testes locais 9/9 (inclui isolamento A/B/C, lista mista, identidade restaurada, fundo sem membro) e rollback testado (`bash scripts/partners-local/apival-run.sh`). Não testado: a API real com chave (`partners-api`/`fund_api_call`), nenhuma chamada feita em produção.
+- 18/12/2026: migração 20261218500000 APLICADA em produção com o OK do Yuri. Conferido por leitura: restrição removida, filtro `o.funder_id = p_funder` presente, ACL intacta (só service_role). Não exercitado: nenhuma chamada à API real com chave.
+
+## 18/12/2026 · Contábil (P-CONT-01): respostas do Yuri
+- C1 (tarifa de pagamento): lançamento automático SÓ quando o fundo cadastrar regra (opt-in); sem regra nada muda. A conciliação do extrato deve casar contra esse lançamento para não duplicar. Implementação pendente (exige ler `fund_payment_fees`, `_acct_sync` e a conciliação em produção; migração própria, com teste local; aplicar só com OK).
+- C2 (estorno de operação): gerar lançamento de REVERSÃO datado (na data do estorno), mantendo o original. Implementação pendente (ler `_acct_sync` para ver como o `op:` some hoje; cuidar da regra "automático é regenerado" para a reversão não ser apagada pelo sync).
+- C3 (recebimento do sacado/liquidação/recompra): baixa dos direitos creditórios NA DATA DO RECEBIMENTO (D Banco / C Direitos creditórios a vencer pelo valor recebido; diferença de juros/multa/desconto em conta de resultado escolhida na regra). Recompra segue o mesmo desenho com o cedente como contraparte. Proposta de só valer com regra cadastrada (opt-in) — confirmar com o Yuri na implementação, junto com a conta da diferença.
+- C4 (apropriação do rendimento): reconhecer por COMPETÊNCIA, MENSAL, no último dia do mês (D Rendimento a apropriar / C Receita de direitos creditórios), proporcional aos dias corridos de cada operação; valeria só com regra cadastrada. Implementação pendente; exige definir a conta de receita e o tratamento de operação liquidada/estornada no meio do mês.
+- C5 (juros de nota comercial): mesmo desenho do C4: provisão MENSAL por competência (D despesa/receita de juros / C juros a pagar/receber) e baixa da provisão no pagamento (D juros a pagar / C Banco, via evento de pagamento da Tesouraria); contas na regra do fundo; só com regra cadastrada. Implementação pendente. Atenção: a nota comercial com juros pagos no período e a nota de uso de saldo (P-VAL-10) precisam da mesma base de cálculo do cronograma (`operation_schedule`).
+- C6 (fatura da Lottus): NÃO entra na contabilidade do fundo (o fundo lança à mão se quiser). O tipo `fatura_lottus` do catálogo de regras deve sair da lista (hoje aparece desabilitado com pergunta pendente); ajuste pequeno junto da implementação.
+- Resumo P-CONT-01: C1 tarifa (opt-in), C2 estorno com reversão datada, C3 baixa no recebimento, C4 apropriação mensal, C5 juros de nota mensal com baixa no pagamento, C6 fora. Falta definir contas padrão de cada regra (opt-in: o fundo escolhe) e então construir em migração própria, com teste local; nada aplicado sem OK.
+
+## 18/12/2026 · Contábil C1 (tarifa só com regra) + C6 (fatura fora do catálogo) · migração 20261220100000, NÃO APLICADA
+- `_acct_sync` ganha um bloco (patch exato antes de `analyze pg_temp._valid;`): com a regra `tarifa_pagamento` (evento ativo), cada tarifa > 0 vira o lançamento `fee:<kind>:<ref_id>`, datado no pagamento efetivado (fund_payments paid, ou `operations.paid_at` se kind='operacao'), com as linhas do evento e o banco da conta do pagamento. Sem regra nada muda; remover a regra apaga os `fee:` no próximo sync. Catálogo: tarifa passa a `emitted=true`; `fatura_lottus` sai.
+- Testes locais 17/17 com os corpos REAIS de `_acct_post` e `_acct_event_jsonb` (stub reduzido de `_acct_sync` com a mesma âncora); rollback devolve as duas funções idênticas (`bash scripts/partners-local/tarifa-run.sh`). Âncoras conferidas em produção (1 ocorrência cada). Produção hoje: 0 tarifas, 0 regras, 24 lançamentos: efeito inicial nulo.
+- NÃO testado: `_acct_sync` completo real (só a versão reduzida) e a tela de Regras de Lançamento com a tarifa habilitada.
+- LIMITE (P-CONT-03): não casa com o extrato; se a mesma tarifa for conciliada no extrato (`bank:`), haverá duplicidade. Decisão do Yuri em C1 foi "casar contra o lançamento": exige ler `partner_bank_reconcile` e definir como (pendente).
+
+## 2026-12-21 · Baixa parcial de parcela (Cobrança)
+- **Decidido pelo Yuri:** o fundo pode receber **um valor parcial** de uma parcela e o **saldo continua em aberto**; o valor parcial **abate primeiro multa, mora e juros, depois o principal**.
+- **Como funciona (migração `20261221100000_partners_baixa_parcial`, NÃO aplicada):** tabela `receivable_partials` (RLS ligado, sem política, só RPC). Os encargos são recalculados pela sequência de recebimentos: multa 1x sobre o principal no primeiro dia de atraso; mora pro rata (dias/30) sobre o principal ainda aberto; antes do vencimento o valor abate o principal pelo valor presente (desconto à taxa da operação). Sem parciais, o saldo é idêntico ao valor de quitação (`partner_installments_payoff`).
+- **RPCs:** `partner_installments_balance`, `partner_installment_partials`, `partner_baixa_parcial_preview`, `partner_baixa_parcial` (só quem assina; operação paga; parcela aberta), `partner_baixa_parcial_undo` (só o último parcial de parcela ainda aberta). Quando o saldo zera, a parcela fecha pelo mesmo `_close_charge` da baixa total.
+- **Front:** na gaveta "Dar baixa" de **uma** parcela há "Recebimento parcial" (valor, data, prévia do saldo, histórico com "Desfazer"); a lista mostra "Parcial · recebido … · saldo …".
+- **Testes:** local 30/30 + rollback idêntico (`scripts/partners-local/parcial-run.sh`); interface 20/20 com Supabase simulado (`parcial-ui.cjs`, 320/375/768/1280 px).
+
+## 2026-12-21 · Contábil: lançamentos de operação no DIA DA OPERAÇÃO
+- **Pedido do Yuri:** o custo de escrituração e os lançamentos em "Pagamentos" ligados à operação devem ser datados no dia da operação, não no dia em que foram aprovados/registrados.
+- **Achado (leitura em produção):** `escr:` usava `approved_at` (18/12/2026) enquanto a operação é de `start_date` 25/03/2025; `pay:` usava a data do registro do pagamento.
+- **Construído (NÃO aplicado):** migração `20261221200000_partners_contabil_data_operacao` (patch exato do `_acct_sync`): data da operação = `coalesce(start_date, paid_at, approved_at, created_at)` para `escr:`, `comop:` e `pay:` dos tipos operacao/comissao_operacao/escrituracao. Avulso, resgate e comissão de integralização seguem datados no pagamento. `op:` não muda. Teste local 11/11 + rollback idêntico (`dataoperacao-run.sh`).
+
+## 2026-12-21 · TAC na nova operação
+- **Decidido pelo Yuri:** ao inserir a operação, campo "TAC" que faz um **lançamento em Tesouraria › Pagamentos, a receber** (recebimento agendado do cedente). Não desconta do valor líquido da operação.
+- **Como:** só front (`manual.js`): valor, data para receber, evento contábil (só eventos ATIVOS de recebimento) e conta do fundo; depois de criar a operação chama `partner_payment_schedule` (direction `in`, `paid:false`, label "TAC", party_kind cedente). Sem migração. Sem evento de recebimento ou sem conta: erro pedindo para parametrizar e a operação NÃO é criada. Se o agendamento falhar depois da operação criada: aviso claro (a operação fica; lançar em Pagamentos).
+- **Testes:** interface 18/18 (`tac-ui.cjs`), tranches-ui sem regressão. Não testado com sessão real.
+- Atualização: TAC também em % da face (Yuri, 21/12); o % vira R$ na criação da operação. Teste de interface 23/23.
+
+## 2026-12-21 · "Aplique tudo": 3 migrações aplicadas em produção (OK explícito do Yuri)
+- `20261220100000_partners_contabil_tarifa` (tarifa só com regra; fatura da Lottus fora do catálogo), `20261221100000_partners_baixa_parcial` (tabela `receivable_partials` + 5 RPCs + 2 internas) e `20261221200000_partners_contabil_data_operacao` (escr/comop/pay de operação datados no dia da operação). Aplicadas nessa ordem, cada uma com pré-checagem de âncoras e ACL conferida.
+- Verificação em produção SÓ POR LEITURA: RLS ligado e sem acesso direto à tabela; RPCs novas só `authenticated`; internas e `_acct_sync` sem acesso de `anon`/`authenticated`; `_acct_sync` contém os trechos da tarifa e da data da operação; `fatura_lottus` fora do catálogo; nenhum período fechado (`_acct_closed_until` nulo). Não exercitei nenhuma RPC com sessão real.
+- Proteção extra no front (P-PARC-03): baixa total (manual ou extrato) é recusada quando alguma parcela tem recebimento parcial.
+
+## 2026-12-21 · Cadastro em "Outros" saía como Investidor (corrigido no front)
+- **Causa:** em `cadastros.js` o campo oculto `kind` era fixado em `investidor` para tudo que aceita PF/PJ (investidor e outro), no cadastro novo e na edição. O banco aceita `outro`.
+- **Correção:** o campo oculto usa o tipo da aba. Editar um "outro" também deixa de convertê-lo em investidor. Teste de interface 5/5 (`cadastro-outro-ui.cjs`).
+
+## 2026-12-21 · Só lança com evento contábil parametrizado (P-CONT-04)
+- **Decisão:** vale para todos os lançamentos automáticos. Sem evento ativo, não lança e a Contabilidade mostra "Parametrize o evento contábil para lançar: …" (Regras de Lançamento).
+- **Por que não é exceção do banco:** desfaria os lançamentos que têm evento e travaria o estorno de pagamento e a exclusão de valorização. Teste local 16/16.
+- **Efeito hoje:** o fundo tem 0 regras, então nada novo é lançado até parametrizar.
+
+## 2026-12-21 · Tranches e TAC também na confissão de dívida
+- Nova operação: confissão ganha liberações (soma = principal) e TAC (R$ ou %, base = principal), com recebível em Pagamentos. Teste de interface passou.
+
+## 2026-12-21 · TAC em operação já existente
+- Editar operação ganhou a seção "TAC" (valor, data, evento de recebimento, conta do fundo) e o botão "Lançar TAC", que cria o recebimento em Pagamentos. Resolve P-TAC-03. **Não testado em interface** (só `node --check` e `check.mjs`); falta um teste do editor do portal.
+
+## 2026-12-21 · Contábil C2: estorno do pagamento gera reversão datada (migração 20261221400000, APLICADA)
+- Ao estornar o pagamento de uma operação, o lançamento original `op:` é mantido (foto em `acct_op_reversals`) na data original e a reversão (sinais invertidos, mesmas contas) é lançada na data do estorno. Só existe reversão se havia lançamento `op:` (sem evento parametrizado não havia).
+- Teste local 19/19 e rollback idêntico (`bash scripts/partners-local/estorno-run.sh`). Em produção: conferido por leitura (RLS, sem grants, ACLs iguais, patches presentes). **Não exercitado:** nenhum estorno real; nada de interface mudou.
+- Efeito: lançamentos de estorno antigos (antes de hoje) não são recuperados; vale a partir do próximo estorno.
+
+## 2026-12-21 · Pagamento volta à data do pagamento; custo fica na data da operação (migração 20261221500000, APLICADA)
+- Motivo: pagamento de escrituração feito em 22/04/2025 saía em 25/03/2025 (data da operação) e movia o Banco antes de o dinheiro sair. Agora `pay:` usa a data do pagamento; `escr:` e `comop:` continuam na data da operação. Supera o item "pay:" de 20261221200000. Teste local 5/5 e rollback idêntico (`pagdata-run.sh`). Os lançamentos são regenerados na próxima sincronização da Contabilidade.
+- **Pendência P-CONT-06 (parametrização, aguarda o Yuri):** o evento de pagamento de escrituração debita "Custo de escrituração" e o `escr:` também debita o custo na data da operação, o que conta a despesa duas vezes. Para a divisão correta, o evento do pagamento deve debitar "Escrituração e honorários a pagar" (baixa da obrigação). Não alterei o evento.
+
+- 21/12/2026: evento do pagamento de escrituração agora debita a conta a pagar (dado, sem migração); desfaz a contagem dupla do custo.
+
+- 21/12/2026: correção — a troca do débito foi primeiro gravada na coluna errada (`acct_events.account_id`); a linha real do evento (`acct_event_lines`) foi corrigida em seguida. Criada a regra `escrituracao` (evento "Custo de escrituração (provisão)": D 5.1.01.002 / C 2.1.01.002) e o pagamento ficou D 2.1.01.002 / C Banco. Conferido por leitura; lançamentos só se refazem na sincronização.
+
+## 2026-12-21 · Contábil C3: baixa dos direitos creditórios no recebimento (migração 20261221600000, APLICADA)
+- Opt-in: só com a regra "Recebimento do sacado (liquidação)" (`recebimento_sacado`) e evento ativo (D Banco / C Direitos creditórios a vencer, base = valor da parcela). Data = dia do recebimento. Diferença a maior: Receita de DC (`rec_dc`); a menor: Descontos concedidos — as mesmas contas da baixa pelo extrato. Parcela já conciliada em lote do extrato é ignorada (a baixa pelo extrato já lança).
+- Teste local 14/14 e rollback idêntico (`recebimento-run.sh`). Em produção: sem regra, nada muda. **Não testado:** caso de a conta `desc_concedidos` não existir (o stub nunca falha; no banco real o desconto é pulado se a conta não existir) e nenhum recebimento real.
+- Fora do escopo desta entrega: recebimento parcial (P-PARC-02) e recompra (P-CONT-07).
+
+## 2026-12-21 · Contábil C4: apropriação mensal do rendimento (migração 20261221700000, APLICADA)
+- Opt-in: regra "Apropriação do rendimento de operações" (`apropriacao_operacao`) com evento ativo (as contas vêm do evento; base = rendimento do mês). Último dia de cada mês encerrado: D Rendimento a apropriar / C Receita de DC, proporcional aos dias corridos.
+- Cálculo: rendimento total = face − líquido; repartido entre as parcelas por valor × dias e apropriado de forma linear desde a data do pagamento. A soma fecha exatamente no total. Estorno do pagamento remove as apropriações (a reversão C2 zera o resto).
+- Teste local 14/14 e rollback idêntico (`apropriacao-run.sh`). Em produção: a consulta roda sobre os dados reais (hoje 0 operações pagas, então sem efeito visível); sem a regra nada muda. **Não testado** com operação real.
+- **P-CONT-09:** liquidação antecipada não reconhece o rendimento restante. **P-CONT-10:** o evento escolhido fixa UMA conta de rendimento/receita para todos os instrumentos (sem a divisão por instrumento do lançamento da operação); se quiser por instrumento, uma regra por instrumento exige desenho novo.
+
+## 2026-12-21 · Excluir parcelas (migração 20261221800000, APLICADA) · pedido "em todas as partes com parcelas/tranches"
+- **Operação paga (Editar operação › Parcelas em aberto):** botão "Excluir" por parcela (marca e desfaz antes de salvar). `partner_op_amend` aceita `removes`; recusa parcela com recebimento total/parcial (`installment_paid`) e a última parcela (`last_installment`). Cobranças em aberto viram `cancelled`; boleto já registrado no banco é avisado para cancelar no banco. Registrado como "excluida" no histórico e no aditivo. **Não recalcula** o valor de face/líquido da operação (igual a alterar/incluir hoje).
+- **Nova operação (prévia das parcelas):** botão "Excluir" por linha (mínimo 1). Teste de interface 3/3 (`tranches-ui.cjs`).
+- Tranches já podiam ser removidas linha a linha; a última linha continua não removível nos editores. Tesouraria já tinha "Excluir lançamento".
+- Teste local 11/11 e rollback idêntico (`excluir-run.sh`). **Não testado:** o editor do portal na interface (sem harness) e nenhuma exclusão real em produção.
+
+## 2026-12-21 · Contábil C5: juros de nota comercial/CCB (migração 20261221900000, APLICADA)
+- **Achado:** não foi preciso gravar um cronograma novo na criação. O juro de cada parcela já está em `operation_items.discount` (parcela − valor presente à taxa mensal, dias/30). Calcular a partir dali fica coerente com edição e exclusão de parcelas; um cronograma materializado ficaria desatualizado. (`operation_schedule` segue sendo só o cronograma importado de notas antigas, vazio em produção.)
+- Opt-in: regra "Juros de nota comercial e CCB" (`juros_nota_comercial`) com evento ativo (contas do evento; base = juros do mês). Último dia de cada mês encerrado, método dos juros efetivos por parcela, soma fechando exatamente no total. Com a regra, a apropriação linear do C4 deixa de valer para nota comercial e CCB (sem lançar duas vezes); cessão e fluxo futuro continuam no C4.
+- Baixa da provisão no pagamento: não há lançamento próprio; o recebimento da parcela baixa os direitos creditórios pelo valor cheio (C3 ou baixa pelo extrato).
+- Teste local 11/11 e rollback idêntico (`jurosnc-run.sh`). Em produção nenhuma operação paga: sem efeito visível. **Não testado** com operação real; parcelas editadas à mão mantêm o desconto original da criação (mesma limitação de alterar/incluir parcela hoje).
+
+## 2026-12-22 · Eventos contábeis por tipo de operação (migração 20261222200000, APLICADA)
+- **Pedido do Yuri:** parametrizar Pagamento, Recebimento de principal, Recebimento de juros e provisão para cada tipo de operação, em Configurações › Contabilidade.
+- **Desenho:** a regra continua sendo "tipo de lançamento → evento", com variante por tipo (`chave:instrumento`, ex.: `operacao:ccb`). Vale o evento do tipo; sem ele, o padrão (`chave`). Tela "Regras de Lançamento" ganhou a matriz Movimento × (Padrão, Cessão, Nota comercial, CCB, Confissão de dívida, Fluxo futuro).
+- Novos movimentos com evento: Recebimento de juros e multa (`recebimento_juros`) e Desconto concedido (`recebimento_desconto`). Sem evento seguem lançando com as contas padrão (a regra de principal liga o recebimento).
+- O evento de Pagamento da operação aceita **base por linha** (face / líquido / deságio): D Direitos creditórios = face, C Banco = líquido, C Rendimento a apropriar = deságio. Se não fechar, não lança e aparece em "faltam eventos".
+- Botão "Criar eventos padrão": `partner_acct_rules_seed` cria eventos e regras do tipo que faltam, sem trocar regra existente. **Liga** o lançamento automático desses movimentos (pede confirmação).
+- Teste local 27/27 e rollback idêntico (`regrastipo-run.sh`); UI `contabil-ui.cjs` tudo certo. **Não testado** em produção com operação real; o editor de evento com base não tem teste de UI próprio; nenhuma regra por tipo foi criada em produção (o seed não foi executado).

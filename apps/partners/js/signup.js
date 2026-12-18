@@ -35,6 +35,8 @@
     termsRequired: 'Aceite os Termos de Uso e a Política de Privacidade para continuar.',
     funderExists: 'Não foi possível cadastrar com este CNPJ. Se o fundo já usa o Lottus Partners, peça um convite ao administrador do fundo. Em caso de dúvida, fale com a Lottus.',
     signupLimit: `Esta conta já atingiu o limite de cadastros. Fale com a Lottus pelo canal ${CONTACT}.`,
+    rateLimited: 'Muitos cadastros em pouco tempo. Tente de novo mais tarde.',
+    addForbidden: 'Seu acesso não permite adicionar um fundo agora. Atualize a página ou fale com a Lottus.',
     wrongSurface: 'Este endereço é dos fundos parceiros. A equipe Lottus entra em admin.lottusfinance.com.br.',
     inactive: 'Seu acesso a este fundo não está ativo. Fale com o administrador do fundo ou com a Lottus.',
   };
@@ -75,7 +77,7 @@
   function classify(e) {
     const raw = String((e && (e.message || e.error_description || e.msg)) || e || '');
     if (/Failed to fetch|NetworkError|Load failed/i.test(raw)) return 'network';
-    for (const k of ['funder_exists', 'signup_limit', 'wrong_surface_partners', 'email_not_confirmed', 'cnpj_invalid', 'cpf_invalid', 'terms_required']) if (raw.includes(k)) return k;
+    for (const k of ['funder_exists', 'signup_limit', 'wrong_surface_partners', 'email_not_confirmed', 'cnpj_invalid', 'cpf_invalid', 'terms_required', 'rate_limited', 'add_failed', 'forbidden']) if (raw.includes(k)) return k;
     if (/unauthorized|not_authenticated|JWT|session_not_found|not authenticated/i.test(raw)) return 'unauthorized';
     if (/(^|[^a-z_])invalid($|[^a-z_])/.test(raw)) return 'invalid';
     return 'unknown';
@@ -298,18 +300,23 @@
     return `<div class="field${full ? ' full' : ''}" data-for="${id}"><label for="${id}">${esc(label)}${req ? '' : ' <span class="opt">(opcional)</span>'}</label>${input}${help ? `<div class="help" id="${id}-help">${help}</div>` : ''}${errSlot(id)}</div>`;
   };
 
-  function renderCompany(st) {
+  /** Formulário do fundo. Sem `opts`: cadastro inicial (tela cheia, partner_signup).
+   *  opts = { mode: 'add', container, name, onDone(res), onCancel() }: dentro do portal, para um fundo ADICIONAL (partner_add_funder).
+   *  Campos, máscaras e validações são os mesmos nos dois modos. */
+  function renderCompany(st, opts) {
     const a = A();
+    const add = !!(opts && opts.mode === 'add');
     const MSG = {
       legal: 'Informe a razão social (mínimo 3 caracteres).', email: 'E-mail inválido.', phone: 'Informe o telefone com DDD.',
       addr: 'Informe o endereço completo (mínimo 10 caracteres).', rep: 'Informe o nome completo (mínimo 5 caracteres).',
       fidc: 'Informe o administrador, o CNPJ do administrador e o gestor.', kind: 'Escolha o tipo de cadastro.', value: 'Valor inválido.',
     };
-    a.app.innerHTML = a.shell(`
+    const formHtml = `
       <form class="auth-card wide" id="signup-b1" novalidate>
-        <div class="auth-head"><h1 class="auth-title">Cadastre seu fundo</h1>
-          <p class="muted">Conta: <b class="su-email">${esc(st.email || '')}</b> · <button class="link-btn inline" type="button" id="su-out">Sair</button></p></div>
-        ${planCard(st)}
+        <div class="auth-head"><h1 class="auth-title">${add ? 'Adicionar fundo' : 'Cadastre seu fundo'}</h1>
+          ${add ? '<p class="muted">Cadastre outro fundo ou securitizadora na sua conta. Seus outros fundos não mudam.</p>'
+            : `<p class="muted">Conta: <b class="su-email">${esc(st.email || '')}</b> · <button class="link-btn inline" type="button" id="su-out">Sair</button></p>`}</div>
+        ${add ? '' : planCard(st)}
         <fieldset class="su-group" id="c-kind-set" aria-describedby="c-kind-err"><legend>Tipo de cadastro</legend>
           <label class="su-opt"><input type="radio" name="kind" value="fidc"> <span>Fundo (FIDC)</span></label>
           <label class="su-opt"><input type="radio" name="kind" value="securitizadora"> <span>Securitizadora</span></label>
@@ -333,7 +340,7 @@
         </div>
         <h2 class="su-sec">Representante do fundo</h2>
         <div class="fgrid">
-          ${fld({ id: 'c-rep', label: 'Nome completo', attrs: 'autocomplete="name" maxlength="200"', value: st.name || '' })}
+          ${fld({ id: 'c-rep', label: 'Nome completo', attrs: 'autocomplete="name" maxlength="200"', value: (add ? opts.name : st.name) || '' })}
           ${fld({ id: 'c-cpf', label: 'CPF', mask: 'cpf', attrs: 'autocomplete="off" placeholder="000.000.000-00"' })}
           ${fld({ id: 'c-rphone', label: 'Telefone', type: 'tel', mask: 'phone', attrs: 'autocomplete="tel-national" placeholder="(00) 00000-0000"' })}
           ${fld({ id: 'c-role', label: 'Cargo', req: false, attrs: 'autocomplete="organization-title" maxlength="120"' })}
@@ -345,13 +352,17 @@
         </div>
         <p class="note-box">Depois do cadastro, a Lottus analisa o fundo antes de enviar operações.</p>
         <div class="error-slot"></div>
-        <button class="btn block lg" type="submit">Enviar cadastro ${ico('arrow')}</button>
-      </form>`);
+        <button class="btn block lg" type="submit">${add ? 'Enviar fundo para análise' : 'Enviar cadastro'} ${ico('arrow')}</button>
+        ${add ? '<button class="btn secondary block lg" type="button" id="su-cancel">Cancelar</button>' : ''}
+      </form>`;
+    if (add) opts.container.innerHTML = `<div class="su-add">${formHtml}</div>`;
+    else a.app.innerHTML = a.shell(formHtml);
     const f = document.getElementById('signup-b1');
     B.mask.attach(f);
     f.querySelectorAll('[data-help]').forEach((el) => el.setAttribute('aria-describedby', el.dataset.help));
     const slot = f.querySelector('.error-slot');
-    f.querySelector('#su-out').onclick = () => a.signOut();
+    if (add) f.querySelector('#su-cancel').onclick = () => opts.onCancel();
+    else f.querySelector('#su-out').onclick = () => a.signOut();
     f.querySelector('#c-readterms').onclick = () => {
       const el = B.modal({ title: 'Termos de Uso e Política de Privacidade', subtitle: `Versão ${esc(st.terms_version || '[preencher]')}`, body: `<p class="u-m0">${esc(TERMS_TEXT)}</p>`, foot: '<button class="btn" type="button" data-act="ok">Fechar</button>' });
       el.querySelector('[data-act=ok]').onclick = () => B.closeModal();
@@ -420,23 +431,25 @@
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.classList.add('loading');
       const release = () => { busy = false; btn.disabled = false; btn.classList.remove('loading'); };
       const enterIfCreated = async () => { try { await B.rpc('partner_me'); return true; } catch (e) { return false; } };
+      let res = null;
       try {
-        await B.rpc('partner_signup', { p: payload() });
+        res = add ? await B.rpc('partner_add_funder', { p: payload() }) : await B.rpc('partner_signup', { p: payload() });
       } catch (e) {
         const k = classify(e);
         // Resposta perdida ou fundo já criado por este envio: se o painel já abre, a pessoa entra (não duplica)
-        if ((k === 'network' || k === 'funder_exists') && await enterIfCreated()) { B.toast('Cadastro enviado'); a.afterPassword(); return; }
+        if (!add && (k === 'network' || k === 'funder_exists') && await enterIfCreated()) { B.toast('Cadastro enviado'); a.afterPassword(); return; }
         release();
         if (k === 'unauthorized') { await a.signOut(TEXT.sessionExpired); return; }
         if (k === 'wrong_surface_partners') { await a.signOut(TEXT.wrongSurface); return; }
-        if (k === 'email_not_confirmed') { a.afterPassword(); return; }
+        if (k === 'email_not_confirmed') { if (add) { summaryBox(slot, TEXT.emailNotConfirmed); return; } a.afterPassword(); return; }
         if (k === 'funder_exists') { setErr(f['c-cnpj'], TEXT.funderExists); f['c-cnpj'].focus(); return; }
         if (k === 'cnpj_invalid') { setErr(f['c-cnpj'], TEXT.cnpjInvalid); f['c-cnpj'].focus(); return; }
         if (k === 'cpf_invalid') { setErr(f['c-cpf'], TEXT.cpfInvalid); f['c-cpf'].focus(); return; }
         if (k === 'terms_required') { termsErr(TEXT.termsRequired); f['c-terms'].focus(); return; }
-        summaryBox(slot, k === 'signup_limit' ? TEXT.signupLimit : k === 'network' ? TEXT.network : k === 'invalid' ? TEXT.invalid : TEXT.unknown);
+        summaryBox(slot, k === 'signup_limit' ? TEXT.signupLimit : k === 'rate_limited' ? TEXT.rateLimited : k === 'forbidden' && add ? TEXT.addForbidden : k === 'network' ? TEXT.network : k === 'invalid' ? TEXT.invalid : TEXT.unknown);
         return;
       }
+      if (add) { opts.onDone(res); return; }
       B.toast('Cadastro enviado');
       a.afterPassword();
     };

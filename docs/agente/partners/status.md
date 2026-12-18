@@ -35,3 +35,12 @@ Os 16 ajustes do lote 1 e 2 estão no repositório. **Publicar o front é com o 
 - Conferência pós-aplicação (leitura): 29 resgates intactos, 0 juros, RLS ligado na tabela nova, grants corretos (4 RPCs para authenticated; internas sem acesso de anon/authenticated), `_lot_pu_of` = `_lot_pu` em todos os aportes pagos, patch do boletim presente. Advisors: só os avisos genéricos de sempre.
 - Front (Seção 2) verificado com ressalvas, commit d9afae1 na branch; modo "Valor" removido (P-JUROS-16). PUBLICAR O FRONT é do Yuri.
 - Próximo passo: Yuri publica o front; depois testar de ponta a ponta com um pagamento real de pequeno valor (criar, ver na Tesouraria e Contabilidade, excluir) e conferir campos de `partner_positions`/`partner_redemption_preview` (P-JUROS-02). Até lá não há nenhum juros gravado, então nada muda para o usuário.
+
+## 2026-12-21 · Baixa parcial
+Construída e testada localmente (SQL 30/30, interface 20/20). **Não aplicada.** Próximo passo: OK do Yuri para aplicar `20261221100000` (e decidir P-PARC-03 antes). Continua pendente a pergunta sobre aplicar `20261220100000` (tarifa, casamento com extrato pendente: P-CONT-03).
+
+## 2026-12-21 · Data da operação (contábil)
+Migração 20261221200000 pronta e testada local (11/11), NÃO aplicada. Aguardando: OK para aplicar e resposta de P-CONT-04 (evento obrigatório).
+
+## 2026-12-21 · Aplicadas em produção: tarifa, baixa parcial, data da operação
+Próximo passo: Yuri publica o front (cobranca.js?v=20261221b, manual.js?v=20261221c, core.js?v=20261221a) e testa: baixa parcial, nova operação com TAC, data de escrituração/pagamentos. Aguarda resposta de P-CONT-04 (evento obrigatório).

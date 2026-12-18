@@ -1,0 +1,17 @@
+select set_config('app.uid', '00000000-0000-0000-0000-0000000000a0', false);
+select public.t_chk(jsonb_array_length(public.partner_receivables_ff('open')) = 1, 'aberto: só a operação com saldo (b1); quitada, aprovada, outro instrumento e outro fundo ficam fora');
+select public.t_chk((public.partner_receivables_ff('open') -> 0 ->> 'balance')::numeric = 1200.01 and (public.partner_receivables_ff('open') -> 0 ->> 'amount')::numeric = 1200.01, 'saldo = principal + juros arredondado (1200,01)');
+select public.t_chk((public.partner_receivables_ff('open') -> 0 ->> 'ff') = 'true' and (public.partner_receivables_ff('open') -> 0 ->> 'status') = 'open' and (public.partner_receivables_ff('open') -> 0 ->> 'cedente') = 'Alfa Ltda' and (public.partner_receivables_ff('open') -> 0 ->> 'series') = '1ª emissão · Série A', 'campos: ff, status, cedente e série');
+select public.t_chk((public.partner_receivables_ff('open') -> 0 ->> 'op_code') = '00000000', 'sem termo de nota: código vem do id da operação');
+select public.t_chk(jsonb_array_length(public.partner_receivables_ff('paid')) = 1 and (public.partner_receivables_ff('paid') -> 0 ->> 'status') = 'paid' and (public.partner_receivables_ff('paid') -> 0 ->> 'paid_total')::numeric = 500, 'quitadas: só a de saldo 0 com recebimento (b2, status settled)');
+select public.t_chk(jsonb_array_length(public.partner_receivables_ff('all')) = 2, 'todas: 2 (b1 e b2)');
+select public.t_chk(public.partner_receivables_ff('overdue') = '[]'::jsonb and public.partner_receivables_ff('next7') = '[]'::jsonb and public.partner_receivables_ff('xx') = '[]'::jsonb, 'atrasadas, próximas 7 dias e visão inválida: vazio (sem vencimento)');
+select public.t_chk(jsonb_array_length(public.partner_receivables_ff('all', 'beta')) = 1 and jsonb_array_length(public.partner_receivables_ff('all', '11.222.333/0001-44')) = 1 and jsonb_array_length(public.partner_receivables_ff('all', 'zzz')) = 0, 'busca por nome e por CNPJ (com máscara)');
+insert into public.operation_note_terms values ('00000000-0000-0000-0000-0000000000b1', 'NT-7');
+select public.t_chk((public.partner_receivables_ff('open') -> 0 ->> 'op_code') = 'NT-7', 'código da nota é usado quando existe');
+select set_config('app.uid', '00000000-0000-0000-0000-0000000000a1', false);
+select public.t_chk((public.partner_receivables_ff('open') -> 0 ->> 'balance')::numeric = 700 and jsonb_array_length(public.partner_receivables_ff('all')) = 1, 'outro fundo enxerga só as próprias operações');
+select set_config('app.uid', '00000000-0000-0000-0000-0000000000ff', false);
+create function public.t_err(sql text) returns text language plpgsql as $$ begin execute sql; return 'sem erro'; exception when others then return sqlerrm; end $$;
+select public.t_chk(public.t_err($$select public.partner_receivables_ff('open')$$) <> 'sem erro', 'usuário sem vínculo ao fundo: recusado (sem dados)');
+select public.t_chk(not has_function_privilege('anon', 'public.partner_receivables_ff(text,text)', 'execute') and has_function_privilege('authenticated', 'public.partner_receivables_ff(text,text)', 'execute'), 'ACL: anon sem execução, authenticated com');

@@ -168,27 +168,28 @@
 
     function formHtml() {
       return `
-      <div class="stack">
+      <div class="card stack">
+        <div><h2 class="u-m0">Marca</h2><p class="u-m4t small muted">${can() ? 'A logo e as cores do seu fundo nos relatórios, documentos e e-mails.' : 'Só administradores do fundo alteram a marca.'}</p></div>
         <div id="mk-note"></div>
         <form class="stack" id="mk-form" novalidate aria-label="Marca do fundo">
-          <div class="card stack"><h2 class="u-m0">Identidade</h2>
+          <div class="fsec"><h3>Identidade</h3>
             ${field('display_name', 'Nome de exibição', text('display_name', st.display_name, 'maxlength="60" autocomplete="off"'), 'Como o fundo aparece nos documentos. Se ficar vazio, vale o nome do cadastro.')}
             <div>${SLOTS.map(slotHtml).join('')}</div></div>
-          <div class="card stack"><h2 class="u-m0">Cores</h2>
+          <div class="fsec"><h3>Cores</h3>
             ${colorField('color_primary', 'Cor principal', st.color_primary)}
             ${colorField('color_accent', 'Cor de destaque', st.color_accent)}
             <div class="field"><span class="small muted" id="mk-dk-l"><b>Cor principal no fundo escuro</b></span>
               <div role="group" aria-labelledby="mk-dk-l">${B.seg('dark_mode', [['auto', 'Automática'], ['custom', 'Personalizar']], st.dark_mode)}</div>
               <div id="mk-dk-wrap" ${st.dark_mode === 'custom' ? '' : 'hidden'}>${colorField('color_primary_dark', 'Cor escura personalizada', st.color_primary_dark)}</div>
               <div class="help" id="mk-dk-auto" ${st.dark_mode === 'custom' ? 'hidden' : ''}>Automática: a cor principal clareada. Ela é usada sobre fundo escuro.</div></div></div>
-          <div class="card stack"><h2 class="u-m0">Contato e rodapé</h2>
+          <div class="fsec"><h3>Contato e rodapé</h3>
             ${field('footer_text', 'Rodapé', `<textarea class="input" id="mk-footer_text" data-k="footer_text" maxlength="200" rows="3" ${dis()} aria-describedby="mk-h-footer_text mk-e-footer_text">${esc(st.footer_text)}</textarea>`, '<span id="mk-cnt">0</span>/200 caracteres')}
             <div class="grid-2">
               ${field('contact_email', 'E-mail de contato', text('contact_email', st.contact_email, 'type="email" maxlength="120" autocomplete="off"'))}
               ${field('contact_phone', 'Telefone', text('contact_phone', st.contact_phone, 'type="tel" inputmode="tel" maxlength="20" placeholder="(11) 91234-5678" autocomplete="off"'))}</div>
             ${field('website', 'Site', text('website', st.website, 'type="url" maxlength="200" placeholder="https://" autocomplete="off"'))}
             ${field('email_from_name', 'Nome do remetente', text('email_from_name', st.email_from_name, 'maxlength="60" autocomplete="off"'), 'Aparece como remetente nos e-mails enviados.')}</div>
-          <div class="card stack"><h2 class="u-m0">Assinatura Lottus</h2>
+          <div class="fsec"><h3>Assinatura Lottus</h3>
             <label class="switch-row"><input type="checkbox" id="mk-show_powered_by" data-k="show_powered_by" ${st.show_powered_by ? 'checked' : ''} ${dis()}><span class="switch" aria-hidden="true"></span><span><b>Mostrar Operado por Lottus Partners</b></span></label></div>
           <div class="error-box" id="mk-err" role="alert" hidden></div>
           ${can() ? `<div class="mk-bar"><button type="button" class="btn danger" id="mk-reset">Restaurar padrão Lottus</button><span class="mk-spacer"></span>
@@ -199,11 +200,10 @@
     const TABS = [['login', 'Login'], ['relatorio', 'Relatório'], ['email', 'E-mail'], ['portal', 'Portal']];
     function render() {
       if (!alive()) return;
-      host.innerHTML = `<div class="stack"><div><h2 class="u-m0">Marca</h2><p class="u-m4t small muted">${can() ? 'A logo e as cores do seu fundo nos relatórios, documentos e e-mails.' : 'Só administradores do fundo alteram a marca.'}</p></div>
-        <div class="mk">${formHtml()}
+      host.innerHTML = `<div class="mk">${formHtml()}
           <aside class="mk-prev card stack" aria-label="Prévia da marca"><div class="row between"><b>Prévia (não salva)</b><span class="small muted">Dados de exemplo</span></div>
             <div class="tabs" role="tablist" aria-label="Telas da prévia">${TABS.map(([k, l]) => `<button type="button" role="tab" id="mk-t-${k}" data-ptab="${k}" aria-controls="mk-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('')}</div>
-            <div id="mk-panel" role="tabpanel" aria-labelledby="mk-t-${tab}" tabindex="0"><div class="mk-stage" id="mk-stage" aria-hidden="true"></div></div></aside></div></div>`;
+            <div id="mk-panel" role="tabpanel" aria-labelledby="mk-t-${tab}" tabindex="0"><div class="mk-stage" id="mk-stage" aria-hidden="true"></div></div></aside></div>`;
       B.formInit(host);
       if (!can()) host.querySelectorAll('[data-seg] button').forEach((b) => { b.disabled = true; });
       wire(); sync();
@@ -396,7 +396,7 @@
         start(data);
       } catch (e) {
         if (!alive()) return;
-        host.innerHTML = '<div class="card stack"><h2 class="u-m0">Marca</h2><div class="error-box" role="alert">Não foi possível carregar a marca.</div><div><button type="button" class="btn secondary" id="mk-retry">Tentar de novo</button></div></div>';
+        host.innerHTML = '<div class="fsec"><h3>Marca</h3><div class="error-box" role="alert">Não foi possível carregar a marca.</div><div><button type="button" class="btn secondary" id="mk-retry">Tentar de novo</button></div></div>';
         host.querySelector('#mk-retry').onclick = load;
       }
     }

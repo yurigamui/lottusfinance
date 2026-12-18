@@ -34,6 +34,7 @@ Só tema claro. HTML, CSS e JavaScript puro, sem build. Usa o mesmo projeto Supa
 | `js/reports.js` | Relatório por período (PDF, A4 deitado, com gráficos) e extrato em CSV |
 | `js/settings.js` | Configurações: Conta Lottus e regras dos boletos, política de crédito, equipe e convites |
 | `js/faturamento.js` | Configurações › Faturamento: perfil de faturamento do fundo (e-mails, razão social/CNPJ, endereço de cobrança, contato) e aviso no portal quando incompleto |
+| `js/conexoes.js` | Configurações › Conexões: API do fundo (somente leitura; endereço, recursos e exemplo curl) e chaves de API (listar, criar com a chave mostrada uma única vez, revogar) e webhooks de saída (URL https, eventos, segredo mostrado uma vez, rotação, teste, últimos 50 eventos, reativar). Usa `partner_api_keys_list`, `partner_api_key_create` e `partner_api_key_revoke` (migração 20261216100000, ainda não aplicada) e `partner_webhook_get/save/rotate_secret/test_send/events_list` (migração 20261217200000, ainda não aplicada) |
 | `js/portal.js` | Lista (busca e abas) e detalhe das operações (checklist, seleção de títulos, alçada, saldo da Conta Lottus, aprovar, recusar com motivo, pagar) |
 | `js/app.js` | Login, segundo fator, menu e navegação |
 | `js/contratos.js` | Modelos de contrato (Configurações › Modelos › Contratos). A central de documentos e a importação de contratos assinados não fazem mais parte do Partners e passam para o Lottus Sign; o contrato vinculado a cada operação continua na tela da operação |
