@@ -139,7 +139,7 @@ const srv = serve(false), srvN = serve(true);
   {
     const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
     await pg.goto(originA + '/#/cobranca'); await pg.waitForSelector('[data-ffr]', { timeout: 10000 });
-    ok(await pg.locator('tr:has([data-ffr]) :text("Saldo de hoje")').count() >= 1, 'linha do fluxo futuro com "Saldo de hoje"');
+    { const cs = await pg.locator('tr:has([data-ffr]) td').allTextContents(); ok(cs[1].trim() === '—' && cs[3].trim() === '—' && !/Saldo de hoje/.test(cs.join('|')), 'fluxo futuro: vencimento e parcela aparecem como "—", sem "Saldo de hoje"'); }
     ok(/167\.130,76/.test(await txt(pg, 'tr:has([data-ffr])')), 'mostra o saldo atualizado R$ 167.130,76');
     ok(await pg.locator('tr:has([data-ffr]) [data-pick]').count() === 0, 'fluxo futuro não entra na seleção em lote');
     ok(/Fluxo futuro/.test(await txt(pg, 'tr:has([data-ffr])')), 'tipo: Fluxo futuro');
