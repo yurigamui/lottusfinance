@@ -25,7 +25,7 @@
       const tot = d.custom ? exp.reduce((a, x) => ({ amount: a.amount + Number(x.amount), provision: a.provision + Number(x.provision) }), { amount: 0, provision: 0 }) : null;
       host.innerHTML = `<form class="card stack" id="pdd" novalidate>
         <div><h2>PDD — provisão para devedores duvidosos</h2>
-        <p class="u-m4t small muted">Defina o percentual de provisão para cada faixa de dias de atraso depois do vencimento. Todo fim de mês o sistema aplica o percentual sobre as parcelas vencidas e em aberto e lança a variação da provisão.</p></div>
+        <p class="u-m4t small muted">Defina o percentual de provisão para cada faixa de dias de atraso depois do vencimento. O sistema aplica o percentual sobre as parcelas vencidas e em aberto e lança a variação da provisão no dia em que ela muda: quando a parcela entra numa faixa maior de atraso, é paga, é cancelada ou recebe pagamento parcial.</p></div>
         <div class="table-wrap"><table class="pol"><thead><tr><th>De (dias)</th><th>Até (dias)</th><th>% de PDD</th><th class="num">Em aberto hoje</th><th class="num">PDD hoje</th><th></th></tr></thead>
           <tbody>${rows}</tbody>${tot ? `<tfoot><tr><td colspan="3"><b>Total</b></td><td class="num"><b>${esc(brl(tot.amount))}</b></td><td class="num"><b>${esc(brl(tot.provision))}</b></td><td></td></tr></tfoot>` : ''}</table></div>
         <div class="error-box" id="pdd-err" hidden role="alert"></div>
