@@ -242,3 +242,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-NOP-01:** sem teste de UI para a restauração do rascunho da Nova operação após "+ Cadastrar nova ..." (testado só: tac, tranches, parcial, cadastro-outro com a seção avançada aberta). Não verificado pelo `verificador`.
 
 - **P-DOC-01:** migração `20261224300000_partners_remove_external_doc.sql` aplicada em produção (anon sem acesso, authenticated com execute). Sem teste de UI do botão "Remover" de documento externo.
+
+- **P-TR-01:** pagamento de tranches não gera lançamento contábil por tranche; a contabilização "Operação paga" (valor líquido) sai inteira na data da última tranche. Confirmar com o Yuri se quer lançamento por tranche. Dry-run no banco ok; sem teste SQL permanente nem teste da operação com Trio obrigatória (nesse caso não completa sozinho).
