@@ -609,8 +609,8 @@
         const done = c && c.signers.length && c.signers.every((s) => s.status === 'signed');
         let st = legacy.signed || done ? ['Assinado', 'success'] : c ? (c.status === 'draft' ? ['Rascunho', ''] : [`${c.signers.filter((s) => s.status === 'signed').length} de ${c.signers.length} assinaram`, 'warning']) : legacy.doc ? ['Documento antigo', 'warning'] : [k === 'contrato_mae' ? 'Opcional, não anexado' : 'Gerado ao aprovar', ''];
         const xd = extOf(k);
-        if (xd) st = [`Assinado externamente · ${B.mask.toBr(xd.signed_on)}`, 'success'];
-        const act = xd ? (xd.path ? `<button class="linkbtn" data-ext="${esc(xd.path)}">Ver PDF</button>` : '<span class="small muted">Sem PDF</span>') : c ? `<button class="linkbtn" data-see="${esc(c.id)}">Ver</button>`
+        if (xd) st = ['Assinado', 'success'];
+        const act = xd ? (xd.path ? `<button class="linkbtn" data-ext="${esc(xd.path)}">Ver PDF</button>` : '<span class="small muted">Sem PDF</span>') + (canEdit ? ` <button class="linkbtn" data-xrm="${esc(xd.id)}">Remover</button>` : '') : c ? `<button class="linkbtn" data-see="${esc(c.id)}">Ver</button>`
           : legacy.doc ? `<button class="linkbtn" data-legacy="${esc(legacy.doc.id)}">Ver</button>` : '';
         return `<div class="docrow"><div><b>${label}</b></div><span class="tag ${st[1]}">${st[0]}</span><span>${act}</span></div>`;
       }).join('')}${files.map((f) => { const lc = f.collection_id ? cols.find((c) => c.id === f.collection_id) : null; const all = lc && lc.signers.length && lc.signers.every((x) => x.status === 'signed');
@@ -661,6 +661,11 @@
         try { await run(b, () => rpc('partner_op_file_remove', { p_id: b.dataset.frm }), 'PDF removido'); draw(); } catch (_) { /* já avisado */ }
       }));
       host.querySelectorAll('[data-file]').forEach((b) => (b.onclick = () => B.openFile('boletos', b.dataset.file)));
+      host.querySelectorAll('[data-xrm]').forEach((b) => (b.onclick = async () => {
+        const ok = await B.confirmAction({ title: 'Remover documento', text: 'O registro deste documento assinado será removido da operação. Você pode anexar de novo depois.', confirmLabel: 'Remover', danger: true });
+        if (ok == null) return;
+        try { await run(b, () => rpc('partner_op_external_doc_remove', { p_id: b.dataset.xrm }), 'Documento removido'); draw(); } catch (_) { /* já avisado */ }
+      }));
       host.querySelectorAll('[data-ext]').forEach((b) => (b.onclick = () => B.openFile('boletos', b.dataset.ext)));
       host.querySelectorAll('[data-see]').forEach((b) => (b.onclick = () => B.collectionPopup(b.dataset.see, draw)));
       host.querySelectorAll('[data-legacy]').forEach((b) => (b.onclick = () => B.viewDocument(b.dataset.legacy)));

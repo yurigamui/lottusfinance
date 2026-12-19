@@ -240,3 +240,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - P-PDD-04: PDD diária só testada em transação revertida em produção; sem teste SQL local nem medição de desempenho (dias × parcelas).
 
 - **P-NOP-01:** sem teste de UI para a restauração do rascunho da Nova operação após "+ Cadastrar nova ..." (testado só: tac, tranches, parcial, cadastro-outro com a seção avançada aberta). Não verificado pelo `verificador`.
+
+- **P-DOC-01:** migração `20261224300000_partners_remove_external_doc.sql` NÃO aplicada em produção (a chamada ao Supabase expirou aguardando resposta). Até aplicar, o botão "Remover" de documento assinado externamente dará erro. Sem teste de UI desse botão.

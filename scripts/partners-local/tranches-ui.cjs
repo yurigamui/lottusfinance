@@ -251,12 +251,7 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     const note = { can_edit: false, net: 9000, terms: {}, schedule: [], redemptions: [], tranches: [{ id: 't1', seq: 1, release_date: '2027-01-05', amount: 4000, status: 'paid', paid_at: '2027-01-05' }, { id: 't2', seq: 2, release_date: '2027-02-05', amount: 5000, status: 'pending' }] };
     const w3 = newWorld({ note }); const c3 = await setup(browser, 1280, w3); const pg3 = c3.pg;
     await nav(pg3, OR.A, '#/assinar/op9', '#tr-card');
-    ok((await pg3.locator('#tr-card tbody tr').count()) === 2 && (await pg3.locator('[data-tpay]').count()) === 1, 'card de tranches com 2 linhas e 1 botão "Registrar pagamento"');
-    await pg3.click('[data-tpay]'); await pg3.waitForSelector('#pf', { timeout: 5000 });
-    ok(await pg3.locator('#pf [name=acc]').count() === 1 && await pg3.locator('#pf [name=on]').count() === 1 && await pg3.locator('#pf [name=fee]').count() === 1 && await pg3.locator('#pf [name=ev]').count() === 0 && !(await pg3.locator('[data-act=api]').isVisible()), 'mesmo modal da Tesouraria: conta, data e tarifa; sem evento e sem Pix pela API');
-    await pg3.click('[data-act=manual]'); await pg3.waitForTimeout(500);
-    const pc = callsOf(w3, 'partner_treasury_pay');
-    ok(pc.length === 1 && pc[0].args.p.kind === 'tranche' && pc[0].args.p.ref_id === 't2' && pc[0].args.p.account_id === 'ac1' && /^\d{4}-\d\d-\d\d$/.test(pc[0].args.p.date) && callsOf(w3, 'partner_op_tranche_pay').length === 0, 'registrar pagamento chama partner_treasury_pay (kind tranche, conta e data) e não o botão direto');
+    ok((await pg3.locator('#tr-card tbody tr').count()) === 2 && (await pg3.locator('[data-tpay]').count()) === 0, 'card de tranches com 2 linhas e sem botão "Registrar pagamento" (o pagamento é na Tesouraria)');
     await c3.ctx.close();
   }
 
