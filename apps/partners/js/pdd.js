@@ -1,4 +1,4 @@
-/* Lottus Partners — Configurações › PDD: percentual de provisão por faixa de dias de atraso (a PDD é lançada pelo evento da regra "PDD" em Contabilidade › Regras) */
+/* Lottus Partners — Configurações › Política de crédito › PDD: percentual de provisão por faixa de dias de atraso (a PDD é lançada pelo evento da regra "PDD" em Contabilidade › Regras) */
 (function () {
   'use strict';
   const B = window.BO;
