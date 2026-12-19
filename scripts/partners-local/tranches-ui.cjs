@@ -57,8 +57,9 @@ function rpcReply(w, fn, a) {
     case 'partner_operation_note': return w.note;
     case 'partner_operation_series': return { series: [], current: null };
     case 'partner_op_versions': return { versions: [], can_edit: false };
+    case 'partner_payment_reopen': return { ok: true };
     case 'partner_op_tranches_set': case 'partner_op_tranche_pay': case 'partner_treasury_pay': case 'partner_payment_fee_set': return { ok: true };
-    case 'partner_treasury_list': return [{ kind: 'tranche', ref_id: 't2', op_id: 'op9', label: 'Pagamento da operação · tranche 2', who: 'Cedente X', document: '11222333000144', pix_key: '11222333000144', bank: {}, amount: 5000, date: '2027-02-05', direction: 'out', status: 'pending' }];
+    case 'partner_treasury_list': return [{ kind: 'tranche', ref_id: 't2', op_id: 'op9', label: 'Pagamento da operação · tranche 2', who: 'Cedente X', document: '11222333000144', pix_key: '11222333000144', bank: {}, amount: 5000, date: '2027-02-05', direction: 'out', status: w.paidTr ? 'paid' : 'pending', paid_at: w.paidTr ? new Date().toISOString().slice(0, 10) : null }];
     case 'partner_bank_accounts': return [{ id: 'ac1', label: 'Conta Celcoin', provider: 'manual', fees: {} }];
     default: return [];
   }
@@ -241,6 +242,15 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     ok(tc && tc.args.p_op === 'op9' && tc.args.p_tranches.length === 2 && callsOf(w, 'partner_op_note_update').length === 0, 'usa partner_op_tranches_set direto (sem partner_op_note_update): ' + JSON.stringify(tc && tc.args));
     await common(pg, c, 'detalhe sem nota'); await c.ctx.close();
     // sem alterar nada: não chama o servidor
+    console.log('\n== tranche paga na Tesouraria pode ser estornada');
+    const wp = newWorld(); wp.paidTr = true; const cp = await setup(browser, 1280, wp); const pgp = cp.pg;
+    await nav(pgp, OR.A, '#/tesouraria/pagamentos', '[data-st=all]'); await pgp.click('[data-st=all]'); await pgp.waitForSelector('table.agenda');
+    ok(await pgp.locator('[data-cancel^="tranche|"]').count() === 1, 'tranche paga tem o botão "Desfazer"');
+    await pgp.click('[data-cancel^="tranche|"]'); await pgp.waitForSelector('[data-act=ok]'); await pgp.click('[data-act=ok]'); await pgp.waitForTimeout(400);
+    const rc = callsOf(wp, 'partner_payment_reopen');
+    ok(rc.length === 1 && rc[0].args.p_kind === 'tranche' && rc[0].args.p_ref === 't2', 'estorno chama partner_payment_reopen(tranche, t2)');
+    await cp.ctx.close();
+
     const w0 = newWorld(); const c0 = await setup(browser, 1280, w0); const pg0 = c0.pg;
     await nav(pg0, OR.A, '#/assinar/op9', '#op-edit'); await pg0.click('#op-edit'); await pg0.waitForSelector('#tr-host .fsec');
     await pg0.click('[data-act=ok]'); await pg0.waitForTimeout(300);
