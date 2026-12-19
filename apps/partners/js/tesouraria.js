@@ -32,7 +32,7 @@
         <form id="pf" novalidate><div class="field"><label>${inn ? 'Conta que vai receber' : 'Conta que vai pagar'}</label><select class="input" name="acc">${accounts.map((a) => `<option value="${esc(a.id)}" data-api="${a.provider === 'trio' ? 1 : 0}" ${a.id === acc.id ? 'selected' : ''}>${esc(a.label)} · ${esc(a.provider_name || a.provider)}${a.provider === 'trio' ? ' (API)' : ''}</option>`).join('')}</select></div>
         ${hasEv ? '<div class="field" id="evbox"><label for="pm-ev">Contabilização</label><div class="small" id="evsum" hidden></div><select class="input" name="ev" id="pm-ev"></select><div class="help" id="evh"></div></div>' : ''}
         <div class="field"><label>Data do pagamento</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
-        <details class="fee-box"><summary>Tarifa do banco <span class="small muted">(opcional)</span></summary>
+        <details class="fee-box" open><summary>Tarifa do banco <span class="small muted">(opcional)</span></summary>
         <div class="grid-2"><div class="field"><label>Tipo de pagamento</label><select class="input" name="ft">${B.FEE_TYPES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
           <div class="field"><label>Tarifa do banco</label>${B.affix('<input class="input" name="fee" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div></div></details>
         <div class="note-box small" id="pm-note"></div><div class="error-box" id="pe" hidden></div></form>`,
