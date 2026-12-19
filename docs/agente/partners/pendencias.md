@@ -234,3 +234,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - P-UX-01: Yuri escolher a onda da análise de UX (`ux-analise.md`) e decidir o escopo mobile.
 - P-UX-02: maiúsculas em nomes de representantes e conversão no servidor; teste de UI do select "Conta de destino".
 - P-ASS-02: teste de UI do modal 'Operação já assinada' sem PDF não foi escrito; validado só em SQL (transação revertida).
+- P-PDD-01: definir os percentuais de PDD por faixa (hoje 0%) e criar o evento contábil da PDD (despesa de PDD / PDD redutora) e vinculá-lo em Configurações › Contabilidade › Regras, em cada tipo. Falta rodar o verificador, testar o rollback e testar a tela de regras com a linha PDD.
+- P-PDD-02: testes SQL locais da PDD (cálculo, aumento/redução, rollback) não existem; só dry-run em produção revertido. Medir desempenho do _acct_sync. Confirmar com o Yuri se cobrança cancelada ainda devida deve ficar fora da PDD.
