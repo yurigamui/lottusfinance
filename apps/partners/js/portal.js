@@ -245,7 +245,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
                 ${me.can_sign !== false && (!x.payout || x.payout.status === 'failed') ? '<button class="btn block" id="payapi">Tentar o Pix de novo</button>' : ''}`
               : `<div id="payout-pix"></div>
                 ${me.can_sign !== false ? '<button class="btn block" id="paymanual">Registrar pagamento</button>' : ''}`}` : ''}
-            ${x.status === 'paid' && me.can_sign !== false ? '<button class="btn secondary sm" id="payundo">Estornar pagamento</button>' : ''}
+            ${x.status === 'paid' && me.can_sign !== false ? '<button class="btn secondary sm" id="payundo">Desfazer pagamento</button>' : ''}
             ${x.lottus_transfer ? `<div class="stack-sm" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
               <div class="row between"><b>Parte da Lottus</b> <span class="tag ${LT[x.lottus_transfer.status]?.[1] || ''}">${esc(LT[x.lottus_transfer.status]?.[0] || x.lottus_transfer.status)}</span></div>
               <dl class="lines small"><dt>Valor</dt><dd><b>${brl(x.lottus_transfer.amount)}</b></dd></dl>
@@ -263,7 +263,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         <button class="btn danger block" id="decline">Recusar</button></div>` : '<p class="u-m0 small muted">Decisão registrada.</p>';
     const recvRows = items.map((i) => { const ch = i.charge || {}, open = !ch.status || ch.status === 'open';
       return `<div class="row between rv-row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><div><b>${nfLabel(i)}</b><div class="small muted">${date(i.due_date)} · ${itemState(i)}</div></div>
-        <div class="u-g8c row"><b>${brl(i.amount)}</b>${open && canBaixa && ['ativo', 'vencido'].includes(o.stage) ? `<button class="btn ghost sm" data-baixa="${esc(i.installment_id)}">Dar baixa</button>` : ''}</div></div>`; }).join('');
+        <div class="u-g8c row"><b>${brl(i.amount)}</b>${open && canBaixa && ['ativo', 'vencido'].includes(o.stage) ? `<button class="btn ghost sm" data-baixa="${esc(i.installment_id)}">Registrar recebimento</button>` : ''}</div></div>`; }).join('');
     const doneN = items.length - openItems.length;
     const STEPS = [
       { t: 'Análise', sum: cur === 0 ? 'Aguardando a decisão do fundo' : 'Aprovada pelo fundo', body: cur === 0 ? approveHtml : '<p class="u-m0 small muted">Aprovada pelo fundo.</p>', boxHost: cur === 0 },
@@ -273,8 +273,8 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         body: cur >= 2 ? (payInner.trim() ? `<div class="stack-sm">${payInner}</div>` : '<p class="u-m0 small muted">Pagamento registrado.</p>') : '<p class="u-m0 small muted">Aprovada e assinada, o valor líquido é pago ao cedente pela Tesouraria.</p>' },
       { t: 'Recebimento', sum: cur < 3 ? 'Depois do pagamento' : cur === 3 ? `${doneN} de ${items.length} ${items.length === 1 ? 'duplicata recebida' : 'duplicatas recebidas'}` : 'Tudo recebido',
         body: ff ? '<p class="u-m0 small muted">Os recebimentos do fluxo futuro são registrados no cartão “Fluxo futuro”, pelo extrato do banco.</p>' : cur >= 3 ? `<div class="meter" aria-hidden="true"><span style="width:${Math.round(100 * doneN / Math.max(items.length, 1))}%"></span></div>${recvRows}
-          ${cur === 3 && openItems.length > 1 && canBaixa ? '<button class="u-mt10 btn secondary sm" id="baixa-all">Dar baixa em todas</button>' : ''}
-          ${cur === 3 ? '<p class="u-m10t small muted">A baixa é automática quando o Pix é identificado na conta. Use “Dar baixa” se recebeu por outro caminho.</p>' : ''}` : '<p class="u-m0 small muted">Depois do pagamento, cada duplicata é recebida do sacado e baixada aqui.</p>' },
+          ${cur === 3 && openItems.length > 1 && canBaixa ? '<button class="u-mt10 btn secondary sm" id="baixa-all">Registrar recebimento de todas</button>' : ''}
+          ${cur === 3 ? '<p class="u-m10t small muted">A baixa é automática quando o Pix é identificado na conta. Use “Registrar recebimento” se recebeu por outro caminho.</p>' : ''}` : '<p class="u-m0 small muted">Depois do pagamento, cada duplicata é recebida do sacado e baixada aqui.</p>' },
       { t: 'Liquidada', sum: cur === 4 ? `Encerrada${o.settled_at ? ' em ' + date(o.settled_at) : ''}` : 'Quando tudo for recebido', body: cur === 4 ? '<p class="u-m0 small muted">Todas as duplicatas foram recebidas.</p>' : '<p class="u-m0 small muted">A operação é encerrada quando todas as duplicatas forem recebidas.</p>' },
     ];
     /* Nota comercial: condições, liberação em tranches (parcelamento do pagamento), cronograma e resgates */
@@ -509,7 +509,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           const v = B.mask.parse(box.querySelector('#tc-v').value), d = B.mask.iso(box.querySelector('#tc-d')), evId = box.querySelector('#tc-e').value, acId = box.querySelector('#tc-a').value;
           if (!(v > 0)) return fail('Informe o valor da TAC.');
           if (!d) return fail('Informe a data para receber a TAC.');
-          if (!tacEvL.length) return fail('Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis.');
+          if (!tacEvL.length) return fail('Não há evento contábil de recebimento ativo. Parametrize um em Configurações › Contabilidade › Eventos.');
           if (!acId) return fail('Cadastre uma conta do fundo em Configurações › Banco.');
           try {
             await run(ev.currentTarget, () => rpc('partner_payment_schedule', { p: { direction: 'in', who: c.legal_name, document: c.cnpj, party_kind: 'cedente', amount: v, date: d, event_id: evId, account_id: acId, label: 'TAC', note: 'TAC · operação ' + (o.code || String(id).slice(0, 8)), paid: false } }), 'TAC lançada em Pagamentos');
@@ -718,7 +718,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     el.querySelectorAll('#decline, [data-dec]').forEach((b) => (b.onclick = () => decline(b)));
     const pu = el.querySelector('#payundo');
     if (pu) pu.onclick = async () => {
-      const ok = await B.confirmAction({ title: 'Estornar pagamento', text: 'A operação volta para "Aprovada" e o lançamento contábil do pagamento é removido. Depois você pode registrar o pagamento de novo, com a data correta. Só é possível se ainda não houver recebimentos.', confirmLabel: 'Estornar' });
+      const ok = await B.confirmAction({ title: 'Desfazer pagamento', text: 'A operação volta para "Aprovada" e o lançamento contábil do pagamento é removido. Depois você pode registrar o pagamento de novo, com a data correta. Só é possível se ainda não houver recebimentos.', confirmLabel: 'Estornar' });
       if (ok == null) return;
       try { await rpc('partner_operation_undo_payment', { p_op: id }); toast('Pagamento estornado.'); B.reload(); } catch (e) { toast(B.message(e), true); }
     };

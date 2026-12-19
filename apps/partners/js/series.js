@@ -341,6 +341,7 @@
       list.map((s) => [s.emission, s.series, s.kind === 'fidc_quota' ? 'Cota FIDC' : 'Debênture', IDX[s.indexer], num(s.rate), s.maturity || '', num(s.total_amount), num(s.allocated), num(s.integralized), s.integralized_value != null ? num(s.integralized_value) : '', num(s.current_pu), s.status === 'open' ? 'Aberta' : 'Encerrada']));
     host.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => edit(list.find((x) => x.id === b.dataset.edit), draw)));
     host.querySelectorAll('[data-close]').forEach((b) => (b.onclick = async () => {
+      if (b.dataset.to === '1' && (await B.confirmAction({ title: 'Encerrar a série', text: 'A série deixa de aceitar novas integralizações. Dá para reabrir depois.', confirmLabel: 'Encerrar série', danger: true })) == null) return;
       try { await run(b, () => rpc('partner_series_close', { p_id: b.dataset.close, p_closed: b.dataset.to === '1' }), 'Série atualizada'); draw(); } catch (e) { /* já avisado */ }
     }));
   }
@@ -443,7 +444,7 @@
     const bl = q('bol'); if (bl) bl.onclick = () => B.boletimPopup('subscricao', x.id, item, again).catch((e) => toast(B.message(e), true));
     const px = q('pix'); if (px) px.onclick = () => pixModal(x, ctx.me);
     const py = q('pay'); if (py) py.onclick = async () => {
-      const ok = await B.confirmAction({ title: 'Dar baixa', text: 'Marcar esta integralização como paga? Use depois de conferir o Pix na conta do fundo.', confirmLabel: 'Dar baixa' });
+      const ok = await B.confirmAction({ title: 'Registrar recebimento', text: 'Marcar esta integralização como paga? Use depois de conferir o Pix na conta do fundo.', confirmLabel: 'Registrar recebimento' });
       if (ok == null) return;
       try { await run(py, () => rpc('partner_sub_confirm', { p_id: x.id }), 'Pagamento confirmado'); closeModal(); again(); } catch (_) { /* já avisado */ }
     };

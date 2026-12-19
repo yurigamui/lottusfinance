@@ -170,7 +170,7 @@
     const tacCheck = () => {
       if (!(tacValue() > 0)) return '';
       if (!B.mask.iso(f.tac_on)) return 'Informe a data para receber a TAC.';
-      if (!tacEvs.length) return 'Não há evento contábil de recebimento ativo. Parametrize um em Contabilidade › Eventos Contábeis antes de lançar a TAC.';
+      if (!tacEvs.length) return 'Não há evento contábil de recebimento ativo. Parametrize um em Configurações › Contabilidade › Eventos antes de lançar a TAC.';
       if (!f.tac_acc.value) return 'Cadastre uma conta do fundo em Configurações › Banco para lançar a TAC.';
       if (!f.tac_ev.value) return 'Escolha o evento contábil da TAC.';
       return '';

@@ -16,7 +16,7 @@
 
   const repRow = (r = {}) => `<div class="rep rep-card">
     <button type="button" class="btn ghost sm rm" data-rm aria-label="Remover representante">✕</button>
-    <div class="field"><label>Nome</label><input class="input" data-r="name" value="${esc(r.name || '')}"></div>
+    <div class="field"><label>Nome</label><input class="input" data-r="name" data-mask="upper" value="${esc(r.name || '')}"></div>
     <div class="fgrid"><div class="field"><label>CPF</label><input class="input" data-r="cpf" data-mask="cpf" value="${esc(r.cpf || '')}"></div>
       <div class="field"><label>Celular</label><input class="input" data-r="phone" data-mask="phone" value="${esc(r.phone || '')}"></div></div>
     <div class="field"><label>E-mail (opcional)</label><input class="input" type="email" data-r="email" value="${esc(r.email || '')}"></div></div>`;
@@ -178,7 +178,7 @@
     }, true);
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
-      const representatives = [...reps.querySelectorAll('.rep')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-r]')].map((i) => [i.dataset.r, i.value.trim()]))).filter((r) => r.name || r.email || r.cpf);
+      const representatives = [...reps.querySelectorAll('.rep')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-r]')].map((i) => [i.dataset.r, i.dataset.r === 'name' ? i.value.trim().toLocaleUpperCase('pt-BR') : i.value.trim()]))).filter((r) => r.name || r.email || r.cpf);
       const body = { kind: kindInput.value, cnpj: digits(f.cnpj.value), legal_name: f.legal_name.value.trim().toLocaleUpperCase('pt-BR'), email: f.email.value.trim(), phone: f.phone.value.trim(), representatives };
       if (pfpj(kind) || kind === 'escriturador') { body.address = { zip: f.a_zip.value.trim(), street: f.a_street.value.trim(), number: f.a_number.value.trim(), compl: f.a_compl.value.trim(), district: f.a_district.value.trim(), city: f.a_city.value.trim(), uf: f.a_uf.value }; if (!Object.values(body.address).some(Boolean)) delete body.address; }
       if ((body.kind === 'cedente' || pfpj(body.kind) || body.kind === 'escriturador') && f.bank_sel && f.bank_sel.value && f.account_number.value) {

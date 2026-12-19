@@ -128,12 +128,12 @@
       </div>`;
   }
 
-  function renderLogin(error) {
+  function renderLogin(error, keepEmail) {
     app.innerHTML = authShell(`
         <form class="auth-card" id="login" novalidate>
           <div class="auth-head"><h1 class="auth-title">Entrar</h1><p class="muted">Use o e-mail e a senha do seu acesso.</p></div>
           <div class="field"><label for="email">E-mail</label>
-            <div class="input-ico">${icon('mail')}<input id="email" class="input" type="email" autocomplete="username" placeholder="voce@seufundo.com.br" required /></div></div>
+            <div class="input-ico">${icon('mail')}<input id="email" class="input" type="email" autocomplete="username" placeholder="voce@seufundo.com.br" value="${esc(keepEmail || '')}" required /></div></div>
           <div class="field"><label for="password">Senha</label>
             <div class="input-ico">${icon('lock')}<input id="password" class="input" type="password" autocomplete="current-password" placeholder="Sua senha" required />
               <button class="pw-toggle" type="button" id="pw-toggle" aria-label="Mostrar senha" aria-pressed="false">${icon('eye')}</button></div></div>
@@ -158,7 +158,7 @@
       e.preventDefault();
       const btn = form.querySelector('[type=submit]');
       if (!form.email.value.trim() || !form.password.value) {
-        renderLogin('Informe o e-mail e a senha.');
+        renderLogin('Informe o e-mail e a senha.', form.email.value.trim());
         return;
       }
       btn.disabled = true;
@@ -166,7 +166,7 @@
       const { error: err } = await sb.auth.signInWithPassword({ email: form.email.value.trim(), password: form.password.value });
       if (err) {
         if (PARTNERS && (err.code === 'email_not_confirmed' || /email not confirmed/i.test(err.message || ''))) { window.BO.signup.renderCheckEmail(form.email.value.trim()); return; }
-        renderLogin(err.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : message(err));
+        renderLogin(err.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : message(err), form.email.value.trim());
         return;
       }
       afterPassword();
@@ -483,11 +483,13 @@
   window.BO.reload = () => { route(); refreshCounts(); };
 
   /* --------------------------------------------------- saída por inatividade */
-  let idle;
+  let idle, idleWarn;
   const bump = () => {
     clearTimeout(idle);
-    idle = setTimeout(() => { if (me) { signOut(); window.BO.toast('Sessão encerrada por inatividade.'); } },
-      (window.LOTTUS_CONFIG.idleMinutes || 30) * 60000);
+    clearTimeout(idleWarn);
+    const mins = window.LOTTUS_CONFIG.idleMinutes || 30;
+    idleWarn = setTimeout(() => { if (me) window.BO.toast('Você será desconectado em 2 minutos por inatividade. Clique em qualquer lugar para continuar.'); }, Math.max(mins - 2, 1) * 60000);
+    idle = setTimeout(() => { if (me) { signOut(); window.BO.toast('Sessão encerrada por inatividade.'); } }, mins * 60000);
   };
   ['click', 'keydown', 'mousemove', 'scroll'].forEach((ev) => window.addEventListener(ev, bump, { passive: true }));
 

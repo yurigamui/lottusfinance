@@ -16,7 +16,7 @@
       const miss = (r && r.missing) || [];
       if (miss.length) {
         const list = miss.map((m) => m.label || m.key).join(', '), now = Date.now();
-        if (list !== lastMissing || now - lastMissingAt > 20000) { lastMissing = list; lastMissingAt = now; B.toast(`Parametrize o evento contábil para lançar: ${list}. Vá em Contabilidade › Regras de Lançamento. Enquanto isso, esses movimentos não são lançados.`, true); }
+        if (list !== lastMissing || now - lastMissingAt > 20000) { lastMissing = list; lastMissingAt = now; B.toast(`Parametrize o evento contábil para lançar: ${list}. Vá em Configurações › Contabilidade › Regras. Enquanto isso, esses movimentos não são lançados.`, true); }
       }
     } catch (_) { /* sem lançamentos automáticos agora */ }
   };
@@ -470,8 +470,8 @@
       const p = parties.find((x) => x.key === box.querySelector('#cp').value);
       go(e.currentTarget, () => rpc('partner_bank_line_launch', { p_line: l.id, p_event: ev, p: { who: p ? p.name : null, document: p ? p.document : null, party_kind: p ? p.kind : null, note: box.querySelector('#ch').value } }), out ? 'Pagamento lançado em Pagamentos' : 'Recebimento lançado em Pagamentos');
     };
-    box.querySelector('#ign').onclick = (e) => go(e.currentTarget, () => rpc('partner_bank_line_ignore', { p_line: l.id }), 'Linha ignorada');
-    box.querySelector('#del').onclick = (e) => go(e.currentTarget, () => rpc('partner_bank_line_delete', { p_line: l.id }), 'Linha excluída');
+    box.querySelector('#ign').onclick = async (e) => { const b = e.currentTarget; if ((await B.confirmAction({ title: 'Ignorar esta linha', text: 'A linha sai da conciliação e não gera lançamento. Use para movimentos que não precisam ser contabilizados.', confirmLabel: 'Ignorar linha' })) == null) return; go(b, () => rpc('partner_bank_line_ignore', { p_line: l.id }), 'Linha ignorada'); };
+    box.querySelector('#del').onclick = async (e) => { const b = e.currentTarget; if ((await B.confirmAction({ title: 'Excluir esta linha do extrato', text: 'A linha é apagada do extrato importado. Não dá para desfazer.', confirmLabel: 'Excluir linha', danger: true })) == null) return; go(b, () => rpc('partner_bank_line_delete', { p_line: l.id }), 'Linha excluída'); };
   }
 
   /* ---------------- Balancete de verificação: extraído em Início › Relatórios ---------------- */

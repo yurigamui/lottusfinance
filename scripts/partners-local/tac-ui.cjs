@@ -170,7 +170,7 @@ const fillBase = async (pg) => { await pg.selectOption('[name=ced]', '0'); if (a
   console.log('\n== sem evento de recebimento: erro pedindo para parametrizar, nada é criado');
   { const w = newWorld({ noEv: true }); const c = await setup(browser, 1280, w); const pg = c.pg;
     await openNew(pg, OR.A, 'cessao'); await fillBase(pg); await pg.fill('[name=tac]', '350'); await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);
-    ok(/Parametrize um em Contabilidade/.test(await pg.locator('#nf-err').textContent()) && callsOf(w, 'partner_manual_create').length === 0, 'mensagem pede para parametrizar o evento e a operação NÃO é criada');
+    ok(/Parametrize um em Configurações › Contabilidade/.test(await pg.locator('#nf-err').textContent()) && callsOf(w, 'partner_manual_create').length === 0, 'mensagem pede para parametrizar o evento e a operação NÃO é criada');
     await c.ctx.close(); }
 
   console.log('\n== falha ao agendar a TAC depois de criar a operação');

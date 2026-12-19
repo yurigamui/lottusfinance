@@ -39,6 +39,15 @@
   };
 
   B.formInit = (root) => {
+    /* liga cada rótulo ao seu campo (leitor de tela) quando o HTML não fez isso */
+    let uid = B.__uid || 0;
+    root.querySelectorAll('.field > label:not([for])').forEach((l) => {
+      const c = l.parentElement.querySelector('input:not([type=hidden]):not([type=file]), select, textarea');
+      if (!c || l.querySelector('input,select,textarea')) return;
+      if (!c.id) c.id = 'f' + (++uid);
+      l.setAttribute('for', c.id);
+    });
+    B.__uid = uid;
     root.querySelectorAll('[data-seg]').forEach((g) => {
       const hidden = g.nextElementSibling;
       g.querySelectorAll('button').forEach((b) => (b.onclick = () => {

@@ -284,7 +284,7 @@
     el.setAttribute('role', isError ? 'alert' : 'status');
     el.innerHTML = `<div class="toast-body">
         <span class="toast-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${isError ? TOAST_ICON.error : TOAST_ICON.ok}</svg></span>
-        <div class="toast-text"><div class="toast-title">${isError ? 'Não deu certo' : 'Pronto'}</div><div class="toast-msg">${esc(text)}</div></div>
+        <div class="toast-text"><div class="toast-msg">${esc(text)}</div></div>
         <button class="toast-close" aria-label="Fechar">✕</button>
       </div><div class="toast-bar" style="animation-duration:${ms}ms"></div>`;
     const close = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 200); };
@@ -296,10 +296,14 @@
   }
 
   function closeModal() {
+    dirty = false;
     document.getElementById('modal-root').innerHTML = '';
     document.removeEventListener('keydown', onEsc);
   }
-  function onEsc(e) { if (e.key === 'Escape') closeModal(); }
+  /* janela com algo digitado não fecha por Esc nem por clique no fundo: só por X ou Cancelar */
+  let dirty = false;
+  function canDismiss() { return !dirty; }
+  function onEsc(e) { if (e.key === 'Escape' && canDismiss()) closeModal(); }
 
   /** Abre um modal; devolve o elemento para ligar os eventos. */
   function modal({ title, subtitle, body, foot, wide }) {
@@ -316,8 +320,10 @@
         </div>
       </div>`;
     const el = root.querySelector('.modal');
+    dirty = false;
+    el.addEventListener('input', (e) => { if (e.target && e.target.matches && e.target.matches('input:not([type=search]), select, textarea') && !e.target.closest('[data-nodirty]')) dirty = true; });
     root.querySelector('.modal-backdrop').addEventListener('click', (e) => {
-      if (e.target.hasAttribute('data-close')) closeModal();
+      if (e.target.hasAttribute('data-close') && (e.target.classList.contains('modal-backdrop') ? canDismiss() : true)) closeModal();
     });
     el.querySelector('.modal-head [data-close]').addEventListener('click', closeModal);
     document.addEventListener('keydown', onEsc);
