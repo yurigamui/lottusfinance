@@ -586,7 +586,7 @@
     const selRow = (key, t, req, fb) => {
       const v = cur.lottus[key] || (fb && cur.lottus[fb]) || '';
       const off = !t.emitted && !v;
-      return `<select class="input" data-scope="lottus" data-k="${esc(key)}" ${req && !off ? 'data-req="1"' : ''} aria-label="${esc('Evento contábil de ' + t.label)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : 'Selecione o evento contábil'}</option>${events.filter((e) => e.active || e.id === v).map((e) => `<option value="${esc(e.id)}" ${v === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
+      return `<select class="input" data-scope="lottus" data-k="${esc(key)}" ${req && !off ? 'data-req="1"' : ''} aria-label="${esc('Evento contábil de ' + t.label)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : req ? 'Selecione o evento contábil' : 'Sem evento (não lança)'}</option>${events.filter((e) => e.active || e.id === v).map((e) => `<option value="${esc(e.id)}" ${v === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     };
     const valOf = (key, fb) => cur.lottus[key] || (fb && cur.lottus[fb]) || '';
     const rowFor = (t, key, req, fb) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}<div class="small muted">${esc(t.base)}</div>${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td title="${esc(t.def || '')}">${selRow(key, t, req, fb)}</td></tr>`;
@@ -599,13 +599,13 @@
       <div class="table-wrap"><table class="pol"><thead><tr><th>Lançamento</th><th>Evento contábil</th></tr></thead><tbody>${items.map((it) => rowFor(it.t, it.key, it.req, it.fb)).join('')}</tbody></table></div></details>`;
     };
     const typeSections = mx.length ? INSTR.map(([ins, lab]) => {
-      const items = mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: true, fb: t.key }));
+      const items = mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: t.key !== 'pdd', fb: t.key }));
       return section(lab, ins === 'cessao' ? 'Todo movimento precisa de um evento: sem evento, ele não é lançado.' : '', items);
     }).join('') : '';
     const groups = [...new Set(flat.map((x) => x.group))];
     const otherSections = groups.map((g) => section(g || 'Outras regras', '', flat.filter((x) => x.group === g).map((t) => ({ t, key: t.key, req: false })))).join('');
     const comItems = com.map((t) => ({ t, key: t.key, req: true }));
-    const totalMiss = [...comItems, ...(mx.length ? INSTR.flatMap(([ins]) => mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: true, fb: t.key }))) : [])].filter((it) => it.t.emitted && !valOf(it.key, it.fb)).length;
+    const totalMiss = [...comItems, ...(mx.length ? INSTR.flatMap(([ins]) => mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: t.key !== 'pdd', fb: t.key }))) : [])].filter((it) => it.req && it.t.emitted && !valOf(it.key, it.fb)).length;
     const summary = `<div class="rl-sum ${totalMiss ? 'warn' : 'ok'}" role="status"><b>${totalMiss ? `${totalMiss} ${totalMiss === 1 ? 'regra sem evento' : 'regras sem evento'}` : 'Todas as regras têm evento'}</b><span class="small muted">${totalMiss ? 'O que não tem evento não é lançado na contabilidade.' : 'Tudo certo para lançar.'}</span>${adm && mx.length && totalMiss ? '<button class="btn sm" type="button" id="seed">Criar eventos padrão</button>' : ''}</div>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
