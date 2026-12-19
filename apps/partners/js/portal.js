@@ -265,18 +265,8 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       return `<div class="row between rv-row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><div><b>${nfLabel(i)}</b><div class="small muted">${date(i.due_date)} · ${itemState(i)}</div></div>
         <div class="u-g8c row"><b>${brl(i.amount)}</b>${open && canBaixa && ['ativo', 'vencido'].includes(o.stage) ? `<button class="btn ghost sm" data-baixa="${esc(i.installment_id)}">Registrar recebimento</button>` : ''}</div></div>`; }).join('');
     const doneN = items.length - openItems.length;
-    const STEPS = [
-      { t: 'Análise', sum: cur === 0 ? 'Aguardando a decisão do fundo' : 'Aprovada pelo fundo', body: cur === 0 ? approveHtml : '<p class="u-m0 small muted">Aprovada pelo fundo.</p>', boxHost: cur === 0 },
-      { t: 'Assinatura', sum: cur < 1 ? 'Depois da aprovação' : cur === 1 ? 'Aguardando assinaturas' : isManual ? 'Documentos assinados' : 'Assinado pelo cedente no app',
-        body: cur === 1 ? '<div id="manual-box" class="manual-box" hidden></div>' : cur > 1 ? (isManual ? '<div id="sig-done"></div>' : '<p class="u-m0 small muted">O cedente assinou o contrato e o termo no app.</p>') : '<p class="u-m0 small muted">Quando o fundo aprova, os documentos seguem para assinatura. Com todas as assinaturas, a operação vai sozinha para Pagamento.</p>' },
-      { t: 'Pagamento ao cedente', sum: cur < 2 ? 'Depois das assinaturas' : cur === 2 ? `A pagar · ${brl(o.net)}` : x.payout && x.payout.status === 'done' ? 'Pago' : 'Pago ao cedente',
-        body: cur >= 2 ? (payInner.trim() ? `<div class="stack-sm">${payInner}</div>` : '<p class="u-m0 small muted">Pagamento registrado.</p>') : '<p class="u-m0 small muted">Aprovada e assinada, o valor líquido é pago ao cedente pela Tesouraria.</p>' },
-      { t: 'Recebimento', sum: cur < 3 ? 'Depois do pagamento' : cur === 3 ? `${doneN} de ${items.length} ${items.length === 1 ? 'duplicata recebida' : 'duplicatas recebidas'}` : 'Tudo recebido',
-        body: ff ? '<p class="u-m0 small muted">Os recebimentos do fluxo futuro são registrados no cartão “Fluxo futuro”, pelo extrato do banco.</p>' : cur >= 3 ? `<div class="meter" aria-hidden="true"><span style="width:${Math.round(100 * doneN / Math.max(items.length, 1))}%"></span></div>${recvRows}
-          ${cur === 3 && openItems.length > 1 && canBaixa ? '<button class="u-mt10 btn secondary sm" id="baixa-all">Registrar recebimento de todas</button>' : ''}
-          ${cur === 3 ? '<p class="u-m10t small muted">A baixa é automática quando o Pix é identificado na conta. Use “Registrar recebimento” se recebeu por outro caminho.</p>' : ''}` : '<p class="u-m0 small muted">Depois do pagamento, cada duplicata é recebida do sacado e baixada aqui.</p>' },
-      { t: 'Liquidada', sum: cur === 4 ? `Encerrada${o.settled_at ? ' em ' + date(o.settled_at) : ''}` : 'Quando tudo for recebido', body: cur === 4 ? '<p class="u-m0 small muted">Todas as duplicatas foram recebidas.</p>' : '<p class="u-m0 small muted">A operação é encerrada quando todas as duplicatas forem recebidas.</p>' },
-    ];
+    /* Sem etapas na tela: o pagamento é feito na Tesouraria e o recebimento na Cobrança. Aqui fica só o que ainda exige ação na operação: decisão e assinatura. */
+    const stageHtml = cur === 0 ? `<div class="stage-block">${approveHtml}</div>` : cur === 1 ? '<div class="stage-block"><div id="manual-box" class="manual-box" hidden></div></div>' : cur > 1 && isManual ? '<div class="stage-block"><div id="sig-done"></div></div>' : '';
     /* Nota comercial: condições, liberação em tranches (parcelamento do pagamento), cronograma e resgates */
     const noteHtml = !note ? '' : (() => {
       const t = note.terms || {}, trs = note.tranches || [], sch = note.schedule || [], rds = note.redemptions || [];
@@ -310,8 +300,6 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       <dl class="kv"><dt>Valor inicial</dt><dd>${brl(ff.initial)}</dd><dt>Taxa</dt><dd>${ff.rate_kind === 'pos' ? `${ff.rate_index === 'ipca' ? 'IPCA' : 'CDI'} + ${pct(ff.rate)} a.m. · pós-fixada` : `${pct(ff.rate)} a.m. · pré-fixada`} · juros compostos por dia</dd><dt>Início</dt><dd>${date(ff.start_date)}</dd>
         <dt>Principal em aberto</dt><dd>${brl(ff.principal)}</dd><dt>Juros acumulados</dt><dd>${brl(ff.interest)}</dd><dt>Saldo atualizado em ${date(ff.as_of)}</dt><dd><b>${brl(ff.balance)}</b></dd></dl>
       ${ff.payments.length ? `<table class="mini"><thead><tr><th>Recebido em</th><th class="num">Valor</th><th class="num">Juros</th><th class="num">Principal</th></tr></thead><tbody>${ff.payments.map((q) => `<tr><td>${date(q.date)}</td><td class="num"><b>${brl(q.amount)}</b></td><td class="num">${brl(q.interest)}</td><td class="num">${brl(q.principal)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
-    const stepHtml = (n, st) => { const state = n < cur || cur === 4 ? 'done' : n === cur ? 'cur' : 'todo';
-      return `<div class="step ${state}"><button type="button" class="step-h" data-step aria-expanded="false"><span class="step-ico" aria-hidden="true">${state === 'done' ? '✓' : n + 1}</span><span class="grow"><b>${st.t}</b><small>${st.sum}</small></span><span class="step-caret" aria-hidden="true">▾</span></button><div class="step-b">${st.body}</div></div>`; };
     const editOpen = items.filter((i) => !i.charge || !i.charge.status || i.charge.status === 'open');
     const canCond = !!(note && note.can_edit), canParc = canBaixa && ['ativo', 'vencido'].includes(o.stage) && editOpen.length > 0;
     const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
@@ -332,7 +320,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             ${amortOp ? `<dt>Tipo de parcelas</dt><dd id="sel-amort">${esc(amortOp)}</dd>` : ''}
             ${o.start_date ? `<dt>Início</dt><dd>${date(o.start_date)}</dd>` : ''}${o.end_date && o.end_date < '2099' ? `<dt>Término</dt><dd>${date(o.end_date)}</dd>` : ''}
           </dl>
-          ${o.stage === 'reprovado' ? (o.decline_note ? `<div class="note-box">${esc(o.decline_note)}</div>` : '') : `<div class="steps">${STEPS.map((st, n) => stepHtml(n, st)).join('')}</div>`}
+          ${o.stage === 'reprovado' ? (o.decline_note ? `<div class="note-box">${esc(o.decline_note)}</div>` : '') : stageHtml}
         </div></aside>
         <div class="stack">
           ${ffHtml}
@@ -366,7 +354,6 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       </div>
       ${canApprove ? `<div class="decision-bar"><button class="btn danger" data-dec>Recusar</button><button class="btn" data-ap ${missing.length ? 'disabled' : ''}>Aprovar</button></div>` : ''}`;
 
-    el.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => { const st = b.closest('.step'); const on = st.classList.toggle('open'); b.setAttribute('aria-expanded', on); }));
     const fb = el.querySelector('#ff-recv'); if (fb) fb.onclick = () => B.ffReceive(ff, B.reload);
     el.querySelectorAll('[data-tpay]').forEach((b) => (b.onclick = async () => {
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
