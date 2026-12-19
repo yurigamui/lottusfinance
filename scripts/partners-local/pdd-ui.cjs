@@ -63,9 +63,10 @@ const srv = serve(false), srvN = serve(true);
   const origin = 'http://127.0.0.1:' + srv.address().port, originN = 'http://127.0.0.1:' + srvN.address().port;
   const browser = await chromium.launch();
   const w = newWorld(); const { ctx, pg, errs } = await setup(browser, 1280, w);
-  await pg.goto(origin + '/#/config/pdd'); await pg.waitForSelector('#pdd', { timeout: 10000 });
-  const tabs = await pg.evaluate(() => [...document.querySelectorAll('.tabs [data-tab]')].map((b) => b.textContent.trim()));
-  ok(tabs.includes('PDD') && tabs.indexOf('PDD') === tabs.indexOf('Contabilidade') + 1, 'aba PDD logo depois de Contabilidade');
+  await pg.goto(origin + '/#/config/politica/pdd'); await pg.waitForSelector('#pdd', { timeout: 10000 });
+  const subs = await pg.evaluate(() => [...document.querySelectorAll('[data-psub]')].map((b) => b.textContent.trim()));
+  ok(subs.join() === 'Cedentes,PDD' && await pg.evaluate(() => document.querySelector('.tabs [data-tab=politica]').classList.contains('active')), 'PDD é uma aba dentro de Política de crédito: ' + subs.join());
+  ok(!(await pg.evaluate(() => [...document.querySelectorAll('.tabs [data-tab]')].map((b) => b.textContent.trim()))).includes('PDD'), 'sem aba PDD solta em Configurações');
   ok(await pg.locator('#pdd tbody tr').count() === 3 && !/ainda não foram definidos/.test(await pg.locator('#pdd').textContent()), 'faixas padrão, sem aviso de percentuais não definidos');
   const from = await pg.evaluate(() => [...document.querySelectorAll('#pdd tbody tr td:first-child')].map((t) => t.textContent.trim()));
   ok(from.join() === '1,31,61', 'coluna "De" calculada: ' + from.join());
@@ -88,12 +89,12 @@ const srv = serve(false), srvN = serve(true);
   await ctx.close();
   // sem permissão
   const w2 = newWorld({ isAdmin: false }); const c2 = await setup(browser, 1280, w2);
-  await c2.pg.goto(origin + '/#/config/pdd'); await c2.pg.waitForSelector('#pdd', { timeout: 10000 });
+  await c2.pg.goto(origin + '/#/config/politica/pdd'); await c2.pg.waitForSelector('#pdd', { timeout: 10000 });
   ok(await c2.pg.locator('#pdd [type=submit]').count() === 0 && await c2.pg.locator('#pdd [name=pct]').first().isDisabled(), 'sem permissão: campos travados e sem botão salvar');
   await c2.ctx.close();
   // erro do servidor ao salvar
   const w3 = newWorld(); w3.failSave = 'invalid_input'; const c3 = await setup(browser, 320, w3);
-  await c3.pg.goto(originN + '/#/config/pdd'); await c3.pg.waitForSelector('#pdd', { timeout: 10000 });
+  await c3.pg.goto(originN + '/#/config/politica/pdd'); await c3.pg.waitForSelector('#pdd', { timeout: 10000 });
   await c3.pg.fill('#pdd tbody tr:nth-child(1) [name=pct]', '3'); await c3.pg.click('#pdd [type=submit]'); await c3.pg.waitForSelector('#pdd-err:not([hidden])', { timeout: 5000 });
   ok((await c3.pg.locator('#pdd-err').textContent()).length > 3, 'erro do servidor aparece no formulário');
   ok(await c3.pg.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), '320px: sem rolagem horizontal da página');

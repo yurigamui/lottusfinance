@@ -5,7 +5,7 @@
   const { sb, rpc, esc, brl, toast, run, copy, modal, closeModal, confirmAction, dateTime } = B;
   const { head, tabs, onTabs } = B.ui;
 
-  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['pdd', 'PDD'], ['faturamento', 'Faturamento'], ['conexoes', 'Conexões'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
+  const TABS = [['banco', 'Banco'], ['contabilidade', 'Contabilidade'], ['faturamento', 'Faturamento'], ['conexoes', 'Conexões'], ['politica', 'Política de crédito'], ['modelos', 'Modelos'], ['notificacoes', 'Notificações'], ['marca', 'Marca'], ['equipe', 'Equipe']];
   const pctIn = (v) => (v == null || v === '' ? '' : (Number(v) * 100).toFixed(2).replace('.', ','));
   const pctOut = (s) => { const t = String(s || '').replace(/\./g, '').replace(',', '.').trim(); return t === '' ? null : Number(t) / 100; };
   const numIn = (v) => (v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
@@ -20,6 +20,7 @@
   const fail = (e) => toast(B.message(e), true);
 
   B.views.config = async (el, [raw, sub], me) => {
+    if (raw === 'pdd') { location.replace('#/config/politica/pdd'); return; }
     const tab = TABS.some(([k]) => k === raw) ? raw : 'banco';
     const [s, fresh] = await Promise.all([rpc('partner_settings'), rpc('partner_me').catch(() => me)]);
     s.me.account = (fresh && fresh.account) || {};
@@ -35,9 +36,8 @@
     });
     const pane = el.querySelector('#pane');
     if (tab === 'faturamento') B.faturamento.pane(pane, adm, me).catch(fail);
-    else if (tab === 'pdd') B.pdd.pane(pane, adm).catch(fail);
     else if (tab === 'conexoes') B.conexoes.pane(pane, adm).catch(fail);
-    else if (tab === 'politica') policy(pane, s, adm);
+    else if (tab === 'politica') policyTab(pane, s, adm, sub);
     else if (tab === 'banco') bank(pane, s, adm);
     else if (tab === 'contabilidade') B.acct.settingsPane(pane, adm, sub).catch(fail);
     else if (tab === 'modelos') modelos(pane, adm, sub, me).catch(fail);
@@ -60,6 +60,14 @@
   }
 
   /* -------------------------------------------------- política de crédito */
+  /* Política de crédito: abas internas Cedentes e PDD */
+  function policyTab(pane, s, adm, sub) {
+    const cur = sub === 'pdd' ? 'pdd' : 'cedentes';
+    pane.innerHTML = `<div class="u-g6mb14 row">${[['cedentes', 'Cedentes'], ['pdd', 'PDD']].map(([k, l]) => B.pill('data-psub', k, l, cur)).join('')}</div><div id="pol"></div>`;
+    pane.querySelectorAll('[data-psub]').forEach((b) => (b.onclick = () => { location.hash = b.dataset.psub === 'pdd' ? '#/config/politica/pdd' : '#/config/politica'; }));
+    const host = pane.querySelector('#pol');
+    if (cur === 'pdd') B.pdd.pane(host, adm).catch(fail); else policy(host, s, adm);
+  }
   function policy(pane, s, can) {
     const p = s.policy, def = p.defaults || {};
     const ro = can ? '' : 'disabled';
