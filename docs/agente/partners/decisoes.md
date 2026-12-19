@@ -278,3 +278,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - 24/12/2026 (Yuri): PDD vira aba dentro de Política de crédito (#/config/politica/pdd; a rota antiga #/config/pdd redireciona). Pagamento único: o modal de Tesouraria é o único registro de pagamento (operação, tranche e agenda); a contabilização vem da regra (mostra o nome e "Alterar") e a tarifa fica recolhida.
 
 - **Nova operação enxuta:** escriturador, TAC, nota fiscal (XML), tranches e comissão ficam em "Opções avançadas" (recolhido). "+ Cadastrar nova empresa/escriturador" agora abre o cadastro por cima e volta para a operação com o que já foi digitado, selecionando o cadastro novo (antes saía da tela e perdia tudo).
+
+- **Baixa em um passo (Cobrança):** o caminho principal é só conferir as parcelas + valor atualizado + data do recebimento (hoje) e "Registrar recebimento". Extrato do banco e recebimento parcial ficam em "Receber pelo extrato ou só uma parte" (recolhido; abre sozinho quando há crédito do extrato pré-selecionado ou parcial já registrado).

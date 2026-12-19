@@ -16,12 +16,13 @@
       body: `<form id="bf" novalidate>
         <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)}${x.parcelas_total ? '/' + esc(x.parcelas_total) : ''} · vence ${esc(date(x.due_date))}</div><div class="small" data-pay="${esc(x.installment_id)}"></div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table>
           <div class="note-box small" id="pay-total" hidden></div></div>
+        <div class="fsec" id="bx-manual"><h3>Data do recebimento</h3><div class="small muted" style="margin-bottom:6px">Já vem com o valor atualizado e a data de hoje. Ajuste a data se o dinheiro entrou antes.</div><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
+        <details class="adv-box" id="bx-more"><summary>Receber pelo extrato ou só uma parte</summary>
         <div class="fsec" id="bx-extrato"><h3>Extrato do banco</h3>
           <div class="small muted" style="margin-bottom:8px">Selecione os créditos recebidos. A baixa é feita na data da transação.</div>
           <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="bx-all"> Mostrar todos os créditos pendentes (não só os do CNPJ/nome do sacado e cedente)</label>
           <div id="bx-list" class="small muted">Carregando extrato…</div>
           <div id="bx-sum" class="note-box small" style="margin-top:10px" hidden></div></div>
-        <div class="fsec" id="bx-manual"><h3>Sem extrato (baixa manual)</h3><div class="small muted" style="margin-bottom:6px">Use só se o crédito não estiver no extrato. Informe a data do recebimento.</div><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
         ${items.length === 1 ? `<div class="fsec" id="bx-part"><h3>Recebimento parcial</h3>
           <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input type="checkbox" id="pt-on"> Recebi só uma parte: o saldo continua em aberto</label>
           <div id="pt-box" hidden><div class="small muted" style="margin-bottom:6px">O valor recebido abate primeiro multa, mora e juros; o que sobrar abate o principal. A parcela só fecha quando o saldo zera.</div>
@@ -29,6 +30,7 @@
             <div class="field"><label>Data do recebimento</label><input class="input" name="pt_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div></div>
             <div class="note-box small" id="pt-prev" hidden></div></div>
           <div id="pt-hist" class="small" style="margin-top:6px"></div></div>` : ''}
+        </details>
         <div class="error-box" id="bf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Confirmar baixa</button>' });
     const lines = []; const sel = new Set(); let showAll = false, excess = 'juros'; let payoffTotal = null;
@@ -65,6 +67,7 @@
         const b = ((bal && bal.items) || [])[0]; if (!b) return;
         const h = hist || [];
         if (Number(b.n_partials) > 0) {
+          box.querySelector('#bx-more').open = true;
           const el = box.querySelector(`[data-pay="${CSS.escape(String(one.installment_id))}"]`);
           if (el) el.innerHTML = `Já recebido: <b>${brl(b.paid_total)}</b> em ${b.n_partials} ${Number(b.n_partials) === 1 ? 'parcial' : 'parciais'} · <b>saldo hoje: ${brl(b.value)}</b>`;
           const t = box.querySelector('#pay-total'); if (t) { t.hidden = false; t.innerHTML = `Saldo atualizado hoje: <b>${brl(b.value)}</b> <span class="muted">· já recebido ${brl(b.paid_total)}</span>`; }
@@ -102,7 +105,7 @@
       listEl.innerHTML = rows.length ? `<table class="mini"><tbody>${rows.map((l) => `<tr><td style="width:28px"><input type="checkbox" data-bx="${esc(l.id)}" ${sel.has(l.id) ? 'checked' : ''}></td><td>${esc(l.description)}<div class="small muted">${esc(date(l.date))}${l.match ? ' · CNPJ/nome confere' : ''}</div></td><td class="num"><b>${brl(l.amount)}</b></td></tr>`).join('')}</tbody></table>`
         : '<div class="small muted">Nenhum crédito pendente encontrado para este CNPJ/nome. Marque "Mostrar todos" ou use a baixa manual.</div>';
       listEl.querySelectorAll('[data-bx]').forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.bx) : sel.delete(c.dataset.bx); paint(); }));
-      const has = sel.size > 0; manualEl.hidden = has; sumEl.hidden = !has;
+      const has = sel.size > 0; if (has) box.querySelector('#bx-more').open = true; manualEl.hidden = has; sumEl.hidden = !has;
       okBtn.textContent = partial ? 'Registrar recebimento parcial' : has ? 'Registrar com o extrato' : 'Registrar recebimento';
       if (partial) { manualEl.hidden = true; sumEl.hidden = true; }
       if (has && !partial) {
