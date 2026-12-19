@@ -295,11 +295,11 @@
         <div class="small muted" style="padding:0 12px 12px">A pagar: <b class="u-danger">${brl(sumOut)}</b> · A receber: <b style="color:var(--success)">${brl(sumIn)}</b> · ${shown.length} ${shown.length === 1 ? 'item' : 'itens'}</div></div>
       ${shown.length ? `<div class="card"><div class="table-wrap"><table class="agenda" data-rz="off"><thead><tr><th>Data</th><th>Situação</th><th>Tipo</th><th>Descrição</th><th class="c-extra">Conta</th><th class="num c-extra">Tarifa</th><th class="num">Valor</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => { const out = x.direction !== 'in', paid = isPaid(x); return `<tr><td class="nowrap">${esc(date(dayOf(x)))}</td><td class="nowrap"><span class="tag ${paid ? 'success' : (dayOf(x) < t0 ? 'danger' : 'warning')}">${esc(situ(x))}</span></td><td class="small">${esc(tipo(x))}</td>
-          <td><b>${esc(x.who)}</b><div class="small muted">${esc(x.label)}${x.note && !String(x.note).startsWith('ext:') ? ` · ${esc(x.note)}` : ''}${paid && x.method === 'api' ? ' · API' : ''}</div><div class="small muted sub-extra">${esc(x.account || '—')}${Number(x.fee) ? ` · tarifa ${brl(x.fee)}` : ''}</div><div class="sub-extra sub-acts">${paid ? (canPay && x.method === 'manual' ? `<button class="btn ghost sm" data-cancel="${esc(x.kind)}|${esc(x.ref_id)}">Cancelar</button>` : '')
+          <td><b>${esc(x.who)}</b><div class="small muted">${esc(x.label)}${x.note && !String(x.note).startsWith('ext:') ? ` · ${esc(x.note)}` : ''}${paid && x.method === 'api' ? ' · API' : ''}</div><div class="small muted sub-extra">${esc(x.account || '—')}${Number(x.fee) ? ` · tarifa ${brl(x.fee)}` : ''}</div><div class="sub-extra sub-acts">${paid ? (canPay && x.method === 'manual' ? `<button class="btn ghost sm" data-cancel="${esc(x.kind)}|${esc(x.ref_id)}">Desfazer</button>` : '')
             : `<button class="btn ghost sm" data-qr="${esc(x.kind)}|${esc(x.ref_id)}">QR Pix</button>${!out ? ` <button class="btn ghost sm" data-doc="${esc(x.kind)}|${esc(x.ref_id)}">Cobrança</button>` : ''}${canPay ? ` <button class="btn sm" data-pay="${esc(x.kind)}|${esc(x.ref_id)}">${out ? 'Pagar' : 'Receber'}</button>${x.kind === 'avulso' ? ` <button class="btn ghost sm" data-del="${esc(x.ref_id)}">Excluir</button>` : ''}` : ''}`}</div></td>
           <td class="small c-extra">${esc(x.account || '—')}</td><td class="num small c-extra">${Number(x.fee) ? brl(x.fee) : '—'}</td>
           <td class="num" style="color:${out ? 'var(--danger)' : 'var(--success)'}"><b>${out ? '−' : '+'} ${brl(x.amount)}</b></td>
-          <td class="num nowrap c-acts">${paid ? (canPay && x.method === 'manual' ? `<button class="btn ghost sm" data-cancel="${esc(x.kind)}|${esc(x.ref_id)}">Cancelar</button>` : '')
+          <td class="num nowrap c-acts">${paid ? (canPay && x.method === 'manual' ? `<button class="btn ghost sm" data-cancel="${esc(x.kind)}|${esc(x.ref_id)}">Desfazer</button>` : '')
             : `<button class="btn ghost sm" data-qr="${esc(x.kind)}|${esc(x.ref_id)}">QR Pix</button>${!out ? ` <button class="btn ghost sm" data-doc="${esc(x.kind)}|${esc(x.ref_id)}">Cobrança</button>` : ''}${canPay ? ` <button class="btn sm" data-pay="${esc(x.kind)}|${esc(x.ref_id)}">${out ? 'Pagar' : 'Receber'}</button>${x.kind === 'avulso' ? ` <button class="btn ghost sm" data-del="${esc(x.ref_id)}">Excluir</button>` : ''}` : ''}`}</td></tr>`; }).join('')}</tbody></table></div>${pg.bar}</div>`
         : `<div class="card">${empty('Nada neste período.')}</div>`}`;
     const recList = recs.length ? `<div class="card"><table><thead><tr><th>Descrição</th><th>Evento</th><th>Frequência</th><th>Próximo</th><th class="num">Valor</th><th></th></tr></thead><tbody>
@@ -327,20 +327,20 @@
     el.querySelectorAll('[data-doc]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.doc); if (x) receiptDoc(x, accounts, me); }));
     el.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = async () => {
       const x = find(b.dataset.cancel), out = x && x.direction !== 'in';
-      const ok = await B.confirmAction({ title: out ? 'Cancelar o pagamento' : 'Cancelar o recebimento', text: x && x.kind === 'avulso' ? 'O lançamento volta para a agenda como pendente, e a contabilização e a conciliação dele são desfeitas.' : 'O item volta a ficar a pagar, e a contabilização e a conciliação dele são desfeitas.', confirmLabel: 'Cancelar transação' });
+      const ok = await B.confirmAction({ title: out ? 'Desfazer o pagamento' : 'Desfazer o recebimento', text: x && x.kind === 'avulso' ? 'O lançamento volta para a agenda como pendente, e a contabilização e a conciliação dele são desfeitas.' : 'O item volta a ficar a pagar, e a contabilização e a conciliação dele são desfeitas.', confirmLabel: out ? 'Desfazer pagamento' : 'Desfazer recebimento', danger: true });
       if (ok == null) return;
       const [k, r] = b.dataset.cancel.split('|');
       try { await run(b, () => rpc('partner_payment_reopen', { p_kind: k, p_ref: r }), 'Transação cancelada'); reload(); } catch (_) { /* já avisado */ }
     }));
     el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
-      const ok = await B.confirmAction({ title: 'Excluir lançamento', text: 'O lançamento sai da agenda.', confirmLabel: 'Excluir' });
+      const ok = await B.confirmAction({ title: 'Excluir lançamento', text: 'O lançamento sai da agenda.', confirmLabel: 'Excluir', danger: true });
       if (ok == null) return;
       try { await run(b, () => rpc('partner_treasury_undo', { p_kind: 'avulso', p_ref: b.dataset.del }), 'Lançamento excluído'); reload(); } catch (_) { /* já avisado */ }
     }));
     el.querySelectorAll('[data-redit]').forEach((b) => (b.onclick = () => recurringDrawer(recs.find((r) => r.id === b.dataset.redit), reload)));
     el.querySelectorAll('[data-rtog]').forEach((b) => (b.onclick = async () => { const [id, on] = b.dataset.rtog.split('|'); try { await run(b, () => rpc('partner_recurring_toggle', { p_id: id, p_active: on === '1' }), on === '1' ? 'Recorrência ativada' : 'Recorrência pausada'); reload(); } catch (_) { /* já avisado */ } }));
     el.querySelectorAll('[data-rdel]').forEach((b) => (b.onclick = async () => {
-      const ok = await B.confirmAction({ title: 'Excluir recorrência', text: 'Os lançamentos já pagos permanecem. Os pendentes futuros deixam de ser gerados.', confirmLabel: 'Excluir' });
+      const ok = await B.confirmAction({ title: 'Excluir recorrência', text: 'Os lançamentos já pagos permanecem. Os pendentes futuros deixam de ser gerados.', confirmLabel: 'Excluir', danger: true });
       if (ok == null) return;
       try { await run(b, () => rpc('partner_recurring_delete', { p_id: b.dataset.rdel }), 'Recorrência excluída'); reload(); } catch (_) { /* já avisado */ }
     }));

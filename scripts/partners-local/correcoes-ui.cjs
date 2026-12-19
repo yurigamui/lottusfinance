@@ -178,7 +178,7 @@ const srv = serve(false), srvN = serve(true);
       await nav(pg, OR[k], '#/cobranca', '#list table');
       await pg.click('[data-one=i1]'); await pg.waitForSelector('#bf', { timeout: 5000 }); await pg.waitForTimeout(800);
       ok(callsOf(w, 'partner_installments_payoff').length === 1 && await pg.locator('#pay-total').isHidden() && (await txt(pg, '[data-pay=i1]')) === '', 'RPC payoff falha: sem valor atualizado, drawer segue');
-      ok(/Confirmar baixa manual/.test(await txt(pg, '[data-act=ok]')), 'RPC falha: botão de baixa manual presente');
+      ok(/Registrar recebimento/.test(await txt(pg, '[data-act=ok]')), 'RPC falha: botão de registrar recebimento presente');
       await pg.click('[data-act=ok]'); await pg.waitForTimeout(800);
       ok(callsOf(w, 'partner_mark_received').length === 1 && callsOf(w, 'partner_mark_received')[0].args.p_items[0] === 'i1', 'RPC falha: a baixa manual ainda chama partner_mark_received');
       await common(pg, c, lb + ' (payoff com erro)'); await c.ctx.close();

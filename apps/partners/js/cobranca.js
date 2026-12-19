@@ -12,7 +12,7 @@
   /* Baixa: parcelas em aberto + créditos do extrato do banco (data da transação; diferença vira juros recebidos ou desconto concedido) */
   function baixa(items, done) {
     const total = items.reduce((t, x) => t + Number(x.amount), 0);
-    const box = B.drawer({ title: 'Dar baixa', subtitle: `${items.length} ${items.length === 1 ? 'parcela' : 'parcelas'} · ${brl(total)}`,
+    const box = B.drawer({ title: 'Registrar recebimento', subtitle: `${items.length} ${items.length === 1 ? 'parcela' : 'parcelas'} · ${brl(total)}`,
       body: `<form id="bf" novalidate>
         <div class="fsec"><h3>Parcelas</h3><table class="mini"><tbody>${items.map((x) => `<tr><td><b>${esc(x.sacado)}</b><div class="small muted">${esc(x.cedente)} · parcela ${esc(x.parcela)}${x.parcelas_total ? '/' + esc(x.parcelas_total) : ''} · vence ${esc(date(x.due_date))}</div><div class="small" data-pay="${esc(x.installment_id)}"></div></td><td class="num"><b>${brl(x.amount)}</b></td></tr>`).join('')}</tbody></table>
           <div class="note-box small" id="pay-total" hidden></div></div>
@@ -56,7 +56,7 @@
     function applyPartialMode() {
       partial = !!(ptOn && ptOn.checked); if (ptBox) ptBox.hidden = !partial;
       const ex = box.querySelector('#bx-extrato'); if (ex) ex.hidden = partial; manualEl.hidden = partial || sel.size > 0;
-      okBtn.textContent = partial ? 'Registrar recebimento parcial' : sel.size ? 'Dar baixa com o extrato' : 'Confirmar baixa manual';
+      okBtn.textContent = partial ? 'Registrar recebimento parcial' : sel.size ? 'Registrar com o extrato' : 'Registrar recebimento';
     }
     async function loadPartials() {
       if (!one) return;
@@ -103,7 +103,7 @@
         : '<div class="small muted">Nenhum crédito pendente encontrado para este CNPJ/nome. Marque "Mostrar todos" ou use a baixa manual.</div>';
       listEl.querySelectorAll('[data-bx]').forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.bx) : sel.delete(c.dataset.bx); paint(); }));
       const has = sel.size > 0; manualEl.hidden = has; sumEl.hidden = !has;
-      okBtn.textContent = partial ? 'Registrar recebimento parcial' : has ? 'Dar baixa com o extrato' : 'Confirmar baixa manual';
+      okBtn.textContent = partial ? 'Registrar recebimento parcial' : has ? 'Registrar com o extrato' : 'Registrar recebimento';
       if (partial) { manualEl.hidden = true; sumEl.hidden = true; }
       if (has && !partial) {
         const { rec, diff } = diffInfo();
@@ -245,7 +245,7 @@
     if (tab === 'open') { t.open = Number(t.open || 0) + ffl.reduce((n, x) => n + Number(x.amount || 0), 0); t.open_count = Number(t.open_count || 0) + ffl.length; }
     const kpi = (l, v, sub, bad) => `<div class="card kpi${bad && Number(v) > 0 ? ' alert' : ''}"><span class="lbl">${l}</span><span class="big">${brl(v)}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`;
     el.innerHTML = head('Cobrança', 'Parcelas a receber das operações pagas pelo fundo') + `<div class="kpis">${kpi('A receber', t.open, `${t.open_count} ${t.open_count === 1 ? 'parcela' : 'parcelas'}`)}${kpi('Vencido', t.overdue, `${t.overdue_count} ${t.overdue_count === 1 ? 'parcela' : 'parcelas'}`, true)}${kpi('Vence em 7 dias', t.next7)}${kpi('Recebido em 30 dias', t.received30)}</div>`
-      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Dar baixa nas selecionadas</button>' + '</div><div id="list"></div>';
+      + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Registrar recebimento das selecionadas</button>' + '</div><div id="list"></div>';
     const uniq = (k) => [...new Set(d.items.map((x) => x[k]).filter(Boolean))].sort((a, b2) => String(a).localeCompare(String(b2), 'pt-BR')).map((v) => [v, k === 'instrument' ? (INSTR[v] || v) : v]);
     const FIELDS = [{ k: 'op_code', label: 'Operação', type: 'select', all: 'Todas as operações', options: uniq('op_code') }, { k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
       { k: 'instrument', label: 'Tipo de operação', type: 'select', all: 'Todos os tipos', options: uniq('instrument') }, { k: 'series', label: 'Série', type: 'select', all: 'Todas as séries', options: uniq('series') },
@@ -270,7 +270,7 @@
           <td>${esc(x.cedente)}</td>
           <td>${esc(INSTR[x.instrument] || '—')}</td>
           <td class="num"><b>${brl(x.amount)}</b>${parc[x.installment_id] ? `<div class="small muted">Parcial · recebido ${brl(parc[x.installment_id].paid_total)} · saldo ${brl(parc[x.installment_id].value)}</div>` : ''}</td>
-          <td class="num">${openRow(x) ? `${canBaixa ? (x.ff ? `<button class="btn sm" data-ffr="${esc(x.operation_id)}">Receber</button>` : `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>`) : ''}` : ''}</td></tr>`).join('')}
+          <td class="num">${openRow(x) ? `${canBaixa ? (x.ff ? `<button class="btn sm" data-ffr="${esc(x.operation_id)}">Registrar recebimento</button>` : `<button class="btn sm" data-one="${esc(x.installment_id)}">Dar baixa</button>`) : ''}` : ''}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(d.items.length ? 'Nada encontrado com esses filtros.' : 'Nenhuma parcela nesta lista.')}</div>`;
       B.ui.pagerBind(el, 'cobr:' + tab, paint);
       el.querySelectorAll('[data-pick]').forEach((c) => (c.onchange = () => { c.checked ? picked.add(c.dataset.pick) : picked.delete(c.dataset.pick); sync(); }));

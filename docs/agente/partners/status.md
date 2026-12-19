@@ -44,3 +44,8 @@ Migração 20261221200000 pronta e testada local (11/11), NÃO aplicada. Aguarda
 
 ## 2026-12-21 · Aplicadas em produção: tarifa, baixa parcial, data da operação
 Próximo passo: Yuri publica o front (cobranca.js?v=20261221b, manual.js?v=20261221c, core.js?v=20261221a) e testa: baixa parcial, nova operação com TAC, data de escrituração/pagamentos. Aguarda resposta de P-CONT-04 (evento obrigatório).
+
+## 23/12/2026 — Onda 1 de UX (itens da `ux-analise.md`)
+Feito: `portal.js` carregado uma vez; placeholder `dd/mm/aaaa` nas datas; `label for` automático em `B.formInit`; janelas com algo digitado não fecham por Esc/clique no fundo; confirmações em ignorar/excluir linha do extrato e encerrar série; `danger` em excluir/desfazer da Tesouraria; rótulos "Registrar recebimento" e "Desfazer pagamento"; caminhos "Configurações › Contabilidade › …"; aviso de inatividade 2 min antes; login mantém o e-mail; toasts sem título; nomes de representantes em maiúsculas.
+Não feito da Onda 1: remover código morto (`confissao()` em cobranca.js, `noteHtml`, `wireTr`), foco na senha após erro de login.
+Testes: UI de contabil, correcoes, tac, tranches, parcial, serie, marca, conexoes, webhooks, cadastro-outro, faturamento-admin passam. Falhas que já existiam antes: `juros-ui` (mensagens de 20 códigos de erro) e `vars-ui` (setas). Sem teste novo para o bloqueio de fechamento, o aviso de inatividade e o `label for`.

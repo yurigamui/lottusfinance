@@ -288,7 +288,7 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     const w = newWorld(); w.missing = [{ key: 'escrituracao', label: 'Custo de escrituração' }, { key: 'pg_escrituracao', label: 'Pagamento de escrituração' }];
     const { ctx, pg, errs } = await setup(browser, 1280, w); await openMov(pg, oA); await pg.waitForSelector('#toast-root .toast', { timeout: 5000 });
     const tt = await txt(pg, '#toast-root');
-    ok(/Parametrize o evento contábil para lançar: Custo de escrituração, Pagamento de escrituração/.test(tt) && /Regras de Lançamento/.test(tt) && /não são lançados/.test(tt), 'toast de erro lista o que falta e aponta Regras de Lançamento');
+    ok(/Parametrize o evento contábil para lançar: Custo de escrituração, Pagamento de escrituração/.test(tt) && /Contabilidade › Regras/.test(tt) && /não são lançados/.test(tt), 'toast de erro lista o que falta e aponta Configurações › Contabilidade › Regras');
     ok(await pg.locator('#toast-root .toast.error').count() >= 1, 'toast é do tipo erro');
     ok(errs.length === 0, 'sem erro de JS/CSP ' + errs.join(';')); await ctx.close();
     const w2 = newWorld(); const s2 = await setup(browser, 1280, w2); await openMov(pg === null ? s2.pg : s2.pg, oA); await s2.pg.waitForTimeout(500);
