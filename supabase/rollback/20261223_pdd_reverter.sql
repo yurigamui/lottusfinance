@@ -17,6 +17,8 @@ select pg_temp._patch('public._acct_post(uuid,date,text,text,jsonb,uuid,uuid)',
   array[$q$when 'jnc' then 'juros_nota_comercial' when 'pdd' then 'pdd' else null end;$q$, $q$when v_pref in ('op', 'apr', 'jnc', 'pdd', 'comop', 'escr') then$q$, $q$if ((p_event is not null and v_pref = 'val') or v_pref = 'pdd') and (p_lines->0->>'s')::numeric < 0 then$q$],
   array[$q$when 'jnc' then 'juros_nota_comercial' else null end;$q$, $q$when v_pref in ('op', 'apr', 'jnc', 'comop', 'escr') then$q$, $q$if p_event is not null and v_pref = 'val' and (p_lines->0->>'s')::numeric < 0 then$q$],
   $q$when 'pdd' then 'pdd'$q$);
+select pg_temp._patch('public._acct_post(uuid,date,text,text,jsonb,uuid,uuid)',
+  array[E'  if v_ev is null and v_pref = ''pdd'' then return; end if;\n'], array[''], $q$v_pref = 'pdd' then return;$q$);
 -- _acct_sync e catálogo: remover o bloco/ item da PDD reaplicando o corpo anterior (bloco entre "if exists (... 'pdd')" e o "analyze") e o item 'pdd' do catálogo.
 do $$
 declare v_oid oid := to_regprocedure('public._acct_sync(uuid)'); v_def text; a int; b int;
