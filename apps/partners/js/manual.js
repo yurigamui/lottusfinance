@@ -34,7 +34,7 @@
     return { ok, key, number: ide ? q(ide, 'nNF') : '', issued_at: ide ? (q(ide, 'dhEmi') || q(ide, 'dEmi')) : '', total, dups, emit: { doc: emitDoc, name: emit ? q(emit, 'xNome') : '' }, dest: { doc: dest ? q(dest, 'CNPJ') || q(dest, 'CPF') : '', name: dest ? q(dest, 'xNome') : '' } };
   }
 
-  B.newOperation = async function (onDone, preset) {
+  B.newOperation = async function (onDone, preset, draft) {
     const [series, ceds, sacs, escs, origs] = await Promise.all([rpc('partner_series_list').catch(() => []), Promise.all([rpc('partner_parties_list', { p_kind: 'cedente' }).catch(() => []), rpc('partner_app_cedentes').catch(() => [])]).then(([a, b]) => [...a, ...b]), rpc('partner_parties_list', { p_kind: 'sacado' }).catch(() => []),
       rpc('partner_parties_list', { p_kind: 'escriturador' }).catch(() => []), rpc('partner_originators_list').catch(() => [])]);
     const open = series.filter((s) => s.status === 'open');
@@ -54,17 +54,6 @@
           <div class="grid-2 u-mt10"><div class="field"><label>Encargos (multa/juros) <span class="small muted">somados</span></label>${B.affix('<input class="input" name="charges" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div>
             <div class="field"><label>Desconto <span class="small muted">subtraído</span></label>${B.affix('<input class="input" name="discount" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div></div>
           <div id="cf-prev" class="note-box small u-mt10" hidden></div></div>
-        <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
-          <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
-          <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
-        <div class="fsec" id="tac-row"><h3>TAC (opcional)</h3>
-          <div class="field" style="margin-bottom:12px">${B.seg('tac_k', [['fixed', 'Valor em R$'], ['percent', '% da face']], 'fixed')}</div>
-          <div class="grid-2"><div class="field"><label id="tac-l">Valor da TAC</label><div id="tac-w-fixed">${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div><div id="tac-w-pct" hidden>${B.affix('<input class="input" name="tac_pct" data-mask="rate" placeholder="0,00" inputmode="decimal">', { suf: '% da face' })}</div><div class="help" id="tac-calc" aria-live="polite"></div></div>
-            <div class="field"><label>Data para receber</label><input class="input" name="tac_on" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div></div>
-          <div id="tac-more" hidden><div class="grid-2 u-mt8"><div class="field"><label>Evento contábil</label><select class="input" name="tac_ev">${tacEvs.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
-            <div class="field"><label>Conta do fundo</label><select class="input" name="tac_acc">${(tacAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div></div>
-          <div class="help">Cria um recebimento a receber do cedente em Tesouraria › Pagamentos. Não altera o valor líquido da operação.</div></div></div>
-        <div class="fsec" id="xml-row"><h3>Nota fiscal (opcional)</h3><label class="filebox"><input type="file" id="xml-file" accept=".xml,text/xml,application/xml" hidden><span class="btn secondary sm">Importar XML da NF-e</span><span class="fname" id="xml-name">Preenche valores e vencimentos</span></label></div>
         <div class="fsec"><h3>Valores</h3><div class="fgrid">
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
           <div class="field" id="rk-row" style="display:none"><label>Tipo de taxa</label>${B.seg('rk', [['pre', 'Pré-fixada'], ['pos', 'Pós-fixada']], 'pre')}</div>
@@ -77,6 +66,18 @@
           <div class="field"><label>1º vencimento</label><input class="input" name="first_due" data-mask="date"></div>
           <div class="field"><label>Série (lastro)</label><select class="input" name="series">${open.length ? open.map((s) => `<option value="${esc(s.id)}">${esc(B.serie(s.emission, s.series))} · livre ${brl(s.available)}</option>`).join('') : '<option value="">Nenhuma série aberta</option>'}</select></div></div></div>
         <div class="fsec" id="sched" style="display:none"></div>
+        <details class="adv-box" id="adv"><summary>Opções avançadas <span class="small muted">escriturador, TAC, nota fiscal, tranches e comissão</span></summary>
+        <div class="fsec" id="xml-row"><h3>Nota fiscal (opcional)</h3><label class="filebox"><input type="file" id="xml-file" accept=".xml,text/xml,application/xml" hidden><span class="btn secondary sm">Importar XML da NF-e</span><span class="fname" id="xml-name">Preenche valores e vencimentos</span></label></div>
+        <div class="fsec" id="esc-row" style="display:none"><h3>Escriturador (opcional)</h3><select class="input" name="esc"><option value="">Sem escriturador</option>${escs.map((e) => `<option value="${esc(e.id)}">${esc(e.legal_name)}</option>`).join('')}</select>
+          <button type="button" class="linkbtn" data-new="escriturador">+ Cadastrar novo escriturador</button>
+          <div class="u-mt10 field"><label>Custo de escrituração</label>${B.affix('<input class="input" name="esc_cost" data-mask="money" placeholder="0,00">', { pre: 'R$' })}<div class="help">Valor que deve ser repassado ao escriturador. Vai para a Tesouraria.</div></div></div>
+        <div class="fsec" id="tac-row"><h3>TAC (opcional)</h3>
+          <div class="field" style="margin-bottom:12px">${B.seg('tac_k', [['fixed', 'Valor em R$'], ['percent', '% da face']], 'fixed')}</div>
+          <div class="grid-2"><div class="field"><label id="tac-l">Valor da TAC</label><div id="tac-w-fixed">${B.affix('<input class="input" name="tac" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div><div id="tac-w-pct" hidden>${B.affix('<input class="input" name="tac_pct" data-mask="rate" placeholder="0,00" inputmode="decimal">', { suf: '% da face' })}</div><div class="help" id="tac-calc" aria-live="polite"></div></div>
+            <div class="field"><label>Data para receber</label><input class="input" name="tac_on" data-mask="date" value="${B.mask.toBr(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10))}"></div></div>
+          <div id="tac-more" hidden><div class="grid-2 u-mt8"><div class="field"><label>Evento contábil</label><select class="input" name="tac_ev">${tacEvs.map((e) => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('')}</select></div>
+            <div class="field"><label>Conta do fundo</label><select class="input" name="tac_acc">${(tacAccounts || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div></div>
+          <div class="help">Cria um recebimento a receber do cedente em Tesouraria › Pagamentos. Não altera o valor líquido da operação.</div></div></div>
         <div class="fsec" id="tr-sec"><h3>Liberação em tranches (opcional)</h3>
           <div class="help">Use para liberar o valor ao cedente em mais de uma data. A soma das tranches precisa ser igual ao valor líquido da operação. Sem tranches, a liberação é única.</div>
           <div id="tl" class="u-mt10"></div>
@@ -84,6 +85,7 @@
             <label class="small muted" for="tl-n">Dividir em</label><input class="input" id="tl-n" data-mask="int" inputmode="numeric" value="2" style="width:64px" aria-label="Número de tranches"><button type="button" class="btn ghost sm" id="tl-eq">Dividir igualmente (mensal)</button></div>
           <div class="small u-mt10" id="tl-sum" aria-live="polite"></div></div>
         ${B.commission.html(origs)}
+        </details>
         <div class="error-box" id="nf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Criar operação</button>' });
     const f = box.querySelector('#nf'), err = box.querySelector('#nf-err'), sched = box.querySelector('#sched');
@@ -243,7 +245,24 @@
     f.ced.addEventListener('change', () => { if (isCf()) cfOps(); });
     ['instrument', 'amount', 'rate', 'n', 'period', 'first_due', 'start_date'].forEach((k) => { const h = () => { if (k === 'start_date') return redo(false); if (nfe && k !== 'rate' && k !== 'instrument') return; redo(true); }; f[k].addEventListener('input', h); f[k].addEventListener('change', h); });
     sync();
-    box.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => { closeModal(); location.hash = `#/cadastros/${b.dataset.new}/novo`; }));
+    /* "+ Cadastrar nova ...": abre o cadastro por cima e volta para esta tela com o que já foi digitado, já escolhendo o cadastro novo */
+    box.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => {
+      const kind = b.dataset.new, values = {};
+      [...f.elements].forEach((el) => { if (el.name && el.type !== 'file' && el.type !== 'button') values[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
+      const snap = { values, kind, prev: { cedente: ceds.map((x) => x.cnpj), sacado: sacs.map((x) => x.cnpj), escriturador: escs.map((x) => x.id) }, adv: box.querySelector('#adv').open };
+      closeModal();
+      B.partyForm(kind, null, () => B.newOperation(onDone, preset, snap));
+    }));
+    if (draft) {
+      ['instrument', 'tac_k', 'rk', 'ri'].forEach((k) => { if (draft.values[k] != null) B.setSeg(box, k, draft.values[k]); });
+      Object.entries(draft.values).forEach(([k, v]) => { const el = f.elements[k]; if (!el || ['instrument', 'tac_k', 'rk', 'ri'].includes(k) || el.length) return; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+      const pickNew = (list, sel, prev, key) => { const i = list.findIndex((x) => !prev.includes(x[key])); if (i >= 0) sel.value = key === 'id' ? list[i].id : String(i); };
+      if (draft.kind === 'cedente') pickNew(ceds, f.ced, draft.prev.cedente, 'cnpj');
+      if (draft.kind === 'sacado') pickNew(sacs, f.sac, draft.prev.sacado, 'cnpj');
+      if (draft.kind === 'escriturador') pickNew(escs, f.esc, draft.prev.escriturador, 'id');
+      if (draft.adv || draft.kind === 'escriturador') box.querySelector('#adv').open = true;
+      sync(); redo(false);
+    }
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     box.querySelector('[data-act=ok]').onclick = async (ev) => {
       if (isCf()) {

@@ -238,3 +238,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - P-PDD-02: testes SQL locais da PDD (cálculo, aumento/redução, rollback) não existem; só dry-run em produção revertido. Medir desempenho do _acct_sync. Confirmar com o Yuri se cobrança cancelada ainda devida deve ficar fora da PDD.
 - P-OP-01: a tela da operação não mostra mais as fases (pagamento/recebimento ficam na Tesouraria e na Cobrança). Conferir se "Parte da Lottus" (registrar pagamento à Lottus) e "Desfazer pagamento" têm caminho na Tesouraria; o código antigo (payInner, recvRows) ficou sem uso em portal.js.
 - P-PDD-04: PDD diária só testada em transação revertida em produção; sem teste SQL local nem medição de desempenho (dias × parcelas).
+
+- **P-NOP-01:** sem teste de UI para a restauração do rascunho da Nova operação após "+ Cadastrar nova ..." (testado só: tac, tranches, parcial, cadastro-outro com a seção avançada aberta). Não verificado pelo `verificador`.

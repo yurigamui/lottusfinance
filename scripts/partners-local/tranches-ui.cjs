@@ -106,7 +106,7 @@ const common = async (pg, c, label, dark) => {
 
 const srv = serve(false), srvN = serve(true);
 const openNew = async (pg, origin, inst) => {
-  await nav(pg, origin, '#/assinar/analise', '#newop'); await pg.click('#newop'); await pg.waitForSelector('#nf');
+  await nav(pg, origin, '#/assinar/analise', '#newop'); await pg.click('#newop'); await pg.waitForSelector('#nf'); await pg.evaluate(() => { const a = document.querySelector('#adv'); if (a) a.open = true; });
   if (inst) await pg.click(`[data-seg=instrument] [data-v=${inst}]`);
 };
 const fillBase = async (pg, { amount = '10.000,00', rate = '2', n = '3', due = '10/01/2027' } = {}) => {
