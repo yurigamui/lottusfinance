@@ -44,7 +44,7 @@
 
   const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const daysTo = (iso) => (iso ? Math.round((new Date(iso + 'T12:00:00') - new Date(todayIso() + 'T12:00:00')) / 86400000) : null);
-  const dueText = (iso) => { const n = daysTo(iso); return n == null ? '' : n < 0 ? `vencida há ${-n} dias` : n === 0 ? 'vence hoje' : `em ${n} dias`; };
+  const dueText = (iso) => { const n = daysTo(iso); return n == null ? '' : n < 0 ? '' : n === 0 ? 'vence hoje' : `em ${n} dias`; };
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   /* Etapas da operação: a mesma régua do app, do Partners e do Admin */
@@ -266,7 +266,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         <div class="u-g8c row"><b>${brl(i.amount)}</b>${open && canBaixa && ['ativo', 'vencido'].includes(o.stage) ? `<button class="btn ghost sm" data-baixa="${esc(i.installment_id)}">Registrar recebimento</button>` : ''}</div></div>`; }).join('');
     const doneN = items.length - openItems.length;
     /* Sem etapas na tela: o pagamento é feito na Tesouraria e o recebimento na Cobrança. Aqui fica só o que ainda exige ação na operação: decisão e assinatura. */
-    const stageHtml = cur === 0 ? `<div class="stage-block">${approveHtml}</div>` : cur === 1 ? '<div class="stage-block"><div id="manual-box" class="manual-box" hidden></div></div>' : cur > 1 && isManual ? '<div class="stage-block"><div id="sig-done"></div></div>' : '';
+    const stageHtml = cur === 0 ? `<div class="stage-block">${approveHtml}</div>` : cur === 1 ? '<div class="stage-block"><div id="manual-box" class="manual-box" hidden></div></div>' : '';
     /* Nota comercial: condições, liberação em tranches (parcelamento do pagamento), cronograma e resgates */
     const noteHtml = !note ? '' : (() => {
       const t = note.terms || {}, trs = note.tranches || [], sch = note.schedule || [], rds = note.redemptions || [];
@@ -292,9 +292,9 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
       const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
       const rows = trList.map((r) => `<tr><td>${esc(r.seq)}ª</td><td>${date(r.release_date)}</td><td class="num"><b>${brl(r.amount)}</b></td><td><span class="tag ${(TS[r.status] || [])[1] || ''}">${esc((TS[r.status] || [r.status])[0])}</span>${r.paid_at ? ` <span class="small muted">${date(r.paid_at)}</span>` : ''}</td>
-        <td class="num">${trEditOk && r.status === 'pending' ? `<button class="btn secondary sm" data-tpay="${esc(r.id)}">Registrar pagamento</button>` : ''}</td></tr>`).join('');
+        </tr>`).join('');
       return `<div class="card" id="tr-card"><div class="card-head"><h2>Liberação em tranches</h2><span class="small muted">${trList.length} ${trList.length === 1 ? 'tranche' : 'tranches'} · ${brl(tot)}</span></div>
-        <div style="overflow:auto"><table class="mini"><thead><tr><th>#</th><th>Liberação</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+        <div style="overflow:auto"><table class="mini"><thead><tr><th>#</th><th>Liberação</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     })();
     const ffHtml = !ff ? '' : `<div class="card" id="ff-card"><div class="card-head"><h2>Fluxo futuro</h2>${ff.can_receive ? '<button class="btn sm" id="ff-recv">Registrar recebimento</button>' : ''}</div>
       <dl class="kv"><dt>Valor inicial</dt><dd>${brl(ff.initial)}</dd><dt>Taxa</dt><dd>${ff.rate_kind === 'pos' ? `${ff.rate_index === 'ipca' ? 'IPCA' : 'CDI'} + ${pct(ff.rate)} a.m. · pós-fixada` : `${pct(ff.rate)} a.m. · pré-fixada`} · juros compostos por dia</dd><dt>Início</dt><dd>${date(ff.start_date)}</dd>
@@ -385,7 +385,6 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const baixaOf = (list) => list.map((i) => ({ installment_id: i.installment_id, operation_id: id, sacado: i.debtor_name, cedente: c.legal_name, parcela: i.installment, due_date: i.due_date, amount: i.amount }));
     el.querySelectorAll('[data-baixa]').forEach((b) => (b.onclick = () => B.baixaParcelas(baixaOf(items.filter((i) => i.installment_id === b.dataset.baixa)), B.reload)));
     const ba = el.querySelector('#baixa-all'); if (ba) ba.onclick = () => B.baixaParcelas(baixaOf(openItems), B.reload);
-    const sd = el.querySelector('#sig-done'); if (sd && B.docsBox) B.docsBox(sd, id, () => null);
     el.querySelectorAll('[data-doc]').forEach((b) => (b.onclick = () => B.openFile('company-docs', x.documents[b.dataset.doc].path)));
     el.querySelectorAll('[data-xml]').forEach((b) => (b.onclick = () => B.downloadFile('invoices', xmls[b.dataset.xml].xml_path, `NF-e ${xmls[b.dataset.xml].number || ''}.xml`)));
     el.querySelectorAll('[data-nfxml]').forEach((b) => (b.onclick = (e) => {

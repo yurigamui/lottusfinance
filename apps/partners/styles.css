@@ -1970,3 +1970,9 @@ select[data-bank-pick] { display: none !important; }
 /* Nova operação: opções avançadas recolhidas */
 .adv-box { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 8px; }
 .adv-box > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-weight: 600; }
+
+/* Liberação em tranches: colunas alinhadas e com respiro */
+#tr-card table.mini { table-layout: auto; border-collapse: collapse; }
+#tr-card table.mini th, #tr-card table.mini td { padding: 10px 14px; text-align: left; vertical-align: middle; white-space: nowrap; }
+#tr-card table.mini th.num, #tr-card table.mini td.num { text-align: right; }
+#tr-card table.mini tbody tr + tr td { border-top: 1px solid var(--line); }
