@@ -111,13 +111,13 @@ const srv = serve(false), srvN = serve(true);
     const w = newWorld(); const c = await setup(browser, width, w, { dark }); const pg = c.pg;
     await nav(pg, OR[k], '#/cobranca', '#list table');
     const h = await headers(pg);
-    ok(h.includes('Operação') && h.includes('Parcela') && h.indexOf('Operação') < h.indexOf('Parcela') && h.indexOf('Parcela') < h.indexOf('Sacado'), 'colunas Operação e Parcela antes de Sacado: ' + h.join('|'));
+    ok(h.includes('Operação') && h.includes('Parcela') && h.includes('Sacado e cedente') && h.indexOf('Operação') < h.indexOf('Parcela') && h.indexOf('Parcela') < h.indexOf('Sacado e cedente'), 'colunas Operação e Parcela antes de Sacado: ' + h.join('|'));
     if (process.env.DBG) console.log(JSON.stringify(await pg.evaluate(() => [...document.querySelectorAll('#list thead th')].map((t) => [t.textContent.trim(), Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().width)]))));
     const rows = await rowsText(pg);
     ok(rows.length === 4, '4 linhas: ' + rows.length);
     const cells = await pg.evaluate(() => [...document.querySelectorAll('#list tbody tr')].map((r) => { const t = [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim()); return t; }));
     const iOp = h.indexOf('Operação'), iPa = h.indexOf('Parcela'), iSa = h.indexOf('Sacado');
-    ok(cells.some((r) => r[iOp] === 'IDEAL-01') && cells.some((r) => r[iOp] === 'A0000000') && cells.some((r) => r[iOp] === '—'), 'códigos IDEAL-01, A0000000 e "—" quando sem código');
+    ok(cells.some((r) => r[iOp].startsWith('IDEAL-01')) && cells.some((r) => r[iOp].startsWith('A0000000')) && cells.some((r) => r[iOp].startsWith('—')), 'códigos IDEAL-01, A0000000 e "—" quando sem código');
     ok(cells.some((r) => r[iPa] === '2/12') && cells.some((r) => r[iPa] === '3/12') && cells.some((r) => r[iPa] === '1/1') && cells.some((r) => r[iPa] === '1'), 'parcela no formato 2/12 (e "1" sem total): ' + cells.map((r) => r[iPa]).join(','));
     ok(cells.every((r) => !/parcela/i.test(r[iSa])), 'sacado não mostra mais "parcela": ' + cells.map((r) => r[iSa]).join(' | '));
     // filtro por Operação

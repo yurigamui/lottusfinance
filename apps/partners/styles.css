@@ -1976,3 +1976,10 @@ select[data-bank-pick] { display: none !important; }
 #tr-card table.mini th, #tr-card table.mini td { padding: 10px 14px; text-align: left; vertical-align: middle; white-space: nowrap; }
 #tr-card table.mini th.num, #tr-card table.mini td.num { text-align: right; }
 #tr-card table.mini tbody tr + tr td { border-top: 1px solid var(--line); }
+
+/* Menu "Mais ações" */
+.more-menu { position: relative; }
+.more-menu > summary { list-style: none; cursor: pointer; }
+.more-menu > summary::-webkit-details-marker { display: none; }
+.more-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 190px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.more-pop .linkbtn { text-align: left; padding: 10px 12px; min-height: 40px; }
