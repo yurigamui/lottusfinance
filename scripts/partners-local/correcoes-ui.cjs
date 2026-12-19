@@ -196,7 +196,7 @@ const srv = serve(false), srvN = serve(true);
       ok(i > 0 && h.indexOf('Valor') < i && i < h.indexOf('Líquido'), `[${mode}] coluna "Valor atualizado" entre Valor e Líquido`);
       const byName = Object.fromEntries(cells.map((r) => [r[0].replace(/\s*(Tier.*|[A-E])?$/, ''), r]));
       const r1 = cells.find((r) => /Cedente Um/.test(r[0])), r2 = cells.find((r) => /Cedente Dois/.test(r[0]));
-      if (mode === 'payoff') ok(/4\.321,09/.test(r1[i]) && /2 em atraso/.test(r1[i]) && !/9999|R\$\s*1,00/.test(r1[i]) && /700,00/.test(r2[i]) && !/em atraso/.test(r2[i]), 'payoff: 4.321,09 + "2 em atraso"; 700,00 sem atraso: ' + r1[i] + ' / ' + r2[i]);
+      if (mode === 'payoff') ok(/4\.321,09/.test(r1[i]) && !/em atraso/.test(r1[i]) && !/9999|R\$\s*1,00/.test(r1[i]) && /700,00/.test(r2[i]) && !/em atraso/.test(r2[i]), 'payoff: 4.321,09 + sem "em atraso"; 700,00: ' + r1[i] + ' / ' + r2[i]);
       if (mode === 'fallback') ok(/4\.100,50/.test(r1[i]) && /—/.test(r2[i]), 'sem payoff: cai para updated.value (4.100,50); sem updated "—": ' + r1[i] + ' / ' + r2[i]);
       if (mode === 'null') ok(r1[i] === '—' && r2[i] === '—', 'payoff:null: "—" (ignora updated): ' + r1[i] + ' / ' + r2[i]);
       await common(pg, c, `${lb} [${mode}]`);
