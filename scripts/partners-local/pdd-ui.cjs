@@ -66,7 +66,7 @@ const srv = serve(false), srvN = serve(true);
   await pg.goto(origin + '/#/config/pdd'); await pg.waitForSelector('#pdd', { timeout: 10000 });
   const tabs = await pg.evaluate(() => [...document.querySelectorAll('.tabs [data-tab]')].map((b) => b.textContent.trim()));
   ok(tabs.includes('PDD') && tabs.indexOf('PDD') === tabs.indexOf('Contabilidade') + 1, 'aba PDD logo depois de Contabilidade');
-  ok(await pg.locator('#pdd tbody tr').count() === 3 && /ainda não foram definidos/.test(await pg.locator('#pdd').textContent()), 'faixas padrão e aviso de percentuais não definidos');
+  ok(await pg.locator('#pdd tbody tr').count() === 3 && !/ainda não foram definidos/.test(await pg.locator('#pdd').textContent()), 'faixas padrão, sem aviso de percentuais não definidos');
   const from = await pg.evaluate(() => [...document.querySelectorAll('#pdd tbody tr td:first-child')].map((t) => t.textContent.trim()));
   ok(from.join() === '1,31,61', 'coluna "De" calculada: ' + from.join());
   // % inválido

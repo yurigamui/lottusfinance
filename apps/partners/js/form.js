@@ -22,8 +22,8 @@
   B.rateUnit = (input) => {
     const suf = input.closest('.affix') && input.closest('.affix').querySelector('.suf'); if (!suf) return;
     input.dataset.unit = 'am';
-    suf.style.pointerEvents = 'auto'; suf.style.cursor = 'pointer'; suf.style.textDecoration = 'underline dotted'; suf.setAttribute('role', 'button'); suf.tabIndex = 0;
-    suf.title = 'Clique para alternar entre ao mês e ao ano';
+    suf.style.pointerEvents = 'auto'; suf.classList.add('suf-btn'); suf.setAttribute('role', 'button'); suf.tabIndex = 0;
+    suf.title = 'Clique para alternar entre ao mês (a.m.) e ao ano (a.a.)';
     const flip = () => { const aa = input.dataset.unit !== 'aa'; input.dataset.unit = aa ? 'aa' : 'am'; suf.textContent = aa ? '% a.a.' : '% a.m.'; input.dispatchEvent(new Event('change', { bubbles: true })); };
     suf.onclick = flip; suf.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
   };
