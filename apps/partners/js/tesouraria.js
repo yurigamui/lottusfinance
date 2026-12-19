@@ -72,7 +72,7 @@
     const sync = () => {
       const isApi = !inn && !isTr && f.acc.selectedOptions[0].dataset.api === '1';
       api.style.display = isApi ? '' : 'none';
-      note.textContent = isTr ? '' : isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : 'Esta conta não tem API de pagamento. Pague no banco e marque como pago para registrar.';
+      note.textContent = isTr ? '' : isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : '';
       note.hidden = !note.textContent;
       api.disabled = isApi && !x.pix_key;
     };
