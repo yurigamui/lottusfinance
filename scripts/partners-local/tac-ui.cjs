@@ -110,7 +110,7 @@ const common = async (pg, c, label, dark) => {
 
 
 const srv = serve(false), srvN = serve(true);
-const openNew = async (pg, origin, inst) => { await nav(pg, origin, '#/assinar/analise', '#newop'); await pg.click('#newop'); await pg.waitForSelector('#nf'); if (inst) await pg.click(`[data-seg=instrument] [data-v=${inst}]`); };
+const openNew = async (pg, origin, inst) => { await nav(pg, origin, '#/assinar/analise', '#newop'); await pg.click('#newop'); await pg.waitForSelector('#nf'); await pg.evaluate(() => { const a = document.querySelector('#adv'); if (a) a.open = true; }); if (inst) await pg.click(`[data-seg=instrument] [data-v=${inst}]`); };
 const fillBase = async (pg) => { await pg.selectOption('[name=ced]', '0'); if (await pg.locator('#sac-row').isVisible()) await pg.selectOption('[name=sac]', '0'); await pg.fill('[name=amount]', '10.000,00'); await pg.fill('[name=rate]', '2'); await pg.fill('[name=n]', '3'); await pg.fill('[name=first_due]', '10/01/2027'); await pg.waitForTimeout(700); };
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r)); await new Promise((r) => srvN.listen(0, '127.0.0.1', r));

@@ -1966,3 +1966,7 @@ select[data-bank-pick] { display: none !important; }
 /* pagamento: tarifa recolhida */
 .fee-box { margin: 6px 0 10px; border-top: 0; }
 .fee-box > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+
+/* Nova operação: opções avançadas recolhidas */
+.adv-box { margin: 12px 0; border-top: 1px solid var(--line); padding-top: 8px; }
+.adv-box > summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-weight: 600; }
