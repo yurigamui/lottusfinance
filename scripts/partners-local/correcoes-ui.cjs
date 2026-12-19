@@ -45,6 +45,7 @@ function rpcReply(w, fn, a) {
     case 'partner_me': return { funder: { id: FID, legal_name: 'Fundo Exemplo FIDC', trade_name: 'Fundo Exemplo' }, name: 'Pessoa Exemplo', email: 'exemplo@example.com', role: 'admin', is_admin: true, can_sign: true, partner: true, routing: true };
     case 'partner_settings': return { me: { is_admin: true, can_sign: true }, funder: {}, team: [] };
     case 'partner_receivables': return { totals: { open: 2800, open_count: 4, overdue: 1000, overdue_count: 1, next7: 500, received30: 0 }, items: RECV };
+    case 'partner_mark_received_v2': return 'ativo';
     case 'partner_installments_payoff': if (w.failPayoff) throw new Err('unavailable'); return PAYOFF;
     case 'partner_baixa_lines': return [];
     case 'partner_operations': return a.p_tab === 'pending' ? [] : OPS(w.ops);
@@ -155,20 +156,20 @@ const srv = serve(false), srvN = serve(true);
     // linha
     let w = newWorld(); let c = await setup(browser, width, w); let pg = c.pg;
     await nav(pg, OR[k], '#/cobranca', '#list table');
-    await pg.click('[data-one=i1]'); await pg.waitForSelector('#pay-total:not([hidden])', { timeout: 5000 });
-    ok(/Valor atualizado: .*987,66.*desconto de .*12,34.* por pagar 27 dias antes/.test(await txt(pg, '[data-pay=i1]')), 'linha: antecipação mostra valor e desconto: ' + await txt(pg, '[data-pay=i1]'));
-    ok(/Valor atualizado hoje: .*987,66/.test(await txt(pg, '#pay-total')) && /desconto por antecipação/.test(await txt(pg, '#pay-total')), 'linha: total "Valor atualizado hoje": ' + await txt(pg, '#pay-total'));
+    await pg.click('[data-one=i1]'); await pg.waitForSelector('#bx-vals', { timeout: 5000 }); await pg.waitForTimeout(600);
+    ok(/987,66/.test(await pg.inputValue('[name=pr0]')) && /987,66/.test(await txt(pg, '[data-tot="0"]')), 'linha: antecipação preenche principal e total 987,66: ' + await pg.inputValue('[name=pr0]'));
+    ok(!/Valor atualizado|vence 2|parcela 1/.test(await txt(pg, '#bf')) && /Principal/.test(await txt(pg, '#bf')) && /Juros/.test(await txt(pg, '#bf')) && /Multa/.test(await txt(pg, '#bf')) && /Mora/.test(await txt(pg, '#bf')) && /Total/.test(await txt(pg, '#bf')), 'linha: só Principal, Juros, Multa, Mora e Total (sem textos de valor atualizado)');
     ok(callsOf(w, 'partner_installments_payoff').length === 1 && JSON.stringify(callsOf(w, 'partner_installments_payoff')[0].args.p_installments) === '["i1"]', 'RPC payoff chamada com a parcela');
     ok(!(await pg.locator('.drawer, .modal, [role=dialog]').first().evaluate((e) => e.scrollWidth > e.clientWidth + 1)), 'gaveta sem rolagem horizontal');
     await shot(pg, `baixa-linha-${width}`);
     await pg.click('[data-act=cancel]'); await pg.waitForTimeout(300);
     // lote
     await pg.check('[data-pick=i1]'); await pg.check('[data-pick=i2]'); await pg.check('[data-pick=i3]');
-    await pg.click('#bulk'); await pg.waitForSelector('#pay-total:not([hidden])', { timeout: 5000 });
-    ok(/desconto de .*12,34.* por pagar 27 dias antes/.test(await txt(pg, '[data-pay=i1]')), 'lote: i1 desconto por antecipação');
-    ok(/multa .*20,00.* \+ mora .*8,50.* 13 dias de atraso/.test(await txt(pg, '[data-pay=i2]')) && /1\.028,50/.test(await txt(pg, '[data-pay=i2]')), 'lote: i2 multa+mora por atraso: ' + await txt(pg, '[data-pay=i2]'));
-    ok(/vence hoje/.test(await txt(pg, '[data-pay=i3]')) && /500,00/.test(await txt(pg, '[data-pay=i3]')), 'lote: i3 vence hoje');
-    ok(/Valor atualizado hoje: .*2\.516,16/.test(await txt(pg, '#pay-total')) && /valor das parcelas .*2\.500,00/.test(await txt(pg, '#pay-total')) && /multa e mora por atraso/.test(await txt(pg, '#pay-total')), 'lote: total 2.516,16 vs 2.500,00 com "multa e mora": ' + await txt(pg, '#pay-total'));
+    await pg.click('#bulk'); await pg.waitForSelector('#pay-total', { timeout: 5000 }); await pg.waitForTimeout(600);
+    ok(/987,66/.test(await pg.inputValue('[name=pr0]')), 'lote: i1 principal com desconto por antecipação');
+    ok(/20,00/.test(await txt(pg, '[data-fine="1"]')) && /8,50/.test(await txt(pg, '[data-mora="1"]')) && /1\.028,50/.test(await txt(pg, '[data-tot="1"]')), 'lote: i2 multa 20,00 + mora 8,50 = 1.028,50');
+    ok(/500,00/.test(await txt(pg, '[data-tot="2"]')), 'lote: i3 vence hoje 500,00');
+    ok(/Total a receber: .*2\.516,16/.test(await txt(pg, '#pay-total')), 'lote: total 2.516,16: ' + await txt(pg, '#pay-total'));
     ok(await pg.locator('#bx-manual').isVisible() && await pg.locator('[data-act=ok]').isEnabled(), 'baixa manual disponível');
     await shot(pg, `baixa-lote-${width}`);
     await common(pg, c, lb); await c.ctx.close();
@@ -177,10 +178,10 @@ const srv = serve(false), srvN = serve(true);
       w = newWorld({ failPayoff: true }); c = await setup(browser, width, w); pg = c.pg;
       await nav(pg, OR[k], '#/cobranca', '#list table');
       await pg.click('[data-one=i1]'); await pg.waitForSelector('#bf', { timeout: 5000 }); await pg.waitForTimeout(800);
-      ok(callsOf(w, 'partner_installments_payoff').length === 1 && await pg.locator('#pay-total').isHidden() && (await txt(pg, '[data-pay=i1]')) === '', 'RPC payoff falha: sem valor atualizado, drawer segue');
+      ok(callsOf(w, 'partner_installments_payoff').length === 1 && /1\.000,00/.test(await txt(pg, '[data-tot="0"]')), 'RPC payoff falha: principal da parcela, drawer segue');
       ok(/Registrar recebimento/.test(await txt(pg, '[data-act=ok]')), 'RPC falha: botão de registrar recebimento presente');
       await pg.click('[data-act=ok]'); await pg.waitForTimeout(800);
-      ok(callsOf(w, 'partner_mark_received').length === 1 && callsOf(w, 'partner_mark_received')[0].args.p_items[0] === 'i1', 'RPC falha: a baixa manual ainda chama partner_mark_received');
+      ok(callsOf(w, 'partner_mark_received_v2').length === 1 && callsOf(w, 'partner_mark_received_v2')[0].args.p_items[0].installment_id === 'i1' && callsOf(w, 'partner_mark_received_v2')[0].args.p_items[0].amount === 1000, 'RPC falha: a baixa manual chama partner_mark_received_v2 com o valor');
       await common(pg, c, lb + ' (payoff com erro)'); await c.ctx.close();
     }
   }

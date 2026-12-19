@@ -1983,3 +1983,10 @@ select[data-bank-pick] { display: none !important; }
 .more-menu > summary::-webkit-details-marker { display: none; }
 .more-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 190px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--card, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
 .more-pop .linkbtn { text-align: left; padding: 10px 12px; min-height: 40px; }
+
+/* Registrar recebimento: valores da parcela */
+.bx-item + .bx-item { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.bx-who { margin-bottom: 6px; }
+.bx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.bx-ro { min-height: 40px; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
+.bx-tot { font-weight: 700; }
