@@ -46,7 +46,7 @@
 
     const actions = [];
     if (Number(q.pending)) actions.push(`<a class="action-card" href="#/assinar/analise"><span class="action-count">${esc(q.pending)}</span>
-        <span class="grow"><b>${Number(q.pending) === 1 ? 'Para aprovar' : 'Para aprovar'}</b><span class="small muted">${brl(q.pending_gross)}</span></span><span class="action-go" aria-hidden="true">›</span></a>`);
+        <span class="grow"><b>Para aprovar</b><span class="small muted">${brl(q.pending_gross)}</span></span><span class="action-go" aria-hidden="true">›</span></a>`);
     if (Number(q.to_pay)) actions.push(`<a class="action-card" href="#/tesouraria"><span class="action-count">${esc(q.to_pay)}</span>
         <span class="grow"><b>Para pagar</b><span class="small muted">${brl(q.to_pay_net)} aos cedentes</span></span><span class="action-go" aria-hidden="true">›</span></a>`);
 
@@ -61,6 +61,8 @@
       ${head('Painel', null, `<div class="u-g8 row"><input class="input" id="dr" style="width:230px" aria-label="Período" placeholder="Período"><button class="btn secondary sm" id="reports">Relatórios</button></div>`)}
       ${actions.length ? `<div class="action-cards">${actions.join('')}</div>` : ''}
 
+      ${!Number(p.count) && !Number(pf.open) ? `<div class="card stack" id="firststeps"><div><h2>Primeiros passos</h2><p class="u-m4t small muted">Para começar a operar, faça nesta ordem:</p></div>
+        <ol class="steps-list"><li><a href="#/config/banco">Conectar a conta bancária do fundo</a></li><li><a href="#/debentures">Cadastrar a série de debêntures</a></li><li><a href="#/cadastros">Cadastrar o cedente</a></li><li><a href="#/assinar">Criar a primeira operação</a></li></ol></div>` : ''}
       <div class="kpi4">
         <div class="tile main"><span class="kpi-label">Carteira a receber</span><span class="tile-value">${brl(pf.open)}</span>
           <span class="small muted">${brl(pf.next30)} nos próximos 30 dias</span></div>

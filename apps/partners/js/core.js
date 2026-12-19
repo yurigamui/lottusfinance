@@ -295,24 +295,39 @@
     root.prepend(el);
   }
 
+  let lastFocus = null;
   function closeModal() {
     dirty = false;
     document.getElementById('modal-root').innerHTML = '';
     document.removeEventListener('keydown', onEsc);
+    if (lastFocus && lastFocus.isConnected) { try { lastFocus.focus(); } catch (_) { /* sem foco */ } }
+    lastFocus = null;
   }
   /* janela com algo digitado não fecha por Esc nem por clique no fundo: só por X ou Cancelar */
   let dirty = false;
   function canDismiss() { return !dirty; }
-  function onEsc(e) { if (e.key === 'Escape' && canDismiss()) closeModal(); }
+  function onEsc(e) {
+    if (e.key === 'Escape' && canDismiss()) return closeModal();
+    if (e.key !== 'Tab') return;
+    /* mantém o Tab dentro da janela aberta */
+    const m = document.querySelector('#modal-root .modal'); if (!m) return;
+    const f = [...m.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (!m.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
 
   /** Abre um modal; devolve o elemento para ligar os eventos. */
   function modal({ title, subtitle, body, foot, wide }) {
     const root = document.getElementById('modal-root');
+    if (!root.firstElementChild) lastFocus = document.activeElement;   // devolve o foco ao botão que abriu
     root.innerHTML = `
       <div class="modal-backdrop" data-close>
-        <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+        <div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div class="modal-head">
-            <div><h2>${esc(title)}</h2>${subtitle ? `<div class="muted">${subtitle}</div>` : ''}</div>
+            <div><h2 id="modal-title">${esc(title)}</h2>${subtitle ? `<div class="muted">${subtitle}</div>` : ''}</div>
             <button class="btn ghost sm" data-close aria-label="Fechar">✕</button>
           </div>
           <div class="modal-body">${body || ''}</div>
@@ -326,7 +341,8 @@
       if (e.target.hasAttribute('data-close') && (e.target.classList.contains('modal-backdrop') ? canDismiss() : true)) closeModal();
     });
     el.querySelector('.modal-head [data-close]').addEventListener('click', closeModal);
-    document.addEventListener('keydown', onEsc);
+    document.removeEventListener('keydown', onEsc); document.addEventListener('keydown', onEsc);
+    setTimeout(() => { if (el.isConnected && !el.contains(document.activeElement)) { const t = el.querySelector('.modal-body input:not([type=hidden]):not([disabled]), .modal-body select, .modal-body textarea') || el.querySelector('.modal-foot .btn:last-child') || el.querySelector('[data-close]'); if (t) t.focus(); } }, 30);
     return el;
   }
 

@@ -64,7 +64,8 @@
     const sync = () => {
       const isApi = !inn && !isTr && f.acc.selectedOptions[0].dataset.api === '1';
       api.style.display = isApi ? '' : 'none';
-      note.textContent = isTr ? 'Registre aqui o pagamento desta tranche ao cedente: a conta que pagou e a data. O Pix pela API não vale para tranche; pague no banco e registre.' : isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : 'Esta conta não tem API de pagamento. Pague no banco e marque como pago para registrar.';
+      note.textContent = isTr ? '' : isApi ? (x.pix_key ? 'A conta tem a API configurada: o Pix sai agora para a chave do favorecido.' : 'A API paga por chave Pix. Cadastre a chave do favorecido ou marque como pago.') : 'Esta conta não tem API de pagamento. Pague no banco e marque como pago para registrar.';
+      note.hidden = !note.textContent;
       api.disabled = isApi && !x.pix_key;
     };
     const feeOf = () => { const a = accounts.find((y) => y.id === f.acc.value) || {}; return Number((a.fees || {})[f.ft.value] || 0); };
@@ -176,7 +177,7 @@
   /* ---------------- aba: Pagamentos (agenda do dia/período, recorrências e QR Pix) ---------------- */
   const FREQ = { weekly: 'Semanal', monthly: 'Mensal', quarterly: 'Trimestral', yearly: 'Anual' };
   const fmtIso = (d) => (d ? date(d) : '—');
-  async function qrModal(x, accounts, me) {
+  async function qrModal(x, accounts, me, again) {
     const out = x.direction !== 'in';
     const acc = accounts.find((a) => a.id === x.account_id) || accounts.find((a) => a.pix_key) || {};
     const key = out ? (x.pix_key || (x.bank || {}).pix_key) : (acc.pix_key || '');
@@ -185,8 +186,9 @@
     const box = B.modal({ title: `${out ? 'Pagar' : 'Receber'} por Pix · ${brl(x.amount)}`,
       body: `<div class="pix-box"><div class="pix-qr">${B.qrSvg(code)}</div><div class="small"><b>${esc(x.who)}</b><br>${esc(x.label)}<br>Chave: ${esc(key)}</div></div>
         <textarea class="u-mt12 input mono" rows="3" readonly>${esc(code)}</textarea><div class="u-mt8 small muted">${out ? 'Leia o QR ou use o copia e cola no app do banco.' : 'Envie o QR ou o código ao pagador.'} Depois, registre o ${out ? 'pagamento' : 'recebimento'} na lista.</div>`,
-      foot: '<button class="btn" data-act="copy">Copiar código</button>' });
+      foot: `<button class="btn secondary" data-act="copy">Copiar código</button>${again ? `<button class="btn" data-act="paid">${out ? 'Pagamento realizado' : 'Recebimento realizado'}</button>` : ''}` });
     box.querySelector('[data-act=copy]').onclick = () => B.copy(code);
+    const pd = box.querySelector('[data-act=paid]'); if (pd) pd.onclick = () => { closeModal(); payModal(x, accounts, x.account_id || state.account, me, again); };
   }
 
   async function recurringDrawer(r, done) {
@@ -323,7 +325,7 @@
     if (q('#pf-new')) q('#pf-new').onclick = () => recurringDrawer(null, reload);
     if (q('#pf-av')) q('#pf-av').onclick = () => moveDrawer(reload);
     el.querySelectorAll('[data-pay]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.pay); if (x) payModal(x, accounts, x.account_id || state.account, me, reload); }));
-    el.querySelectorAll('[data-qr]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.qr); if (x) qrModal(x, accounts, me); }));
+    el.querySelectorAll('[data-qr]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.qr); if (x) qrModal(x, accounts, me, reload); }));
     el.querySelectorAll('[data-doc]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.doc); if (x) receiptDoc(x, accounts, me); }));
     el.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = async () => {
       const x = find(b.dataset.cancel), out = x && x.direction !== 'in';

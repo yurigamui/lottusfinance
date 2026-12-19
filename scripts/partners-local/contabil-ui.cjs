@@ -234,10 +234,10 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     ok(hs.join('|') === 'Comissionamento|Cessão|Nota comercial|CCB|Confissão de dívida|Fluxo futuro|Tesouraria|Operações', 'seções: Comissionamento, uma por tipo de operação e as demais (' + hs.join('|') + ')');
     ok(!/Debêntures|Padrão \(todos\)|Por tipo de operação/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=resgate]').count() === 0, 'sem Debêntures, sem coluna "Padrão" e sem "Por tipo de operação"');
     ok(await pg.locator('#rf details.rl-sec').count() === 8 && await pg.locator('#rf table.pol thead th').count() === 16, 'todas as seções usam o mesmo bloco recolhível e a mesma tabela (2 colunas)');
-    ok(/regras sem evento/.test(await txt(pg, '.rl-sum')) && await pg.locator('#rf details.rl-sec[open]').count() >= 1, 'resumo no topo mostra quantas regras faltam e abre só as seções incompletas');
+    ok(await pg.locator('.rl-sum, #rf .tag.warning, #rf .tag.success').count() === 0 && await pg.locator('#rf details.rl-sec[open]').count() >= 1, 'sem barra de resumo nem selos "Completo"/"x sem evento"; seções incompletas abertas');
     ok(await pg.locator('#rf select[data-k="operacao:ccb"]').count() === 1 && await pg.locator('#rf select[data-k="recebimento_sacado:fluxo_futuro"]').count() === 1, 'cada tipo tem seus movimentos');
     ok(await pg.inputValue('#rf select[data-k="operacao:ccb"]') === 'ev1' && await pg.inputValue('#rf select[data-k="recebimento_sacado:ccb"]') === '', 'regra padrão antiga vem preenchida no tipo; sem regra, vazio');
-    ok(await pg.locator('#rf .tag:text("Ainda não gera lançamento")').count() === 3 && /Qual conta de despesa bancária/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=tarifa_pagamento]').isDisabled(), 'emitted=false: selo, pergunta pendente do catálogo e seletor desabilitado');
+    ok(await pg.locator('#rf .tag:text("Ainda não gera lançamento")').count() === 0 && /Qual conta de despesa bancária/.test(await txt(pg, '#rf')) && await pg.locator('#rf select[data-k=tarifa_pagamento]').isDisabled(), 'emitted=false: selo, pergunta pendente do catálogo e seletor desabilitado');
     const before = calls(w, 'partner_acct_rules_save').length;
     await pg.click('#rf [type=submit]'); await pg.waitForTimeout(300);
     ok(calls(w, 'partner_acct_rules_save').length === before && /Falta escolher o evento contábil em 6 regras/.test(await txt(pg, '#rferr')) && await pg.locator('#rf select[aria-invalid=true]').count() === 6, 'salvar com regra sem evento é recusado e marca as 6 pendentes');
@@ -246,8 +246,7 @@ const shot = async (pg, name, width) => { if (SHOTS) await pg.screenshot({ path:
     const sv = calls(w, 'partner_acct_rules_save').pop().args.p.rules;
     ok(sv.some((r) => r.tx_type === 'operacao:ccb') && sv.some((r) => r.tx_type === 'recebimento_sacado:cessao') && sv.filter((r) => r.tx_type === 'operacao').length === 1, 'salvar envia a regra por tipo (operacao:ccb) e mantém a padrão antiga uma vez');
     ok(sv.some((r) => r.scope === 'extrato' && r.tx_type === 'tarifa_x') && sv.some((r) => r.tx_type === 'juros') && sv.some((r) => r.tx_type === 'comissao_operacao'), 'salvar reenvia as regras do extrato e as já gravadas (inclusive as que a tela não mostra)');
-    await pg.click('#seed'); await pg.waitForSelector('#modal-root .modal'); await pg.click('#modal-root [data-act=ok]'); await pg.waitForTimeout(400);
-    ok(calls(w, 'partner_acct_rules_seed').length === 1, 'botão "Criar eventos padrão" confirma e chama partner_acct_rules_seed');
+    ok(await pg.locator('#seed').count() === 0, 'sem botão "Criar eventos padrão" na tela de regras');
     if (SHOTS) await shot(pg, 'regras', 1280);
     ok(errs.length === 0, 'sem erro de JS/CSP' + errs.join('|'));
     await ctx.close();

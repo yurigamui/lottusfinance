@@ -589,13 +589,12 @@
       return `<select class="input" data-scope="lottus" data-k="${esc(key)}" ${req && !off ? 'data-req="1"' : ''} aria-label="${esc('Evento contábil de ' + t.label)}" ${ro || off ? 'disabled' : ''}><option value="">${off ? 'Não se aplica ainda' : req ? 'Selecione o evento contábil' : 'Sem evento (não lança)'}</option>${events.filter((e) => e.active || e.id === v).map((e) => `<option value="${esc(e.id)}" ${v === e.id ? 'selected' : ''}>${esc(e.name)}${e.active ? '' : ' (inativo)'}</option>`).join('')}</select>`;
     };
     const valOf = (key, fb) => cur.lottus[key] || (fb && cur.lottus[fb]) || '';
-    const rowFor = (t, key, req, fb) => `<tr><td><b>${esc(t.label)}</b>${t.emitted ? '' : ' <span class="tag">Ainda não gera lançamento</span>'}<div class="small muted">${esc(t.base)}</div>${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td title="${esc(t.def || '')}">${selRow(key, t, req, fb)}</td></tr>`;
+    const rowFor = (t, key, req, fb) => `<tr><td><b>${esc(t.label)}</b><div class="small muted">${esc(t.base)}</div>${!t.emitted && t.pending ? `<div class="small muted"><b>Pendente:</b> ${esc(t.pending)}</div>` : ''}</td><td title="${esc(t.def || '')}">${selRow(key, t, req, fb)}</td></tr>`;
     // seção recolhível: aberta só se falta algo; o selo mostra quantas regras estão completas
     const section = (title, note, items, open) => {
       const need = items.filter((it) => it.req && (it.t.emitted || valOf(it.key, it.fb)));
       const miss = need.filter((it) => !valOf(it.key, it.fb)).length;
-      const badge = need.length ? (miss ? `<span class="tag warning">${miss} sem evento</span>` : '<span class="tag success">Completo</span>') : '';
-      return `<details class="rl-sec" ${miss || open ? 'open' : ''}><summary><h2 class="u-m0">${esc(title)}</h2> ${badge}</summary>${note ? `<p class="u-m4t small muted">${note}</p>` : ''}
+      return `<details class="rl-sec" ${miss || open ? 'open' : ''}><summary><h2 class="u-m0">${esc(title)}</h2></summary>${note ? `<p class="u-m4t small muted">${note}</p>` : ''}
       <div class="table-wrap"><table class="pol"><thead><tr><th>Lançamento</th><th>Evento contábil</th></tr></thead><tbody>${items.map((it) => rowFor(it.t, it.key, it.req, it.fb)).join('')}</tbody></table></div></details>`;
     };
     const typeSections = mx.length ? INSTR.map(([ins, lab]) => {
@@ -605,11 +604,8 @@
     const groups = [...new Set(flat.map((x) => x.group))];
     const otherSections = groups.map((g) => section(g || 'Outras regras', '', flat.filter((x) => x.group === g).map((t) => ({ t, key: t.key, req: false })))).join('');
     const comItems = com.map((t) => ({ t, key: t.key, req: true }));
-    const totalMiss = [...comItems, ...(mx.length ? INSTR.flatMap(([ins]) => mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: t.key !== 'pdd', fb: t.key }))) : [])].filter((it) => it.req && it.t.emitted && !valOf(it.key, it.fb)).length;
-    const summary = `<div class="rl-sum ${totalMiss ? 'warn' : 'ok'}" role="status"><b>${totalMiss ? `${totalMiss} ${totalMiss === 1 ? 'regra sem evento' : 'regras sem evento'}` : 'Todas as regras têm evento'}</b><span class="small muted">${totalMiss ? 'O que não tem evento não é lançado na contabilidade.' : 'Tudo certo para lançar.'}</span>${adm && mx.length && totalMiss ? '<button class="btn sm" type="button" id="seed">Criar eventos padrão</button>' : ''}</div>`;
     pane.innerHTML = `<div class="u-g6mb14 row">${SUBS.map(([k, l]) => B.pill('data-csub', k, l, 'regras')).join('')}</div>
       <form class="card stack" id="rf" novalidate>
-        ${summary}
         ${cat.fallback ? '<div class="help" role="status">Não foi possível carregar o catálogo completo de tipos agora. Mostrando os tipos conhecidos; os demais aparecem quando o catálogo carregar.</div>' : ''}
         ${com.length ? section('Comissionamento', 'Evento contábil da comissão de originação, nas integralizações e nas operações.', comItems) : ''}
         ${typeSections}
