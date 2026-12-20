@@ -9,6 +9,8 @@
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const { today } = B;
   /* Nota comercial e CCB: o devedor é o próprio cedente (o sacado interno é só um código) */
+  /* Nota comercial e CCB: parte da parcela que é principal (o resto é juros). Em bullet, só a última parcela tem principal. */
+  const prinOf = (x) => (['nota_comercial', 'ccb'].includes(x.instrument) && x.initial != null ? Math.max(0, Math.min(Number(x.amount), Number(x.initial))) : Number(x.amount));
   const sacOf = (x) => (['nota_comercial', 'ccb'].includes(x.instrument) ? x.cedente : x.sacado);
 
   /* Baixa: parcelas em aberto + créditos do extrato do banco (data da transação; diferença vira juros recebidos ou desconto concedido) */
@@ -22,8 +24,8 @@
       body: `<form id="bf" novalidate>
         <div class="fsec" id="bx-vals">${items.map((x, i) => `<div class="bx-item" data-i="${i}">${items.length > 1 ? `<div class="bx-who"><b>${esc(sacOf(x))}</b> <span class="small muted">parcela ${esc(x.parcela)}${x.parcelas_total ? '/' + esc(x.parcelas_total) : ''}</span></div>` : ''}
           <div class="bx-grid">
-            <div class="field"><label>Principal</label>${B.affix(`<input class="input" name="pr${i}" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(x.amount))}">`, { pre: 'R$' })}</div>
-            <div class="field"><label>Juros</label>${B.affix(`<input class="input" name="ju${i}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
+            <div class="field"><label>Principal</label>${B.affix(`<input class="input" name="pr${i}" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(prinOf(x)))}">`, { pre: 'R$' })}</div>
+            <div class="field"><label>Juros</label>${B.affix(`<input class="input" name="ju${i}" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(Math.round((Number(x.amount) - prinOf(x)) * 100) / 100))}">`, { pre: 'R$' })}</div>
             <div class="field"><label>Multa</label>${B.affix(`<input class="input" name="mu${i}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
             <div class="field"><label>Mora</label>${B.affix(`<input class="input" name="mo${i}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
             <div class="field bx-total"><label>Total</label><div class="bx-ro bx-tot" data-tot="${i}">R$ 0,00</div></div></div></div>`).join('')}
@@ -85,7 +87,7 @@
         items.forEach((x, i) => {
           const c = by[x.installment_id]; if (!c) return;
           const set = (n, v) => { const f = bf0().elements[n]; if (!f.dataset.touched) f.value = B.mask.fmtMoney(Math.round(v * 100) / 100); };
-          set('pr' + i, Number(x.amount) - (Number(c.discount) || 0)); set('mu' + i, Number(c.fine) || 0); set('mo' + i, Number(c.mora) || 0);
+          set('pr' + i, prinOf(x) - (Number(c.discount) || 0)); set('ju' + i, Math.round((Number(x.amount) - prinOf(x)) * 100) / 100); set('mu' + i, Number(c.fine) || 0); set('mo' + i, Number(c.mora) || 0);
         });
         payoffTotal = refreshVals();
       }).catch(() => { /* sem valor atualizado: segue pelo valor das parcelas */ });
