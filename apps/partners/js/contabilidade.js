@@ -499,9 +499,12 @@
       if (!rows.length) { if (w) w.close(); toast('Sem movimento contábil neste período.'); return; }
       const an = rows.filter((r) => r.kind === 'analitica');
       const T = { prev: 0, d: 0, c: 0, cur: 0 }; an.forEach((r) => { T.prev += r.prev; T.d += r.d; T.c += r.c; T.cur += r.cur; });
+      /* Resultado = receitas (grupo 4, natureza credora) menos despesas (grupo 5, natureza devedora), no saldo anterior e no saldo atual */
+      const grp = (g) => an.filter((r) => String(r.code).split('.')[0] === g).reduce((t, r) => { const n = r.nature === 'C' ? -1 : 1; t.prev += r.prev * n; t.cur += r.cur * n; return t; }, { prev: 0, cur: 0 });
+      const rec = grp('4'), desp = grp('5'), RES = { prev: rec.prev - desp.prev, cur: rec.cur - desp.cur };
       if (fmt === 'csv') {
         B.csvFile(`balancete-${from}-${to}`, ['Código', 'Conta', 'D/C', 'Saldo anterior', 'Débito', 'Crédito', 'Saldo atual'],
-          [...rows.map((r) => { const n = r.nature === 'C' ? -1 : 1; return [r.code, r.name, r.nature, csvNum(r.prev * n), csvNum(r.d), csvNum(r.c), csvNum(r.cur * n)]; }), ['', 'Totais', '', '', csvNum(T.d), csvNum(T.c), '']]);
+          [...rows.map((r) => { const n = r.nature === 'C' ? -1 : 1; return [r.code, r.name, r.nature, csvNum(r.prev * n), csvNum(r.d), csvNum(r.c), csvNum(r.cur * n)]; }), ['', 'Totais', '', '', csvNum(T.d), csvNum(T.c), ''], ['', 'Resultado (receitas - despesas)', '', csvNum(RES.prev), '', '', csvNum(RES.cur)]]);
         return;
       }
       /* PDF no padrão Lottus: cabeçalho, contas agrupadas (sintéticas em destaque), saldos na natureza da conta e resumo no fim */
@@ -543,6 +546,7 @@
         <table class="bal res"><thead><tr><th>Descrição</th><th class="c">D/C</th><th class="num">Saldo anterior</th><th class="num">Débitos</th><th class="num">Créditos</th><th class="num">Saldo atual</th></tr></thead><tbody>
           ${tops.map((r) => { const n = r.nature === 'C' ? -1 : 1; return sum(r.name, r.nature, { prev: r.prev * n, d: r.d, c: r.c, cur: r.cur * n }); }).join('')}
           ${sum('Contas devedoras', 'D', dv, 'tot')}${sum('Contas credoras', 'C', cr)}${sum('Diferença', '', diff, 'dif')}
+          <tr class="tot"><td>Resultado (receitas − despesas)</td><td class="c"></td><td class="num">${f2(RES.prev)}</td><td class="num"></td><td class="num"></td><td class="num">${f2(RES.cur)}</td></tr>
         </tbody></table>
         ${ok ? '' : `<div class="stat">Atenção: diferença de ${brl(Math.abs(T.d - T.c))} entre débitos e créditos.</div>`}
         <div class="foot">Gerado pela plataforma Lottus em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}. Saldos mostrados na natureza de cada conta (D = devedora, C = credora).</div>

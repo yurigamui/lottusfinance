@@ -119,6 +119,7 @@
         ${pfpj(kind) ? '' : `<div class="fsec" id="reps-sec" ${(kind === 'cedente' || kind === 'sacado') && p.cnpj && !isPj ? 'hidden' : ''}><h3>Representantes</h3><div id="reps" class="u-grid12">${(p.representatives && p.representatives.length ? p.representatives : [{}]).map(repRow).join('')}</div>
           <button type="button" class="linkbtn" id="addrep">+ Adicionar representante</button></div>`}
         <div id="bank-host">${kind === 'cedente' || pfpj(kind) || kind === 'escriturador' ? bankSection(p.bank || {}, kind) : ''}</div>
+        <div id="bank-others"></div>
         ${p.id ? '<div class="fsec"><h3>Documentos</h3><div id="pdocs"></div></div>' : '<div class="fsec"><h3>Documentos</h3><div class="small muted">Salve o cadastro primeiro; depois é só editar para anexar os documentos.</div></div>'}
         <div class="error-box" id="pf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
@@ -131,10 +132,46 @@
       B.banks.enhanceAll(bankHost);
     };
     bind(); bindBank();
+    let others = Array.isArray(p.bank && p.bank.others) ? p.bank.others.map((o) => ({ ...o })) : [];
+    const othersHost = box.querySelector('#bank-others');
+    const accLabel = (o) => `${esc(o.bank_name || B.banks.name(o.bank_code) || o.bank_code || '')} · ag. ${esc(o.branch || '')} · c/c ${esc(o.account_number || '')}-${esc(o.account_digit || '')}${o.pix_key ? ` · Pix ${esc(o.pix_key)}` : ''}`;
+    const readMain = () => { const b = readBank(f); if (!b) return null; const px = f.bank_pix ? f.bank_pix.value.trim() : ''; return px ? { ...b, pix_key: px } : b; };
+    const drawOthers = () => {
+      if (!f.bank_sel) { othersHost.innerHTML = ''; return; }
+      othersHost.innerHTML = `<div class="fsec"><h3>Outras contas</h3>
+        ${others.length ? others.map((o, i) => `<div class="row" style="justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span class="small">${accLabel(o)}</span><span style="white-space:nowrap"><button type="button" class="linkbtn" data-mk="${i}">Tornar principal</button> <button type="button" class="linkbtn" data-rmb="${i}">Remover</button></span></div>`).join('') : '<div class="small muted">Nenhuma outra conta. A conta acima é a principal e é a usada nos pagamentos.</div>'}
+        <div id="acc-new" hidden style="margin-top:8px"><div class="fgrid"><div class="field"><label>Banco</label><select class="input" name="x_bank"><option value="">Selecione…</option>${BANKS.map(([c, n]) => `<option value="${c}">${c} · ${n}</option>`).join('')}</select></div>
+          <div class="field"><label>Tipo</label><select class="input" name="x_type"><option value="checking">Conta corrente</option><option value="payment">Conta de pagamento</option></select></div></div>
+          <div class="fgrid"><div class="field"><label>Agência</label><input class="input" name="x_branch" data-mask="int" maxlength="5"></div>
+          <div class="field"><label>Conta</label><div class="u-g8 row"><input class="input" name="x_acc" data-mask="int" maxlength="13" style="flex:3"><input class="input" name="x_dig" maxlength="1" style="flex:1" placeholder="Díg."></div></div></div>
+          <div class="field"><label>Chave Pix <span class="small muted">(opcional)</span></label><input class="input" name="x_pix" maxlength="80" autocomplete="off"></div>
+          <div class="error-box" id="acc-err" hidden></div>
+          <div class="row" style="gap:8px"><button type="button" class="btn sm" id="acc-ok">Adicionar conta</button><button type="button" class="btn ghost sm" id="acc-cancel">Cancelar</button></div></div>
+        ${others.length < 9 ? '<button type="button" class="linkbtn" id="acc-add">+ Adicionar conta</button>' : ''}</div>`;
+      B.mask.attach(othersHost);
+      const nb = othersHost.querySelector('#acc-new'), g = (n) => othersHost.querySelector(`[name=${n}]`);
+      const add = othersHost.querySelector('#acc-add'); if (add) add.onclick = () => { nb.hidden = false; add.hidden = true; };
+      othersHost.querySelector('#acc-cancel').onclick = () => { nb.hidden = true; if (add) add.hidden = false; };
+      othersHost.querySelector('#acc-ok').onclick = () => {
+        const ae = othersHost.querySelector('#acc-err'), dig = g('x_dig').value.toUpperCase();
+        if (!g('x_bank').value || !g('x_branch').value || !g('x_acc').value || !/^[0-9X]$/.test(dig)) { ae.hidden = false; ae.textContent = 'Informe banco, agência, conta e dígito.'; return; }
+        const o = { bank_code: g('x_bank').value, bank_name: (BANKS.find(([c]) => c === g('x_bank').value) || [])[1] || '', branch: g('x_branch').value, account_number: g('x_acc').value, account_digit: dig, account_type: g('x_type').value };
+        if (g('x_pix').value.trim()) o.pix_key = g('x_pix').value.trim();
+        others.push(o); drawOthers();
+      };
+      othersHost.querySelectorAll('[data-rmb]').forEach((b) => (b.onclick = () => { others.splice(Number(b.dataset.rmb), 1); drawOthers(); }));
+      othersHost.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => {
+        const i = Number(b.dataset.mk), chosen = others[i], cur = readMain();
+        if (cur) others[i] = cur; else others.splice(i, 1);
+        bankHost.innerHTML = bankSection(chosen, kind === 'outro' || pfpj(kind) ? kind : 'cedente'); bindBank();
+        drawOthers(); B.toast('Conta principal trocada. Salve para confirmar.');
+      }));
+    };
+    drawOthers();
     if (p.id) partyDocs(box.querySelector('#pdocs'), p.id, kind);
     const kindInput = f.kind;
     if (kind === 'escriturador' && !(party && party.id)) f.addEventListener('change', (ev) => { if (ev.target.name === 'kind' && ev.target.value === 'originador') { closeModal(); B.originatorForm(null, () => { location.hash = '#/cadastros/originador'; }); } });
-    kindInput.addEventListener('change', () => { if (kindInput.value !== 'cedente' && kindInput.value !== 'sacado') return; bankHost.innerHTML = kindInput.value === 'cedente' ? bankSection({}) : ''; bindBank(); });
+    kindInput.addEventListener('change', () => { if (kindInput.value !== 'cedente' && kindInput.value !== 'sacado') return; bankHost.innerHTML = kindInput.value === 'cedente' ? bankSection({}) : ''; bindBank(); drawOthers(); });
     const ar = box.querySelector('#addrep'); if (ar) ar.onclick = () => { reps.insertAdjacentHTML('beforeend', repRow()); B.mask.attach(reps); bind(); };
     if (kind === 'cedente' || kind === 'sacado') {
       const rs = box.querySelector('#reps-sec');
@@ -187,6 +224,7 @@
       }
       const pix = f.bank_pix ? f.bank_pix.value.trim() : '';
       if (pix) body.bank = { ...(body.bank || {}), pix_key: pix };
+      if (others.length && f.bank_sel) body.bank = { ...(body.bank || {}), others };
       let bad = false;
       const need = hasP(body.kind) && f.pessoa && f.pessoa.value === 'pf' ? 11 : 14; if (body.cnpj.length !== need) { B.fieldError(f.cnpj, need === 11 ? 'Informe um CPF válido' : 'Informe um CNPJ válido'); bad = true; }
       if (!body.legal_name) { B.fieldError(f.legal_name, 'Informe a razão social'); bad = true; }
@@ -296,7 +334,7 @@
         ${pg.rows.map(([x, i]) => `<tr><td><b>${esc(x.legal_name || '—')}</b></td><td class="mono" style="white-space:nowrap">${esc(fmtCnpj(x.cnpj))}</td>${kind === 'cedente' ? `<td style="white-space:nowrap">${scoreCell(x)}</td>` : ''}
           ${counter ? `<td class="num">${esc(x.operations)}</td>` : ''}
           ${money ? moneyCell(x) : ''}
-          <td class="num">${kind === 'cedente' && sc[x.cnpj] ? `<button class="btn ghost sm" data-sc="${i}">Score</button> ` : ''}${x.id && kind === 'investidor' ? `<button class="btn ghost sm" data-inv="${i}">Convidar</button> ` : ''}${x.id ? `<button class="btn ghost sm" data-e="${i}">Editar</button> <button class="btn ghost sm" data-d="${i}">Excluir</button>` : `<button class="btn ghost sm" data-e="${i}">Editar</button>`}</td></tr>`).join('')}
+          <td class="num" style="white-space:nowrap"><button class="btn ghost sm" data-e="${i}">Editar</button>${(() => { const it = [kind === 'cedente' && sc[x.cnpj] ? `<button class="linkbtn" data-sc="${i}">Ver score</button>` : '', x.id && kind === 'investidor' ? `<button class="linkbtn" data-inv="${i}">Convidar</button>` : '', x.id ? `<button class="linkbtn" data-d="${i}">Excluir</button>` : ''].filter(Boolean); return it.length ? ` <details class="more-menu" style="display:inline-block"><summary class="btn ghost sm" aria-label="Mais ações">⋯</summary><div class="more-pop">${it.join('')}</div></details>` : ''; })()}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(list.length ? 'Nada encontrado para essa busca.' : 'Nenhum cadastro ainda.')}</div>`;
       B.ui.pagerBind(el, 'cad:' + kind, () => draw(q));
       el.querySelectorAll('[data-sc]').forEach((b) => (b.onclick = () => B.cedenteScore(list[b.dataset.sc].cnpj, list[b.dataset.sc].legal_name, (changed) => { if (changed) again(kind); })));
