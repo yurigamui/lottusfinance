@@ -301,3 +301,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Tesouraria: tranches pagas de operações ainda estornáveis (aprovada/paga) aparecem mesmo anteriores à data de início da Tesouraria, para permitir o estorno (migração 20261225300000).
 
 - Cadastros: cada linha mostra só "Editar" e um menu "⋯" com Ver score, Convidar e Excluir. Pendente: várias contas bancárias por cadastro (muda o banco; decidir qual conta o pagamento usa) e obrigatoriedade mínima.
+
+- Cadastros: várias contas bancárias. A conta principal fica em `bank` (tudo que já lê `bank` segue igual e paga nela); as outras ficam em `bank.others` (até 9, validadas na RPC). Tela: "Outras contas" com Adicionar, Tornar principal e Remover. Migração 20261225400000. Sem teste do salvamento real no banco (só dry-run de definição e teste de UI com banco simulado).
+- Fila (pedidos do Yuri): linha "Resultado" no balancete (receitas − despesas); colunas Valor inicial, Valor final e Valor atualizado em Cobrança.
