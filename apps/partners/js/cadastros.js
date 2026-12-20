@@ -283,7 +283,7 @@
       : kind === 'investidor' ? await rpc('partner_investors_integralized').then((r) => Object.fromEntries(r.map((x) => [x.investor_id, x]))).catch(() => null) : null;
     const moneyHead = kind === 'cedente' ? 'Valor em aberto' : 'Valor integralizado';
     const moneyCell = (x) => { const m = kind === 'cedente' ? money[String(x.cnpj).replace(/\D/g, '')] : money[x.id]; const v = m ? Number(kind === 'cedente' ? m.open_amount : m.integralized) : 0;
-      return `<td class="num" style="white-space:nowrap">${v > 0 ? `<b>${B.brl(v)}</b>${kind === 'cedente' && Number(m.overdue_amount) > 0 ? `<div class="small" style="color:var(--bad,#b3261e)">${B.brl(m.overdue_amount)} vencido</div>` : ''}` : '<span class="muted">—</span>'}</td>`; };
+      return `<td class="num" style="white-space:nowrap">${v > 0 ? `<b>${B.brl(v)}</b>` : '<span class="muted">—</span>'}</td>`; };
     const scoreCell = (x) => { const s = sc[x.cnpj]; if (!s || !(Number(s.coverage) > 0)) return '<span class="small muted">sem dados</span>'; return `${B.tierTag ? B.tierTag(s.tier) : esc(s.tier)} <span class="small muted">${Math.round(Number(s.score))} · ${Math.round(Number(s.coverage) * 100)}% dos dados</span>`; };
     frame(el, tab, kind, NEW_LABEL[kind] || 'Nova empresa', '<input class="input search" id="q" type="search" placeholder="Buscar por nome ou documento" aria-label="Buscar">');
     const doc = kind === 'investidor' || kind === 'outro' ? 'CPF/CNPJ' : 'CNPJ';
