@@ -19,7 +19,7 @@
     addLabel: 'Adicionar fundo',
     limit: (max) => `Limite de ${max} fundos cadastrados por conta. Fale com a Lottus pelo canal ${CONTACT}.`,
     forbidden: 'Você não tem acesso a este fundo.',
-    switched: 'Fundo enviado para análise da Lottus.',
+    switched: 'Fundo criado.',
     stale: (name) => `O fundo em uso foi trocado em outra aba. Esta aba ainda mostra ${name}. Atualize para continuar no fundo ativo.`,
     staleAction: 'O fundo em uso mudou em outra aba. Atualize esta página antes de continuar.',
   };
@@ -42,7 +42,7 @@
         <div id="org-foot" class="org-foot"></div></div></div>`;
   }
 
-  const verif = (f) => (f.verification === 'approved' || f.routing === true ? '<span class="org-tag ok">Aprovado</span>' : f.verification === 'in_review' || f.routing === false ? '<span class="org-tag wait">Em análise</span>' : '');
+  const verif = () => '';
 
   function paintList() {
     const list = document.getElementById('org-list'), foot = document.getElementById('org-foot'), st = document.getElementById('org-status');

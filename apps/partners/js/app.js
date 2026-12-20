@@ -378,13 +378,6 @@
         </main>
       </div>`;
     document.getElementById('logout').onclick = () => signOut();
-    // Cadastro aberto: o fundo só recebe operações depois da aprovação da Lottus (ausência de routing = sem aviso)
-    if (me.partner && me.funder && me.funder.routing === false) {
-      const rb = document.createElement('div');
-      rb.id = 'routing-banner'; rb.className = 'routing-banner'; rb.setAttribute('role', 'status');
-      rb.innerHTML = `${icon('analises')}<span>${esc(window.BO.signup.TEXT.inReview)}</span>`;
-      const v = document.getElementById('view'); v.parentNode.insertBefore(rb, v);
-    }
     if (me.partner) {
       const view = document.getElementById('view');
       window.BO.emailBanner = (on) => {

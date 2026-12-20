@@ -366,7 +366,7 @@ const srv = serve(false), srvN = serve(true);
     await pg.route('**/rest/v1/rpc/partner_me', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ funder: { id: FID, legal_name: 'Fundo Exemplo FIDC', trade_name: 'Fundo Exemplo', routing: false }, name: 'Pessoa Exemplo', email: 'exemplo@example.com', role: 'admin', is_admin: true, can_sign: true, partner: true }) }));
     await pg.goto(originA + '/#/painel'); await pg.waitForSelector('#billing-banner', { timeout: 10000 }); await pg.waitForTimeout(500);
     const boxes = await pg.evaluate(() => ['routing-banner', 'pause-banner', 'billing-banner'].map((id) => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
-    ok(boxes.every(Boolean) && boxes.slice(1).every((b, i) => b[0] >= boxes[i][1] - 1) , 'AC23: routing, pause e faturamento empilhados sem sobrepor ' + JSON.stringify(boxes));
+    ok(boxes[0] === null && boxes[1] && boxes[2] && boxes[2][0] >= boxes[1][1] - 1, 'AC23: sem banner de análise; pause e faturamento empilhados sem sobrepor ' + JSON.stringify(boxes));
     await c.ctx.close();
   }
 

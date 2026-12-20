@@ -291,3 +291,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Operações:** aba "Todas" (todas as fases, com coluna Fase) e colunas Tipo, Início e Vencimento; "x em atraso" saiu do Valor atualizado.
 
 - **Código da operação:** campo opcional "Código da operação" na Nova operação e botão "Código …" no cabeçalho do detalhe (editar; vazio volta ao automático). Guardado em `operations.code` (único por fundo sem diferenciar maiúsculas; letras, números, espaço . - / _; até 40). Aparece em Cobrança (código definido > código da nota > 8 primeiros do id). Migração `20261225100000_partners_codigo_da_operacao.sql` aplicada em produção.
+
+- **Cadastro de fundo sem aviso de análise:** o fundo é criado e usado na hora; a interface não mostra mais banner "em análise", selo "Em análise/Aprovado", nem "enviar para análise" (botões: "Criar cadastro"/"Criar fundo"; aviso: "Fundo criado."). A lógica de roteamento no banco (`funder.routing`) não foi alterada.
