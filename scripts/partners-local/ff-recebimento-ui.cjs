@@ -56,6 +56,9 @@ function rpcReply(w, fn, a) {
     case 'partner_receivables': return { today: '2026-12-20', totals: { open: 1000, open_count: 1, overdue: 0, overdue_count: 0, next7: 0, next30: 0, received30: 0 }, items: [{ installment_id: 'k1', operation_id: 'op9', op_code: 'X-1', parcela: 1, parcelas_total: 1, instrument: 'cessao', due_date: '2027-01-10', amount: 1000, initial: 900, updated: 950, sacado: 'Sacado Alfa', cedente: 'Cedente Um SA', status: 'open' }] };
     case 'partner_installments_payoff_at': return { items: [] };
     case 'partner_installments_balance': return { items: [] };
+    case 'partner_baixa_parcial': w.parcial = a; return { ok: true, closed: false };
+    case 'partner_baixa_parcial_preview': return { after: { value: 500, principal_open: 500, charges_open: 0 } };
+    case 'partner_installment_partials': return [];
     case 'partner_mark_received_v2': w.baixa = a; return 'ativo';
     case 'partner_payment_schedule': if (w.failTac) throw new Err('invalid_account'); return { id: 'pay1' };
     case 'partner_party_save': w.saved = a.p; return { id: 'pp1' };
@@ -150,6 +153,18 @@ const srv = serve(false);
     await p2.click('[data-act=ok]'); await p2.waitForTimeout(700);
     ok(w2.baixa && w2.baixa.p_account === 'acc2' && w2.baixa.p_id === 'op9', 'baixa enviada com a conta escolhida (' + JSON.stringify(w2.baixa) + ')');
     await c2.ctx.close(); }
+  { const w3 = newWorld(); w3.two = true; const c3 = await setup(browser, 1280, w3); const p3 = c3.pg;
+    await p3.goto(OR + '/#/cobranca/open'); await p3.waitForSelector('[data-one]', { timeout: 10000 });
+    await p3.click('[data-one]'); await p3.waitForSelector('#bx-more');
+    await p3.evaluate(() => { document.querySelector('#bx-more').open = true; });
+    await p3.check('#pt-on'); await p3.fill('[name=pt_amount]', '500,00');
+    ok((await p3.locator('#rc-acc2 [name=pt_acc]').count()) === 1, 'recebimento parcial pergunta a conta');
+    await p3.click('[data-act=ok]'); await p3.waitForTimeout(500);
+    ok(!w3.parcial, 'parcial sem conta escolhida não é enviado');
+    await p3.evaluate(() => { const e = document.querySelector('[name=pt_acc]'); e.value = 'acc2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    await p3.click('[data-act=ok]'); await p3.waitForTimeout(700);
+    ok(w3.parcial && w3.parcial.p_account === 'acc2' && w3.parcial.p_amount === 500, 'parcial enviado com a conta (' + JSON.stringify(w3.parcial) + ')');
+    await c3.ctx.close(); }
   ok(c.errs.length === 0, 'sem erro de JS/CSP ' + c.errs.join(';'));
   await c.ctx.close(); await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' FALHA(S)' : '\nTudo certo'); process.exit(fails ? 1 : 0);

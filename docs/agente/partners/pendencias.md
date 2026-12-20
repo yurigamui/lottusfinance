@@ -250,5 +250,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-COD-01:** o código definido já vale nos contratos (variável `operacao_numero` e cabeçalho do termo de cessão em PDF), em Cobrança e no detalhe; NÃO vale em Pix/E2E nem na Tesouraria. Sem teste de UI nem de geração do contrato com código definido.
 
 - **P-EDIT-01:** "Editar operação" sem as condições da nota (operações criadas à mão sem `operation_note_terms`) mostra só um resumo: não dá para editar prazo, taxa e garantias dessas operações. Sem teste de UI da coluna "O que paga".
-- **P-BX-02:** o recebimento parcial (`partner_baixa_parcial`) ainda não pergunta "Em qual conta recebeu?"; o lançamento sai na conta padrão. Estender se o Yuri confirmar.
+- **P-BX-02 (resolvida):** o recebimento parcial também pergunta "Em qual conta recebeu?" (migração 20261226100000); o lançamento do recebimento sai na conta do último parcial que fecha a parcela.
 - **P-FF-01:** desfazer do recebimento manual do fluxo futuro só vale para o último recebimento enquanto a cobrança está aberta; se o recebimento quitou a operação, o desfazer ainda não existe (o do extrato segue pela conciliação).

@@ -13,8 +13,8 @@
 
   /* Baixa: parcelas em aberto + créditos do extrato do banco (data da transação; diferença vira juros recebidos ou desconto concedido) */
   /* Conta em que o valor entrou: o lançamento do recebimento sai nela (e não em "Bancos a identificar") */
-  const accField = (accounts) => (accounts && accounts.length ? `<div class="field" id="rc-acc"><label>Em qual conta recebeu?</label><select class="input" name="rc_acc">${accounts.length > 1 ? '<option value="">Selecione…</option>' : ''}${accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div>` : '');
-  const readAcc = (f, err) => { const e = f.querySelector('[name=rc_acc]'); if (!e) return null; if (!e.value) { B.fieldError(e, 'Informe a conta em que o valor entrou'); return undefined; } return e.value; };
+  const accField = (accounts, nm = 'rc_acc') => (accounts && accounts.length ? `<div class="field" id="${nm === 'rc_acc' ? 'rc-acc' : 'rc-acc2'}"><label>Em qual conta recebeu?</label><select class="input" name="${nm}">${accounts.length > 1 ? '<option value="">Selecione…</option>' : ''}${accounts.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div>` : '');
+  const readAcc = (f, nm = 'rc_acc') => { const e = f.querySelector(`[name=${nm}]`); if (!e) return null; if (!e.value) { B.fieldError(e, 'Informe a conta em que o valor entrou'); return undefined; } return e.value; };
   async function baixa(items, done) {
     const accounts = await rpc('partner_bank_accounts').catch(() => []);
     const total = items.reduce((t, x) => t + Number(x.amount), 0);
@@ -36,6 +36,7 @@
           <div id="pt-box" hidden><div class="small muted" style="margin-bottom:6px">O valor recebido abate primeiro multa, mora e juros; o que sobrar abate o principal. A parcela só fecha quando o saldo zera.</div>
             <div class="grid-2"><div class="field"><label>Valor recebido</label>${B.affix('<input class="input" name="pt_amount" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div>
             <div class="field"><label>Data do recebimento</label><input class="input" name="pt_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div></div>
+            ${accField(accounts, 'pt_acc')}
             <div class="note-box small" id="pt-prev" hidden></div></div>
           <div id="pt-hist" class="small" style="margin-top:6px"></div></div>` : ''}
         ${items.length === 1 ? '</details>' : ''}
@@ -126,7 +127,8 @@
           const amt = B.mask.parse(f.pt_amount.value) || 0, d = B.mask.iso(f.pt_on);
           if (!(amt > 0)) { B.fieldError(f.pt_amount, 'Informe o valor recebido'); return; }
           if (!d || d > today()) { B.fieldError(f.pt_on, 'Use uma data até hoje'); return; }
-          await run(ev.currentTarget, () => rpc('partner_baixa_parcial', { p_op: one.operation_id, p_installment: one.installment_id, p_amount: amt, p_paid_on: d }), 'Recebimento parcial registrado');
+          const pacc = readAcc(f, 'pt_acc'); if (pacc === undefined) return;
+          await run(ev.currentTarget, () => rpc('partner_baixa_parcial', { p_op: one.operation_id, p_installment: one.installment_id, p_amount: amt, p_paid_on: d, ...(pacc ? { p_account: pacc } : {}) }), 'Recebimento parcial registrado');
         } else {
           /* parcela com recebimento parcial: o recebimento total usaria o valor cheio; o restante deve ser registrado como parcial até zerar o saldo */
           const bal = await rpc('partner_installments_balance', { p_installments: items.map((x) => x.installment_id) }).catch(() => null);
