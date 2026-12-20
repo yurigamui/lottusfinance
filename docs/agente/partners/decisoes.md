@@ -340,3 +340,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## Cobrança (26/12/2026)
 - Lista só com a coluna "Valor" (valor no vencimento). O valor atualizado (multa, mora, desconto) aparece só na tela de registrar recebimento.
 - 26/12/2026: contas "Juros Recebidos" renomeadas para "Juros Apropriados" (competência mensal mantida; o juro só é recebido quando a parcela é paga). Reconhecer só no recebimento foi descartado.
+- 26/12/2026 (repasse integral): por orientação do Yuri, a valorização da série segue 100% dos juros das operações lastro. Índice com base no capital aportado + juros já repassados. Resultado: 2ª emissão despesa R$ 11.847.919,53 (juros NC R$ 11.883.101,15), P.U. 1.464,61; 3ª emissão despesa R$ 5.858.726,19 (juros NC R$ 5.892.444,59), P.U. 1.878,25. Diferença de ~0,3% = juros de dias em que a operação já existia e o aporte ainda não.
+- ALERTA: na 3ª emissão a NC é de R$ 18 mi e o aporte de R$ 7,2 mi; repassar 100% dos juros dá ~87% de valorização em 17 meses (≈ 3,6% a.m.), acima da taxa da série (1,95% a.m.). Confirmar se o restante da NC foi financiado por outras debêntures/aportes.
