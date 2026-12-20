@@ -85,6 +85,11 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       ${head('Operações', 'Do pedido ao recebimento', `<div class="u-g8 row"><details class="more-menu"><summary class="btn ghost sm">Mais ações</summary><div class="more-pop"><button class="linkbtn" id="csv">Exportar lista</button><button class="linkbtn" id="newxml">Enviar XML em lote</button></div></details><button class="btn sm" id="newop">Nova operação</button></div>`)}
       <div class="ops-bar">${tabs(TABS, stage)}<input class="input search" id="q" type="search" placeholder="Buscar cedente ou CNPJ" aria-label="Buscar cedente ou CNPJ"></div>
       <div id="stage-list"></div>`;
+    const of = B.opFilter || (B.opFilter = { instrument: '', cedente: '', sFrom: '', sTo: '', eFrom: '', eTo: '' });
+    const uq = (k) => [...new Set(all.map((o) => o[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')).map((v) => [v, k === 'instrument' ? (OP_TIPO[v] || v) : v]);
+    const FIELDS = [{ k: 'instrument', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: uq('instrument') }, { k: 'legal_name', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uq('legal_name') },
+      { k: 'start', label: 'Início', type: 'range', from: 'sFrom', to: 'sTo' }, { k: 'end', label: 'Vencimento', type: 'range', from: 'eFrom', to: 'eTo', future: true }];
+    el.querySelector('#stage-list').insertAdjacentHTML('beforebegin', B.ui.filters.html('ops', FIELDS, of));
     el.querySelectorAll('.more-pop button').forEach((b) => b.addEventListener('click', () => { b.closest('details').open = false; }));
     const nb = el.querySelector('#newop'); if (nb) nb.onclick = () => B.newOperation((r) => { location.hash = `#/assinar/${r.id}`; });
     const xb = el.querySelector('#newxml'); if (xb) xb.onclick = () => B.batchXml(() => { location.hash = '#/assinar/analise'; B.views.assinar(el, ['analise'], me); });
@@ -93,8 +98,11 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const go = (id, action) => (location.hash = `#/assinar/${id}${action ? `/${action}` : ''}`);
     const paint = () => {
       const q = norm(el.querySelector('#q').value).replace(/[.\-/]/g, '');
-      shown = all.filter((o) => (stage === 'todas' || o.stage === stage) && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q)));
-      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q, cols: [(o) => o.legal_name, ...(stage === 'todas' ? [(o) => o.stage] : []), (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
+      shown = all.filter((o) => (stage === 'todas' || o.stage === stage) && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q))
+        && (!of.instrument || o.instrument === of.instrument) && (!of.legal_name || o.legal_name === of.legal_name)
+        && (!of.sFrom || String(o.start_date || '') >= of.sFrom) && (!of.sTo || (o.start_date && String(o.start_date) <= of.sTo))
+        && (!of.eFrom || String(o.end_date || '') >= of.eFrom) && (!of.eTo || (o.end_date && String(o.end_date) <= of.eTo)));
+      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, ...(stage === 'todas' ? [(o) => o.stage] : []), (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
         <div class="card"><table><thead><tr><th>Cedente</th>${stage === 'todas' ? '<th>Fase</th>' : ''}<th>Tipo</th><th>Início</th><th>Vencimento</th><th class="num">Valor</th><th class="num" title="Valor para quitar hoje as parcelas em aberto: desconto se pagar antes do vencimento (taxa da operação) e multa + mora se estiver atrasado">Valor atualizado</th><th class="num">Líquido</th></tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
@@ -111,6 +119,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       el.querySelectorAll('tr[data-id]').forEach((r) => { r.onclick = () => go(r.dataset.id); r.onkeydown = (e) => { if (e.key === 'Enter') go(r.dataset.id); }; });
     };
     el.querySelector('#q').oninput = paint;
+    B.ui.filters.bind(el, 'ops', FIELDS, of, paint);
     el.querySelector('#csv').onclick = () => B.operationsCsv(all.filter((o) => o.mine !== false).map((o) => ({ ...o, _state: (STAGES.find(([k]) => k === o.stage) || [, o.stage])[1] })), `operacoes-${todayIso()}.csv`);
     paint();
   };
