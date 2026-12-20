@@ -1,0 +1,5 @@
+-- Já aplicada em produção (patches).
+-- _manual_pricing: se todas as parcelas trazem "interest", usa-o como deságio/juros da parcela (líquido = soma de amount − interest).
+-- partner_manual_preview: NC/CCB bullet com mais de uma parcela devolve juros periódicos por parcela (intermediárias = valor; última = valor − líquido).
+-- partner_manual_create: marca juros_periodicos também quando as parcelas já vêm com juros = valor; não sobrescreve juros informados.
+-- partner_op_amend: "changes" e "adds" aceitam "interest" (grava operation_items.discount); parcela só é considerada inalterada se o juros também não mudou.

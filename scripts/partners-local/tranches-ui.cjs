@@ -116,7 +116,7 @@ const fillBase = async (pg, { amount = '10.000,00', rate = '2', n = '3', due = '
   await pg.fill('[name=amount]', amount); await pg.fill('[name=rate]', rate); await pg.fill('[name=n]', n); await pg.fill('[name=first_due]', due);
   await pg.waitForTimeout(700);
 };
-const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched [data-f=amount]')].map((i) => i.value));
+const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched .inst-row')].map((r) => { const g = (f) => parseFloat(r.querySelector('[data-f=' + f + ']').value.replace(/\./g, '').replace(',', '.')) || 0; return (g('principal') + g('interest')).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }));
 (async () => {
   await new Promise((r) => srv.listen(0, '127.0.0.1', r)); await new Promise((r) => srvN.listen(0, '127.0.0.1', r));
   const OR = { A: 'http://127.0.0.1:' + srv.address().port, N: 'http://127.0.0.1:' + srvN.address().port };
@@ -151,8 +151,12 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     const w = newWorld(); const c = await setup(browser, 1280, w); const pg = c.pg;
     await openNew(pg, OR.A, 'nota_comercial'); await fillBase(pg);
     await pg.locator('#sched summary').click();
-    const inp = pg.locator('#sched [data-f=amount]').first(); await inp.fill('1.000,00'); await inp.blur(); await pg.waitForTimeout(700);
+    const inp = pg.locator('#sched [data-f=principal]').first(); await inp.fill('1.000,00'); await inp.blur(); await pg.waitForTimeout(700);
     ok(await pg.locator('#am-sel').isDisabled(), 'select desabilitado com parcelas manuais');
+    ok(await pg.locator('#sched .inst-row .il').allTextContents().then((t) => ['Data', 'Principal', 'Juros'].every((x) => t.includes(x))), 'parcelas têm colunas Data, Principal e Juros');
+    const jin = pg.locator('#sched [data-f=interest]').first(); await jin.fill('50,00'); await jin.blur(); await pg.waitForTimeout(700);
+    const pv0 = callsOf(w, 'partner_manual_preview').pop();
+    ok(pv0.args.p.installments.every((x) => x.interest != null) && Number(pv0.args.p.installments[0].interest) === 50, 'editar juros envia o juros de cada parcela');
     ok(/não se aplica/.test(await txt(pg, '#am-help')), 'explicação visível: ' + await txt(pg, '#am-help'));
     const pv = callsOf(w, 'partner_manual_preview').pop();
     ok(pv.args.p.installments && !('amortization' in pv.args.p), 'com parcelas manuais não envia amortization');

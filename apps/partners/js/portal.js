@@ -502,9 +502,10 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         let rt = t.rate_type === 'misto' ? 'pos' : (t.rate_type || 'pre'), gl = Array.isArray(t.guarantees_list) ? t.guarantees_list.map((g) => ({ ...g })) : [];
         const opt = (list, cur) => list.map((x) => `<option value="${esc(Array.isArray(x) ? x[0] : x)}" ${String(cur || '').toLowerCase() === String(Array.isArray(x) ? x[0] : x).toLowerCase() ? 'selected' : ''}>${esc(Array.isArray(x) ? x[1] : x)}</option>`).join('');
         /* O que cada parcela paga (juros ou principal): usa o cronograma da nota quando existe; senão calcula pelo valor líquido, a taxa e as datas */
+        const split = new Map();
         const payLbl = (() => {
           const m = new Map(), all = [...items].sort((p1, p2) => String(p1.due_date).localeCompare(String(p2.due_date)));
-          const one = (id, jur, prin) => { const J = Math.round(jur * 100) / 100, P = Math.round(prin * 100) / 100; const lab = P <= 0.005 ? 'Juros' : J <= 0.005 ? 'Principal' : 'Juros + principal'; m.set(id, `<b>${lab}</b><div class="small muted">${J > 0.005 ? 'Juros ' + brl(J) : ''}${J > 0.005 && P > 0.005 ? ' · ' : ''}${P > 0.005 ? 'Principal ' + brl(P) : ''}</div>`); };
+          const one = (id, jur, prin) => { const J = Math.round(jur * 100) / 100, P = Math.round(prin * 100) / 100; split.set(id, { J, P }); const lab = P <= 0.005 ? 'Juros' : J <= 0.005 ? 'Principal' : 'Juros + principal'; m.set(id, `<b>${lab}</b><div class="small muted">${J > 0.005 ? 'Juros ' + brl(J) : ''}${J > 0.005 && P > 0.005 ? ' · ' : ''}${P > 0.005 ? 'Principal ' + brl(P) : ''}</div>`); };
           if (o.instrument === 'cessao' || o.instrument === 'fluxo_futuro') { all.forEach((i) => one(i.installment_id, 0, Number(i.amount))); return m; }
           const sch = ((note && note.schedule) || []).filter((r) => r.status !== 'accrual');
           if (sch.length === all.length && sch.length) { all.forEach((i, k) => one(i.installment_id, Number(sch[k].interest) || 0, Math.max(0, Number(i.amount) - (Number(sch[k].interest) || 0)))); return m; }
@@ -521,7 +522,8 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           rows.forEach((r) => one(r[0], r[1], r[2]));
           return m;
         })();
-        const instRows = open.map((i) => `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${B.affix(`<input class="input" name="a" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(i.amount))}">`, { pre: 'R$' })}</td><td class="small">${payLbl.get(i.installment_id) || ''}</td><td class="num"><button type="button" class="btn ghost sm" data-prm aria-pressed="false">Excluir</button></td></tr>`).join('');
+        const instRows = open.map((i) => { const sp = split.get(i.installment_id) || { J: 0, P: Number(i.amount) }, mny = (v) => B.affix(`<input class="input" data-mask="money" inputmode="decimal" value="${esc(B.mask.fmtMoney(v))}">`, { pre: 'R$' });
+          return `<tr data-inst="${esc(i.installment_id)}" data-d0="${esc(i.due_date)}" data-a0="${esc(Number(i.amount))}" data-p0="${esc(sp.P)}" data-j0="${esc(sp.J)}"><td><b>${nfLabel(i)}</b></td><td><input class="input" name="d" data-mask="date" aria-label="Data" value="${esc(B.mask.toBr(i.due_date))}"></td><td>${mny(sp.P).replace('<input ', '<input name="p" aria-label="Principal" ')}</td><td>${mny(sp.J).replace('<input ', '<input name="j" aria-label="Juros" ')}</td><td class="num"><button type="button" class="btn ghost sm" data-prm aria-pressed="false">Excluir</button></td></tr>`; }).join('');
         const condHtml = !canCond ? '' : `
             <div class="fsec"><h3>Prazo</h3><div class="grid-2"><div class="field"><label>Emissão</label><input class="input" name="issue_date" data-mask="date" value="${(t.issue_date || o.start_date) ? esc(B.mask.toBr(t.issue_date || o.start_date)) : ''}"></div><div class="field"><label>Vencimento</label><input class="input" name="maturity_date" data-mask="date" value="${(t.maturity_date || o.end_date) ? esc(B.mask.toBr(t.maturity_date || o.end_date)) : ''}"></div></div>
               <div class="field"><label>Prazo (meses inteiros)</label><input class="input" name="term_months" data-mask="int" inputmode="numeric" value="${V('term_months')}"></div></div>
@@ -533,7 +535,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             <div class="fsec"><h3>Garantias</h3><div id="g-list"></div><button type="button" class="btn secondary sm" id="g-add">+ Adicionar garantia</button></div>
             <div class="fsec"><h3>Conta de pagamento</h3><select class="input" name="payment_account"><option value="">Selecione…</option>${opt(accOpts, t.payment_account)}</select><a class="linkbtn" href="#/cadastros/cedente" id="acc-add">+ Adicionar conta</a>${bk ? '' : '<div class="help">O cedente ainda não tem conta cadastrada.</div>'}</div>`;
         const resumo = canCond ? '' : `<div class="fsec"><h3>Condições</h3><dl class="kv"><dt>Início</dt><dd>${o.start_date ? date(o.start_date) : '—'}</dd><dt>Vencimento</dt><dd>${o.end_date && o.end_date < '2099' ? date(o.end_date) : '—'}</dd><dt>Taxa</dt><dd>${o.monthly_rate != null ? pct(o.monthly_rate) + ' a.m.' : '—'}</dd><dt>Valor de face</dt><dd>${brl(o.gross)}</dd><dt>Valor líquido</dt><dd>${brl(o.net)}</dd><dt>Parcelas</dt><dd>${items.length}</dd></dl></div>`;
-        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th><th>O que paga</th><th></th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
+        const parcHtml = !canParc ? '' : `<div class="fsec"><h3>Parcelas em aberto</h3><table class="mini"><thead><tr><th>Parcela</th><th>Data</th><th>Principal</th><th>Juros</th><th></th></tr></thead><tbody>${instRows}</tbody></table><div id="am-adds" style="margin-top:8px"></div><button class="btn ghost sm" type="button" id="am-add">+ Incluir parcela</button><div class="help">Parcelas já pagas não podem ser alteradas. Boletos já emitidos precisam ser reemitidos.</div></div>`;
         const [tacEvs, tacAccs] = canBaixa ? await Promise.all([rpc('partner_acct_events').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]) : [[], []];
         const tacEvL = (tacEvs || []).filter((e) => e && e.active !== false && e.kind === 'recebimento');
         const tacHtml = !canBaixa ? '' : `<div class="fsec"><h3>TAC</h3><p class="small muted">Lança a TAC como recebimento agendado em Tesouraria › Pagamentos.</p>
@@ -582,7 +584,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
             trw.style.opacity = on ? '.5' : ''; trw.querySelectorAll('input').forEach((i) => { i.disabled = on; });
             bt.textContent = on ? 'Desfazer' : 'Excluir'; bt.setAttribute('aria-pressed', on ? 'true' : 'false');
           }));
-          box.querySelector('#am-add').onclick = () => { addHost.insertAdjacentHTML('beforeend', `<div class="grid-2 am-new" style="margin-bottom:6px"><input class="input" name="nd" data-mask="date" placeholder="Vencimento"><div>${B.affix('<input class="input" name="na" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div></div>`); B.mask.attach(addHost); };
+          box.querySelector('#am-add').onclick = () => { addHost.insertAdjacentHTML('beforeend', `<div class="grid-3 am-new" style="margin-bottom:6px"><input class="input" name="nd" data-mask="date" placeholder="Data" aria-label="Data"><div>${B.affix('<input class="input" name="na" data-mask="money" inputmode="decimal" placeholder="Principal" aria-label="Principal">', { pre: 'R$' })}</div><div>${B.affix('<input class="input" name="nj" data-mask="money" inputmode="decimal" placeholder="Juros" aria-label="Juros">', { pre: 'R$' })}</div></div>`); B.mask.attach(addHost); };
         }
         box.querySelector('[data-act=cancel]').onclick = () => B.closeModal();
         box.querySelector('[data-act=ok]').onclick = async (ev) => {
@@ -606,14 +608,15 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           if (canParc) {
             for (const trw of box.querySelectorAll('tr[data-inst]')) {
               if (trw.dataset.rm === '1') { removes.push(trw.dataset.inst); continue; }
-              const d = B.mask.iso(trw.querySelector('[name=d]')), a2 = B.mask.parse(trw.querySelector('[name=a]').value);
-              if (!d || !(a2 > 0)) return bad('Confira as datas e os valores das parcelas.');
-              if (d !== trw.dataset.d0 || Math.abs(a2 - Number(trw.dataset.a0)) > 0.004) changes.push({ installment_id: trw.dataset.inst, due_date: d, amount: a2 });
+              const d = B.mask.iso(trw.querySelector('[name=d]')), pr = B.mask.parse(trw.querySelector('[name=p]').value) || 0, jr = B.mask.parse(trw.querySelector('[name=j]').value) || 0, a2 = Math.round((pr + jr) * 100) / 100;
+              if (!d || !(a2 > 0)) return bad('Confira as datas, o principal e os juros das parcelas.');
+              const split0 = Math.abs(pr - Number(trw.dataset.p0)) > 0.004 || Math.abs(jr - Number(trw.dataset.j0)) > 0.004;
+              if (d !== trw.dataset.d0 || split0 || Math.abs(a2 - Number(trw.dataset.a0)) > 0.004) changes.push({ installment_id: trw.dataset.inst, due_date: d, amount: a2, ...(split0 ? { interest: jr } : {}) });
             }
             for (const r of box.querySelectorAll('.am-new')) {
-              const d = B.mask.iso(r.querySelector('[name=nd]')), a2 = B.mask.parse(r.querySelector('[name=na]').value);
-              if (!d || !(a2 > 0)) return bad('Preencha data e valor de cada parcela incluída.');
-              adds.push({ due_date: d, amount: a2 });
+              const d = B.mask.iso(r.querySelector('[name=nd]')), pr = B.mask.parse(r.querySelector('[name=na]').value) || 0, jr = B.mask.parse(r.querySelector('[name=nj]').value) || 0, a2 = Math.round((pr + jr) * 100) / 100;
+              if (!d || !(a2 > 0)) return bad('Preencha data, principal e juros de cada parcela incluída.');
+              adds.push({ due_date: d, amount: a2, interest: jr });
             }
             if (changes.length || adds.length || removes.length) reasons.push('Parcelas');
           }
