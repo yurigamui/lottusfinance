@@ -1575,6 +1575,7 @@ table.rz, table.rz-measure { min-width: 0 !important; }
 table.rz-measure th, table.rz-measure td { white-space: nowrap; }
 table.rz { table-layout: fixed; width: 100%; }
 table.rz th, table.rz td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; padding-right: 12px; }
+@media (max-width: 1500px) { table.rz th, table.rz td { padding-left: 6px; padding-right: 6px; } }
 table.rz th:first-child, table.rz td:first-child { padding-left: 20px; }
 table.rz th:last-child, table.rz td:last-child { padding-right: 20px; }
 table.rz-measure td > div, table.rz td > div { display: inline; margin-left: 8px; }
