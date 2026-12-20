@@ -157,6 +157,19 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     const jin = pg.locator('#sched [data-f=interest]').first(); await jin.fill('50,00'); await jin.blur(); await pg.waitForTimeout(700);
     const pv0 = callsOf(w, 'partner_manual_preview').pop();
     ok(pv0.args.p.installments.every((x) => x.interest != null) && Number(pv0.args.p.installments[0].interest) === 50, 'editar juros envia o juros de cada parcela');
+    {
+      const w2 = newWorld(); const c2 = await setup(browser, 1280, w2); const p2 = c2.pg;
+      await openNew(p2, OR.A, 'nota_comercial'); await fillBase(p2);
+      await p2.selectOption('[name=period]', '3');
+      const suf = p2.locator('.affix:has([name=rate]) .suf');
+      await suf.click(); await suf.click();
+      ok((await suf.textContent()).trim() === '% a.p.', 'terceira unidade da taxa: % a.p. (' + (await suf.textContent()) + ')');
+      await p2.fill('[name=rate]', '3,00'); await p2.locator('[name=rate]').blur(); await p2.waitForTimeout(700);
+      const pp = callsOf(w2, 'partner_manual_preview').pop();
+      ok(pp && Math.abs(pp.args.p.monthly_rate - (Math.pow(1.03, 1 / 3) - 1)) < 1e-6, 'a.p. trimestral convertida para mensal: ' + (pp && pp.args.p.monthly_rate));
+      await suf.click(); ok((await suf.textContent()).trim() === '% a.m.', 'volta para a.m.');
+      await c2.ctx.close();
+    }
     ok(/não se aplica/.test(await txt(pg, '#am-help')), 'explicação visível: ' + await txt(pg, '#am-help'));
     const pv = callsOf(w, 'partner_manual_preview').pop();
     ok(pv.args.p.installments && !('amortization' in pv.args.p), 'com parcelas manuais não envia amortization');

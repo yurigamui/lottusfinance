@@ -54,7 +54,7 @@
           <div class="grid-2 u-mt10"><div class="field"><label>Encargos (multa/juros) <span class="small muted">somados</span></label>${B.affix('<input class="input" name="charges" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div>
             <div class="field"><label>Desconto <span class="small muted">subtraído</span></label>${B.affix('<input class="input" name="discount" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div></div>
           <div id="cf-prev" class="note-box small u-mt10" hidden></div></div>
-        <div class="fsec"><div class="field"><label for="op-cod">Código da operação <span class="small muted">(opcional, senão é gerado)</span></label><input class="input" id="op-cod" name="op_code" maxlength="40" data-mask="upper" autocomplete="off" placeholder="Ex.: NC-001/2026"></div></div>
+        <div class="fsec"><div class="field"><label for="op-cod">Código da operação <span class="small muted">(opcional)</span></label><input class="input" id="op-cod" name="op_code" maxlength="40" data-mask="upper" autocomplete="off" placeholder="Ex.: NC-001/2026"></div></div>
         <div class="fsec"><h3>Valores</h3><div class="fgrid">
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
           <div class="field" id="rk-row" style="display:none"><label>Tipo de taxa</label>${B.seg('rk', [['pre', 'Pré-fixada'], ['pos', 'Pós-fixada']], 'pre')}</div>
@@ -90,7 +90,7 @@
         <div class="error-box" id="nf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Criar operação</button>' });
     const f = box.querySelector('#nf'), err = box.querySelector('#nf-err'), sched = box.querySelector('#sched');
-    B.rateUnit(f.rate);
+    B.rateUnit(f.rate, () => (isFf() || isCf() ? null : parseInt(f.period.value, 10) || 1));
     let manual = null, tmr = null;
     const isFf = () => f.instrument.value === 'fluxo_futuro';
     const party = (list, sel) => (sel.value === '' ? null : list[+sel.value]);
@@ -116,6 +116,7 @@
       try { const r = await rpc('partner_confissao_preview', { p }); prev.hidden = false; lastNet = Number(r.principal) > 0 ? Number(r.principal) : null; trUpd(); tacSync();
         prev.innerHTML = `Saldo em aberto: <b>${brl(r.saldo)}</b> · Valor inicial da confissão: <b>${brl(r.principal)}</b>${(r.schedule || []).length ? `<div style="margin-top:6px">${r.schedule.map((x) => `${x.n}ª · ${esc(B.date(x.due_date))} · <b>${brl(x.amount)}</b>`).join('<br>')}</div>` : ''}`; } catch (e) { prev.hidden = false; prev.textContent = B.message(e); } }, 300); };
     const sync = () => {
+      if (f.rate.syncUnit) f.rate.syncUnit();
       const cfm = isCf();
       box.querySelector('#cf-sec').style.display = cfm ? '' : 'none';
       [f.amount, f.start_date, f.series].forEach((i) => { i.closest('.field').style.display = cfm ? 'none' : ''; });
