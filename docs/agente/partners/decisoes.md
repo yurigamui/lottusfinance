@@ -348,3 +348,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Juros apropriados por mês seguem cada período de juros (capitalizando à taxa mensal): total NC até 30/11/2026 R$ 17.387.403,96 (antes R$ 17.775.545,29); ~R$ 937 mil por mês em nov/2026. Lastro das debêntures acompanha: 2ª despesa R$ 11.537.647,05 (P.U. 1.452,23); 3ª R$ 5.782.961,85 (P.U. 1.865,98).
 - Tela de recebimento: NC/CCB abre com Principal = parte de principal da parcela e Juros = o resto.
 - Pendência P-NC-BUL-01: ao criar NC/CCB bullet novas, o sistema ainda calcula o deságio por valor presente; é preciso marcar `juros_periodicos` e gravar o deságio como juros na criação (não feito).
+
+## Série valorizada pelo lastro: PUs automáticos refeitos (26/12/2026)
+- Causa da diferença mensal: PUs "Automático · lastro" já gravados ficavam desatualizados quando aportes/operações mudavam. `_acct_post_val` agora refaz os PUs automáticos (`_series_autovalue(série, true)`) antes de lançar a valorização das séries com `valuation_by_ops`.
+- Resultado (2ª+3ª × juros NC, 09/2026): R$ 996.690,67 × R$ 998.020,66 (diferença 0,13%, antes 3,9%). Resíduo = arredondamento do índice e ponderação por dias.
+- Pendência: salvar este patch de `_acct_post_val` e o de `_acct_post` como arquivos em `supabase/migrations/` (aplicados em produção).
