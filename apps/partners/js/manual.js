@@ -90,12 +90,12 @@
         <div class="error-box" id="nf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Criar operação</button>' });
     const f = box.querySelector('#nf'), err = box.querySelector('#nf-err'), sched = box.querySelector('#sched');
-    B.rateUnit(f.rate, () => (isFf() || isCf() ? null : parseInt(f.period.value, 10) || 1));
+    B.rateUnit(f.rate, () => (isCf() ? null : isFf() ? (f.rk.value === 'pre' ? 1 : null) : parseInt(f.period.value, 10) || 1));
     let manual = null, tmr = null;
     const isFf = () => f.instrument.value === 'fluxo_futuro';
     const party = (list, sel) => (sel.value === '' ? null : list[+sel.value]);
     const payload = () => { const c = party(ceds, f.ced), s = party(sacs, f.sac);
-      return { instrument: f.instrument.value, rate_kind: isFf() ? f.rk.value : 'pre', rate_index: isFf() && f.rk.value === 'pos' ? f.ri.value : null, amount: num(f.amount.value), monthly_rate: B.rateMonthly(f.rate), n: isFf() ? 1 : parseInt(f.n.value, 10) || 1, period_months: isFf() ? 1 : parseInt(f.period.value, 10) || 1, first_due: isFf() ? B.mask.iso(f.start_date) : B.mask.iso(f.first_due), start_date: B.mask.iso(f.start_date),
+      return { instrument: f.instrument.value, rate_kind: isFf() ? (f.rk.value === 'pre' && f.rate.dataset.unit === 'ap' ? 'periodo' : f.rk.value) : 'pre', rate_index: isFf() && f.rk.value === 'pos' ? f.ri.value : null, amount: num(f.amount.value), monthly_rate: B.rateMonthly(f.rate), n: isFf() ? 1 : parseInt(f.n.value, 10) || 1, period_months: isFf() ? 1 : parseInt(f.period.value, 10) || 1, first_due: isFf() ? B.mask.iso(f.start_date) : B.mask.iso(f.first_due), start_date: B.mask.iso(f.start_date),
         installments: manual, ...(isFf() || manual ? {} : { amortization: f.amort.value }), series_id: f.series.value || null,
         cedente: { cnpj: c ? c.cnpj : '', legal_name: c ? c.legal_name : '' }, sacado: { cnpj: s ? s.cnpj : '', legal_name: s ? s.legal_name : '' } }; };
     const showErr = (m, keep) => { err.hidden = !m; err.textContent = m || ''; err.dataset.keep = m && keep ? '1' : ''; };
@@ -218,7 +218,7 @@
       if (isCf()) { sched.style.display = 'none'; sched.innerHTML = ''; return cfRefresh(); }
       sync();
       if (isFf()) { const a0 = num(f.amount.value), r0 = B.rateMonthly(f.rate); lastNet = a0 > 0 ? a0 : null; trUpd(); sched.style.display = a0 > 0 ? '' : 'none';
-        sched.innerHTML = a0 > 0 ? `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(a0)}</span><div class="sub"><span>${f.rk.value === 'pos' ? `Juros compostos de <b>${f.ri.value === 'ipca' ? 'IPCA' : 'CDI'} + ${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> (spread equivalente a ${((Math.pow(1 + r0, 12) - 1) * 100).toFixed(2).replace('.', ',')}% a.a.), apurados por dia a partir da data inicial` : `Juros compostos de <b>${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> correndo por dia, a partir da data inicial`}</span></div></div><div class="help">Sem data de vencimento: a operação só encerra quando os recebimentos (pelo extrato) cobrirem o valor atualizado.</div>` : ''; return; }
+        sched.innerHTML = a0 > 0 ? `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(a0)}</span><div class="sub"><span>${f.rk.value === 'pre' && f.rate.dataset.unit === 'ap' ? `Juros fixos de <b>${(r0 * 100).toFixed(2).replace('.', ',')}%</b> sobre o valor (taxa ao período), aplicados de uma vez e mantidos até o vencimento, qualquer que seja ele` : f.rk.value === 'pos' ? `Juros compostos de <b>${f.ri.value === 'ipca' ? 'IPCA' : 'CDI'} + ${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> (spread equivalente a ${((Math.pow(1 + r0, 12) - 1) * 100).toFixed(2).replace('.', ',')}% a.a.), apurados por dia a partir da data inicial` : `Juros compostos de <b>${(r0 * 100).toFixed(2).replace('.', ',')}% a.m.</b> correndo por dia, a partir da data inicial`}</span></div></div><div class="help">Sem data de vencimento: a operação só encerra quando os recebimentos (pelo extrato) cobrirem o valor atualizado.</div>` : ''; return; }
       const p = payload();
       if (!(p.amount > 0) || !p.first_due) { sched.style.display = 'none'; sched.innerHTML = ''; lastNet = null; trUpd(); return; }
       const keepOpen = !!(sched.querySelector('details') && sched.querySelector('details').open);
