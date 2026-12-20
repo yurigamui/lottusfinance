@@ -27,7 +27,6 @@
     weakPassword: 'Use pelo menos 10 caracteres, com letras e números.',
     sessionExpired: 'Sua sessão expirou. Entre de novo.',
     linkExpired: 'Este link expirou ou já foi usado. Entre com seu e-mail e senha; se o e-mail ainda não foi confirmado, pediremos outro.',
-    inReview: 'Cadastro em análise pela Lottus. Você já pode configurar o fundo; as operações só chegam depois da aprovação.',
     emailNotConfirmed: 'Confirme o e-mail da conta para continuar.',
     invalid: 'Confira os dados informados e tente de novo.',
     cnpjInvalid: 'CNPJ inválido. Confira os 14 caracteres.',
@@ -352,7 +351,7 @@
         </div>
         <p class="note-box">Depois do cadastro, a Lottus analisa o fundo antes de enviar operações.</p>
         <div class="error-slot"></div>
-        <button class="btn block lg" type="submit">${add ? 'Enviar fundo para análise' : 'Enviar cadastro'} ${ico('arrow')}</button>
+        <button class="btn block lg" type="submit">${add ? 'Criar fundo' : 'Criar cadastro'} ${ico('arrow')}</button>
         ${add ? '<button class="btn secondary block lg" type="button" id="su-cancel">Cancelar</button>' : ''}
       </form>`;
     if (add) opts.container.innerHTML = `<div class="su-add">${formHtml}</div>`;
