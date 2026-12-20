@@ -246,3 +246,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-TR-01:** pagamento de tranches não gera lançamento contábil por tranche; a contabilização "Operação paga" (valor líquido) sai inteira na data da última tranche. Confirmar com o Yuri se quer lançamento por tranche. Dry-run no banco ok; sem teste SQL permanente nem teste da operação com Trio obrigatória (nesse caso não completa sozinho).
 
 - **P-BX-01:** a baixa grava só o total recebido (`paid_amount`); a divisão principal/juros/multa/mora digitada não é guardada. Não verifiquei se a baixa manual aparece na Conciliação bancária para conciliar depois (a contabilização trata a baixa manual, mas o casamento com o extrato por lote não foi testado).
+
+- **P-COD-01:** o código definido ainda NÃO substitui o automático nos contratos/PDF (`operacao_numero` em docsmk.js e "Operação XXXX" em portal.js), nos Pix/E2E nem em Tesouraria; só em Cobrança e no detalhe. Sem teste de UI do campo/edição do código nem teste SQL de unicidade.

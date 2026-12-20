@@ -307,7 +307,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
     el.innerHTML = `
       <div class="page-head"><div><a class="back" href="#/assinar">‹ Operações</a>
-        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''}</div></div>
+        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''} · <button class="linkbtn" id="op-code" title="Código da operação (clique para alterar)">Código …</button></div></div>
         <div style="display:flex;gap:12px;align-items:center">${editMenuHtml}${pos >= 0 && queue.length > 1 ? `<div class="pager"><span class="small muted">${pos + 1} de ${queue.length}</span>
           <a class="btn ghost sm ${prev ? '' : 'disabled'}" ${prev ? `href="#/assinar/${esc(prev)}"` : 'aria-disabled="true"'} aria-label="Anterior">‹</a>
           <a class="btn ghost sm ${next ? '' : 'disabled'}" ${next ? `href="#/assinar/${esc(next)}"` : 'aria-disabled="true"'} aria-label="Próxima">›</a></div>` : ''}</div></div>
@@ -396,6 +396,26 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     }));
     const cd = el.querySelector('#ced-docs');
     const od = el.querySelector('#op-docs'); if (od) od.dataset.summary = `${({ cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida', fluxo_futuro: 'Fluxo futuro' })[o.instrument] || 'Operação'} · ${items.length ? items.length + (items.length === 1 ? ' título' : ' títulos') + ' · ' : ''}${brl(o.gross)}`;
+    /* Código da operação: o do usuário, ou o automático (8 primeiros caracteres do id) */
+    const codeBtn = el.querySelector('#op-code');
+    if (codeBtn) {
+      let codeNow = '';
+      const showCode = (d) => { codeNow = d.code || ''; codeBtn.textContent = `Código ${d.effective}`; };
+      rpc('partner_op_code', { p_id: id }).then(showCode).catch(() => { codeBtn.hidden = true; });
+      codeBtn.onclick = () => {
+        const bx = B.modal({ title: 'Código da operação', subtitle: 'Substitui o código automático. Deixe em branco para voltar ao automático.',
+          body: '<form id="oc" novalidate><div class="field"><label for="oc-v">Código</label><input class="input" id="oc-v" name="code" maxlength="40" data-mask="upper" autocomplete="off" placeholder="Ex.: NC-001/2026"></div><div class="error-box" id="oc-e" hidden></div></form>',
+          foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
+        B.mask.attach(bx); bx.querySelector('#oc-v').value = codeNow; bx.querySelector('#oc-v').focus();
+        bx.querySelector('[data-act=cancel]').onclick = () => closeModal();
+        const save = async (ev) => {
+          ev.preventDefault();
+          try { await run(bx.querySelector('[data-act=ok]'), () => rpc('partner_op_code_set', { p_id: id, p_code: bx.querySelector('#oc-v').value }), 'Código salvo'); closeModal(); showCode(await rpc('partner_op_code', { p_id: id })); }
+          catch (e) { const er = bx.querySelector('#oc-e'); er.hidden = false; er.textContent = B.message(e); }
+        };
+        bx.querySelector('[data-act=ok]').onclick = save; bx.querySelector('#oc').onsubmit = save;
+      };
+    }
     if (od && B.docsBox) B.docsBox(od, id, null, 'op');
     const am = el.querySelector('#op-amend');
     {

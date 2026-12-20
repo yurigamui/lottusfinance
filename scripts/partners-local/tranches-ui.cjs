@@ -59,7 +59,7 @@ function rpcReply(w, fn, a) {
     case 'partner_op_versions': return { versions: [], can_edit: false };
     case 'partner_payment_reopen': return { ok: true };
     case 'partner_op_tranches_set': case 'partner_op_tranche_pay': case 'partner_treasury_pay': case 'partner_payment_fee_set': return { ok: true };
-    case 'partner_treasury_list': return [{ kind: 'tranche', ref_id: 't2', op_id: 'op9', label: 'Pagamento da operação · tranche 2', who: 'Cedente X', document: '11222333000144', pix_key: '11222333000144', bank: {}, amount: 5000, date: '2027-02-05', direction: 'out', status: w.paidTr ? 'paid' : 'pending', paid_at: w.paidTr ? new Date().toISOString().slice(0, 10) : null }];
+    case 'partner_treasury_list': return [{ kind: 'tranche', ref_id: 't2', op_id: 'op9', label: 'Pagamento da operação · tranche 2', who: 'Cedente X', document: '11222333000144', pix_key: '11222333000144', bank: {}, amount: 5000, date: '2027-02-05', direction: 'out', status: w.paidTr ? 'paid' : 'pending', paid_at: w.paidTr ? new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) : null }];
     case 'partner_bank_accounts': return [{ id: 'ac1', label: 'Conta Celcoin', provider: 'manual', fees: {} }];
     default: return [];
   }
