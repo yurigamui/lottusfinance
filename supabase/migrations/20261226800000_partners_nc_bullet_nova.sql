@@ -1,0 +1,5 @@
+-- Já aplicada em produção (patch de partner_manual_create).
+-- NC/CCB com amortização 'bullet', taxa > 0 e mais de uma parcela: marca operations.juros_periodicos = true
+-- e grava operation_items.discount como juros da parcela (intermediárias: discount = amount;
+-- última: discount = amount − valor líquido). Total de juros = bruto − líquido (inalterado).
+-- Dry-run: NC R$ 1.000.000, 4 parcelas, 1,95% a.m. -> 3 × 19.500 + última 1.019.500 (juros 19.500); desconto total 78.000.
