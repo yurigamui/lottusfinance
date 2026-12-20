@@ -315,3 +315,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Contabilidade: cada tranche paga lança "Pagamento da operação · tranche N · cedente" na data do pagamento: D Direitos creditórios a vencer (face proporcional), C Banco (valor pago), C Rendimentos a apropriar (diferença); a última fecha o total. Operações com tranche paga não geram mais o lançamento único "Operação paga". Estornar a tranche remove o lançamento. Verificado na operação real (5 lançamentos balanceados). Migração 20261225700000.
 
 - Filtros: a lista de Operações passa a usar o mesmo painel "Filtros" de Cobrança e Contabilidade (Tipo, Cedente, Início e Vencimento com o mesmo calendário de período). O calendário já era único (`B.mask.rangePicker`). Tesouraria mantém a barra própria (A pagar/Pagos/Tudo + período) por ter fluxo diferente; Cadastros só tem busca.
+
+- Onda 3 (item "barra lateral com rótulos"): cada item do menu lateral mostra o nome embaixo do ícone (Painel, Operações, Cobrança, Debêntures, Tesouraria, Cadastros, Configurações). Verificado em 1280 e 1024 px (sem corte). Abaixo de 760 px o app segue bloqueado: decisão de escopo mobile continua com o Yuri.
