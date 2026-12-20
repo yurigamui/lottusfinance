@@ -1,0 +1,5 @@
+-- Série valorizada pelo lastro: repasse integral. A base do índice passa a ser o capital aportado na série
+-- (ponderado pelos dias) + juros já repassados, e não o líquido emprestado nas operações.
+-- Assim a despesa de valorização da série = juros das operações lastro (diferença só pelos aportes que entram depois da operação).
+-- APLICADA em produção em 26/12/2026 (função _series_ops_index; corpo igual ao do registro de migração aplicado).
+-- Veja docs/agente/partners/decisoes.md.
