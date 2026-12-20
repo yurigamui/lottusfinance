@@ -194,6 +194,14 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     ok(!(await pg2.locator('#am-row').isVisible()), 'fluxo futuro: tipo de parcelas escondido');
     ok(await pg2.locator('#tr-sec').isVisible(), 'fluxo futuro: seção de tranches visível');
     await pg2.selectOption('[name=ced]', '0'); await pg2.fill('[name=amount]', '5.000,00'); await pg2.fill('[name=rate]', '2');
+    {
+      const suf = pg2.locator('.affix:has([name=rate]) .suf');
+      await suf.click(); await suf.click();
+      ok((await suf.textContent()).trim() === '% a.p.', 'fluxo futuro: a.p. disponível na taxa pré-fixada');
+      await pg2.fill('[name=rate]', '25'); await pg2.locator('[name=rate]').blur(); await pg2.waitForTimeout(500);
+      ok(/Juros fixos de/.test(await txt(pg2, '#sched')), 'fluxo futuro a.p.: resumo explica juros fixos');
+      await suf.click(); await pg2.fill('[name=rate]', '2'); await pg2.locator('[name=rate]').blur();
+    }
     await pg2.click('#tl-add'); await pg2.locator('#tl [data-d]').first().fill('15/01/2027'); await pg2.locator('#tl [data-v]').first().fill('5.000,00');
     await pg2.click('[data-act=ok]'); await pg2.waitForTimeout(400);
     const cr = callsOf(w2, 'partner_manual_create').pop();

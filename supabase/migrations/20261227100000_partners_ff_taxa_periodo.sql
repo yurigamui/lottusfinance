@@ -1,0 +1,5 @@
+-- Já aplicada em produção.
+-- operations.rate_kind aceita 'periodo' (fluxo futuro com taxa ao período: juros fixos sobre o valor, aplicados de uma vez após a data inicial e mantidos até o vencimento).
+-- _ff_factor: rate_kind 'periodo' => fator 1 + monthly_rate no primeiro trecho após a data inicial e 1 nos seguintes (monthly_rate guarda a taxa do período).
+-- partner_manual_create: grava rate_kind 'periodo' quando enviado em fluxo_futuro.
+-- Dry-run: R$ 100.000 a 25% a.p. => 100.000 na data inicial, 125.000 depois, e 125.000 mesmo 400 dias adiante.
