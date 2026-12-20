@@ -67,7 +67,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
   B.views.assinar = async (el, [rawIn, act], me) => {
     let raw = rawIn;
     const LEGACY = { pending: 'analise', to_pay: 'pagamento', paid: 'ativo', signed: 'pagamento', all: null };
-    if (raw && !(raw in LEGACY) && !STAGES.some(([k]) => k === raw)) return partnerDetail(el, raw, me, act);
+    if (raw && raw !== 'todas' && !(raw in LEGACY) && !STAGES.some(([k]) => k === raw)) return partnerDetail(el, raw, me, act);
     if (raw in LEGACY) raw = LEGACY[raw];
     const all = await rpc('partner_operations', { p_tab: 'all' });
     // Operação manual aprovada pelo fundo e esperando as assinaturas fica na aba Assinatura
@@ -79,8 +79,8 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     });
     const count = (k) => all.filter((o) => o.stage === k).length;
     // sem fase na URL: abre na primeira fase em que o fundo precisa agir (ou na que tiver operações)
-    const stage = STAGES.some(([k]) => k === raw) ? raw : (STAGES.find(([k]) => ACT[k] && all.some((o) => o.stage === k && o.mine !== false)) || STAGES.find(([k]) => count(k)) || STAGES[0])[0];
-    const TABS = STAGES.map(([k, l]) => [k, count(k) ? `${l} (${count(k)})` : l]);
+    const stage = raw === 'todas' || STAGES.some(([k]) => k === raw) ? raw : (STAGES.find(([k]) => ACT[k] && all.some((o) => o.stage === k && o.mine !== false)) || STAGES.find(([k]) => count(k)) || STAGES[0])[0];
+    const TABS = [['todas', `Todas${all.length ? ` (${all.length})` : ''}`]].concat(STAGES.map(([k, l]) => [k, count(k) ? `${l} (${count(k)})` : l]));
     el.innerHTML = `
       ${head('Operações', 'Do pedido ao recebimento', `<div class="u-g8 row"><details class="more-menu"><summary class="btn ghost sm">Mais ações</summary><div class="more-pop"><button class="linkbtn" id="csv">Exportar lista</button><button class="linkbtn" id="newxml">Enviar XML em lote</button></div></details><button class="btn sm" id="newop">Nova operação</button></div>`)}
       <div class="ops-bar">${tabs(TABS, stage)}<input class="input search" id="q" type="search" placeholder="Buscar cedente ou CNPJ" aria-label="Buscar cedente ou CNPJ"></div>
@@ -93,17 +93,20 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const go = (id, action) => (location.hash = `#/assinar/${id}${action ? `/${action}` : ''}`);
     const paint = () => {
       const q = norm(el.querySelector('#q').value).replace(/[.\-/]/g, '');
-      shown = all.filter((o) => o.stage === stage && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q)));
-      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q, cols: [(o) => o.legal_name, (o) => o.start_date || '', (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
+      shown = all.filter((o) => (stage === 'todas' || o.stage === stage) && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q)));
+      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q, cols: [(o) => o.legal_name, ...(stage === 'todas' ? [(o) => o.stage] : []), (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => Number(o.gross || 0), (o) => (o.updated && o.updated.value != null ? Number(o.updated.value) : null), (o) => (o.net == null ? null : Number(o.net))], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
-        <div class="card"><table><thead><tr><th>Cedente</th><th>Período</th><th class="num">Valor</th><th class="num" title="Valor para quitar hoje as parcelas em aberto: desconto se pagar antes do vencimento (taxa da operação) e multa + mora se estiver atrasado">Valor atualizado</th><th class="num">Líquido</th></tr></thead><tbody>
+        <div class="card"><table><thead><tr><th>Cedente</th>${stage === 'todas' ? '<th>Fase</th>' : ''}<th>Tipo</th><th>Início</th><th>Vencimento</th><th class="num">Valor</th><th class="num" title="Valor para quitar hoje as parcelas em aberto: desconto se pagar antes do vencimento (taxa da operação) e multa + mora se estiver atrasado">Valor atualizado</th><th class="num">Líquido</th></tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
-          <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}<div class="small muted">${esc(OP_TIPO[o.instrument] || '')}</div></td>
-          <td style="white-space:nowrap">${o.start_date ? date(o.start_date) : '—'}${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? ` <span class="muted">→</span> ${date(o.end_date)}` : ''}</td>
+          <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}</td>
+          ${stage === 'todas' ? `<td>${stageTag(o.stage).replace(' id="stage-tag"', '')}</td>` : ''}
+          <td>${esc(OP_TIPO[o.instrument] || '—')}</td>
+          <td style="white-space:nowrap">${o.start_date ? date(o.start_date) : '—'}</td>
+          <td style="white-space:nowrap">${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td class="num"><b>${brl(o.gross)}</b></td>
-          <td class="num">${(() => { const u = 'payoff' in o ? o.payoff : o.updated; return u && u.value != null ? `<b>${brl(u.value)}</b>${u.overdue_count ? `<div class="small muted">${u.overdue_count} em atraso</div>` : ''}` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'; })()}</td>
+          <td class="num">${(() => { const u = 'payoff' in o ? o.payoff : o.updated; return u && u.value != null ? `<b>${brl(u.value)}</b>` : '<span class="muted" title="Sem valor atualizado para esta operação">—</span>'; })()}</td>
           <td class="num">${o.net != null ? brl(o.net) : '—'}</td></tr>`).join('')}
-        </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(all.some((o) => o.stage === stage) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;
+        </tbody></table>${pg.bar}</div>` : `<div class="card">${empty((stage === 'todas' ? all.length : all.some((o) => o.stage === stage)) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;
       B.ui.pagerBind(el, 'ops', paint);
       el.querySelectorAll('tr[data-id]').forEach((r) => { r.onclick = () => go(r.dataset.id); r.onkeydown = (e) => { if (e.key === 'Enter') go(r.dataset.id); }; });
     };
@@ -304,7 +307,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
     el.innerHTML = `
       <div class="page-head"><div><a class="back" href="#/assinar">‹ Operações</a>
-        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''}</div></div>
+        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''} · <button class="linkbtn" id="op-code" title="Código da operação (clique para alterar)">Código …</button></div></div>
         <div style="display:flex;gap:12px;align-items:center">${editMenuHtml}${pos >= 0 && queue.length > 1 ? `<div class="pager"><span class="small muted">${pos + 1} de ${queue.length}</span>
           <a class="btn ghost sm ${prev ? '' : 'disabled'}" ${prev ? `href="#/assinar/${esc(prev)}"` : 'aria-disabled="true"'} aria-label="Anterior">‹</a>
           <a class="btn ghost sm ${next ? '' : 'disabled'}" ${next ? `href="#/assinar/${esc(next)}"` : 'aria-disabled="true"'} aria-label="Próxima">›</a></div>` : ''}</div></div>
@@ -393,6 +396,26 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     }));
     const cd = el.querySelector('#ced-docs');
     const od = el.querySelector('#op-docs'); if (od) od.dataset.summary = `${({ cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida', fluxo_futuro: 'Fluxo futuro' })[o.instrument] || 'Operação'} · ${items.length ? items.length + (items.length === 1 ? ' título' : ' títulos') + ' · ' : ''}${brl(o.gross)}`;
+    /* Código da operação: o do usuário, ou o automático (8 primeiros caracteres do id) */
+    const codeBtn = el.querySelector('#op-code');
+    if (codeBtn) {
+      let codeNow = '';
+      const showCode = (d) => { codeNow = d.code || ''; codeBtn.textContent = `Código ${d.effective}`; };
+      rpc('partner_op_code', { p_id: id }).then(showCode).catch(() => { codeBtn.hidden = true; });
+      codeBtn.onclick = () => {
+        const bx = B.modal({ title: 'Código da operação', subtitle: 'Substitui o código automático. Deixe em branco para voltar ao automático.',
+          body: '<form id="oc" novalidate><div class="field"><label for="oc-v">Código</label><input class="input" id="oc-v" name="code" maxlength="40" data-mask="upper" autocomplete="off" placeholder="Ex.: NC-001/2026"></div><div class="error-box" id="oc-e" hidden></div></form>',
+          foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
+        B.mask.attach(bx); bx.querySelector('#oc-v').value = codeNow; bx.querySelector('#oc-v').focus();
+        bx.querySelector('[data-act=cancel]').onclick = () => closeModal();
+        const save = async (ev) => {
+          ev.preventDefault();
+          try { await run(bx.querySelector('[data-act=ok]'), () => rpc('partner_op_code_set', { p_id: id, p_code: bx.querySelector('#oc-v').value }), 'Código salvo'); closeModal(); showCode(await rpc('partner_op_code', { p_id: id })); }
+          catch (e) { const er = bx.querySelector('#oc-e'); er.hidden = false; er.textContent = B.message(e); }
+        };
+        bx.querySelector('[data-act=ok]').onclick = save; bx.querySelector('#oc').onsubmit = save;
+      };
+    }
     if (od && B.docsBox) B.docsBox(od, id, null, 'op');
     const am = el.querySelector('#op-amend');
     {

@@ -54,6 +54,7 @@
           <div class="grid-2 u-mt10"><div class="field"><label>Encargos (multa/juros) <span class="small muted">somados</span></label>${B.affix('<input class="input" name="charges" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div>
             <div class="field"><label>Desconto <span class="small muted">subtraído</span></label>${B.affix('<input class="input" name="discount" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div></div>
           <div id="cf-prev" class="note-box small u-mt10" hidden></div></div>
+        <div class="fsec"><div class="field"><label for="op-cod">Código da operação <span class="small muted">(opcional, senão é gerado)</span></label><input class="input" id="op-cod" name="op_code" maxlength="40" data-mask="upper" autocomplete="off" placeholder="Ex.: NC-001/2026"></div></div>
         <div class="fsec"><h3>Valores</h3><div class="fgrid">
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
           <div class="field" id="rk-row" style="display:none"><label>Tipo de taxa</label>${B.seg('rk', [['pre', 'Pré-fixada'], ['pos', 'Pós-fixada']], 'pre')}</div>
@@ -177,6 +178,10 @@
       if (!f.tac_ev.value) return 'Escolha o evento contábil da TAC.';
       return '';
     };
+    const saveCode = async (opId) => {
+      const v = f.op_code.value.trim(); if (!v || !opId) return;
+      try { await rpc('partner_op_code_set', { p_id: opId, p_code: v }); } catch (e) { B.toast('A operação foi criada, mas o código não foi salvo: ' + B.message(e) + ' Altere na tela da operação.', true); }
+    };
     const tacSchedule = async (ced, opCode) => {
       const v = tacValue(); if (!(v > 0)) return;
       try { await rpc('partner_payment_schedule', { p: { direction: 'in', who: ced.legal_name || ced.name || ced.cnpj, document: ced.cnpj, party_kind: 'cedente', amount: v, date: B.mask.iso(f.tac_on), event_id: f.tac_ev.value, account_id: f.tac_acc.value, label: 'TAC', note: opCode ? 'TAC · operação ' + opCode : 'TAC · nova operação', paid: false } }); }
@@ -285,6 +290,7 @@
           const rc = await run(ev.currentTarget, () => rpc('partner_confissao_create', { p: cp }), 'Confissão de dívida criada');
           const opId = rc && rc.operation_id;
           if (opId && trs0.length) { try { await rpc('partner_op_tranches_set', { p_op: opId, p_tranches: trs0.map((q) => ({ release_date: q.release_date, amount: q.amount })) }); } catch (e4) { B.toast('A confissão foi criada, mas as tranches não foram salvas: ' + B.message(e4) + ' Edite a operação para incluí-las.', true); } }
+          await saveCode(opId);
           await tacSchedule(party(ceds, f.ced) || {}, '');
           closeModal(); onDone && onDone();
         } catch (e) { showErr(B.message(e)); }
@@ -320,7 +326,8 @@
         if (c.originator_id || f.esc.value) { try { await rpc('partner_op_set_meta', { p_op: r.id, p: { escriturador_id: f.esc.value || null, ...c } }); } catch (_) { /* a operação já foi criada */ } }
         const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0;
         if (ec > 0 && f.esc.value) { try { await rpc('partner_op_set_escrituracao', { p_op: r.id, p_amount: ec }); } catch (_) { /* a operação já foi criada */ } }
-        await tacSchedule(p.cedente || {}, r.code || r.op_code || '');
+        await saveCode(r.id);
+        await tacSchedule(p.cedente || {}, f.op_code.value.trim() || r.code || r.op_code || '');
         closeModal(); onDone && onDone(r);
       } catch (e) { showErr(B.message(e)); }
     };
