@@ -115,9 +115,10 @@ const srv = serve(false);
   for (const wd of [1280, 1024]) {
     const w = newWorld(); const c = await setup(browser, wd, w); const pg = c.pg;
     await pg.goto(OR + '/#/assinar/todas'); await pg.waitForSelector('#stage-list tbody tr', { timeout: 10000 });
-    const info = await pg.evaluate(() => [...document.querySelectorAll('.nav-btn')].map((b) => { const l = b.querySelector('.nav-lbl'); const r = b.getBoundingClientRect(); return [l && l.textContent, Math.round(r.width), l && l.scrollWidth > l.clientWidth + 1, r.right <= document.querySelector('.sidenav').getBoundingClientRect().right]; }));
+    const info = await pg.evaluate(() => [...document.querySelectorAll('.nav-btn')].map((b) => { const l = b.querySelector('.nav-lbl'); const lab = b.getAttribute('aria-label'); const r = b.getBoundingClientRect(); return [l && l.textContent, Math.round(r.width), l && l.scrollWidth > l.clientWidth + 1, r.right <= document.querySelector('.sidenav').getBoundingClientRect().right]; }));
     console.log(wd, JSON.stringify(info));
-    ok(info.length > 3 && info.every((i) => i[0] && !i[2] && i[3]), wd + ' px: rótulos do menu visíveis e sem corte');
+    ok(info.length > 3 && info.every((i) => !i[0]), wd + ' px: menu só com ícones (sem nomes embaixo)');
+    ok(await pg.evaluate(() => [...document.querySelectorAll('.nav-btn')].every((b) => b.getAttribute('aria-label') && b.title)), wd + ' px: ícones com nome acessível e dica ao passar o mouse');
     ok(!(await hscroll(pg)), wd + ' px: sem rolagem horizontal');
     await pg.screenshot({ path: '/tmp/nav-' + wd + '.png' });
     await c.ctx.close();

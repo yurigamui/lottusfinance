@@ -315,8 +315,8 @@
             }).join('')}
           </div>`;
         return `<div class="nav-sec ${on ? 'on' : ''}${single ? ' single' : ''}" data-group="${g.id}">
-          <a href="#/${g.items[0].id}" class="nav-btn ${on ? 'active' : ''}" aria-label="${esc(g.label)}${total ? ` (${total})` : ''}" aria-haspopup="${single ? 'false' : 'true'}"${single && on ? ' aria-current="page"' : ''}>
-            ${icon(g.id === 'assinar' ? 'operacoes' : g.id === 'config' ? 'equipe' : g.id)}<span class="nav-lbl">${esc(g.label)}</span>${badge(total)}</a>
+          <a href="#/${g.items[0].id}" class="nav-btn ${on ? 'active' : ''}" title="${esc(g.label)}" aria-label="${esc(g.label)}${total ? ` (${total})` : ''}" aria-haspopup="${single ? 'false' : 'true'}"${single && on ? ' aria-current="page"' : ''}>
+            ${icon(g.id === 'assinar' ? 'operacoes' : g.id === 'config' ? 'equipe' : g.id)}${badge(total)}</a>
           ${fly}
         </div>`;
       })
