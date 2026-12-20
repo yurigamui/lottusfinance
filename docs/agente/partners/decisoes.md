@@ -323,3 +323,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Operação (lista de parcelas): removido o "· em N dias" do vencimento.
 
 - Recebimento parcial pergunta a conta; ao fechar a parcela, o lançamento do recebimento usa a conta do último parcial. Parciais anteriores não geram lançamento próprio (comportamento anterior mantido). Migração 20261226100000.
+
+## Contas por tipo de operação (26/12/2026)
+- Cada tipo tem 3 contas próprias: direitos a vencer (NC, FF, CCB, CES, CD), `(-) Encargos <sigla>` e `Juros Recebidos <sigla>`. Nota comercial ganhou contas (1.1.03.014, 1.1.03.024, 4.1.01.014); as contas genéricas ficam só como reserva.
+- Siglas CCB, CES e CD são sugestão, a confirmar. Eventos de NC repontados; `_acct_ikey` não ignora mais nota comercial; juros efetivos (`jnc:`) e PDD usam o instrumento da operação.
+- Lançamentos refeitos com `_acct_sync`: saldos idênticos aos de antes, agora nas contas de NC; contas genéricas zeradas; razão balanceado.
+- Pendência: o patch de `_acct_post` (conta do recebimento) não está salvo como arquivo de migração.
