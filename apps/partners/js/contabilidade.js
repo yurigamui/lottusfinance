@@ -121,7 +121,7 @@
 
   /* ---------------- Conciliação bancária: lançamentos da Lottus × extrato, vários de cada lado ---------------- */
   const cst = { acc: '', view: 'pending', selL: new Set(), selR: new Set(), f: { q: '', type: '', dir: '', from: '', to: '' } };
-  const KINDL = { pagamento: 'Pagamento', operacao: 'Operação', tranche: 'Pagamento da operação', avulso: 'Avulso', tarifa: 'Tarifa', integralizacao: 'Integralização', parcela: 'Parcela', resgate: 'Resgate', devolucao: 'Devolução' };
+  const KINDL = { pagamento: 'Pagamento', operacao: 'Operação', tranche: 'Pagamento da operação', avulso: 'Avulso', tarifa: 'Tarifa', integralizacao: 'Integralização', parcela: 'Parcela', recebimento_ff: 'Recebimento (fluxo futuro)', parcial: 'Baixa parcial', resgate: 'Resgate', devolucao: 'Devolução' };
   const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const recFields = (types) => [{ k: 'q', label: 'Nome ou descrição', type: 'text' }, { k: 'type', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: types },
     { k: 'dir', label: 'Entrada ou saída', type: 'select', all: 'Entradas e saídas', options: [['in', 'Entradas'], ['out', 'Saídas']] }, { k: 'rg', label: 'Data', type: 'range', from: 'from', to: 'to' }];

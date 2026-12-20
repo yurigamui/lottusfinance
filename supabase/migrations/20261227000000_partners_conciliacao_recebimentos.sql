@@ -1,0 +1,6 @@
+-- Já aplicada em produção (patches).
+-- partner_bank_recon: recebimentos da Cobrança aparecem em "Lançado na Lottus" sem a janela de 180 dias
+-- (a lista usava a data do pagamento; baixas com data antiga sumiam), e passam a incluir
+-- baixas parciais (receivable_partials) e recebimentos de fluxo futuro (future_flow_payments).
+-- A parcela mostra só o que não veio por baixa parcial (paid_amount − soma das parciais).
+-- partner_bank_reconcile: aceita os tipos novos 'recebimento_ff' e 'parcial' e o valor líquido da 'parcela'.
