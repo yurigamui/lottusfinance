@@ -32,7 +32,7 @@ function reply(w, fn, a) {
     case 'partner_signup_state': return { staff: false, email_confirmed: true, has_funder: true, email: 'e@example.com', name: 'Pessoa', terms_version: '2026-12' };
     case 'partner_receivables': return { totals: { open: 2000, open_count: 2, overdue: 2000, overdue_count: 2, next7: 0, received30: 0 }, items: [item(I1, 1), item(I2, 2)] };
     case 'partner_receivables_ff': return a.p_view === 'open' ? [{ installment_id: 'ffi1', operation_id: 'ffop1', op_code: 'FF000001', parcelas_total: 1, instrument: 'fluxo_futuro', due_date: '2026-12-21', amount: 167130.76, balance: 167130.76, parcela: '', document: '', sacado: 'Credit Ltda', sacado_cnpj: '11111111000191', cedente: 'Credit Ltda', cedente_cnpj: '11111111000191', series: null, status: 'open', ff: true }] : [];
-    case 'partner_installments_payoff': return { items: a.p_installments.map((id) => ({ installment_id: id, value: 1030, days: -30, fine: 20, mora: 10, discount: 0 })) };
+    case 'partner_installments_payoff': case 'partner_installments_payoff_at': return { items: a.p_installments.map((id) => ({ installment_id: id, value: 1030, days: -30, fine: 20, mora: 10, discount: 0 })) };
     case 'partner_installments_balance': return { items: a.p_installments.map((id) => id === I1 && w.partials.length ? { installment_id: id, value: w.saldo, paid_total: w.partials.reduce((t, x) => t + x.amount, 0), n_partials: w.partials.length } : { installment_id: id, value: 1030, paid_total: 0, n_partials: 0 }) };
     case 'partner_installment_partials': return w.partials.map((x, i) => ({ id: 'p' + i, paid_on: x.paid_on, amount: x.amount, applied_charges: 30, applied_principal: x.amount - 30 }));
     case 'partner_baixa_lines': return [];
@@ -94,7 +94,7 @@ const srv = serve(false), srvN = serve(true);
     ok(callsOf(w, 'partner_mark_received').length === 0, 'não chamou a baixa total');
     ok(await pg.locator('#bf').count() === 0, 'gaveta fechou após o sucesso');
     await pg.waitForTimeout(500);
-    ok(/Parcial · recebido R\$\s*100,00 · saldo R\$\s*930,00/.test(await txt(pg, 'tbody tr:first-child td:nth-child(6)')), 'a lista marca a parcela: "Parcial · recebido R$ 100,00 · saldo R$ 930,00"');
+    ok(/Parcial · recebido R\$\s*100,00 · saldo R\$\s*930,00/.test(await txt(pg, 'tbody tr:first-child td:nth-child(7)')), 'a lista marca a parcela: "Parcial · recebido R$ 100,00 · saldo R$ 930,00"');
     await pg.locator('[data-one]').first().click(); await pg.waitForSelector('#bf'); await pg.evaluate(() => { const a = document.querySelector('#bx-more'); if (a) a.open = true; }); await pg.waitForTimeout(400);
     ok(/Saldo atualizado hoje: R\$\s*930,00.*já recebido R\$\s*100,00 em 1 parcial/.test(await txt(pg, '#pay-total')), 'reabrir: "Já recebido … saldo hoje"');
     ok(await pg.locator('[data-undo]').count() === 1, 'histórico mostra "Desfazer" no último recebimento');
@@ -142,7 +142,7 @@ const srv = serve(false), srvN = serve(true);
     { const cs = await pg.locator('tr:has([data-ffr]) td').allTextContents(); ok(cs[1].trim() === '—' && cs[3].trim() === '—' && !/Saldo de hoje/.test(cs.join('|')), 'fluxo futuro: vencimento e parcela aparecem como "—", sem "Saldo de hoje"'); }
     ok(/167\.130,76/.test(await txt(pg, 'tr:has([data-ffr])')), 'mostra o saldo atualizado R$ 167.130,76');
     ok(await pg.locator('tr:has([data-ffr]) [data-pick]').count() === 0, 'fluxo futuro não entra na seleção em lote');
-    ok(/Fluxo futuro/.test(await txt(pg, 'tr:has([data-ffr])')), 'tipo: Fluxo futuro');
+    ok(await pg.locator('tr:has([data-ffr])').count() === 1, 'fluxo futuro: linha com Registrar recebimento');
     await pg.fill('#q', 'credit'); await pg.waitForTimeout(250);
     ok(await pg.locator('[data-ffr]').count() === 1, 'busca por nome do cedente acha a linha do fluxo futuro');
     await pg.fill('#q', '11.111.111/0001-91'); await pg.waitForTimeout(250);

@@ -127,7 +127,7 @@
     /* baixa parcial de parcela */
     installment_paid: 'Esta parcela já tem recebimento (total ou parcial). Desfaça o recebimento antes de alterar ou excluir.',
     last_installment: 'A operação precisa manter pelo menos uma parcela.',
-    exceeds_balance: 'O valor recebido é maior que o saldo atualizado da parcela. Confira o valor ou dê baixa total.',
+    exceeds_balance: 'O valor recebido é maior que o saldo atualizado da parcela. Confira o valor ou registre o recebimento total.',
     date_order: 'A data precisa ser igual ou depois do último recebimento parcial desta parcela.',
     not_last: 'Só o último recebimento parcial pode ser desfeito. Desfaça antes os mais recentes.',
     /* resgate com pagamento só dos juros */
