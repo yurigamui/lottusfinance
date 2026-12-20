@@ -141,7 +141,7 @@ const srv = serve(false), srvN = serve(true);
     await pg.goto(originA + '/#/cobranca'); await pg.waitForSelector('[data-ffr]', { timeout: 10000 });
     { const cs = await pg.locator('tr:has([data-ffr]) td').allTextContents(); ok(cs[1].trim() === '—' && cs[3].trim() === '—' && !/Saldo de hoje/.test(cs.join('|')), 'fluxo futuro: vencimento e parcela aparecem como "—", sem "Saldo de hoje"'); }
     ok(/167\.130,76/.test(await txt(pg, 'tr:has([data-ffr])')), 'mostra o saldo atualizado R$ 167.130,76');
-    ok(await pg.locator('tr:has([data-ffr]) [data-pick]').count() === 0, 'fluxo futuro não entra na seleção em lote');
+    ok(await pg.locator('tr:has([data-ffr]) [data-pick]').count() === 1, 'fluxo futuro entra na seleção em lote');
     ok(await pg.locator('tr:has([data-ffr])').count() === 1, 'fluxo futuro: linha com Registrar recebimento');
     await pg.fill('#q', 'credit'); await pg.waitForTimeout(250);
     ok(await pg.locator('[data-ffr]').count() === 1, 'busca por nome do cedente acha a linha do fluxo futuro');
