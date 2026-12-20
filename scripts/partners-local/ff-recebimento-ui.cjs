@@ -54,6 +54,7 @@ function rpcReply(w, fn, a) {
     case 'partner_acct_events': return w.noEv ? [] : [{ id: 'ev1', name: 'Recebimento de TAC', kind: 'recebimento', active: true, lines: [] }, { id: 'ev2', name: 'Pagamento qualquer', kind: 'pagamento', active: true, lines: [] }];
     case 'partner_bank_accounts': return w.two ? [{ id: 'acc1', label: 'Banco Exemplo · 1234' }, { id: 'acc2', label: 'Conta Celcoin' }] : [{ id: 'acc1', label: 'Banco Exemplo · 1234' }];
     case 'partner_receivables': return { today: '2026-12-20', totals: { open: 1000, open_count: 1, overdue: 0, overdue_count: 0, next7: 0, next30: 0, received30: 0 }, items: [{ installment_id: 'k1', operation_id: 'op9', op_code: 'X-1', parcela: 1, parcelas_total: 1, instrument: 'cessao', due_date: '2027-01-10', amount: 1000, initial: 900, updated: 950, sacado: 'Sacado Alfa', cedente: 'Cedente Um SA', status: 'open' }] };
+    case 'partner_receivables_ff': return w.ffList ? [{ ff: true, installment_id: 'ffx', operation_id: 'opff', op_code: 'FF-7', instrument: 'fluxo_futuro', amount: 11000, balance: 11000, cedente: 'Cedente FF', sacado: 'Cedente FF', status: 'open' }] : [];
     case 'partner_installments_payoff_at': return { items: [] };
     case 'partner_installments_balance': return { items: [] };
     case 'partner_baixa_parcial': w.parcial = a; return { ok: true, closed: false };
@@ -165,6 +166,18 @@ const srv = serve(false);
     await p3.click('[data-act=ok]'); await p3.waitForTimeout(700);
     ok(w3.parcial && w3.parcial.p_account === 'acc2' && w3.parcial.p_amount === 500, 'parcial enviado com a conta (' + JSON.stringify(w3.parcial) + ')');
     await c3.ctx.close(); }
+  { const w5 = newWorld(); w5.ffList = true; const c5 = await setup(browser, 1280, w5); const p5 = c5.pg;
+    await p5.goto(OR + '/#/cobranca/open'); await p5.waitForSelector('[data-pick]', { timeout: 10000 });
+    ok((await p5.locator('[data-pick]').count()) === 2, 'fluxo futuro também tem caixa de seleção');
+    await p5.locator('[data-pick]').nth(0).check(); await p5.locator('[data-pick]').nth(1).check();
+    await p5.click('#bulk'); await p5.waitForSelector('#bx-ff');
+    await p5.waitForFunction(() => document.querySelector('#bx-ff [name=fpr0]').value !== '0,00', null, { timeout: 5000 });
+    ok(/1 parcela \+ 1 fluxo futuro/.test(await txt(p5, '.drawer, [role=dialog]')), 'título junta parcela e fluxo futuro');
+    ok(/12\.000,00|12\.000/.test(await txt(p5, '#pay-total')) || /Total a receber/.test(await txt(p5, '#pay-total')), 'mostra o total a receber dos dois');
+    await p5.click('[data-act=ok]'); await p5.waitForTimeout(800);
+    ok(w5.baixa && w5.baixa.p_id === 'op9', 'a parcela foi baixada (' + JSON.stringify(w5.baixa) + ')');
+    ok(w5.recv && w5.recv.p_op === 'opff' && w5.recv.p_principal === 10000 && w5.recv.p_interest === 1000, 'o fluxo futuro foi recebido junto (' + JSON.stringify(w5.recv) + ')');
+    await c5.ctx.close(); }
   ok(c.errs.length === 0, 'sem erro de JS/CSP ' + c.errs.join(';'));
   await c.ctx.close(); await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' FALHA(S)' : '\nTudo certo'); process.exit(fails ? 1 : 0);
