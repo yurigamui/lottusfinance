@@ -353,3 +353,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Causa da diferença mensal: PUs "Automático · lastro" já gravados ficavam desatualizados quando aportes/operações mudavam. `_acct_post_val` agora refaz os PUs automáticos (`_series_autovalue(série, true)`) antes de lançar a valorização das séries com `valuation_by_ops`.
 - Resultado (2ª+3ª × juros NC, 09/2026): R$ 996.690,67 × R$ 998.020,66 (diferença 0,13%, antes 3,9%). Resíduo = arredondamento do índice e ponderação por dias.
 - Pendência: salvar este patch de `_acct_post_val` e o de `_acct_post` como arquivos em `supabase/migrations/` (aplicados em produção).
+- Valorização 1:1 (26/12/2026): séries com `valuation_by_ops` lançam, por mês, exatamente a variação de `_series_ops_cum` (juros das NCs lastro). A diferença residual de ~R$ 40 mil/mês vinha de uma NC da 3ª emissão sem lançamentos de juros (faltava sincronizar a contabilidade); após `_acct_sync` os meses de 03/2025 a 11/2026 fecham com diferença de até R$ 0,02 (arredondamento por operação).
+- Pendência: sincronizar a contabilidade automaticamente ao aprovar/pagar operação (P-SYNC-01), para não depender de execução manual.

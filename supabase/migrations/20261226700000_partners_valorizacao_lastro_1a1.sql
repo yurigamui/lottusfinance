@@ -1,0 +1,7 @@
+-- Já aplicada em produção (patches de _acct_post_val).
+-- 1) Antes de lançar a valorização, refaz os PUs automáticos das séries com valuation_by_ops
+--    (perform public._series_autovalue(id, true)).
+-- 2) Séries mensais com valuation_by_ops: o valor mensal lançado é a variação de
+--    public._series_ops_cum(série, fim do mês), ou seja, 1:1 com os juros reconhecidos das NCs lastro.
+-- Texto-âncora trocado: "case when ag.fq = 'monthly' then ag.xs else" por ramo com _series_ops_cum.
+-- Operacionalmente: após criar/alterar operação, rodar public._acct_sync(funder) para o juros (jnc:) aparecer.
