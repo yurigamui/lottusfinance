@@ -310,4 +310,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Cobrança: colunas Valor inicial (face menos desconto da operação), Valor final (a receber no vencimento = face) e Valor atualizado (hoje: desconto se antecipado, multa e mora se atrasado; valor recebido se pago). Fluxo futuro mostra "—". Migração 20261225500000. Para NC/CCB sem desconto, inicial = final. Tabelas redimensionáveis ganharam padding menor até 1500 px.
 - Removidos: subtítulo "Os dados preenchem os contratos automaticamente." (cadastro) e o texto "Price: parcela fixa. SAC… Bullet…" (Nova operação).
 
-- Tesouraria: o pagamento de escrituração abre com a "Data do pagamento" = data da operação (start_date), editável. Outros custos (ex.: comissão) seguem com a data de hoje; estender se o Yuri pedir. Migração 20261225600000.
+- Tesouraria: o pagamento de escrituração e da comissão da operação abre com a "Data do pagamento" = data da operação (start_date), editável. Outros itens (ex.: comissão de integralização) seguem com a data de hoje; estender se o Yuri pedir. Migração 20261225600000.
