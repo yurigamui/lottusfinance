@@ -1993,3 +1993,10 @@ select[data-bank-pick] { display: none !important; }
 .bx-tot { font-weight: 700; }
 .bx-grid .bx-total { grid-column: 1 / -1; }
 .bx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.inst-row.i3 { grid-template-columns: 28px repeat(3, minmax(0,1fr)) auto; }
+.inst-row .ic { display: grid; gap: 2px; min-width: 0; }
+.inst-row .il { font-size: 11px; color: var(--faint); font-weight: 600; }
+@media (max-width: 560px) { .inst-row.i3 { grid-template-columns: 28px minmax(0,1fr) minmax(0,1fr); } .inst-row.i3 > .btn { grid-column: 2 / -1; justify-self: start; } .inst-row.i3 .ic:nth-of-type(3) { grid-column: 2; } }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 420px) { .grid-3 { grid-template-columns: 1fr; } }

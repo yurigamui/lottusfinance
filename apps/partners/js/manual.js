@@ -228,8 +228,8 @@
         sched.style.display = '';
         sched.innerHTML = `<h3>Resumo</h3><div class="sumcard"><span class="lbl">Você paga ao cedente</span><span class="big">${brl(r.net)}</span>
           <div class="sub"><span>Valor de face <b>${brl(r.gross)}</b></span><span>Deságio <b>${brl(r.discount)}</b></span></div></div>
-          <details class="inst"><summary>Parcelas (${r.items.length}) · editar datas e valores</summary>${r.items.map((i, k) => `<div class="inst-row"><span class="n">${esc(i.number)}</span>
-          <input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"><input class="u-right input" data-mask="money" data-k="${k}" data-f="amount" value="${B.mask.fmtMoney(i.amount)}"><button type="button" class="btn ghost sm" data-xk="${k}" aria-label="Excluir parcela ${esc(i.number)}" ${r.items.length < 2 ? 'disabled' : ''}>Excluir</button></div>`).join('')}</details>`;
+          <details class="inst"><summary>Parcelas (${r.items.length}) · editar data, principal e juros</summary>${r.items.map((i, k) => { const jr = Number(i.discount) || 0, pr = Math.round((Number(i.amount) - jr) * 100) / 100; return `<div class="inst-row i3"><span class="n">${esc(i.number)}</span>
+          <label class="ic"><span class="il">Data</span><input class="input" data-mask="date" data-k="${k}" data-f="due_date" value="${esc(B.mask.toBr(i.due_date))}"></label><label class="ic"><span class="il">Principal</span><input class="u-right input" data-mask="money" data-k="${k}" data-f="principal" value="${B.mask.fmtMoney(pr)}"></label><label class="ic"><span class="il">Juros</span><input class="u-right input" data-mask="money" data-k="${k}" data-f="interest" value="${B.mask.fmtMoney(jr)}"></label><button type="button" class="btn ghost sm" data-xk="${k}" aria-label="Excluir parcela ${esc(i.number)}" ${r.items.length < 2 ? 'disabled' : ''}>Excluir</button></div>`; }).join('')}</details>`;
         if (keepOpen) sched.querySelector('details').open = true;
         B.mask.attach(sched);
         sched.querySelectorAll('[data-xk]').forEach((bt) => (bt.onclick = () => {
@@ -238,8 +238,17 @@
           list.splice(+bt.dataset.xk, 1); draw(true);
         }));
         sched.querySelectorAll('[data-k]').forEach((inp) => (inp.onchange = () => {
-          const it = (manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount }))))[inp.dataset.k];
-          if (inp.dataset.f === 'amount') it.amount = num(inp.value); else { const iso = B.mask.iso(inp); if (!iso) return; it.due_date = iso; }
+          const f2 = inp.dataset.f, k = +inp.dataset.k;
+          if (f2 === 'principal' || f2 === 'interest') {
+            /* editar principal ou juros fixa o juros de todas as parcelas (o sistema para de recalcular o deságio) e a parcela passa a ser principal + juros */
+            const old = manual;
+            manual = r.items.map((i, j) => { const o = old && old[j] ? old[j] : i; return { number: o.number, due_date: o.due_date, amount: Number(o.amount), interest: o.interest != null ? Number(o.interest) : Number(i.discount) || 0 }; });
+            const it = manual[k], v = num(inp.value) || 0, pr = Math.round((it.amount - it.interest) * 100) / 100;
+            if (f2 === 'interest') { it.interest = v; it.amount = Math.round((pr + v) * 100) / 100; } else it.amount = Math.round((v + it.interest) * 100) / 100;
+          } else {
+            const it = (manual || (manual = r.items.map((i) => ({ number: i.number, due_date: i.due_date, amount: i.amount }))))[k];
+            const iso = B.mask.iso(inp); if (!iso) return; it.due_date = iso;
+          }
           draw();
         }));
       } catch (e) { lastNet = null; trUpd(); showErr(B.message(e)); }
