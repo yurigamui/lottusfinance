@@ -799,16 +799,17 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     w.document.write('<p style="font-family:sans-serif;padding:24px">Montando o contrato…</p>');
     const logo = await B.logoData();
     const o = d.operation, c = d.company, fund = me.funder || {};
+    const opCod = await rpc('partner_op_code', { p_id: o.id }).then((q) => q.effective).catch(() => String(o.id).slice(0, 8).toUpperCase());
     const sigs = [...(d.assignor_signatures || []).map((s) => ({ who: s.signer_name, role: s.kind === 'anticipation_request' ? 'Pedido da antecipação (cedente)' : 'Cessão das duplicatas (cedente)', at: s.signed_at, hash: s.document_hash })),
       ...(d.my_signature ? [{ who: d.my_signature.signer_name, role: `Aceite da cessão (${fund.legal_name || 'cessionária'})`, at: d.my_signature.signed_at, hash: d.my_signature.document_hash }] : [])];
     const text = d.contract_text ? B.contractHtml(d.contract_text) : '<p class="muted">O texto do termo não está disponível para esta operação.</p>';
-    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Contrato de cessão · ${esc(c.legal_name)} · ${esc(String(o.id).slice(0, 8))}</title>
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Contrato de cessão · ${esc(c.legal_name)} · ${esc(opCod)}</title>
       <style>${B.DOC_CSS}
         h1.op { font-size: 16pt; margin: 0 0 4px; letter-spacing: -.01em; }
       </style></head><body>
       ${B.docHead(logo, 'Contrato de cessão de crédito')}
       <h1 class="op">Termo de cessão · ${esc(c.legal_name)}</h1>
-      <div class="muted">Operação ${esc(String(o.id).slice(0, 8).toUpperCase())} · pedida em ${dateTime(o.created_at)} · valor de face ${brl(o.gross)}</div>
+      <div class="muted">Operação ${esc(opCod)} · pedida em ${dateTime(o.created_at)} · valor de face ${brl(o.gross)}</div>
       <div class="parties">
         <div class="box"><span class="muted">Cedente</span><b>${esc(c.legal_name)}</b>CNPJ ${esc(cnpj(c.cnpj))}</div>
         <div class="box"><span class="muted">Cessionária</span><b>${esc(fund.legal_name || '')}</b>CNPJ ${esc(cnpj(fund.cnpj || ''))}</div>

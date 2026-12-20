@@ -345,7 +345,7 @@
       /* variáveis dos modelos de contrato (cessão, CCB, contrato-mãe) */
       cessionaria_razao: prof.legal_name, cessionaria_cnpj: fmtDoc(prof.cnpj), cessionaria_endereco: prof.address || '',
       cedente_razao: ced.legal_name, cedente_cnpj: fmtDoc(ced.cnpj), representante_nome: ((ced.representatives || [])[0] || {}).name, representante_cpf: fmtDoc(((ced.representatives || [])[0] || {}).cpf),
-      sacado_razao: (items[0] || {}).sacado || ced.legal_name, sacado_cnpj: fmtDoc((items[0] || {}).sacado_cnpj || ced.cnpj), operacao_numero: String(data.id).slice(0, 8).toUpperCase(),
+      sacado_razao: (items[0] || {}).sacado || ced.legal_name, sacado_cnpj: fmtDoc((items[0] || {}).sacado_cnpj || ced.cnpj), operacao_numero: (ex && ex.codigo) || String(data.id).slice(0, 8).toUpperCase(),
       valor_face: B.brl(gross), valor_liquido: B.brl(net), taxa_mensal: String(mr.toFixed(2)).replace('.', ',') + '%', numero_parcelas: String(items.length),
       parcelas_tabela: items.map((i) => `${i.number}) ${dBr(i.due_date)} — ${B.brl(i.amount)}`).join('\n'), primeiro_vencimento: dBr(first), ultimo_vencimento: dBr(last),
       multa_mora: '2%', juros_mora: '1%', data_extenso: dExt(today()), serie: ex.serie || '',
@@ -379,7 +379,8 @@
       const esc2 = loan && f.esc ? escs.find((e) => e.id === f.esc.value) : null;
       if (esc2) { const ec = f.esc_cost ? B.mask.parse(f.esc_cost.value) : 0; try { await rpc('partner_op_set_escrituracao', { p_op: opId, p_amount: ec > 0 ? ec : null }); } catch (_) { /* segue */ } }
       if (esc2) { try { const mt = await rpc('partner_op_meta', { p_op: opId }); await rpc('partner_op_set_meta', { p_op: opId, p: { escriturador_id: esc2.id, originator_id: mt.originator_id, commission_kind: mt.commission_kind, commission_value: mt.commission_value } }); } catch (_) { /* segue */ } data.escriturador = esc2; }
-      const vars = termVars(kind, data, prof, { numero: f.numero ? f.numero.value : '1', avalistas: loan ? chosen.map((r) => r.cpf) : [], serie: serie.emission ? B.serie(serie.emission, serie.series) : '' });
+      const codigo = await rpc('partner_op_code', { p_id: opId }).then((q) => q.effective).catch(() => '');
+      const vars = termVars(kind, data, prof, { codigo, numero: f.numero ? f.numero.value : '1', avalistas: loan ? chosen.map((r) => r.cpf) : [], serie: serie.emission ? B.serie(serie.emission, serie.series) : '' });
       const text = render(tpl.body, vars);
       const signers = [{ auto: true, role: loan ? 'Titular / Credora' : 'Cessionária' }];
       chosen.forEach((r) => signers.push({ name: r.name, cpf: r.cpf, email: r.email, phone: r.phone, role: loan ? 'Emitente e Avalista' : 'Cedente' }));
@@ -422,7 +423,8 @@
     const tk = kind === 'cessao' ? 'termo_cessao' : kind, tpl = tpls.find((t) => t.kind === tk), loan = kind !== 'cessao';
     const reps = (data.cedente.representatives || []).filter(validRep);
     const serie = (prof.series || []).find((x) => x.id === data.series_id) || {};
-    const vars = termVars(kind, data, prof, { numero: '1', avalistas: loan ? reps.map((r) => r.cpf) : [], serie: serie.emission ? B.serie(serie.emission, serie.series) : '' });
+    const codigo = await rpc('partner_op_code', { p_id: opId }).then((q) => q.effective).catch(() => '');
+    const vars = termVars(kind, data, prof, { codigo, numero: '1', avalistas: loan ? reps.map((r) => r.cpf) : [], serie: serie.emission ? B.serie(serie.emission, serie.series) : '' });
     const signers = [{ auto: true, role: loan ? 'Titular / Credora' : 'Cessionária' }];
     reps.forEach((r) => signers.push({ name: r.name, cpf: r.cpf, email: r.email, phone: r.phone, role: loan ? 'Emitente e Avalista' : 'Cedente' }));
     if (loan && data.escriturador) (data.escriturador.representatives || []).filter(validRep).forEach((r) => signers.push({ name: r.name, cpf: r.cpf, email: r.email, phone: r.phone, role: 'Escriturador' }));
