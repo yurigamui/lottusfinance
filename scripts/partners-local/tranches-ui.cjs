@@ -234,7 +234,7 @@ const instAmts = (pg) => pg.evaluate(() => [...document.querySelectorAll('#sched
     await pg.click('#op-edit'); await pg.waitForSelector('#tr-host .fsec');
     ok(/Liberação em tranches/.test(await txt(pg, '#tr-host h3')) && /Falta distribuir/.test(await txt(pg, '#tr-host')), 'seção de tranches aparece (sem nota): ' + (await txt(pg, '#tr-host')).slice(0, 120));
     await pg.locator('#tl [data-d]').first().fill('01/02/2027'); await pg.locator('#tl [data-v]').first().fill('4.000,00');
-    await pg.click('[data-act=ok]'); await pg.waitForTimeout(300);
+    await pg.click('[data-act=ok]'); await pg.waitForSelector('#tf-err:not([hidden])', { timeout: 5000 });
     ok(/precisam somar/.test(await txt(pg, '#tf-err')) && callsOf(w, 'partner_op_tranches_set').length === 0, 'soma errada: não salva');
     await pg.click('#tl-add'); await pg.locator('#tl [data-d]').nth(1).fill('01/03/2027'); await pg.locator('#tl [data-v]').nth(1).fill('5.000,00');
     await pg.click('[data-act=ok]'); await pg.waitForTimeout(500);

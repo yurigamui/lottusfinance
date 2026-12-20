@@ -1990,3 +1990,5 @@ select[data-bank-pick] { display: none !important; }
 .bx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .bx-ro { min-height: 40px; display: flex; align-items: center; font-variant-numeric: tabular-nums; }
 .bx-tot { font-weight: 700; }
+.bx-grid .bx-total { grid-column: 1 / -1; }
+.bx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
