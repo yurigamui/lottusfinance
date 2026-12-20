@@ -94,7 +94,7 @@ const srv = serve(false), srvN = serve(true);
     ok(callsOf(w, 'partner_mark_received').length === 0, 'não chamou a baixa total');
     ok(await pg.locator('#bf').count() === 0, 'gaveta fechou após o sucesso');
     await pg.waitForTimeout(500);
-    ok(/Parcial · recebido R\$\s*100,00 · saldo R\$\s*930,00/.test(await txt(pg, 'tbody tr:first-child td:nth-child(7)')), 'a lista marca a parcela: "Parcial · recebido R$ 100,00 · saldo R$ 930,00"');
+    ok(/Parcial · recebido R\$\s*100,00 · saldo R\$\s*930,00/.test(await txt(pg, 'tbody tr:first-child td:nth-child(8)')), 'a lista marca a parcela: "Parcial · recebido R$ 100,00 · saldo R$ 930,00"');
     await pg.locator('[data-one]').first().click(); await pg.waitForSelector('#bf'); await pg.evaluate(() => { const a = document.querySelector('#bx-more'); if (a) a.open = true; }); await pg.waitForTimeout(400);
     ok(/Saldo atualizado hoje: R\$\s*930,00.*já recebido R\$\s*100,00 em 1 parcial/.test(await txt(pg, '#pay-total')), 'reabrir: "Já recebido … saldo hoje"');
     ok(await pg.locator('[data-undo]').count() === 1, 'histórico mostra "Desfazer" no último recebimento');

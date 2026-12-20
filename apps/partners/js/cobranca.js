@@ -252,15 +252,17 @@
         && (!cf.op_code || x.op_code === cf.op_code) && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || sacOf(x) === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
         && (!cf.from || String(x.due_date) >= cf.from) && (!cf.to || String(x.due_date) <= cf.to));
       const openRow = (x) => x.status !== 'paid' && x.status !== 'cancelled';
-      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => sacOf(x), (x) => x.cedente, (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
-      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+      const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => sacOf(x), (x) => x.cedente, (x) => Number(x.initial || 0), (x) => Number(x.amount || 0), (x) => Number(x.updated || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
+      el.querySelector('#list').innerHTML = rows.length ? `<div class="card"><table><thead><tr>${canBaixa ? '<th style="width:32px"></th>' : ''}<th>Vencimento</th><th>Operação</th><th class="num">Parcela</th><th>Sacado</th><th>Cedente</th><th class="num">Valor inicial</th><th class="num">Valor final</th><th class="num">Valor atualizado</th><th></th></tr></thead><tbody>
         ${pg.rows.map((x) => `<tr>${canBaixa ? `<td>${openRow(x) && !x.ff ? `<input type="checkbox" data-pick="${esc(x.installment_id)}" ${picked.has(x.installment_id) ? 'checked' : ''} aria-label="Selecionar">` : ''}</td>` : ''}
           <td>${x.ff ? '<span class="muted">—</span>' : `<b>${esc(date(x.due_date))}</b>`}</td>
-          <td style="white-space:nowrap"><b class="mono">${esc(x.op_code || '—')}</b></td>
+          <td style="white-space:nowrap;min-width:92px"><b class="mono">${esc(x.op_code || "—")}</b></td>
           <td class="num" style="white-space:nowrap">${x.ff ? '<span class="muted">—</span>' : `${esc(x.parcela)}${x.parcelas_total ? '<span class="muted">/' + esc(x.parcelas_total) + '</span>' : ''}`}</td>
           <td><b>${esc(sacOf(x))}</b></td>
           <td>${esc(x.cedente)}</td>
+          <td class="num">${x.ff || x.initial == null ? '<span class="muted">—</span>' : brl(x.initial)}</td>
           <td class="num"><b>${brl(x.amount)}</b>${parc[x.installment_id] ? `<div class="small muted">Parcial · recebido ${brl(parc[x.installment_id].paid_total)} · saldo ${brl(parc[x.installment_id].value)}</div>` : ''}</td>
+          <td class="num">${x.ff || x.updated == null ? '<span class="muted">—</span>' : brl(x.updated)}</td>
           <td class="num">${openRow(x) ? `${canBaixa ? (x.ff ? `<button class="btn sm" data-ffr="${esc(x.operation_id)}">Registrar recebimento</button>` : `<button class="btn sm" data-one="${esc(x.installment_id)}">Registrar recebimento</button>`) : ''}` : ''}</td></tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty(d.items.length ? 'Nada encontrado com esses filtros.' : 'Nenhuma parcela nesta lista.')}</div>`;
       B.ui.pagerBind(el, 'cobr:' + tab, paint);

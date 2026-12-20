@@ -134,7 +134,7 @@
       const amRow = box.querySelector('#am-row'), amHelp = box.querySelector('#am-help');
       amRow.style.display = isFf() || cfm ? 'none' : '';
       f.amort.disabled = !!manual;
-      amHelp.textContent = manual ? 'Parcelas informadas à mão: o tipo de parcelas não se aplica. Para usar Price, SAC ou Bullet, volte ao cálculo automático alterando valor, taxa, parcelas ou datas.' : f.instrument.value === 'cessao' ? 'Em cessão, Price e SAC dividem o valor igualmente e Bullet gera uma parcela única no último vencimento.' : 'Price: parcela fixa. SAC: amortização igual, parcelas decrescentes. Bullet: juros a cada período e principal na última parcela.';
+      amHelp.textContent = manual ? 'Parcelas informadas à mão: o tipo de parcelas não se aplica. Para usar Price, SAC ou Bullet, volte ao cálculo automático alterando valor, taxa, parcelas ou datas.' : f.instrument.value === 'cessao' ? 'Em cessão, Price e SAC dividem o valor igualmente e Bullet gera uma parcela única no último vencimento.' : '';
       box.querySelector('#tr-sec').style.display = '';
       const pos = isFf() && f.rk.value === 'pos';
       box.querySelector('#rk-row').style.display = isFf() ? '' : 'none'; box.querySelector('#ri-row').style.display = pos ? '' : 'none';

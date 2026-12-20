@@ -217,7 +217,7 @@ const srv = serve(false), srvN = serve(true);
     let cells = await pg.evaluate(() => [...document.querySelectorAll('#list tbody tr')].map((r) => [...r.cells].map((c) => c.textContent.replace(/\s+/g, ' ').trim())));
     ok(i > 0, 'cedente: coluna "Valor em aberto": ' + h.join('|'));
     const a = cells.find((r) => /Cedente Um/.test(r[0])), b = cells.find((r) => /Cedente Dois/.test(r[0])), t3 = cells.find((r) => /Cedente Tres/.test(r[0]));
-    ok(/2\.500,50/.test(a[i]) && /1\.000,00 vencido/.test(a[i]), 'cedente Um: aberto + vencido (CNPJ casa mesmo mascarado): ' + a[i]);
+    ok(/2\.500,50/.test(a[i]) && !/vencido/.test(a[i]), 'cedente Um: total em aberto, sem texto "vencido" (CNPJ casa mesmo mascarado): ' + a[i]);
     ok(/800,00/.test(b[i]) && !/vencido/.test(b[i]) && t3[i] === '—', 'cedente Dois sem vencido; Três "—": ' + b[i] + ' / ' + t3[i]);
     await pg.locator('#list thead th', { hasText: 'Valor em aberto' }).click(); await pg.waitForTimeout(200);
     ok((await rowsText(pg)).length === 3, 'ordenar por Valor em aberto não quebra');
