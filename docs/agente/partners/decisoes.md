@@ -311,3 +311,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Removidos: subtítulo "Os dados preenchem os contratos automaticamente." (cadastro) e o texto "Price: parcela fixa. SAC… Bullet…" (Nova operação).
 
 - Tesouraria: o pagamento de escrituração e da comissão da operação abre com a "Data do pagamento" = data da operação (start_date), editável. Outros itens (ex.: comissão de integralização) seguem com a data de hoje; estender se o Yuri pedir. Migração 20261225600000.
+
+- Contabilidade: cada tranche paga lança "Pagamento da operação · tranche N · cedente" na data do pagamento: D Direitos creditórios a vencer (face proporcional), C Banco (valor pago), C Rendimentos a apropriar (diferença); a última fecha o total. Operações com tranche paga não geram mais o lançamento único "Operação paga". Estornar a tranche remove o lançamento. Verificado na operação real (5 lançamentos balanceados). Migração 20261225700000.
