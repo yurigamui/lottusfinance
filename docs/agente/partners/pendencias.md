@@ -248,3 +248,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-BX-01:** a baixa grava só o total recebido (`paid_amount`); a divisão principal/juros/multa/mora digitada não é guardada. Não verifiquei se a baixa manual aparece na Conciliação bancária para conciliar depois (a contabilização trata a baixa manual, mas o casamento com o extrato por lote não foi testado).
 
 - **P-COD-01:** o código definido já vale nos contratos (variável `operacao_numero` e cabeçalho do termo de cessão em PDF), em Cobrança e no detalhe; NÃO vale em Pix/E2E nem na Tesouraria. Sem teste de UI nem de geração do contrato com código definido.
+
+- **P-EDIT-01:** "Editar operação" sem as condições da nota (operações criadas à mão sem `operation_note_terms`) mostra só um resumo: não dá para editar prazo, taxa e garantias dessas operações. Sem teste de UI da coluna "O que paga".
