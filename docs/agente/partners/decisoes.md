@@ -304,3 +304,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 - Cadastros: várias contas bancárias. A conta principal fica em `bank` (tudo que já lê `bank` segue igual e paga nela); as outras ficam em `bank.others` (até 9, validadas na RPC). Tela: "Outras contas" com Adicionar, Tornar principal e Remover. Migração 20261225400000. Sem teste do salvamento real no banco (só dry-run de definição e teste de UI com banco simulado).
 - Fila (pedidos do Yuri): linha "Resultado" no balancete (receitas − despesas); colunas Valor inicial, Valor final e Valor atualizado em Cobrança.
+
+- Balancete (PDF e CSV): linha "Resultado (receitas − despesas)" no resumo, com saldo anterior e saldo atual (grupo 4 menos grupo 5). Sem teste visual do PDF.
