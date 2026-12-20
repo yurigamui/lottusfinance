@@ -44,7 +44,7 @@
 
   const todayIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   const daysTo = (iso) => (iso ? Math.round((new Date(iso + 'T12:00:00') - new Date(todayIso() + 'T12:00:00')) / 86400000) : null);
-  const dueText = (iso) => { const n = daysTo(iso); return n == null ? '' : n < 0 ? '' : n === 0 ? 'vence hoje' : `em ${n} dias`; };
+  const dueText = (iso) => { const n = daysTo(iso); return n == null ? '' : n < 0 ? '' : n === 0 ? 'vence hoje' : ''; };
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
   /* Etapas da operação: a mesma régua do app, do Partners e do Admin */
@@ -273,7 +273,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       <div class="rail-actions" id="acts"><p class="small" id="limit-note" hidden style="margin:0 0 8px;color:var(--danger)"></p><button class="btn block" id="approve" ${missing.length ? 'disabled' : ''}>Aprovar</button>
         <button class="btn danger block" id="decline">Recusar</button></div>` : '<p class="u-m0 small muted">Decisão registrada.</p>';
     const recvRows = items.map((i) => { const ch = i.charge || {}, open = !ch.status || ch.status === 'open';
-      return `<div class="row between rv-row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><div><b>${nfLabel(i)}</b><div class="small muted">${date(i.due_date)} · ${itemState(i)}</div></div>
+      return `<div class="row between rv-row" style="gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><div><b>${nfLabel(i)}</b><div class="small muted">${date(i.due_date)}${itemState(i) ? ' · ' + itemState(i) : ''}</div></div>
         <div class="u-g8c row"><b>${brl(i.amount)}</b>${open && canBaixa && ['ativo', 'vencido'].includes(o.stage) ? `<button class="btn ghost sm" data-baixa="${esc(i.installment_id)}">Registrar recebimento</button>` : ''}</div></div>`; }).join('');
     const doneN = items.length - openItems.length;
     /* Sem etapas na tela: o pagamento é feito na Tesouraria e o recebimento na Cobrança. Aqui fica só o que ainda exige ação na operação: decisão e assinatura. */
@@ -310,7 +310,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const ffHtml = !ff ? '' : `<div class="card" id="ff-card"><div class="card-head"><h2>Fluxo futuro</h2>${ff.can_receive ? '<button class="btn sm" id="ff-recv">Registrar recebimento</button>' : ''}</div>
       <dl class="kv"><dt>Valor inicial</dt><dd>${brl(ff.initial)}</dd><dt>Taxa</dt><dd>${ff.rate_kind === 'pos' ? `${ff.rate_index === 'ipca' ? 'IPCA' : 'CDI'} + ${pct(ff.rate)} a.m. · pós-fixada` : `${pct(ff.rate)} a.m. · pré-fixada`} · juros compostos por dia</dd><dt>Início</dt><dd>${date(ff.start_date)}</dd>
         <dt>Principal em aberto</dt><dd>${brl(ff.principal)}</dd><dt>Juros acumulados</dt><dd>${brl(ff.interest)}</dd><dt>Saldo atualizado em ${date(ff.as_of)}</dt><dd><b>${brl(ff.balance)}</b></dd></dl>
-      ${ff.payments.length ? `<table class="mini"><thead><tr><th>Recebido em</th><th class="num">Valor</th><th class="num">Juros</th><th class="num">Principal</th></tr></thead><tbody>${ff.payments.map((q) => `<tr><td>${date(q.date)}</td><td class="num"><b>${brl(q.amount)}</b></td><td class="num">${brl(q.interest)}</td><td class="num">${brl(q.principal)}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
+      ${ff.payments.length ? `<table class="mini"><thead><tr><th>Recebido em</th><th class="num">Valor</th><th class="num">Juros</th><th class="num">Principal</th><th class="num">Multa e mora</th><th></th></tr></thead><tbody>${ff.payments.map((q, k) => `<tr><td>${date(q.date)}</td><td class="num"><b>${brl(Number(q.amount) + Number(q.extra || 0))}</b></td><td class="num">${brl(q.interest)}</td><td class="num">${brl(q.principal)}</td><td class="num">${Number(q.extra) ? brl(q.extra) : '—'}</td><td class="num">${q.manual && k === ff.payments.length - 1 && ff.can_receive ? `<button class="btn ghost sm" data-ffundo="${esc(q.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}</div>`;
     const editOpen = items.filter((i) => !i.charge || !i.charge.status || i.charge.status === 'open');
     const canCond = !!(note && note.can_edit), canParc = canBaixa && ['ativo', 'vencido'].includes(o.stage) && editOpen.length > 0;
     const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
@@ -343,7 +343,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
                 <span class="small muted">${s.paid_history && s.paid_history.count ? `${esc(s.paid_history.count)} pagas, ${esc(s.paid_history.late)} com atraso` : 'sem histórico'}${Number(s.exposure_funder) ? ` · ${brl(s.exposure_funder)} já com você` : ''}</span></div>`}
               ${g.items.map((i) => `<label class="t-row ${selectable ? 'sel' : ''}">
                 ${selectable ? `<input type="checkbox" data-it="${i.n}" checked aria-label="Escolher ${nfLabel(i)}">` : ''}
-                <span class="grow">${xmlOf(i) ? `<button type="button" class="nf-link" data-nfxml="${i.n}" title="Baixar o XML da NF-e">${nfLabel(i)}</button>` : `<b>${nfLabel(i)}</b>`}<span class="small muted">${date(i.due_date)} · ${itemState(i)}${keyTag(i)}${i.charge && i.charge.pdf_url ? ` · <a href="${esc(B.safeUrl(i.charge.pdf_url))}" target="_blank" rel="noopener" data-stop>cobrança Pix</a>` : ''}</span></span>
+                <span class="grow">${xmlOf(i) ? `<button type="button" class="nf-link" data-nfxml="${i.n}" title="Baixar o XML da NF-e">${nfLabel(i)}</button>` : `<b>${nfLabel(i)}</b>`}<span class="small muted">${date(i.due_date)}${itemState(i) ? ' · ' + itemState(i) : ''}${keyTag(i)}${i.charge && i.charge.pdf_url ? ` · <a href="${esc(B.safeUrl(i.charge.pdf_url))}" target="_blank" rel="noopener" data-stop>cobrança Pix</a>` : ''}</span></span>
                 <span class="num"><b>${brl(i.amount)}</b></span></label>`).join('')}
             </div>`; }).join('')}
           </div>`}
@@ -366,6 +366,11 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       ${canApprove ? `<div class="decision-bar"><button class="btn danger" data-dec>Recusar</button><button class="btn" data-ap ${missing.length ? 'disabled' : ''}>Aprovar</button></div>` : ''}`;
 
     const fb = el.querySelector('#ff-recv'); if (fb) fb.onclick = () => B.ffReceive(ff, B.reload);
+    el.querySelectorAll('[data-ffundo]').forEach((b) => (b.onclick = async () => {
+      const ok = await confirmAction({ title: 'Desfazer recebimento', text: 'Desfazer o último recebimento registrado? O saldo volta ao valor anterior.', confirmLabel: 'Desfazer', danger: true });
+      if (ok == null) return;
+      try { await run(b, () => rpc('partner_ff_payment_undo', { p_id: b.dataset.ffundo }), 'Recebimento desfeito'); B.reload(); } catch (_) { /* já avisado */ }
+    }));
     el.querySelectorAll('[data-tpay]').forEach((b) => (b.onclick = async () => {
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
       B.payItem('tranche', r.id, {}, B.reload);
