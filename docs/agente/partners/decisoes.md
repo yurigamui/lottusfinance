@@ -299,3 +299,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Editar operação:** sai o texto da troca de lastro; a tabela "Parcelas em aberto" ganha a coluna "O que paga" (Juros, Principal ou Juros + principal, com os valores), calculada pelo cronograma da nota quando existe, senão por valor líquido, taxa e datas (conferido à mão com a operação real: 7 parcelas só de juros e a última com o principal). Operações sem as condições da nota mostram um resumo (início, vencimento, taxa, valores) em vez de campos vazios, e emissão/vencimento/taxa vêm preenchidos com os dados da operação.
 
 - Tesouraria: tranches pagas de operações ainda estornáveis (aprovada/paga) aparecem mesmo anteriores à data de início da Tesouraria, para permitir o estorno (migração 20261225300000).
+
+- Cadastros: cada linha mostra só "Editar" e um menu "⋯" com Ver score, Convidar e Excluir. Pendente: várias contas bancárias por cadastro (muda o banco; decidir qual conta o pagamento usa) e obrigatoriedade mínima.
