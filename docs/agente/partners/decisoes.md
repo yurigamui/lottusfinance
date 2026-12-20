@@ -329,3 +329,11 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Siglas CCB, CES e CD são sugestão, a confirmar. Eventos de NC repontados; `_acct_ikey` não ignora mais nota comercial; juros efetivos (`jnc:`) e PDD usam o instrumento da operação.
 - Lançamentos refeitos com `_acct_sync`: saldos idênticos aos de antes, agora nas contas de NC; contas genéricas zeradas; razão balanceado.
 - Pendência: o patch de `_acct_post` (conta do recebimento) não está salvo como arquivo de migração.
+
+## Série valorizada pelo lastro (26/12/2026)
+- Opção por série (`debenture_series.valuation_by_ops`, desligada por padrão), no editor da série em Contabilidade. Ligada, o P.U. = valor unitário × índice dos juros das operações vinculadas (NC, CCB, cessão, confissão; fluxo futuro não entra). Vale para P.U. do investidor, valor integralizado e despesa de valorização. Não vale para série "rentabilidade no período".
+- Método v1: encadeamento mensal e até a data: juros acumulados das operações no período ÷ (líquido emprestado ponderado pelos dias + juros acumulados antes). Recebimentos de principal não reduzem a base. Linhas "Automático · lastro" refeitas ao ligar/desligar; valores manuais preservados.
+- Teste em transação revertida (2ª emissão): P.U. 1.423,37 hoje (contra 1.533,62 pela taxa); despesa até 30/11/2026 R$ 9.263.012,58 (contra R$ 11.254.140,15). A diferença vem de a debênture ter ~R$ 23 mi integralizados contra R$ 30 mi emprestados em NC. Não foi ligada em produção.
+- Pendência P-DEB-01: confirmar com a escritura se o repasse é permitido; confirmar o método (base e recebimentos).
+## Cobrança (26/12/2026)
+- Lista só com a coluna "Valor" (valor no vencimento). O valor atualizado (multa, mora, desconto) aparece só na tela de registrar recebimento.
