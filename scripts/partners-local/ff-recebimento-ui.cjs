@@ -53,7 +53,7 @@ function rpcReply(w, fn, a) {
     case 'partner_manual_preview': return preview(a.p);
     case 'partner_acct_events': return w.noEv ? [] : [{ id: 'ev1', name: 'Recebimento de TAC', kind: 'recebimento', active: true, lines: [] }, { id: 'ev2', name: 'Pagamento qualquer', kind: 'pagamento', active: true, lines: [] }];
     case 'partner_bank_accounts': return w.two ? [{ id: 'acc1', label: 'Banco Exemplo · 1234' }, { id: 'acc2', label: 'Conta Celcoin' }] : [{ id: 'acc1', label: 'Banco Exemplo · 1234' }];
-    case 'partner_receivables': return { today: '2026-12-20', totals: { open: 1000, open_count: 1, overdue: 0, overdue_count: 0, next7: 0, next30: 0, received30: 0 }, items: [{ installment_id: 'k1', operation_id: 'op9', op_code: 'X-1', parcela: 1, parcelas_total: 1, instrument: 'cessao', due_date: '2027-01-10', amount: 1000, initial: 900, updated: 950, sacado: 'Sacado Alfa', cedente: 'Cedente Um SA', status: 'open' }] };
+    case 'partner_receivables': return { today: '2026-12-20', totals: { open: 1000, open_count: 1, overdue: 0, overdue_count: 0, next7: 0, next30: 0, received30: 0 }, items: [{ installment_id: 'k1', operation_id: 'op9', op_code: 'X-1', parcela: 1, parcelas_total: 1, instrument: w.nc ? 'nota_comercial' : 'cessao', due_date: '2027-01-10', amount: 1000, initial: w.nc ? 0 : 900, updated: 950, sacado: 'Sacado Alfa', cedente: 'Cedente Um SA', status: 'open' }] };
     case 'partner_receivables_ff': return w.ffList ? [{ ff: true, installment_id: 'ffx', operation_id: 'opff', op_code: 'FF-7', instrument: 'fluxo_futuro', amount: 11000, balance: 11000, cedente: 'Cedente FF', sacado: 'Cedente FF', status: 'open' }] : [];
     case 'partner_installments_payoff_at': return { items: [] };
     case 'partner_installments_balance': return { items: [] };
@@ -178,6 +178,12 @@ const srv = serve(false);
     ok(w5.baixa && w5.baixa.p_id === 'op9', 'a parcela foi baixada (' + JSON.stringify(w5.baixa) + ')');
     ok(w5.recv && w5.recv.p_op === 'opff' && w5.recv.p_principal === 10000 && w5.recv.p_interest === 1000, 'o fluxo futuro foi recebido junto (' + JSON.stringify(w5.recv) + ')');
     await c5.ctx.close(); }
+  { const w6 = newWorld(); w6.nc = true; const c6 = await setup(browser, 1280, w6); const p6 = c6.pg;
+    await p6.goto(OR + '/#/cobranca/open'); await p6.waitForSelector('[data-one]', { timeout: 10000 });
+    await p6.click('[data-one]'); await p6.waitForSelector('#bf [name=pr0]');
+    ok((await p6.inputValue('#bf [name=pr0]')) === '0,00' && (await p6.inputValue('#bf [name=ju0]')) === '1.000,00', 'nota comercial bullet: parcela de juros abre com principal 0,00 e juros 1.000,00');
+    ok(/1\.000,00/.test(await txt(p6, '[data-tot="0"]')), 'total continua 1.000,00');
+    await c6.ctx.close(); }
   ok(c.errs.length === 0, 'sem erro de JS/CSP ' + c.errs.join(';'));
   await c.ctx.close(); await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' FALHA(S)' : '\nTudo certo'); process.exit(fails ? 1 : 0);
