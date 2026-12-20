@@ -18,16 +18,25 @@
   B.seg = (name, options, value) => `<div class="seg" role="radiogroup" data-seg="${esc(name)}">${options.map(([v, l]) => `<button type="button" role="radio" data-v="${esc(v)}" class="${v === value ? 'on' : ''}" aria-checked="${v === value}">${esc(l)}</button>`).join('')}</div><input type="hidden" name="${esc(name)}" value="${esc(value)}">`;
   B.affix = (inputHtml, { pre, suf } = {}) => `<div class="affix">${pre ? `<span class="pre">${esc(pre)}</span>` : ''}${inputHtml.replace('class="input', `class="input${suf ? ' has-suf' : ''}`)}${suf ? `<span class="suf">${esc(suf)}</span>` : ''}</div>`;
 
-  /* Taxa com unidade clicável: "% a.m." alterna para "% a.a." (e volta). B.rateMonthly devolve sempre a taxa mensal (fração). */
-  B.rateUnit = (input) => {
+  /* Taxa com unidade clicável: "% a.m." → "% a.a." → "% a.p." (ao período das parcelas, quando há periodicidade) → volta.
+     B.rateMonthly devolve sempre a taxa mensal (fração). periodMonths (opcional): função que devolve os meses de cada período, ou null quando não há período. */
+  B.rateUnit = (input, periodMonths) => {
     const suf = input.closest('.affix') && input.closest('.affix').querySelector('.suf'); if (!suf) return;
-    input.dataset.unit = 'am';
+    input.dataset.unit = 'am'; input._pm = periodMonths || null;
     suf.style.pointerEvents = 'auto'; suf.classList.add('suf-btn'); suf.setAttribute('role', 'button'); suf.tabIndex = 0;
-    suf.title = 'Clique para alternar entre ao mês (a.m.) e ao ano (a.a.)';
-    const flip = () => { const aa = input.dataset.unit !== 'aa'; input.dataset.unit = aa ? 'aa' : 'am'; suf.textContent = aa ? '% a.a.' : '% a.m.'; input.dispatchEvent(new Event('change', { bubbles: true })); };
+    suf.title = periodMonths ? 'Clique para alternar entre ao mês (a.m.), ao ano (a.a.) e ao período (a.p.)' : 'Clique para alternar entre ao mês (a.m.) e ao ano (a.a.)';
+    const can = () => !!(input._pm && input._pm());
+    const show = () => { suf.textContent = input.dataset.unit === 'aa' ? '% a.a.' : input.dataset.unit === 'ap' ? '% a.p.' : '% a.m.'; };
+    const flip = () => { const u = input.dataset.unit; input.dataset.unit = u === 'am' ? 'aa' : u === 'aa' ? (can() ? 'ap' : 'am') : 'am'; show(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+    input.syncUnit = () => { if (input.dataset.unit === 'ap' && !can()) { input.dataset.unit = 'am'; show(); } };
     suf.onclick = flip; suf.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
   };
-  B.rateMonthly = (input) => { const r = (B.mask.parse(input.value) || 0) / 100; return input.dataset.unit === 'aa' ? Math.pow(1 + r, 1 / 12) - 1 : r; };
+  B.rateMonthly = (input) => {
+    const r = (B.mask.parse(input.value) || 0) / 100, u = input.dataset.unit;
+    if (u === 'aa') return Math.pow(1 + r, 1 / 12) - 1;
+    if (u === 'ap') { const k = (input._pm && input._pm()) || 1; return Math.pow(1 + r, 1 / k) - 1; }
+    return r;
+  };
 
   B.fieldError = (input, msg) => {
     const host = input.closest('.affix') || input;
