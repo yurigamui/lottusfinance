@@ -335,6 +335,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Método v1: encadeamento mensal e até a data: juros acumulados das operações no período ÷ (líquido emprestado ponderado pelos dias + juros acumulados antes). Recebimentos de principal não reduzem a base. Linhas "Automático · lastro" refeitas ao ligar/desligar; valores manuais preservados.
 - Teste em transação revertida (2ª emissão): P.U. 1.423,37 hoje (contra 1.533,62 pela taxa); despesa até 30/11/2026 R$ 9.263.012,58 (contra R$ 11.254.140,15). A diferença vem de a debênture ter ~R$ 23 mi integralizados contra R$ 30 mi emprestados em NC. Não foi ligada em produção.
 - LIGADA em produção na 2ª emissão (série única) em 26/12/2026 a pedido do Yuri: P.U. hoje 1.423,37, despesa até hoje R$ 9.263.012,58.
+- LIGADA também na 3ª emissão em 26/12/2026: P.U. hoje 1.340,69; despesa da 3ª passou de R$ 2.738.496,57 para R$ 2.329.358,97.
 - Pendência P-DEB-01: confirmar com a escritura se o repasse é permitido; confirmar o método (base e recebimentos).
 ## Cobrança (26/12/2026)
 - Lista só com a coluna "Valor" (valor no vencimento). O valor atualizado (multa, mora, desconto) aparece só na tela de registrar recebimento.
