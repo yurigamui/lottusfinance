@@ -112,7 +112,7 @@ const srv = serve(false), srvN = serve(true);
     const w = newWorld(); const c = await setup(browser, width, w, { dark }); const pg = c.pg;
     await nav(pg, OR[k], '#/cobranca', '#list table');
     const h = await headers(pg);
-    ok(h.includes('Operação') && h.includes('Parcela') && h.includes('Sacado e cedente') && h.indexOf('Operação') < h.indexOf('Parcela') && h.indexOf('Parcela') < h.indexOf('Sacado e cedente'), 'colunas Operação e Parcela antes de Sacado: ' + h.join('|'));
+    ok(h.includes('Operação') && h.includes('Parcela') && h.includes('Sacado') && h.indexOf('Operação') < h.indexOf('Parcela') && h.indexOf('Parcela') < h.indexOf('Sacado'), 'colunas Operação e Parcela antes de Sacado: ' + h.join('|'));
     if (process.env.DBG) console.log(JSON.stringify(await pg.evaluate(() => [...document.querySelectorAll('#list thead th')].map((t) => [t.textContent.trim(), Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().width)]))));
     const rows = await rowsText(pg);
     ok(rows.length === 4, '4 linhas: ' + rows.length);
