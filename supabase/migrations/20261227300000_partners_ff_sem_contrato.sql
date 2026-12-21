@@ -1,4 +1,0 @@
--- Já aplicada em produção (patch de _operation_documents).
--- Fluxo futuro deixa de exigir o documento "Contrato de fluxo futuro" para aprovar:
--- o item 'term' só é montado para os demais instrumentos (ELSE virou ELSIF instrument <> 'fluxo_futuro').
--- O aceite da cessionária (quando o fundo exige assinatura) continua sendo gerado pelo "Aprovar".
