@@ -102,18 +102,17 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         && (!of.instrument || o.instrument === of.instrument) && (!of.legal_name || o.legal_name === of.legal_name)
         && (!of.sFrom || String(o.start_date || '') >= of.sFrom) && (!of.sTo || (o.start_date && String(o.start_date) <= of.sTo))
         && (!of.eFrom || String(o.end_date || '') >= of.eFrom) && (!of.eTo || (o.end_date && String(o.end_date) <= of.eTo)));
-      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, ...(stage === 'todas' ? [(o) => o.stage] : []), (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : Number(o.gross || 0) - Number(o.net)), (o) => Number(o.gross || 0)], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
+      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : Number(o.gross || 0) - Number(o.net)), (o) => Number(o.gross || 0), ...(stage === 'todas' ? [(o) => o.stage] : [])], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
-        <div class="card"><table><thead><tr><th>Cedente</th>${stage === 'todas' ? '<th>Fase</th>' : ''}<th>Tipo</th><th>Início</th><th>Vencimento</th><th class="num">Valor inicial</th><th class="num">Juros</th><th class="num">Valor final</th></tr></thead><tbody>
+        <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="num">Valor inicial</th><th class="num">Juros</th><th class="num">Valor final</th>${stage === 'todas' ? '<th>Fase</th>' : ''}</tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
           <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}</td>
-          ${stage === 'todas' ? `<td>${stageTag(o.stage).replace(' id="stage-tag"', '')}</td>` : ''}
           <td>${esc(OP_TIPO[o.instrument] || '—')}</td>
           <td style="white-space:nowrap">${o.start_date ? date(o.start_date) : '—'}</td>
           <td style="white-space:nowrap">${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td class="num">${o.net != null ? brl(o.net) : '—'}</td>
           <td class="num">${o.net != null ? brl(Number(o.gross || 0) - Number(o.net)) : '—'}</td>
-          <td class="num"><b>${brl(o.gross)}</b></td></tr>`).join('')}
+          <td class="num"><b>${brl(o.gross)}</b></td>${stage === 'todas' ? `<td>${stageTag(o.stage).replace(' id="stage-tag"', '')}</td>` : ''}</tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty((stage === 'todas' ? all.length : all.some((o) => o.stage === stage)) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;
       B.ui.pagerBind(el, 'ops', paint);
       el.querySelectorAll('tr[data-id]').forEach((r) => { r.onclick = () => go(r.dataset.id); r.onkeydown = (e) => { if (e.key === 'Enter') go(r.dataset.id); }; });
