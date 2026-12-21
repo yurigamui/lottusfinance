@@ -419,3 +419,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Causa: `_settle_operation` gravava `settled_at = now()`, então toda baixa mostrava a data do dia em que foi dada.
 - Correção: a função usa a data do último recebimento da operação (cobranças pagas ou pagamentos de fluxo futuro), e só usa `now()` se não houver nenhum. As 5 operações liquidadas que tinham a data do dia foram corrigidas (C4S-02/03/04, TRIOSEC-03 e DSPERS-01).
 - Limite: a data vem do que foi lançado como data do recebimento; se na baixa manual a data digitada for gravada em outro campo, o resultado segue o campo gravado. Não testado dando uma baixa nova.
+
+## Versão dos arquivos no index.html
+- Os scripts usam `?v=` manual; se um arquivo muda e o número não muda, o navegador comum fica com a versão antiga (a aba anônima não). Todo arquivo alterado precisa ter o `?v=` trocado no `index.html`. Nesta data os arquivos alterados nos últimos dias foram renumerados para `20261228a`.
