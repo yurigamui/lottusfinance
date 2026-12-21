@@ -1,0 +1,5 @@
+-- Já aplicada em produção (patch exato em _acct_sync; ACL conferida).
+-- Parcelas pagas e conciliadas em lote do extrato não geravam o lançamento de recebimento (D Banco / C Direitos creditórios):
+-- o laço 'rec:' as ignorava supondo que o lote lançasse, mas o lote só lança a devolução ao sacado.
+-- Agora o recebimento de toda parcela paga é lançado; a conta do banco vem da parcela ou, na falta, do lote.
+-- Efeito (fundo em produção): 3 parcelas (R$ 3.131.528,66) passaram a baixar as notas comerciais e a entrar no banco.
