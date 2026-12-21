@@ -405,3 +405,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## Operações liquidadas: Valor final = valor efetivamente recebido (aplicado)
 - `partner_operations` devolve `received` nas liquidadas (fluxo futuro: soma dos recebimentos; demais: soma das cobranças pagas). Tabela e CSV usam `received` como Valor final e Juros = recebido − valor inicial. Demais fases seguem com a face. Não testado no navegador.
+
+## Trio Securitizadora: taxas do fluxo futuro em a.m. (aplicado em produção)
+- Operações 02 e 03 passaram de "juros fixos por período" para pré-fixada a.m., equivalente composta calculada pela face e pelo vencimento da cessão: 3,04% a.m. (face 257.086,12 em 28 dias) e 3,51% a.m. (face 257.589,58 em 26 dias). A coluna guarda 4 casas, então sobra resíduo de centavos no cálculo da 02.
+- `partner_ff_status` passou a devolver saldo/principal/juros zerados para operação liquidada (evita centavos de resíduo na tela). Recebimentos e lançamentos contábeis não foram alterados.
+- A operação 01 já era pré-fixada (1,88% a.m.). A operação 04 segue com taxa `[preencher]`, em "por período".
+- Não testado na tela do fluxo futuro.
