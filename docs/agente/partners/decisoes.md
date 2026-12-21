@@ -392,3 +392,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Correção: `_ff_state` agora limita o principal a zero (`greatest(..., 0)`); o excesso continua contabilizado como receita no recebimento. Permissões da função inalteradas.
 - Não testado na tela do detalhe do fluxo futuro.
 - Pendente (aguarda o Yuri): recebimento de 19/02/2026 (R$ 257.589,58) e saída de 20/02/2026 (R$ 250.000) de uma securitizadora seguem sem conciliação; parecem liquidar a operação de 19/01 e abrir uma nova, que ainda não está cadastrada.
+
+## Trio Securitizadora: liquidação da 03 e nova operação 04 (aplicado em produção)
+- Recebimento de 19/02/2026 (R$ 257.589,58) conciliado como baixa do fluxo futuro da operação de 19/01: principal 249.989,58, juros 7.600,00 e desconto concedido de R$ 10,42 (face combinada em 257.589,58). Operação passou a liquidada.
+- Saída de 20/02/2026 (R$ 250.000) conciliada à nova operação de fluxo futuro TRIOSEC-04 (cadastrada por SQL, copiando a estrutura da 03, parcela única em 2099). Lançamento `op:` gerado e banco conferido.
+- Pendência: taxa da TRIOSEC-04 e valor de face estão `[preencher]` (taxa gravada como 0). Sem a taxa, o saldo atualizado fica igual ao principal.
+- Pendência: chave de acesso da nota de fluxo futuro da 04 é um número gerado, como nas anteriores.
+- Não testado na tela.
