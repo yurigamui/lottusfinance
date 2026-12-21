@@ -1,0 +1,5 @@
+-- Já aplicada em produção.
+-- Pagamentos avulsos conciliados em lote gravavam o item como kind 'avulso' (ref = ref_id do pagamento), mas a lista
+-- "Lançado na Lottus" só escondia itens kind 'pagamento' (ref = id do pagamento): os já conciliados continuavam aparecendo.
+-- 1) partner_bank_recon passa a esconder também lotes com kind 'avulso' e ref = ref_id.
+-- 2) Os lotes existentes com 'avulso' foram reescritos para kind 'pagamento' com o id do pagamento (note = 'batch:<id>').
