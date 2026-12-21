@@ -18,3 +18,6 @@ revoke all on function public._acct_sync_after() from public, anon, authenticate
 create trigger acct_sync_paid after update of status on public.operations for each row when (new.status::text in ('paid','settled') and old.status is distinct from new.status) execute function public._acct_sync_after();
 create trigger acct_sync_paid after update of status on public.fund_payments for each row when (new.status = 'paid' and old.status is distinct from new.status) execute function public._acct_sync_after();
 create trigger acct_sync_paid after update of status on public.debenture_subscriptions for each row when (new.status = 'paid' and old.status is distinct from new.status) execute function public._acct_sync_after();
+-- 4) Correção posterior (já aplicada): em partner_bank_reconcile o ramo das operações pagas antes de treasury_since
+--    estava depois do ramo 'operacao' e nunca era alcançado ("Não encontrado" ao conciliar). Agora é um fallback
+--    dentro do ramo 'operacao': se a operação não está em _treasury_items, usa -net_amount da operação paga.
