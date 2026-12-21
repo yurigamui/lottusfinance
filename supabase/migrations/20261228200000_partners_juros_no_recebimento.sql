@@ -1,0 +1,17 @@
+-- Já aplicada em produção (patch por pg_get_functiondef + replace com contagem de ocorrências; ACL conferida). Arquivo de registro.
+-- Reconhecimento de juros SOMENTE NO RECEBIMENTO, sem apropriação automática (decisão do Yuri, 27/12/2026; vale também para o histórico).
+-- _acct_sync:
+--   * op:  direito creditório = líquido (principal); banco = líquido; 3ª linha (encargos) com valor 0.
+--   * trn: direito creditório = valor da tranche; sem encargos.
+--   * rec: principal da parcela (valor - juros do item, limitado ao recebido) em direito creditório; só entra em _valid se > 0
+--          (evita manter o lançamento antigo, pois _acct_post retorna sem apagar quando todas as linhas são zero).
+--   * recj: juros recebido = recebido - principal (inclui multa/mora); recd: desconto = principal esperado - recebido.
+--   * apr: e jnc: (apropriação mensal) desligados (and false); os lançamentos existentes são removidos pela sincronização.
+-- partner_baixa_extrato_v2: crédito do direito creditório = valor - juros do item; juros do item para a conta de juros do tipo.
+-- _seed_tipos: contas "Juros Apropriados X" passam a "Juros Recebidos X" (também renomeadas).
+-- _series_ops_cum: juros efetivamente recebidos até a data (parcelas pagas das operações lastro, exceto fluxo futuro);
+--   a valorização das séries com valuation_by_ops (e o P.U. automático) espelham os recebimentos.
+-- Os 14 lançamentos bank:baixa:<lote> existentes foram reescritos (principal e juros).
+-- Resultado (conta Celcoin/Trio, 28/12/2026): banco igual; NC 62,46 mi (líquido de encargos) -> 58,62 mi; encargos NC 8,34 mi -> 0;
+--   juros NC 20,46 mi (apropriados) -> 16,61 mi (recebidos); debêntures 2ª e 3ª emissões -3,85 mi (passivo e despesa); resultado líquido igual.
+select 1;
