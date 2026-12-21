@@ -402,3 +402,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## Tabela de Operações: ordem final das colunas
 - Cedente, Tipo, Início, Vencimento, Valor inicial, Juros, Valor final; na aba "Todas" a coluna Fase passa para o fim. O CSV da lista segue a mesma lógica (Valor inicial, Juros, Valor final no lugar de "Pago ao cedente"/"Valor atualizado"). Não testado no navegador.
+
+## Operações liquidadas: Valor final = valor efetivamente recebido (aplicado)
+- `partner_operations` devolve `received` nas liquidadas (fluxo futuro: soma dos recebimentos; demais: soma das cobranças pagas). Tabela e CSV usam `received` como Valor final e Juros = recebido − valor inicial. Demais fases seguem com a face. Não testado no navegador.

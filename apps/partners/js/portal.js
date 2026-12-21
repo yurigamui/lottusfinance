@@ -96,13 +96,15 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         onTabs(el, (k) => { location.hash = `#/assinar/${k}`; });
     let shown = [];
     const go = (id, action) => (location.hash = `#/assinar/${id}${action ? `/${action}` : ''}`);
+    /* Valor final: nas liquidadas é o que foi efetivamente recebido */
+    const fin = (o) => Number(o.received != null ? o.received : o.gross || 0);
     const paint = () => {
       const q = norm(el.querySelector('#q').value).replace(/[.\-/]/g, '');
       shown = all.filter((o) => (stage === 'todas' || o.stage === stage) && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q))
         && (!of.instrument || o.instrument === of.instrument) && (!of.legal_name || o.legal_name === of.legal_name)
         && (!of.sFrom || String(o.start_date || '') >= of.sFrom) && (!of.sTo || (o.start_date && String(o.start_date) <= of.sTo))
         && (!of.eFrom || String(o.end_date || '') >= of.eFrom) && (!of.eTo || (o.end_date && String(o.end_date) <= of.eTo)));
-      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : Number(o.gross || 0) - Number(o.net)), (o) => Number(o.gross || 0), ...(stage === 'todas' ? [(o) => o.stage] : [])], sum: shown.reduce((t, o) => t + Number(o.gross || 0), 0) });
+      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : fin(o) - Number(o.net)), (o) => fin(o), ...(stage === 'todas' ? [(o) => o.stage] : [])], sum: shown.reduce((t, o) => t + fin(o), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
         <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Vencimento</th><th class="num">Valor inicial</th><th class="num">Juros</th><th class="num">Valor final</th>${stage === 'todas' ? '<th>Fase</th>' : ''}</tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
@@ -111,8 +113,8 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           <td style="white-space:nowrap">${o.start_date ? date(o.start_date) : '—'}</td>
           <td style="white-space:nowrap">${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td class="num">${o.net != null ? brl(o.net) : '—'}</td>
-          <td class="num">${o.net != null ? brl(Number(o.gross || 0) - Number(o.net)) : '—'}</td>
-          <td class="num"><b>${brl(o.gross)}</b></td>${stage === 'todas' ? `<td>${stageTag(o.stage).replace(' id="stage-tag"', '')}</td>` : ''}</tr>`).join('')}
+          <td class="num">${o.net != null ? brl(fin(o) - Number(o.net)) : '—'}</td>
+          <td class="num"><b>${brl(fin(o))}</b></td>${stage === 'todas' ? `<td>${stageTag(o.stage).replace(' id="stage-tag"', '')}</td>` : ''}</tr>`).join('')}
         </tbody></table>${pg.bar}</div>` : `<div class="card">${empty((stage === 'todas' ? all.length : all.some((o) => o.stage === stage)) ? 'Nada encontrado para essa busca.' : stage === 'assinatura' ? 'Nenhuma operação aguardando assinatura.' : 'Nenhuma operação nesta fase.')}</div>`;
       B.ui.pagerBind(el, 'ops', paint);
       el.querySelectorAll('tr[data-id]').forEach((r) => { r.onclick = () => go(r.dataset.id); r.onkeydown = (e) => { if (e.key === 'Enter') go(r.dataset.id); }; });
