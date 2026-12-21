@@ -26,7 +26,6 @@
     suf.style.pointerEvents = 'auto'; suf.classList.add('suf-btn'); suf.setAttribute('role', 'button'); suf.tabIndex = 0;
     suf.title = periodMonths ? 'Clique para alternar entre ao mês (a.m.), ao ano (a.a.) e ao período (a.p.)' : 'Clique para alternar entre ao mês (a.m.) e ao ano (a.a.)';
     const can = () => !!(input._pm && input._pm());
-    if (periodMonths) { const fld = input.closest('.field'); if (fld && !fld.querySelector('.rate-hint')) { const h = document.createElement('div'); h.className = 'help rate-hint'; h.textContent = 'Toque na unidade (% a.m.) para trocar: a.m., a.a. ou a.p. (ao período das parcelas).'; fld.appendChild(h); } }
     const show = () => { suf.textContent = input.dataset.unit === 'aa' ? '% a.a.' : input.dataset.unit === 'ap' ? '% a.p.' : '% a.m.'; };
     const flip = () => { const u = input.dataset.unit; input.dataset.unit = u === 'am' ? 'aa' : u === 'aa' ? (can() ? 'ap' : 'am') : 'am'; show(); input.dispatchEvent(new Event('change', { bubbles: true })); };
     input.syncUnit = () => { if (input.dataset.unit === 'ap' && !can()) { input.dataset.unit = 'am'; show(); } };
