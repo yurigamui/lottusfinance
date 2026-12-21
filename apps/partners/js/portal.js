@@ -316,7 +316,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const editMenuHtml = canCond || canParc || canBaixa ? '<button type="button" class="btn secondary sm" id="op-edit">Editar</button>' : '';
     el.innerHTML = `
       <div class="page-head"><div><a class="back" href="#/assinar">‹ Operações</a>
-        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''} · <button class="linkbtn" id="op-code" title="Código da operação (clique para alterar)">Código …</button></div></div>
+        <h1>${esc(c.legal_name)} ${tierTagP(a.tier)}</h1><div class="page-sub">${esc(cnpj(c.cnpj))} · pedida ${B.ago ? B.ago(o.created_at) : dateTime(o.created_at)}${o.parent_id ? ' · parte de outro pedido' : ''} · <button class="linkbtn" id="op-code" title="Código da operação (clique para alterar)">Código …</button>${me.can_sign !== false ? ' · <button class="linkbtn" id="op-del" style="color:var(--bad,#c73053)" title="Exclui a operação e desfaz tudo que depende dela">Excluir operação</button>' : ''}</div></div>
         <div style="display:flex;gap:12px;align-items:center">${editMenuHtml}${pos >= 0 && queue.length > 1 ? `<div class="pager"><span class="small muted">${pos + 1} de ${queue.length}</span>
           <a class="btn ghost sm ${prev ? '' : 'disabled'}" ${prev ? `href="#/assinar/${esc(prev)}"` : 'aria-disabled="true"'} aria-label="Anterior">‹</a>
           <a class="btn ghost sm ${next ? '' : 'disabled'}" ${next ? `href="#/assinar/${esc(next)}"` : 'aria-disabled="true"'} aria-label="Próxima">›</a></div>` : ''}</div></div>
@@ -764,6 +764,15 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         if (tag && ck.docs.ready) tag.outerHTML = stageTag('assinatura');
       }).catch(() => mbox.remove());
     el.querySelectorAll('#decline, [data-dec]').forEach((b) => (b.onclick = () => decline(b)));
+    const del = el.querySelector('#op-del');
+    if (del) del.onclick = async () => {
+      let eff = ''; try { eff = (await rpc('partner_op_code', { p_id: id })).effective || ''; } catch (_) { /* segue */ }
+      const v = await B.confirmAction({ title: 'Excluir operação', danger: true, confirmLabel: 'Excluir definitivamente', note: true, noteRequired: true, noteLabel: `Digite o código da operação (${eff}) para confirmar`,
+        text: 'Isto apaga a operação, as parcelas, os recebimentos, os pagamentos e os lançamentos contábeis dela, e desfaz as conciliações do extrato que a tocam (as linhas voltam a "pendente"). Não dá para desfazer.' });
+      if (v == null) return;
+      try { const r = await rpc('partner_operation_delete', { p_op: id, p_confirm: v }); toast(`Operação ${r.code} excluída${r.reconciliations_undone ? ` · ${r.reconciliations_undone} conciliação(ões) desfeita(s)` : ''}.`); location.hash = '#/assinar'; }
+      catch (e) { toast(B.message(e), true); }
+    };
     const pu = el.querySelector('#payundo');
     if (pu) pu.onclick = async () => {
       const ok = await B.confirmAction({ title: 'Desfazer pagamento', text: 'A operação volta para "Aprovada" e o lançamento contábil do pagamento é removido. Depois você pode registrar o pagamento de novo, com a data correta. Só é possível se ainda não houver recebimentos.', confirmLabel: 'Estornar' });
