@@ -602,7 +602,7 @@
       <div class="table-wrap"><table class="pol"><thead><tr><th>Lançamento</th><th>Evento contábil</th></tr></thead><tbody>${items.map((it) => rowFor(it.t, it.key, it.req, it.fb)).join('')}</tbody></table></div></details>`;
     };
     const typeSections = mx.length ? INSTR.map(([ins, lab]) => {
-      const items = mx.filter((t) => !(t.key === 'juros_nota_comercial' && !['nota_comercial', 'ccb'].includes(ins)) && !(t.key === 'apropriacao_operacao' && ['nota_comercial', 'ccb'].includes(ins))).map((t) => ({ t, key: t.key + ':' + ins, req: t.key !== 'pdd', fb: t.key }));
+      const items = mx.filter((t) => t.key !== 'juros_nota_comercial' && t.key !== 'apropriacao_operacao').map((t) => ({ t, key: t.key + ':' + ins, req: t.key !== 'pdd', fb: t.key }));
       return section(lab, ins === 'cessao' ? 'Todo movimento precisa de um evento: sem evento, ele não é lançado.' : '', items);
     }).join('') : '';
     const groups = [...new Set(flat.map((x) => x.group))];
