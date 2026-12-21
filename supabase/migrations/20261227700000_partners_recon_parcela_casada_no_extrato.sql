@@ -1,0 +1,3 @@
+-- Já aplicada em produção (patch exato em partner_bank_recon; ACL conferida).
+-- Parcelas casadas uma a uma com a linha do extrato (match_kind 'parcela', match_ref = id da parcela) continuavam
+-- em "Lançado na Lottus", pois a lista só olhava lotes. Agora a lista também as esconde.
