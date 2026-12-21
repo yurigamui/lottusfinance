@@ -386,3 +386,19 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Efeito no balancete (conta Celcoin): banco igual; notas comerciais 62,46 mi (já líquido de encargos) -> 58,62 mi; juros de NC 20,46 mi -> 16,61 mi; passivo das debêntures 2ª+3ª emissões -3,85 mi, com a despesa de valorização -3,85 mi; resultado líquido igual. Antes de aplicar, simulei em transação revertida. Não vi a Contabilidade na tela.
 - Efeitos colaterais conhecidos: (1) os eventos "Provisão do rendimento" e "Juros efetivos" ficam sem uso (mantidos na tela de regras); (2) a conta "(-) Encargos" não recebe mais lançamentos; (3) parcela de juros recebida como multa/mora ou acima do previsto vai para a mesma conta de juros; (4) PDD (sem evento configurado) não lança, e hoje seria sobre o valor de face; (5) telas de dashboard/relatórios que somem "juros apropriados" não foram revisadas.
 - Revisão das telas após "juros só no recebimento" (28/12/2026): em Contabilidade › Regras, as linhas "Provisão do rendimento" (apropriação) e "Juros efetivos" saem da matriz por tipo, pois não são mais usadas (os eventos continuam cadastrados). Dashboard, relatórios e Cobrança não calculam juros apropriados (busca no código: nenhuma referência); "Carteira a receber" segue pela soma das cobranças em aberto. Não vi a tela no navegador.
+
+## Fluxo futuro: recebimento acima do devido não gera principal negativo (aplicado em produção)
+- Causa: em operação de fluxo futuro liquidada, o recebimento real superou principal + juros calculados em R$ 11,12 (taxa por período); `_ff_state` lançava a diferença como principal negativo.
+- Correção: `_ff_state` agora limita o principal a zero (`greatest(..., 0)`); o excesso continua contabilizado como receita no recebimento. Permissões da função inalteradas.
+- Não testado na tela do detalhe do fluxo futuro.
+- Pendente (aguarda o Yuri): recebimento de 19/02/2026 (R$ 257.589,58) e saída de 20/02/2026 (R$ 250.000) de uma securitizadora seguem sem conciliação; parecem liquidar a operação de 19/01 e abrir uma nova, que ainda não está cadastrada.
+
+## Trio Securitizadora: liquidação da 03 e nova operação 04 (aplicado em produção)
+- Recebimento de 19/02/2026 (R$ 257.589,58) conciliado como baixa do fluxo futuro da operação de 19/01: principal 249.989,58, juros 7.600,00 e desconto concedido de R$ 10,42 (face combinada em 257.589,58). Operação passou a liquidada.
+- Saída de 20/02/2026 (R$ 250.000) conciliada à nova operação de fluxo futuro TRIOSEC-04 (cadastrada por SQL, copiando a estrutura da 03, parcela única em 2099). Lançamento `op:` gerado e banco conferido.
+- Pendência: taxa da TRIOSEC-04 e valor de face estão `[preencher]` (taxa gravada como 0). Sem a taxa, o saldo atualizado fica igual ao principal.
+- Pendência: chave de acesso da nota de fluxo futuro da 04 é um número gerado, como nas anteriores.
+- Não testado na tela.
+
+## Tabela de Operações: ordem final das colunas
+- Cedente, Tipo, Início, Vencimento, Valor inicial, Juros, Valor final; na aba "Todas" a coluna Fase passa para o fim. O CSV da lista segue a mesma lógica (Valor inicial, Juros, Valor final no lugar de "Pago ao cedente"/"Valor atualizado"). Não testado no navegador.
