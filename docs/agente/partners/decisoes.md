@@ -411,3 +411,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - `partner_ff_status` passou a devolver saldo/principal/juros zerados para operação liquidada (evita centavos de resíduo na tela). Recebimentos e lançamentos contábeis não foram alterados.
 - A operação 01 já era pré-fixada (1,88% a.m.). A operação 04 segue com taxa `[preencher]`, em "por período".
 - Não testado na tela do fluxo futuro.
+
+## Tabela de Operações: coluna Liquidação
+- Nova coluna "Liquidação" entre Vencimento e Valor inicial, com a data em que a operação foi liquidada (`settled_at`); "-" quando ainda não liquidada. Não testado no navegador.
