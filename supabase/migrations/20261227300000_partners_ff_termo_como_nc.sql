@@ -1,0 +1,7 @@
+-- Já aplicada em produção (patches de funções).
+-- Fluxo futuro passa pelo mesmo processo das outras operações: o termo (Termo de cessão, sem modelo próprio) é gerado,
+-- enviado e assinado no "Aprovar e enviar", e a aprovação exige essa assinatura como na nota comercial e na CCB.
+-- _op_docs: a coleção do termo do fluxo futuro usa o tipo 'op_cessao' (o mesmo que a tela envia), em vez de 'op_fluxo_futuro', que nunca era criado.
+-- _op_cedente: acha o cadastro do cedente por documento normalizado (11 dígitos = 14 dígitos com 000 na frente),
+--   senão _op_cedente_ensure tentava criar um segundo cadastro e o impeditivo de documento duplicado barrava a preparação da operação.
+-- _operation_documents voltou a pedir o documento da operação para fluxo futuro (rótulo "Contrato de fluxo futuro").
