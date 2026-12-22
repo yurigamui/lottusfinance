@@ -49,11 +49,14 @@
      O memo vem como "IN CNPJ 1694… ISPB 8146… AG 730 CC 41099-6 E… EXTERNAL ID …". */
   const fmtDoc = (t, d) => (t === 'CNPJ' && /^\d{14}$/.test(d) ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : d);
   function ofxMemo(memo) {
-    const m = /^(IN|OUT|FEE)\s+(CNPJ|CPF)\s+(\S+)(?:\s+ISPB\s+(\S+))?(?:\s+AG\s+(\S+))?(?:\s+CC\s+(\S+))?/i.exec(memo || '');
-    if (!m) return { type: '', text: String(memo || '').trim() };
-    const type = m[1].toUpperCase(), what = type === 'IN' ? 'Pix recebido' : type === 'OUT' ? 'Pix enviado' : 'Tarifa Pix';
-    const bank = [m[5] ? `Ag ${m[5]}` : '', m[6] ? `CC ${m[6]}` : ''].filter(Boolean).join(' ');
-    return { type, text: `${what} · ${m[2].toUpperCase()} ${fmtDoc(m[2].toUpperCase(), m[3])}${m[4] ? ` · ISPB ${m[4]}` : ''}${bank ? ` · ${bank}` : ''}` };
+    const t = String(memo || ''), m = /^(IN|OUT|FEE)\b/i.exec(t.trim());
+    if (!m) return { type: '', text: t.trim() };
+    /* campos podem vir vazios (ex.: boleto: "OUT CNPJ  ISPB  AG  CC - B4993… EXTERNAL ID Boleto Console …"), então cada um é lido à parte */
+    const doc = /\b(CNPJ|CPF)\s+(\d{11,14})\b/i.exec(t), ispb = /\bISPB\s+(\d+)/i.exec(t), ag = /\bAG\s+(\d+)/i.exec(t), cc = /\bCC\s+(\d[\d-]*)/i.exec(t);
+    const boleto = /EXTERNAL ID\s+Boleto/i.test(t) || /\s-\s+B\d{6,}/.test(t);
+    const type = m[1].toUpperCase(), what = type === 'FEE' ? (boleto ? 'Tarifa boleto' : 'Tarifa Pix') : boleto ? (type === 'IN' ? 'Boleto recebido' : 'Boleto pago') : type === 'IN' ? 'Pix recebido' : 'Pix enviado';
+    const bank = [ag ? `Ag ${ag[1]}` : '', cc ? `CC ${cc[1]}` : ''].filter(Boolean).join(' ');
+    return { type, text: [what, doc ? `${doc[1].toUpperCase()} ${fmtDoc(doc[1].toUpperCase(), doc[2])}` : '', ispb ? `ISPB ${ispb[1]}` : '', bank].filter(Boolean).join(' · ') };
   }
   function parseOfx(txt) {
     const g1 = (src, tag) => { const m = new RegExp(`<${tag}>([^<\\r\\n]*)`, 'i').exec(src); return m ? m[1].trim() : ''; };
