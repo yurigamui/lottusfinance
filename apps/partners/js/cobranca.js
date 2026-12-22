@@ -36,7 +36,7 @@
             <div class="field"><label>Juros</label>${B.affix(`<input class="input" name="fju${j}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
             <div class="field"><label>Multa</label>${B.affix(`<input class="input" name="fmu${j}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
             <div class="field"><label>Mora</label>${B.affix(`<input class="input" name="fmo${j}" data-mask="money" inputmode="decimal" value="0,00">`, { pre: 'R$' })}</div>
-            <div class="field bx-total"><label>Total</label><div class="bx-ro bx-tot" data-ftot="${j}">R$ 0,00</div></div></div></div>`).join('')}<div class="small muted">No fluxo futuro o valor abate primeiro os juros.</div></div>` : ''}
+            <div class="field bx-total"><label>Total</label><div class="bx-ro bx-tot" data-ftot="${j}">R$ 0,00</div></div></div></div>`).join('')}<div class="small muted">No fluxo futuro, principal e juros são lançados como você informar.</div></div>` : ''}
         <div class="note-box small" id="pay-total"${items.length + ffs.length > 1 ? '' : ' hidden'}></div>
         <div class="fsec" id="bx-manual">${accField(accounts)}<h3>Data do recebimento</h3><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
         ${items.length === 1 && !ffs.length ? '<details class="adv-box" id="bx-more"><summary>Receber só uma parte</summary>' : ''}
@@ -248,11 +248,11 @@
     const refresh = () => {
       totEl.textContent = brl(total()); err.hidden = true;
       if (!q) { okBtn.disabled = true; return; }
-      const part = Math.round((num('pr') + num('ju')) * 100) / 100, rest = Math.round((q.balance - part) * 100) / 100;
+      const restP = Math.round((q.principal - num('pr')) * 100) / 100, rest = Math.round((restP + Math.max(Number(q.interest) - num('ju'), 0)) * 100) / 100;
       const partOn = box.querySelector('#fr-part').checked;
-      note.innerHTML = rest < -0.01 ? '<span class="bad">O valor de principal e juros passa do saldo atualizado.</span>' : Math.abs(rest) <= 0.01 ? '<b>Quita a operação.</b>' : partOn ? `Saldo depois deste recebimento: <b>${brl(rest)}</b>` : `<b>Baixa a operação.</b> O saldo de ${brl(rest)} será lançado como desconto concedido.`;
-      note.innerHTML += ' <span class="muted">· No fluxo futuro o valor abate primeiro os juros.</span>';
-      okBtn.disabled = !(total() > 0) || rest < -0.01;
+      note.innerHTML = restP < -0.01 ? `<span class="bad">O principal passa do saldo de principal (${brl(q.principal)}).</span>` : Math.abs(rest) <= 0.01 ? '<b>Quita a operação.</b>' : partOn ? `Saldo depois deste recebimento: <b>${brl(rest)}</b>` : `<b>Baixa a operação.</b> O saldo de ${brl(rest)} será lançado como desconto concedido.`;
+      note.innerHTML += ` <span class="muted">· Juros acumulados até a data: ${brl(q.interest)}. Principal e juros são lançados como você informar.</span>`;
+      okBtn.disabled = !(total() > 0) || restP < -0.01;
     };
     const load = async (full) => {
       const d = B.mask.iso(f.paid_on); if (!d || d > today()) { q = null; refresh(); return; }
@@ -260,10 +260,8 @@
       if (full) { setv('pr', q.principal); setv('ju', q.interest); setv('mu', 0); setv('mo', 0); }
       refresh();
     };
-    /* ao editar principal ou juros, o total entre os dois é mantido e a divisão segue a regra (juros primeiro) */
-    const normalize = () => { if (!q) return; const t = Math.round((num('pr') + num('ju')) * 100) / 100, ip = Math.min(t, Number(q.interest)); setv('ju', ip); setv('pr', t - ip); };
     f.paid_on.addEventListener('change', () => load(true)); f.paid_on.addEventListener('blur', () => load(true));
-    ['pr', 'ju'].forEach((n) => { f[n].addEventListener('input', refresh); f[n].addEventListener('change', () => { normalize(); refresh(); }); });
+    ['pr', 'ju'].forEach((n) => { f[n].addEventListener('input', refresh); f[n].addEventListener('change', refresh); });
     ['mu', 'mo'].forEach((n) => { f[n].addEventListener('input', refresh); f[n].addEventListener('change', refresh); });
     box.querySelector('#fr-part').addEventListener('change', refresh);
     load(true);

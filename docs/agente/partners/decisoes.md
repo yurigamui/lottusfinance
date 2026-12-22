@@ -437,3 +437,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## Tesouraria: telas com versão antiga do script desfaziam pelo caminho errado (aplicado)
 - Causa do "Esta ação não vale para a situação atual": a lista já trazia os recebimentos (banco), mas o navegador ainda tinha o `tesouraria.js` antigo, que chamava `partner_payment_reopen` com tipo `recebimento`, desconhecido para ela.
 - Correção de segurança no banco: `partner_payment_reopen` agora encaminha qualquer tipo `recebimento*` para `partner_receipt_undo`, então o Desfazer funciona mesmo com a tela antiga. Não testado na tela.
+
+## Fluxo futuro: principal e juros independentes no recebimento manual (aplicado em produção)
+- Antes, a tela mantinha a soma e repartia "juros primeiro", e o banco só recebia a soma. Agora `partner_ff_receive_manual` grava principal e juros como informados (principal limitado ao saldo de principal; juros livres, o que passa do acumulado é receita), e `_ff_state` usa a divisão gravada em cada recebimento (`interest_part`/`principal_part`) para o saldo. Recebimentos via extrato continuam com a divisão que já tinham gravada.
+- Dry-run revertido: principal 100.000 e juros 500 numa operação de 250.000 → saldo de principal 150.000 e juros acumulados reduzidos em 500; principal 200.000 (acima do saldo) é recusado. Teste de tela simulado passa; não testado no navegador real.
+- Observação: os recebimentos das C4S e da TRIOSEC-02 foram desfeitos pelo Yuri na Tesouraria (22/12 de madrugada); esses títulos estão reabertos.
