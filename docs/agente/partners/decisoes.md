@@ -433,3 +433,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - "Desfazer" num recebimento chama `partner_receipt_undo`: reabre a parcela (status aberto, sem data/valor pago), volta a operação de liquidada para paga (se estava), apaga o pagamento de fluxo futuro/parcial correspondente e recompõe a contabilidade (`_acct_sync`). Recebimentos conciliados pelo extrato não têm o botão: desfazer pela Conciliação. Fluxo futuro e parcial só desfazem o último.
 - `_operation_documents_gate` deixou de exigir documentos na volta de liquidada para paga.
 - Não restaurado ao desfazer: recompra e caso de pagamento ao cedente cancelados na baixa original. Testado só em dry-runs revertidos (parcela manual e fluxo futuro); não testado na tela.
+
+## Tesouraria: telas com versão antiga do script desfaziam pelo caminho errado (aplicado)
+- Causa do "Esta ação não vale para a situação atual": a lista já trazia os recebimentos (banco), mas o navegador ainda tinha o `tesouraria.js` antigo, que chamava `partner_payment_reopen` com tipo `recebimento`, desconhecido para ela.
+- Correção de segurança no banco: `partner_payment_reopen` agora encaminha qualquer tipo `recebimento*` para `partner_receipt_undo`, então o Desfazer funciona mesmo com a tela antiga. Não testado na tela.
