@@ -422,3 +422,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## Versão dos arquivos no index.html
 - Os scripts usam `?v=` manual; se um arquivo muda e o número não muda, o navegador comum fica com a versão antiga (a aba anônima não). Todo arquivo alterado precisa ter o `?v=` trocado no `index.html`. Nesta data os arquivos alterados nos últimos dias foram renumerados para `20261228a`.
+
+## Fluxo futuro: recebimento dá baixa sempre; "Quitação parcial" mantém o saldo (aplicado em produção)
+- Na tela Registrar recebimento do fluxo futuro, a operação é baixada mesmo que o valor seja menor que o saldo; a diferença (principal restante) vira desconto concedido. A opção "Quitação parcial" mantém o saldo em aberto.
+- Banco: `partner_ff_receive_manual` ganhou `p_partial` (padrão false); `_acct_sync` lança o desconto concedido no recebimento manual (`ffp:`). Dry-run revertido: operação de R$ 250 mil com recebimento de R$ 100 mil → liquidada, lançamento 100.000 (banco) + 150.000 (desconto concedido) = 250.000 baixados de Direitos creditórios; com parcial → saldo de R$ 150 mil, aberta.
+- A baixa conjunta com parcelas (várias de uma vez) não tem a opção parcial: sempre baixa. Para parcial use a tela da própria operação. Não testado no navegador.

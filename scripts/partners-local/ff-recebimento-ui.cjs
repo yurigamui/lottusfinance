@@ -135,6 +135,8 @@ const srv = serve(false);
   ok(!/extrato do banco/i.test(await pg.locator('#fr').innerText()), 'sem escolha de extrato do banco');
   await pg.fill('[name=pr]', '4.000,00'); await pg.fill('[name=mu]', '50,00'); await pg.fill('[name=mo]', '20,00'); await pg.locator('[name=mo]').blur(); await pg.waitForTimeout(300);
   ok(/5\.070,00/.test(await txt(pg, '#fr-tot')), 'total = principal 4.000 + juros 1.000 + multa 50 + mora 20 = 5.070,00');
+  ok(/Baixa a operação[^]*desconto concedido/.test(await txt(pg, '#fr-note')) && /R\$\s*6\.000,00/.test(await txt(pg, '#fr-note')), 'sem marcar parcial: baixa a operação e o saldo 6.000,00 vira desconto');
+  await pg.check('#fr-part');
   ok(/Saldo depois[^R]*R\$\s*6\.000,00/.test(await txt(pg, '#fr-note')), 'recebimento parcial: saldo depois = 6.000,00');
   await pg.click('[data-act=ok]'); await pg.waitForTimeout(600);
   const a = w.recv;
