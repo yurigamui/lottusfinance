@@ -427,3 +427,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Na tela Registrar recebimento do fluxo futuro, a operação é baixada mesmo que o valor seja menor que o saldo; a diferença (principal restante) vira desconto concedido. A opção "Quitação parcial" mantém o saldo em aberto.
 - Banco: `partner_ff_receive_manual` ganhou `p_partial` (padrão false); `_acct_sync` lança o desconto concedido no recebimento manual (`ffp:`). Dry-run revertido: operação de R$ 250 mil com recebimento de R$ 100 mil → liquidada, lançamento 100.000 (banco) + 150.000 (desconto concedido) = 250.000 baixados de Direitos creditórios; com parcial → saldo de R$ 150 mil, aberta.
 - A baixa conjunta com parcelas (várias de uma vez) não tem a opção parcial: sempre baixa. Para parcial use a tela da própria operação. Não testado no navegador.
+
+## Tesouraria: recebimentos da Cobrança e desfazer a baixa (aplicado em produção)
+- A agenda da Tesouraria passa a listar os recebimentos (parcelas pagas, fluxo futuro e recebimentos parciais) como entradas "Recebido", em "Pagos"/"Tudo" com o filtro de entradas. Sem filtro de data de início da tesouraria.
+- "Desfazer" num recebimento chama `partner_receipt_undo`: reabre a parcela (status aberto, sem data/valor pago), volta a operação de liquidada para paga (se estava), apaga o pagamento de fluxo futuro/parcial correspondente e recompõe a contabilidade (`_acct_sync`). Recebimentos conciliados pelo extrato não têm o botão: desfazer pela Conciliação. Fluxo futuro e parcial só desfazem o último.
+- `_operation_documents_gate` deixou de exigir documentos na volta de liquidada para paga.
+- Não restaurado ao desfazer: recompra e caso de pagamento ao cedente cancelados na baixa original. Testado só em dry-runs revertidos (parcela manual e fluxo futuro); não testado na tela.
