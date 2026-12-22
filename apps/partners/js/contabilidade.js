@@ -73,6 +73,31 @@
     rows.meta = { account: g1(txt, 'ACCTID'), bank: g1(txt, 'BANKID'), from: parseDate(g1(txt, 'DTSTART')), to: parseDate(g1(txt, 'DTEND')), balance: bal ? parseNum(g1(bal[0], 'BALAMT')) : NaN };
     return rows;
   }
+  /* CSV da Trio (extrato exportado pelo console): uma linha por movimento, com "End To End ID", "Tipo de transação" (Regular/Tarifa),
+     "Tipo de documento" (Pix, Imposto, pix_internal…) e "CPF/CNPJ da contrapartida". A chave é o final do End To End ID (os mesmos 19 caracteres
+     do FITID do OFX) + IN/OUT/FEE, então o mesmo movimento vindo por OFX ou por CSV não duplica. */
+  function splitCsvLine(l, delim) { const r = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === delim && !q) { r.push(cur); cur = ''; } else cur += ch; } r.push(cur); return r.map((c) => c.trim()); }
+  const isTrioCsv = (txt) => /End To End ID/i.test(String(txt).split(/\r?\n/, 1)[0] || '');
+  function parseTrioCsv(txt) {
+    const lines = txt.replace(/^\ufeff/, '').split(/\r?\n/).filter((l) => l.trim());
+    const hd = splitCsvLine(lines[0], ';').map((c) => c.toLowerCase());
+    const ix = (re) => hd.findIndex((c) => re.test(c));
+    const iD = ix(/^data/), iE = ix(/end to end/), iX = ix(/id externo/), iTr = ix(/tipo de transa/), iDoc = ix(/tipo de documento/), iV = ix(/^valor/), iC = ix(/cpf\/cnpj/);
+    const rows = [], seen = {};
+    lines.slice(1).forEach((l) => {
+      const r = splitCsvLine(l, ';'), d = parseDate(r[iD]), v = parseNum(r[iV]);
+      if (!d || !isFinite(v) || v === 0) return;
+      const e2e = r[iE] || '', fee = /tarifa/i.test(r[iTr] || ''), type = fee ? 'FEE' : v > 0 ? 'IN' : 'OUT';
+      const boleto = /^B/.test(e2e) || /boleto/i.test(r[iX] || ''), transf = /^T/.test(e2e) && !boleto;
+      const what = fee ? (boleto ? 'Tarifa boleto' : 'Tarifa Pix') : boleto ? (v > 0 ? 'Boleto recebido' : 'Boleto pago') : transf ? (v > 0 ? 'Transferência recebida' : 'Transferência enviada') : v > 0 ? 'Pix recebido' : 'Pix enviado';
+      const raw = String(r[iC] || '').trim(), dg = raw.replace(/\D/g, '');
+      const doc = !raw ? '' : /\*/.test(raw) ? `CPF ${raw}` : dg.length === 14 ? `CNPJ ${fmtDoc('CNPJ', dg)}` : dg.length === 11 ? `CPF ${dg.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')}` : '';
+      const key = e2e ? `${e2e.slice(-19)}:${type}` : undefined;
+      if (key) seen[key] = (seen[key] || 0) + 1;
+      rows.push({ date: d, amount: v, description: [what, doc].filter(Boolean).join(' · ').slice(0, 200), fitid: key && seen[key] > 1 ? `${key}#${seen[key]}` : key });
+    });
+    return rows;
+  }
   function parseCsv(txt) {
     const lines = txt.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim());
     if (!lines.length) return [];
@@ -145,7 +170,7 @@
     host.innerHTML = `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
         <select class="input" id="acc" style="max-width:280px" aria-label="Conta bancária">${accounts.map((a) => `<option value="${esc(a.id)}" ${a.id === cst.acc ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</select>
         <div class="u-g6 row">${B.pill('data-v', 'pending', `A conciliar${nPend ? ' ' + nPend : ''}`, cst.view)}${B.pill('data-v', 'reconciled', 'Conciliadas', cst.view)}</div>
-        <span style="margin-left:auto"></span>${w ? '<button class="btn" id="imp">Importar extrato (OFX)</button>' : ''}<input type="file" id="file" accept=".ofx,.ofc,.csv,.txt" hidden></div>
+        <span style="margin-left:auto"></span>${w ? '<button class="btn" id="imp">Importar extrato (OFX ou CSV)</button>' : ''}<input type="file" id="file" accept=".ofx,.ofc,.csv,.txt" hidden></div>
       <div id="body"></div>`;
     const sel = host.querySelector('#acc'); sel.onchange = (e) => { cst.acc = e.target.value; cst.selL.clear(); cst.selR.clear(); again(); };
     host.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { cst.view = b.dataset.v; again(); }));
@@ -155,7 +180,7 @@
       const take = async (f) => {
         if (!f) return;
         const txt = await f.text();
-        const isOfx = /<STMTTRN>/i.test(txt), rows = isOfx ? parseOfx(txt) : parseCsv(txt);
+        const isOfx = /<STMTTRN>/i.test(txt), rows = isOfx ? parseOfx(txt) : isTrioCsv(txt) ? parseTrioCsv(txt) : parseCsv(txt);
         if (!rows.length) return toast('Não encontrei lançamentos neste arquivo. Use OFX ou CSV com data, descrição e valor.', true);
         // O arquivo traz o número da conta: se bater com uma conta cadastrada, já seleciona ela
         const acct = isOfx && rows.meta ? String(rows.meta.account || '').replace(/\D/g, '') : '';
@@ -205,7 +230,7 @@
             ${fLines.length ? `<table class="rec-t"><thead><tr>${chk(nR, fLines.length).replace('__', 'R')}<th>Data</th><th>Tipo</th><th>Nome</th><th class="num">Valor</th></tr></thead><tbody>${pr.rows.map((l) => `<tr class="rec-row ${cst.selR.has(l.id) ? 'on' : ''}" data-rowr="${esc(l.id)}"><td><input type="checkbox" data-r="${esc(l.id)}" ${cst.selR.has(l.id) ? 'checked' : ''} aria-label="Selecionar"></td>
               <td class="nowrap">${esc(date(l.date))}</td><td>${esc(typeR(l))}</td>
               <td><b>${esc(nameOf(l) || docLabel(l.description) || restOf(l.description))}</b>${nameOf(l) ? `<div class="small muted">${esc(docLabel(l.description))}${bankOf(l.description) ? ' · ' + esc(bankOf(l.description)) : ''}</div>` : (bankOf(l.description) ? `<div class="small muted">${esc(bankOf(l.description))}</div>` : '')}</td>
-              <td class="num nowrap"><b style="color:${col(l.amount)}">${brl(l.amount)}</b></td></tr>`).join('')}</tbody></table>` : empty(lines.length ? 'Nada com esses filtros.' : 'Nenhuma linha no extrato. Use “Importar extrato (OFX)” ou arraste o arquivo para cá.')}
+              <td class="num nowrap"><b style="color:${col(l.amount)}">${brl(l.amount)}</b></td></tr>`).join('')}</tbody></table>` : empty(lines.length ? 'Nada com esses filtros.' : 'Nenhuma linha no extrato. Use “Importar extrato (OFX ou CSV)” ou arraste o arquivo para cá.')}
             ${pr.bar}</div></div>
         <div class="u-mt14 card rec-foot"><span class="small">Lottus <b>${brl(sumL)}</b> · Extrato <b>${brl(sumR)}</b> · ${cst.selL.size || cst.selR.size ? (Math.abs(diff) < 0.005 ? '<span class="u-success">valores iguais ✓</span>' : `diferença <b class="u-danger">${brl(Math.abs(diff))}</b>`) : '<span class="muted">selecione os dois lados</span>'}</span>
           ${w ? `<button class="btn" id="go" ${ready ? '' : 'disabled'}>Conciliar selecionados</button>` : ''}</div>`;

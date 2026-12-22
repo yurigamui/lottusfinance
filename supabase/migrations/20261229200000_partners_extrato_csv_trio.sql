@@ -1,0 +1,5 @@
+-- Registro (já aplicada em produção): importação do CSV da Trio.
+-- 1) Linhas pendentes do extrato que só tinham o código da transação como descrição passam a ter chave
+--    (últimos 19 caracteres do End To End ID + IN/OUT/FEE), a mesma do OFX.
+-- 2) partner_bank_lines_import: ao reimportar, atualiza a descrição de linhas pendentes que só tinham o código.
+--    Corpo completo da função está no banco (on conflict (bank_account_id, fitid) do update set description ... where pendente e descrição só com código).
