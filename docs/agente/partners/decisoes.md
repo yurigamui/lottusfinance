@@ -453,3 +453,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - A chave de cada linha é igual à do OFX (final do End To End ID + IN/OUT/FEE): o mesmo movimento por OFX ou CSV não duplica.
 - As linhas já importadas só com o código (jun–nov/2026) tiveram a chave ajustada no banco; reimportar o CSV do mês atualiza a descrição das pendentes (conciliadas não são tocadas). Novembro já foi reimportado. Não testado no navegador.
 - Prefixo T no End To End ID aparece como "Transferência recebida/enviada" por dedução (sem amostra no CSV de novembro): conferir com um CSV que tenha essas linhas.
+
+## Conciliação em lote (extratos Celcoin e Trio) — grupos 1, 5 e 7
+- Grupo 1: 9 entradas da Trio (Schon, Ideal, Combustíveis, Rede, Tan Tan) ligadas a cobranças já baixadas, por `partner_bank_reconcile` (parcela). Nas duas parcelas da Tan Tan o extrato trouxe 1 centavo a mais que a cobrança: o valor recebido da cobrança foi ajustado para o do extrato.
+- Grupo 5: as 8 entradas da Garantiza (parcelas 2 a 9) baixadas e conciliadas por `partner_baixa_extrato_v2`, uma a uma, na data do extrato. As 12 parcelas da operação estavam com vencimento um ano antes do correto (2025); foram corrigidas para 2026/2027. A parcela 1 (R$ 108.333,33, 25/03/2026) segue aberta: não há entrada correspondente no extrato.
+- Grupo 7: pagamentos avulsos gerados na tesouraria e conciliados: JTJ e Audifactor (Assistência Contábil e Fiscal), 96 tarifas Pix (Despesa bancária) e 2 pagamentos ao Ministério da Fazenda no evento "A classificar" (não há evento de impostos no plano; pendente decidir o evento correto). O boleto de R$ 2.815,50 de 06/07 não foi incluído por não ter beneficiário no extrato.
