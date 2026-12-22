@@ -236,6 +236,7 @@
           <div class="field"><label>Mora</label>${B.affix('<input class="input" name="mo" data-mask="money" inputmode="decimal" value="0,00">', { pre: 'R$' })}</div>
           <div class="field bx-total"><label>Total</label><div class="bx-ro bx-tot" id="fr-tot">R$ 0,00</div></div></div></div>
         <div class="fsec">${accField(accounts)}<h3>Data do recebimento</h3><input class="input" name="paid_on" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin:8px 0"><input type="checkbox" id="fr-part"> Quitação parcial: o saldo continua em aberto</label>
         <div class="note-box small" id="fr-note"></div>
         <div class="error-box" id="fr-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok" disabled>Registrar recebimento</button>' });
@@ -248,7 +249,8 @@
       totEl.textContent = brl(total()); err.hidden = true;
       if (!q) { okBtn.disabled = true; return; }
       const part = Math.round((num('pr') + num('ju')) * 100) / 100, rest = Math.round((q.balance - part) * 100) / 100;
-      note.innerHTML = rest < -0.01 ? '<span class="bad">O valor de principal e juros passa do saldo atualizado.</span>' : Math.abs(rest) <= 0.01 ? '<b>Quita a operação.</b>' : `Saldo depois deste recebimento: <b>${brl(rest)}</b>`;
+      const partOn = box.querySelector('#fr-part').checked;
+      note.innerHTML = rest < -0.01 ? '<span class="bad">O valor de principal e juros passa do saldo atualizado.</span>' : Math.abs(rest) <= 0.01 ? '<b>Quita a operação.</b>' : partOn ? `Saldo depois deste recebimento: <b>${brl(rest)}</b>` : `<b>Baixa a operação.</b> O saldo de ${brl(rest)} será lançado como desconto concedido.`;
       note.innerHTML += ' <span class="muted">· No fluxo futuro o valor abate primeiro os juros.</span>';
       okBtn.disabled = !(total() > 0) || rest < -0.01;
     };
@@ -263,13 +265,14 @@
     f.paid_on.addEventListener('change', () => load(true)); f.paid_on.addEventListener('blur', () => load(true));
     ['pr', 'ju'].forEach((n) => { f[n].addEventListener('input', refresh); f[n].addEventListener('change', () => { normalize(); refresh(); }); });
     ['mu', 'mo'].forEach((n) => { f[n].addEventListener('input', refresh); f[n].addEventListener('change', refresh); });
+    box.querySelector('#fr-part').addEventListener('change', refresh);
     load(true);
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
     okBtn.onclick = async (ev) => {
       const d = B.mask.iso(f.paid_on);
       if (!d || d > today()) { B.fieldError(f.paid_on, 'Use uma data até hoje'); return; }
       const acc = readAcc(f); if (acc === undefined) return;
-      try { await run(ev.currentTarget, () => rpc('partner_ff_receive_manual', { p_op: ff.operation_id, p_paid_on: d, p_principal: num('pr'), p_interest: num('ju'), p_fine: num('mu'), p_mora: num('mo'), ...(acc ? { p_account: acc } : {}) }), 'Recebimento registrado'); closeModal(); done(); }
+      try { await run(ev.currentTarget, () => rpc('partner_ff_receive_manual', { p_op: ff.operation_id, p_paid_on: d, p_principal: num('pr'), p_interest: num('ju'), p_fine: num('mu'), p_mora: num('mo'), p_partial: box.querySelector('#fr-part').checked, ...(acc ? { p_account: acc } : {}) }), 'Recebimento registrado'); closeModal(); done(); }
       catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
   };
