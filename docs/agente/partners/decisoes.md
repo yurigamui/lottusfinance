@@ -447,3 +447,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - O leitor já entendia o OFX da Trio (SGML sem fechamento, FITID repetido entre a tarifa FEE e o valor OUT/IN, datas com fuso). Faltava o boleto, que vem com CNPJ, ISPB, agência e conta vazios ("OUT CNPJ  ISPB  AG  CC - B… EXTERNAL ID Boleto Console …") e saía como "Pix enviado · CNPJ ISPB · Ag CC".
 - Agora cada campo é lido à parte e o boleto vira "Boleto pago" / "Boleto recebido" / "Tarifa boleto". A linha já importada do extrato de 05/2026 (R$ 1.000,00 de 22/05) foi ajustada para "Boleto pago". As chaves (FITID) não mudaram, então reimportar o arquivo não duplica linhas.
 - Observação: o nome das contas cadastradas não traz o número da conta bancária, então o arquivo não escolhe a conta sozinho; selecione a Conta Trio IP antes de importar. Não testado no navegador.
+
+## Extrato CSV da Trio (aplicado)
+- O importador lê o CSV exportado pelo console da Trio (colunas End To End ID, Tipo de transação, Tipo de documento, Valor, CPF/CNPJ da contrapartida). Descrição: "Pix recebido/enviado · CNPJ…", "Tarifa Pix", "Boleto pago". CPF mascarado vem como "CPF ***.xxx.xxx-**".
+- A chave de cada linha é igual à do OFX (final do End To End ID + IN/OUT/FEE): o mesmo movimento por OFX ou CSV não duplica.
+- As linhas já importadas só com o código (jun–nov/2026) tiveram a chave ajustada no banco; reimportar o CSV do mês atualiza a descrição das pendentes (conciliadas não são tocadas). Novembro já foi reimportado. Não testado no navegador.
+- Prefixo T no End To End ID aparece como "Transferência recebida/enviada" por dedução (sem amostra no CSV de novembro): conferir com um CSV que tenha essas linhas.
