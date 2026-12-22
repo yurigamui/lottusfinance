@@ -442,3 +442,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Antes, a tela mantinha a soma e repartia "juros primeiro", e o banco só recebia a soma. Agora `partner_ff_receive_manual` grava principal e juros como informados (principal limitado ao saldo de principal; juros livres, o que passa do acumulado é receita), e `_ff_state` usa a divisão gravada em cada recebimento (`interest_part`/`principal_part`) para o saldo. Recebimentos via extrato continuam com a divisão que já tinham gravada.
 - Dry-run revertido: principal 100.000 e juros 500 numa operação de 250.000 → saldo de principal 150.000 e juros acumulados reduzidos em 500; principal 200.000 (acima do saldo) é recusado. Teste de tela simulado passa; não testado no navegador real.
 - Observação: os recebimentos das C4S e da TRIOSEC-02 foram desfeitos pelo Yuri na Tesouraria (22/12 de madrugada); esses títulos estão reabertos.
+
+## Extrato OFX da Trio: boleto e campos vazios (aplicado)
+- O leitor já entendia o OFX da Trio (SGML sem fechamento, FITID repetido entre a tarifa FEE e o valor OUT/IN, datas com fuso). Faltava o boleto, que vem com CNPJ, ISPB, agência e conta vazios ("OUT CNPJ  ISPB  AG  CC - B… EXTERNAL ID Boleto Console …") e saía como "Pix enviado · CNPJ ISPB · Ag CC".
+- Agora cada campo é lido à parte e o boleto vira "Boleto pago" / "Boleto recebido" / "Tarifa boleto". A linha já importada do extrato de 05/2026 (R$ 1.000,00 de 22/05) foi ajustada para "Boleto pago". As chaves (FITID) não mudaram, então reimportar o arquivo não duplica linhas.
+- Observação: o nome das contas cadastradas não traz o número da conta bancária, então o arquivo não escolhe a conta sozinho; selecione a Conta Trio IP antes de importar. Não testado no navegador.
