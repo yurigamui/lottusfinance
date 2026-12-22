@@ -295,7 +295,7 @@
       .sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
     const sumOut = shown.filter((x) => x.direction !== 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0), sumIn = shown.filter((x) => x.direction === 'in' && !isPaid(x)).reduce((s, x) => s + Number(x.amount), 0);
     const situ = (x) => (isPaid(x) ? (x.direction !== 'in' ? 'Pago' : 'Recebido') : (dayOf(x) < t0 ? 'Atrasado' : 'Pendente'));
-    const TIPO = { operacao: 'Operação', tranche: 'Pagamento da operação', tarifa: 'Tarifa', integralizacao: 'Integralização', parcela: 'Parcela', resgate: 'Resgate', devolucao: 'Devolução', avulso: 'Avulso' };
+    const TIPO = { operacao: 'Operação', tranche: 'Pagamento da operação', tarifa: 'Tarifa', integralizacao: 'Integralização', parcela: 'Parcela', resgate: 'Resgate', devolucao: 'Devolução', avulso: 'Avulso', recebimento: 'Recebimento', recebimento_ff: 'Recebimento', recebimento_parcial: 'Recebimento parcial' };
     const tipo = (x) => (x.recurring_id ? 'Recorrente' : TIPO[x.kind] || (x.kind ? x.kind[0].toUpperCase() + x.kind.slice(1) : 'Outro'));
     const pg = B.ui.pager('pag', shown, { unit: 'itens', sig: JSON.stringify(pf), cols: [(x) => dayOf(x), situ, tipo, (x) => x.who, (x) => x.account || '', (x) => Number(x.fee) || 0, (x) => Number(x.amount)] });
         const agenda = `<div class="card u-mb12"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;padding:12px">
@@ -337,10 +337,10 @@
     el.querySelectorAll('[data-doc]').forEach((b) => (b.onclick = () => { const x = find(b.dataset.doc); if (x) receiptDoc(x, accounts, me); }));
     el.querySelectorAll('[data-cancel]').forEach((b) => (b.onclick = async () => {
       const x = find(b.dataset.cancel), out = x && x.direction !== 'in';
-      const ok = await B.confirmAction({ title: out ? 'Desfazer o pagamento' : 'Desfazer o recebimento', text: x && x.kind === 'avulso' ? 'O lançamento volta para a agenda como pendente, e a contabilização e a conciliação dele são desfeitas.' : 'O item volta a ficar a pagar, e a contabilização e a conciliação dele são desfeitas.', confirmLabel: out ? 'Desfazer pagamento' : 'Desfazer recebimento', danger: true });
+      const ok = await B.confirmAction({ title: out ? 'Desfazer o pagamento' : 'Desfazer o recebimento', text: x && x.kind === 'avulso' ? 'O lançamento volta para a agenda como pendente, e a contabilização e a conciliação dele são desfeitas.' : x && String(x.kind).startsWith('recebimento') ? 'A baixa do título é desfeita: a parcela volta a ficar em aberto na Cobrança, e o lançamento contábil do recebimento é removido.' : 'O item volta a ficar a pagar, e a contabilização e a conciliação dele são desfeitas.', confirmLabel: out ? 'Desfazer pagamento' : 'Desfazer recebimento', danger: true });
       if (ok == null) return;
       const [k, r] = b.dataset.cancel.split('|');
-      try { await run(b, () => rpc('partner_payment_reopen', { p_kind: k, p_ref: r }), 'Transação cancelada'); reload(); } catch (_) { /* já avisado */ }
+      try { await run(b, () => (k.startsWith('recebimento') ? rpc('partner_receipt_undo', { p_kind: k, p_ref: r }) : rpc('partner_payment_reopen', { p_kind: k, p_ref: r })), k.startsWith('recebimento') ? 'Recebimento desfeito e título reaberto' : 'Transação cancelada'); reload(); } catch (_) { /* já avisado */ }
     }));
     el.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
       const ok = await B.confirmAction({ title: 'Excluir lançamento', text: 'O lançamento sai da agenda.', confirmLabel: 'Excluir', danger: true });
