@@ -544,3 +544,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Boletim sem valor/data (Felipe Ikeda, só a página de assinaturas): lançado R$ 300.000,00 em 26/11, o único Pix daquele dia com o mesmo CPF no extrato. A confirmar com o boletim completo.
 - Boletim da A.R.Z. (R$ 2.000.000,00, 22/09) indica 4ª emissão 1ª SÉRIE (IPCA+10%), divergindo da orientação de lançar tudo na 2ª série: NÃO lançado; aguarda decisão do Yuri. Extrato: 2 Pix de R$ 1.000.000,00 em 22/09 do CNPJ da empresa, pendentes.
 - A.R.Z. (R$ 2.000.000,00, 22/09): decisão do Yuri, 4ª emissão 2ª série (apesar do boletim indicar 1ª). Já havia uma subscrição dela na 1ª série com as 2 linhas do extrato conciliadas; foi movida para a 2ª série (sem duplicar). 4ª/2ª: R$ 6.782.000,00 integralizados; 4ª/1ª volta a R$ 2.300.000,00. Pendência: boletim da A.R.Z. diz 1ª série; pedir retificação como a do outro investidor.
+
+## Operações BRIGHT-01 a BRIGHT-03 (cedente Brightled, cadastradas em 23/12/2026, status "em análise")
+- Notas comerciais em série única, 24 meses, 2,65% a.m. com juros compostos pagos no vencimento (bullet), sem correção monetária, liberação em tranche única na data da emissão. Valores conferidos com o Anexo II de cada termo.
+- BRIGHT-01: emissão 02/12/2026, líquido R$ 1.920.000,00, bruto R$ 3.596.798,58, vencimento 02/12/2028. BRIGHT-02: 07/12/2026, R$ 2.805.000,00, bruto R$ 5.254.697,92, vencimento 07/12/2028. BRIGHT-03: 14/12/2026, R$ 3.510.000,00, bruto R$ 6.575.397,40, vencimento 14/12/2028.
+- Vinculadas à 6ª emissão série única (2,65% a.m.), por coincidência das taxas e dos valores: os três subscritores da 6ª integralizaram em 02/12, 07/12 e 14/12 valores que somam exatamente cada nota. Decisão técnica do agente, reversível.
+- Cedente cadastrada com a conta do boletim (Bradesco). Os PDFs não trazem assinaturas digitais: não aprovadas nem pagas. Códigos pelo modelo BRIGHT-XX.
