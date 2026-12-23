@@ -576,3 +576,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Recebimentos baixados nas parcelas de juros: 01/09 R$ 425.656,45 (parcela de R$ 425.000,00; excesso de R$ 656,45 como juros) e 01/12 R$ 1.143.844,89 (parcela de R$ 1.085.000,00; excesso de R$ 58.844,89 como juros). O aditivo prevê R$ 1.085.000,00 em 01/12, então o excedente precisa de confirmação.
 - A compensação das tranches 7, 11 e 12 foi tratada em valor cheio (saída de caixa integral e juros recebidos em separado), sem o encontro de contas do aditivo.
 - Sem cobranças geradas (o fundo não tem chave Pix cadastrada), como nas demais operações.
+
+## CONTE-01: diferença de 01/12 (23/12/2026)
+- Decisão do Yuri: a diferença de R$ 59.530,89 nas saídas de 01/12 foi o estorno de valor recebido a mais na cobrança; não será movimentada. Nenhum lançamento novo. As saídas seguem conciliadas à operação e a baixa da parcela de 01/12 ficou como está (excesso de R$ 58.844,89 lançado como juros recebidos).
