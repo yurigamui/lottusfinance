@@ -816,4 +816,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 23/12/2026 · Juros da CONTE-01 e operações em tranches: início no primeiro desembolso
 - Pedido do Yuri: a receita da CONTE-01 não pode aparecer na data da integralização completa. Ajuste: nas operações pagas em tranches, a apropriação e os juros previstos começam na data da primeira tranche paga (CONTE-01: 01/06/2026, antes era 01/12/2026, data em que a operação foi marcada como paga). Total de receita da CONTE-01 inalterado (R$ 1.569.501,34 = recebido); mudou só o mês de cada parte. Migração: 20261231160000.
-- Em aberto: confirmar se, para a CONTE-01, a receita deve ser só no dia da baixa de cada cobrança (sem apropriação mensal antes do recebimento).
+- Resolvido na decisão seguinte: CONTE-01 só na baixa.
+
+## 23/12/2026 · CONTE-01: receita só na baixa da cobrança
+- Decisão do Yuri: a receita da CONTE-01 é contabilizada só no dia da baixa de cada cobrança, sem apropriação mensal. Nova opção de periodicidade "Só na baixa da cobrança" (disponível para qualquer operação); a CONTE-01 foi ligada nela. Os juros previstos continuam em "(-) Encargos" e são baixados por inteiro na baixa de cada parcela.
+- Resultado: nenhuma apropriação na CONTE-01; receita de R$ 425.656,45 em 01/09 e R$ 1.143.844,89 em 01/12 (recebido). Saldos gerais inalterados (direito creditório NC R$ 147.863.780,24; encargos R$ 34.689.999,41; conta corrente do cedente R$ 2.760.000,00; juros recebidos NC R$ 24.267.993,72); nenhum lançamento desbalanceado. Migração: 20261231170000.
