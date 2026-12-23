@@ -639,3 +639,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Investidor dos Pix de setembro:** os Pix identificados só por ISPB foram atribuídos por conta (25738-2, 00794-1 e 281091-1) a cada investidor, de forma consistente nas 3 datas; os valores são idênticos entre eles, mas a atribuição individual não foi confirmada.
 - **Conciliação:** 27 linhas Pix conciliadas aos resgates (18 por CPF + 9 por ISPB). IR: boletos de 23/06, 01/07, 05/08, 02/10 e 05/11 conciliados no evento de recolhimento; IR retido ficou com saldo de R$ 0,03; Resgates a pagar zerado.
 - **Fora do controle (não tratado):** Pix de R$ 14.393,14 em 09/12 (ISPB 33264668, conta 407699-4) e boleto de R$ 9.344,16 em 21/09.
+
+- **Pix de R$ 14.393,14 (09/12) e boleto de R$ 9.344,16 (21/09):** pertencem a outro controle (Yuri); seguem pendentes até o envio dele.
