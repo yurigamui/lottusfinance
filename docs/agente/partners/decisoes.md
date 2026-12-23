@@ -593,3 +593,13 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Corrigidas 5 tranches que apareciam "a pagar" em operações já pagas e conciliadas (BRIGHT-01 a 03, PADRAO-05): marcadas como pagas nas datas do extrato, conta Trio IP. Contabilidade regenerada: o valor lançado por operação não mudou, só a origem passou de lançamento da operação para o da tranche.
 - Não pagos, por não haver saída correspondente no extrato ou por regra: PADRAO-03 (R$ 238.592,66) e PITANGA-01 (tranches de R$ 1.445.162,39 e R$ 447.361,24) sem saída no extrato; SPE-04 (R$ 5.000.000,00) segue pela conta corrente do cedente, não por pagamento único; tranche 12 da CONTE-01 é de 01/03/2027.
 - Escrituração (8 itens pendentes: R$ 500,00 ×3, R$ 1.000,00, R$ 1.892,52, R$ 2.000,00, R$ 2.684,17, R$ 7.500,00): os de COMB-01, TANTAN-01 e PADRAO-01 coincidem com boletos de 30/01/2026 já conciliados em lote; os demais têm boletos "Boleto pago" sem identificação no extrato (08/2026). Não pagos até confirmar a correspondência, para não pagar duas vezes.
+
+## Conciliação do extrato da conta Trio IP — rodada de 23/12/2026
+
+- **Integralização 4ª/2 (investidor de CNPJ final 08)**: R$ 700.000 conciliados com 2 linhas (R$ 500.000 e R$ 200.000).
+- **Transferências entre contas do fundo**: criada a conta contábil 1.1.01.950 "Transferências entre contas (em trânsito)" e os eventos "Transferência enviada/recebida entre contas". Pares Trio IP ↔ Celcoin lançados e conciliados pelos dois lados; saldo do trânsito = 0.
+- **Conta XP** (conta bancária manual, 1.1.01.003): as linhas sem par (Trio IP e Celcoin) foram espelhadas nela como contrapartida; 38 linhas, R$ 2.722.222,56. Sem extrato próprio.
+- **Taxa de gestão**: 10 Pix ao CNPJ 61.387.800/0001-00 (R$ 92.400,00) conciliados com o evento "Pagamento de Taxa de Gestão".
+- **Junta Comercial do Paraná**: R$ 404,05 (14/12) com o evento "Pagamento de Taxas de Junta Comercial".
+- Trio Securitizadora: mantida pendente por decisão do Yuri.
+- Pendentes desta rodada: Pitanga/Padrão de março, baixa das cobranças de março, resgates de debêntures com IR.
