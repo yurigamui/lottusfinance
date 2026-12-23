@@ -701,3 +701,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 2026-12-23 · Integralizações de 26/12/2025 ajustadas ao Pix recebido (decisão do Yuri)
 - Quatro integralizações da série Única da 3ª emissão estavam lançadas pelo valor total das saídas do dia (R$ 3.789.444,94), acima do Pix recebido (R$ 1.720.598,00). Ajustadas ao extrato: três de R$ 286.766,33 (287 debêntures cada, PU R$ 999,1858) e uma de R$ 860.299,00 (860 debêntures, PU R$ 1.000,3477), quantidade inteira com o PU mais próximo de R$ 1.000. Nenhuma tinha resgate vinculado.
 - Efeito: passivo de debêntures e Celcoin reduzidos em R$ 2.068.846,95. Saldo contábil da Celcoin: R$ 597.893,58, contra R$ 587.893,58 do extrato conciliado; os R$ 10.000 restantes são a transferência para a Vault de 29/04/2026, que depende do extrato de abril da Trio IP.
+
+## 2026-12-23 · Extrato de abril da Trio IP conciliado
+- Pix de R$ 1.500.000,00 (27/04) e de R$ 10.000,00 (29/04) com a própria Vault: eram o repasse entre Celcoin e Trio IP. A saída de 27/04 da Celcoin estava conciliada como pagamento da TRIOTEC-01 (a operação foi paga pela Trio IP, R$ 1.500.000,00 para a Trio Tecnologia) e a de 29/04 estava ligada a um pagamento de gestão. Desfeitas e relançadas como transferência enviada (Celcoin) e recebida (Trio IP); conta em trânsito zerada.
+- Cobranças de 22/04 recebidas: SCHON-01 #2 (R$ 64.042,26), REDE-01 #3 (R$ 1.073.666,97) e TANTAN-02 #1 (R$ 135.724,54 em 27/04; valor da cobrança ajustado em R$ 0,01 ao extrato).
+- Audifactor (08/04) e Junta Comercial do Paraná (13/04) lançadas com os eventos de cada um; 7 tarifas Pix de R$ 0,99 lançadas como despesa bancária.
+- Pendentes: 3 Pix de R$ 359.302,06 de 22/04 para as contas dos três investidores (parecem resgates de debêntures; não há resgate cadastrado em abril, e o custo/ganho/IR dependem do Yuri).
+- Boletos: o OFX da Trio (maio) traz "OUT CNPJ  ISPB  AG  CC" vazios para boleto; o favorecido não vem no arquivo, só um ID. Descrições dos boletos não podem ser enriquecidas por esse arquivo.
