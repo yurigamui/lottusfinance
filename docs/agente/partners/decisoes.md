@@ -620,3 +620,11 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Contabilidade:** NÃO gerada. O motor exige regras parametrizadas `resgate` e `pg_resgate` (Contabilidade → regras) e o fundo não as tem; `_acct_sync` informa "missing". Pendente decisão do evento.
 - **IR pago:** o IR calculado pelo sistema (R$ 200.222,57 no total) não bate com os boletos candidatos (01/07 R$ 55.578,57; 05/08 R$ 32.333,52; 02/10 R$ 74.911,83; 05/11 R$ 46.817,61). Boletos não conciliados; aguardando o Yuri.
 - **Pix de setembro (ISPB) e 09/12:** não tratados (não confirmado que sejam resgates).
+
+## Evento de resgate por série (23/12/2026)
+
+- Migração `20261230230000_partners_serie_evento_resgate.sql` (aplicada): `debenture_series.redemption_event_id` (evento de pagamento sem linha de banco), trava de banco, `partner_series_acct_get/save` com o novo campo e `_acct_post` usando o evento da série no lançamento `red:` (mantém as linhas calculadas: bruto no passivo, IR/IOF retidos, líquido a pagar).
+- Tela da série (Contabilidade): novo campo "Evento de resgate" (`series.js`, `?v=20261230a`). Não testado no navegador.
+- Fundo: criado o evento "Resgate | 2ª Emissão - Série Única" (D passivo da série 2ª Emissão / C Resgates a pagar), ligado à série; regra `pg_resgate` aponta para "Pagamento de resgate" (D Resgates a pagar / C Banco).
+- Resultado dos 18 resgates: passivo D R$ 4.287.116,13; IR retido C R$ 200.211,57; banco C R$ 4.086.904,56 (= soma dos Pix); Resgates a pagar zerado.
+- Pendente: pagamento do IR (DARF) e as demais séries ainda sem evento de resgate.

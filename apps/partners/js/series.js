@@ -64,7 +64,7 @@
   /* ---------------- Contabilidade da série: evento de integralização, evento de valorização e periodicidade ---------------- */
   function acctInit(box, s) {
     const f = box.querySelector('#sf'), sec = box.querySelector('#acct-sec'), body = box.querySelector('#acct-body');
-    const st = { state: 'loading', err: '', ints: [], vals: [], points: [], orig: { int: '', val: '', freq: 'monthly' }, cur: { int: '', val: '', freq: 'monthly' } };
+    const st = { state: 'loading', err: '', ints: [], vals: [], rets: [], points: [], orig: { int: '', val: '', red: '', freq: 'monthly' }, cur: { int: '', val: '', red: '', freq: 'monthly' } };
     const sid = () => (s && s.id) || null;
     const start = () => B.mask.iso(f.issue_date) || (s && s.created_at ? String(s.created_at).slice(0, 10) : today());
     const end = () => B.mask.iso(f.maturity) || '';
@@ -107,12 +107,14 @@
       if (st.state === 'unsupported') { body.innerHTML = '<div class="help">Disponível só para debêntures. Salve a série como debênture e abra <b>Editar</b> de novo.</div>'; return; }
       body.innerHTML = `<div class="field"><label for="ac-int">Evento de integralização</label><select class="input" id="ac-int" name="acct_int" data-combo-always aria-label="Evento de integralização">${evOpts(st.ints, st.cur.int)}</select>${st.ints.length ? '' : noEv('Recebimento')}</div>
         <div class="field"><label for="ac-val">Evento de valorização</label><select class="input" id="ac-val" name="acct_val" data-combo-always aria-label="Evento de valorização">${evOpts(st.vals, st.cur.val)}</select>${st.vals.length ? '<div class="help">Na desvalorização, as mesmas linhas valem com débito e crédito invertidos.</div>' : noEv('Apropriação')}</div>
+        <div class="field"><label for="ac-red">Evento de resgate</label><select class="input" id="ac-red" name="acct_red" data-combo-always aria-label="Evento de resgate">${evOpts(st.rets, st.cur.red)}</select>${st.rets.length ? '<div class="help">Lança o resgate no passivo da série (bruto), com IR e IOF retidos e o líquido a pagar. Sem evento, vale a regra de resgate do fundo.</div>' : noEv('Pagamento')}</div>
         <div class="field"><label for="ac-freq">Periodicidade da valorização</label><select class="input" id="ac-freq" name="valuation_freq" data-nocombo>${FREQ.map(([k, l]) => `<option value="${k}" ${k === st.cur.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="field" id="ac-man" hidden></div>
         ${st.indexer === 'period' ? '' : `<div class="field"><label class="check"><input type="checkbox" id="ac-ops" ${st.cur.ops ? 'checked' : ''}> Valorizar pelo rendimento das operações lastro</label>
           <div class="help">Ligado, o P.U. da série (e a despesa de valorização) passa a seguir os juros das operações vinculadas a ela${st.opsCount ? ` (${st.opsCount} hoje)` : ''}, e não a taxa da série. Só use se a escritura prevê esse repasse. Fluxo futuro não entra.</div></div>`}`;
       body.querySelector('#ac-int').onchange = (e) => { st.cur.int = e.target.value; };
       body.querySelector('#ac-val').onchange = (e) => { st.cur.val = e.target.value; };
+      body.querySelector('#ac-red').onchange = (e) => { st.cur.red = e.target.value; };
       const opsEl = body.querySelector('#ac-ops'); if (opsEl) opsEl.onchange = (e) => { st.cur.ops = e.target.checked; };
       body.querySelector('#ac-freq').onchange = (e) => { st.cur.freq = e.target.value; syncFreq(); };
       body.querySelectorAll('[data-ac-link]').forEach((a) => a.addEventListener('click', () => closeModal()));
@@ -123,14 +125,15 @@
       try {
         if (sid()) {
           const r = await rpc('partner_series_acct_get', { p_series: sid() });
-          st.ints = r.integralization_events || []; st.vals = r.valuation_events || []; st.points = r.points || [];
-          st.orig = { int: r.integralization_event_id || '', val: r.valuation_event_id || '', freq: r.valuation_freq || 'monthly', ops: !!r.valuation_by_ops }; st.indexer = r.indexer; st.opsCount = r.ops_count || 0;
+          st.ints = r.integralization_events || []; st.vals = r.valuation_events || []; st.rets = r.redemption_events || []; st.points = r.points || [];
+          st.orig = { int: r.integralization_event_id || '', val: r.valuation_event_id || '', red: r.redemption_event_id || '', freq: r.valuation_freq || 'monthly', ops: !!r.valuation_by_ops }; st.indexer = r.indexer; st.opsCount = r.ops_count || 0;
           st.state = r.supported === false ? 'unsupported' : 'ready';
         } else {
           const ev = await rpc('partner_acct_events');
           st.ints = ev.filter((e) => e.active && e.kind === 'recebimento' && e.has_bank).map((e) => ({ id: e.id, name: e.name }));
           st.vals = ev.filter((e) => e.active && e.kind === 'apropriacao' && !e.has_bank).map((e) => ({ id: e.id, name: e.name }));
-          st.orig = { int: '', val: '', freq: 'monthly', ops: false }; st.state = 'ready';
+          st.rets = ev.filter((e) => e.active && e.kind === 'pagamento' && !e.has_bank).map((e) => ({ id: e.id, name: e.name }));
+          st.orig = { int: '', val: '', red: '', freq: 'monthly', ops: false }; st.state = 'ready';
         }
         st.cur = { ...st.orig };
       } catch (e) { st.state = 'error'; st.err = B.message(e); }
@@ -140,8 +143,8 @@
     f.kind.addEventListener('change', draw);
     draw(); load();
     return {
-      dirty: () => st.state === 'ready' && isDeb() && (st.cur.int !== st.orig.int || st.cur.val !== st.orig.val || st.cur.freq !== st.orig.freq || !!st.cur.ops !== !!st.orig.ops),
-      payload: () => ({ integralization_event_id: st.cur.int || null, valuation_event_id: st.cur.val || null, valuation_freq: st.cur.freq, valuation_by_ops: !!st.cur.ops }),
+      dirty: () => st.state === 'ready' && isDeb() && (st.cur.int !== st.orig.int || st.cur.val !== st.orig.val || st.cur.red !== st.orig.red || st.cur.freq !== st.orig.freq || !!st.cur.ops !== !!st.orig.ops),
+      payload: () => ({ integralization_event_id: st.cur.int || null, valuation_event_id: st.cur.val || null, redemption_event_id: st.cur.red || null, valuation_freq: st.cur.freq, valuation_by_ops: !!st.cur.ops }),
       validate: () => (st.state === 'ready' && isDeb() && !freqFits(st.cur.freq, start(), end()) ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade em Contabilidade.` : ''),
       commit: () => { st.orig = { ...st.cur }; },
     };
