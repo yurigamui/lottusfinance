@@ -527,8 +527,9 @@
       if (!rows.length) { if (w) w.close(); toast('Sem movimento contábil neste período.'); return; }
       const an = rows.filter((r) => r.kind === 'analitica');
       const T = { prev: 0, d: 0, c: 0, cur: 0 }; an.forEach((r) => { T.prev += r.prev; T.d += r.d; T.c += r.c; T.cur += r.cur; });
-      /* Resultado = receitas (grupo 4, natureza credora) menos despesas (grupo 5, natureza devedora), no saldo anterior e no saldo atual */
-      const grp = (g) => an.filter((r) => String(r.code).split('.')[0] === g).reduce((t, r) => { const n = r.nature === 'C' ? -1 : 1; t.prev += r.prev * n; t.cur += r.cur * n; return t; }, { prev: 0, cur: 0 });
+      /* Resultado = receitas (grupo 4, saldo credor líquido) menos despesas (grupo 5, saldo devedor líquido), no saldo anterior e no saldo atual.
+         O sinal vem do grupo, não da natureza da conta: contas redutoras de receita (ex.: Descontos concedidos, natureza D no grupo 4) devem subtrair. */
+      const grp = (g) => an.filter((r) => String(r.code).split('.')[0] === g).reduce((t, r) => { const n = g === '4' ? -1 : 1; t.prev += r.prev * n; t.cur += r.cur * n; return t; }, { prev: 0, cur: 0 });
       const rec = grp('4'), desp = grp('5'), RES = { prev: rec.prev - desp.prev, cur: rec.cur - desp.cur };
       if (fmt === 'csv') {
         B.csvFile(`balancete-${from}-${to}`, ['Código', 'Conta', 'D/C', 'Saldo anterior', 'Débito', 'Crédito', 'Saldo atual'],
