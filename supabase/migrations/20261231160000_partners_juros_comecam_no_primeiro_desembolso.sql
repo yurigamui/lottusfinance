@@ -1,0 +1,4 @@
+-- JÁ APLICADA no banco de produção. Nas operações pagas em tranches, a apropriação dos juros (e o lançamento dos juros previstos) passa a
+-- começar na data da primeira tranche paga, e não na data em que a operação foi marcada como paga (ex.: CONTE-01 foi marcada paga em 01/12,
+-- mas as tranches começaram em 01/06). Evita que a receita de meses anteriores apareça toda de uma vez na data da integralização completa.
+-- Substituição feita por replace em _acct_post_op_interest (expressão da data de início "dp").
