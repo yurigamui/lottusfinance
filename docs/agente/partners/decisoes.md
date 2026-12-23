@@ -777,3 +777,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Dados:** 1ª-3 (CDI+), 4ª-1 e 4ª-2 (IPCA+) passaram de lançamentos mensais para diários (4ª-1: 77 lançamentos, R$ 90.790,69; 4ª-2: 135, R$ 359.506,20; 1ª-3: 39, R$ 24.585,37, até 21/12 por limite do CDI publicado). Os totais subiram porque dezembro (mês aberto) agora entra.
 - **Automático:** tarefa agendada `lottus-series-acct-daily` às 09:55 (depois do PU das 09:45) lança o dia na contabilidade. Migração `20261231090000_partners_valorizacao_diaria_series_indexadas.sql`.
 - **Tela:** em Séries, a periodicidade fica travada com aviso quando a regra é automática (arquivo `apps/partners/js/series.js`). Não testado no navegador.
+
+## 2026-12-23 · 1ª Emissão 1ª Série (25% ao período): valorização só no resgate
+- **Regra (decisão do Yuri):** séries com rendimento por período valorizam o passivo e lançam a despesa de valorização apenas na data de cada resgate, só sobre a quantidade resgatada (ganho = bruto resgatado menos custo). Em circulação, ficam ao custo. Migração `20261231100000_partners_valorizacao_so_no_resgate_periodo.sql`; tela de Séries mostra "feita só no resgate" e trava a periodicidade.
+- **Teste:** com resgate fictício de 100 debêntures em transação revertida: valorização de R$ 25.000,00 na data do resgate (bruto 125.000 menos custo 100.000); sem resgate, a série não tem nenhum lançamento (hoje: 0). Não testado na interface nem com resgate real.

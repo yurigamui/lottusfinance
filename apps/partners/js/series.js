@@ -74,6 +74,7 @@
 
     // Séries indexadas (pré ou pós-fixadas) sem valorização pelas operações lançam todo dia; as por operações, no dia do recebimento dos juros
     function autoFreq() {
+      if (st.indexer === 'period') return 'feita só no resgate';
       if (st.cur.ops) return 'no dia do recebimento dos juros das operações';
       return ['pre', 'cdi', 'cdi_plus', 'ipca', 'ipca_plus'].includes(st.indexer) ? 'diária' : '';
     }
