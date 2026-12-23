@@ -476,3 +476,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - SCHON-04 (R$ 106.737,11, liberação 22/12/2026, vence 22/12/2028): o PDF não traz assinaturas; ficou em análise, sem aprovação nem pagamento.
 - Pendente: a planilha enviada como SCHON-02 (R$ 1.789.444,95) já está dentro da SCHON-01 (tranche 2 e parcelas 9 a 16). Aguarda decisão de separar.
 - Decisão do Yuri: a 2ª nota da Schon (R$ 1.789.444,95) permanece dentro da SCHON-01; não será criada SCHON-02 separada.
+
+## Pagamentos, baixas e conciliações das notas novas (Tan Tan e Schon)
+- Desembolsos conciliados com a operação paga (Conta Trio IP): TANTAN-05 (25/06), SCHON-03 (22/07), TANTAN-06 (27/07), TANTAN-07 (25/09), pelo valor e data do extrato.
+- Baixas de juros pelo valor do extrato: TANTAN-04 parcelas 1 e 2 (27/07 e 26/10), TANTAN-06 parcela 1 (26/10), SCHON-03 parcela 1 (22/10) e SCHON-01 parcela 11 (22/09, cobrança já baixada; só vinculada à linha).
+- 49 tarifas Pix de setembro lançadas como despesa bancária e conciliadas.
+- Ficam pendentes por dependerem de decisão: recebimentos de 25/06 (R$ 169.655,67) e 25/09 (R$ 179.775,32) da Tan Tan, iguais ao valor líquido das notas 05 e 07 emitidas no mesmo dia (devolução ou liquidação antecipada das notas 03 e 05?); saída de 26/10 (R$ 152.398,87) da TANTAN-08, que está sem aprovação.
+- O ajuste do razão foi recalculado (diferença 0,00).
