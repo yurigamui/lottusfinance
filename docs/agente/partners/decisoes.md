@@ -566,3 +566,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - 12 tranches de R$ 2.000.000,00 (01/06/2026 a 01/03/2027; as 11ª e 12ª foram remarcadas para 01/12/2026 e 01/03/2027). Nas tranches 7, 11 e 12 parte é paga por compensação com a remuneração (R$ 425.000,00, R$ 1.085.000,00 e R$ 1.287.000,00), e só o restante vai em caixa (R$ 1.575.000,00, R$ 915.000,00 e R$ 713.000,00). O cadastro guarda as tranches pelo valor cheio; a parte compensada ainda não é tratada à parte no pagamento nem na contabilidade.
 - Parcelas de juros cadastradas: 01/09/2026, 01/12/2026, 01/03/2027 (valores reintegrados), depois trimestrais em caixa até 01/06/2028 (a última com o principal).
 - Sem série vinculada: nenhuma série aberta comporta R$ 24 mi líquidos de uma vez. Decisão do Yuri. Sem aprovação nem pagamento. Cedente cadastrada sem conta bancária (o termo não traz).
+
+## CONTE-01 vinculada à 5ª emissão série única (23/12/2026)
+- Decisão do Yuri: total da 5ª Única corrigido de R$ 24.000.000,00 para R$ 50.000.000,00 e CONTE-01 vinculada a ela (alocado após aprovação: R$ 7.150.000,00 + R$ 24.000.000,00 = R$ 31.150.000,00 líquidos). Continua sem aprovação e sem pagamento.
