@@ -569,3 +569,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## CONTE-01 vinculada à 5ª emissão série única (23/12/2026)
 - Decisão do Yuri: total da 5ª Única corrigido de R$ 24.000.000,00 para R$ 50.000.000,00 e CONTE-01 vinculada a ela (alocado após aprovação: R$ 7.150.000,00 + R$ 24.000.000,00 = R$ 31.150.000,00 líquidos). Continua sem aprovação e sem pagamento.
+
+## CONTE-01: aprovação, pagamentos e recebimentos (23/12/2026)
+- Aprovada (data do aditivo assinado: 11/11/2026) e paga: 11 tranches de R$ 2.000.000,00 (01/06/2026 a 01/12/2026) pela conta Trio IP, com lançamentos contábeis por tranche (R$ 22.000.000,00). A 12ª tranche (01/03/2027) segue pendente, por ser futura.
+- Extrato: 20 saídas de Pix para a cedente, somando R$ 22.059.530,89, conciliadas como "operação". Diferença de R$ 59.530,89 sobre as tranches: em 01/12 saíram R$ 1.143.844,89 + R$ 915.686,00 = R$ 2.059.530,89 (tranche 11 de R$ 2.000.000,00). Não há lançamento contábil para essa diferença; pendente de decisão.
+- Recebimentos baixados nas parcelas de juros: 01/09 R$ 425.656,45 (parcela de R$ 425.000,00; excesso de R$ 656,45 como juros) e 01/12 R$ 1.143.844,89 (parcela de R$ 1.085.000,00; excesso de R$ 58.844,89 como juros). O aditivo prevê R$ 1.085.000,00 em 01/12, então o excedente precisa de confirmação.
+- A compensação das tranches 7, 11 e 12 foi tratada em valor cheio (saída de caixa integral e juros recebidos em separado), sem o encontro de contas do aditivo.
+- Sem cobranças geradas (o fundo não tem chave Pix cadastrada), como nas demais operações.
