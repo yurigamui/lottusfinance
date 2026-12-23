@@ -550,3 +550,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - BRIGHT-01: emissão 02/12/2026, líquido R$ 1.920.000,00, bruto R$ 3.596.798,58, vencimento 02/12/2028. BRIGHT-02: 07/12/2026, R$ 2.805.000,00, bruto R$ 5.254.697,92, vencimento 07/12/2028. BRIGHT-03: 14/12/2026, R$ 3.510.000,00, bruto R$ 6.575.397,40, vencimento 14/12/2028.
 - Vinculadas à 6ª emissão série única (2,65% a.m.), por coincidência das taxas e dos valores: os três subscritores da 6ª integralizaram em 02/12, 07/12 e 14/12 valores que somam exatamente cada nota. Decisão técnica do agente, reversível.
 - Cedente cadastrada com a conta do boletim (Bradesco). Os PDFs não trazem assinaturas digitais: não aprovadas nem pagas. Códigos pelo modelo BRIGHT-XX.
+
+## BRIGHT-01 a BRIGHT-03: aprovação e pagamento (23/12/2026)
+- BRIGHT-01: aprovada (data do termo 02/12, sem assinatura digital nos PDFs), paga em 02/12 (R$ 1.920.000,00) e conciliada com a saída do extrato; contabilidade regenerada sem erro.
+- BRIGHT-02 e BRIGHT-03: aceite registrado, mas NÃO aprovadas, porque o bruto delas não cabe na 6ª emissão série única (total R$ 8.235.000,00; alocado R$ 3.596.798,58; bruto BRIGHT-02 R$ 5.254.697,92 e BRIGHT-03 R$ 6.575.397,40; os três brutos somam R$ 15.426.893,90). Resolver exige aumentar o total da série ou usar outra série: decisão do Yuri (tamanho da emissão).
+- Extrato já tem as saídas: 07/12 R$ 1.000.000,00 + R$ 1.000.000,00 + R$ 805.000,00 (BRIGHT-02) e 14/12 R$ 1.510.000,00 + R$ 1.000.000,00 + R$ 1.000.000,00 (BRIGHT-03), pendentes até a aprovação.
