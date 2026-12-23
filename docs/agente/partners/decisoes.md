@@ -582,3 +582,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## SPE-03: baixa do recebimento de 08/10/2026 (23/12/2026)
 - Recebimento de R$ 1.159.832,59 (Pix da cedente, 08/10/2026) conciliado com a SPE-03 (fluxo futuro): R$ 14.353,59 de juros e R$ 1.145.479,00 de principal. Saldo atualizado em 08/10/2026 era de R$ 1.164.353,59, então ficam R$ 4.521,00 de principal em aberto; a operação não está quitada. Perdoar o saldo (desconto) ou aguardar novo recebimento: decisão do Yuri.
+
+## SPE-03 quitada (23/12/2026)
+- Decisão do Yuri: perdoar o saldo de R$ 4.521,00. Lançado como desconto concedido (débito em descontos concedidos, crédito no principal do fluxo futuro, em 08/10/2026), registrado como perdoado no recebimento, cobrança baixada e operação em "quitada". Saldo em 23/12/2026: R$ 0,00. Contabilidade regenerada e o lançamento do desconto permaneceu.
