@@ -1,0 +1,4 @@
+-- Registro (já aplicado em produção): partner_baixa_extrato_v2 lança principal e juros em lançamentos
+-- separados, cada um com seu evento contábil (origem bank:baixa:<lote> e bank:baixa:<lote>:j);
+-- partner_bank_line_undo e partner_recon_movements passam a considerar a origem ':j'.
+-- As baixas existentes foram reprocessadas por _acct_post com o evento correspondente.

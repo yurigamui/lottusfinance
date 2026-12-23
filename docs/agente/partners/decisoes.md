@@ -453,3 +453,110 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - A chave de cada linha é igual à do OFX (final do End To End ID + IN/OUT/FEE): o mesmo movimento por OFX ou CSV não duplica.
 - As linhas já importadas só com o código (jun–nov/2026) tiveram a chave ajustada no banco; reimportar o CSV do mês atualiza a descrição das pendentes (conciliadas não são tocadas). Novembro já foi reimportado. Não testado no navegador.
 - Prefixo T no End To End ID aparece como "Transferência recebida/enviada" por dedução (sem amostra no CSV de novembro): conferir com um CSV que tenha essas linhas.
+
+## Conciliação em lote (extratos Celcoin e Trio) — grupos 1, 5 e 7
+- Grupo 1: 9 entradas da Trio (Schon, Ideal, Combustíveis, Rede, Tan Tan) ligadas a cobranças já baixadas, por `partner_bank_reconcile` (parcela). Nas duas parcelas da Tan Tan o extrato trouxe 1 centavo a mais que a cobrança: o valor recebido da cobrança foi ajustado para o do extrato.
+- Grupo 5: as 8 entradas da Garantiza (parcelas 2 a 9) baixadas e conciliadas por `partner_baixa_extrato_v2`, uma a uma, na data do extrato. As 12 parcelas da operação estavam com vencimento um ano antes do correto (2025); foram corrigidas para 2026/2027. A parcela 1 (R$ 108.333,33, 25/03/2026) segue aberta: não há entrada correspondente no extrato.
+- Grupo 7: pagamentos avulsos gerados na tesouraria e conciliados: JTJ e Audifactor (Assistência Contábil e Fiscal), 96 tarifas Pix (Despesa bancária) e 2 pagamentos ao Ministério da Fazenda no evento "A classificar" (não há evento de impostos no plano; pendente decidir o evento correto). O boleto de R$ 2.815,50 de 06/07 não foi incluído por não ter beneficiário no extrato.
+
+## Baixa pelo extrato com evento contábil
+- A baixa pelo extrato lançava direto, sem evento. Agora gera um lançamento por componente: principal (evento "Recebimento de principal") e juros (evento "Recebimento de juros e multa"), este com origem `bank:baixa:<lote>:j`. Vale para baixas de um só instrumento, uma só conta e sem desconto; os demais casos seguem o lançamento único antigo, sem evento.
+- Desfazer a conciliação e a tela de movimentos passaram a considerar a origem `:j`.
+- As 22 baixas já feitas foram reprocessadas. Fica sem evento 1 baixa de fluxo futuro com desconto de R$ 10,42 (19/02/2026): o evento de desconto não tem perna de banco; decidir o tratamento.
+
+## Notas comerciais Tan Tan 3ª a 8ª (TANTAN-03 a TANTAN-08)
+- Cadastradas pelo mesmo caminho da tela de nova operação (nota comercial, 1,95% a.m., bullet, juros trimestrais, 8 parcelas): sete parcelas só de juros e a última com principal + juros, conforme o Anexo II de cada termo. Valor líquido = valor nominal de cada nota.
+- Série vinculada: 2ª emissão, série única (mesma das operações de mar–set/2026). Escolha por precedência; confirmar.
+- TANTAN-04 a 07: termo marcado como assinado na data da última assinatura do certificado (27/07, 27/07, 28/07 e 28/09/2026), aprovadas e pagas na data de emissão. Os PDFs não foram anexados (sem upload possível a partir daqui).
+- TANTAN-03 e 08: cadastradas e NÃO aprovadas. O PDF da 8ª não traz assinaturas e o da 3ª não traz o certificado de assinatura; não foi registrada data de assinatura. Aguardam confirmação.
+
+## Notas comerciais Schon 3ª e 4ª (SCHON-03 e SCHON-04)
+- Mesmo caminho da tela de nova operação: nota comercial, 1,95% a.m., bullet, juros trimestrais (8 parcelas), série vinculada à 2ª emissão (por precedência; confirmar).
+- SCHON-03 (R$ 64.042,26, liberação 22/07/2026, vence 22/07/2028): termo assinado em 27/07/2026 (última assinatura do certificado), aprovada e paga na data de liberação. O texto do termo cita emissão e vencimento em junho, mas a liberação e o Anexo II usam julho; foi seguido o Anexo II.
+- SCHON-04 (R$ 106.737,11, liberação 22/12/2026, vence 22/12/2028): o PDF não traz assinaturas; ficou em análise, sem aprovação nem pagamento.
+- Pendente: a planilha enviada como SCHON-02 (R$ 1.789.444,95) já está dentro da SCHON-01 (tranche 2 e parcelas 9 a 16). Aguarda decisão de separar.
+- Decisão do Yuri: a 2ª nota da Schon (R$ 1.789.444,95) permanece dentro da SCHON-01; não será criada SCHON-02 separada.
+
+## Pagamentos, baixas e conciliações das notas novas (Tan Tan e Schon)
+- Desembolsos conciliados com a operação paga (Conta Trio IP): TANTAN-05 (25/06), SCHON-03 (22/07), TANTAN-06 (27/07), TANTAN-07 (25/09), pelo valor e data do extrato.
+- Baixas de juros pelo valor do extrato: TANTAN-04 parcelas 1 e 2 (27/07 e 26/10), TANTAN-06 parcela 1 (26/10), SCHON-03 parcela 1 (22/10) e SCHON-01 parcela 11 (22/09, cobrança já baixada; só vinculada à linha).
+- 49 tarifas Pix de setembro lançadas como despesa bancária e conciliadas.
+- Ficam pendentes por dependerem de decisão: recebimentos de 25/06 (R$ 169.655,67) e 25/09 (R$ 179.775,32) da Tan Tan, iguais ao valor líquido das notas 05 e 07 emitidas no mesmo dia (devolução ou liquidação antecipada das notas 03 e 05?); saída de 26/10 (R$ 152.398,87) da TANTAN-08, que está sem aprovação.
+- O ajuste do razão foi recalculado (diferença 0,00).
+- Decisão do Yuri: os recebimentos de 25/06 (R$ 169.655,67) e 25/09 (R$ 179.775,32) da Tan Tan são liquidação antecipada das notas TANTAN-03 e TANTAN-05. Baixadas as 8 parcelas de cada uma com o valor do extrato; a diferença (juros dos trimestres não decorridos, R$ 66.850,07 e R$ 70.837,55) foi lançada como desconto concedido. Resultado líquido de juros reconhecido: R$ 9.550,01 e R$ 10.119,65. Notas com status liquidada.
+- TANTAN-03 foi aprovada (assinatura registrada pelo Yuri) e paga na data de emissão (25/03/2026), sem linha de extrato correspondente (como a TANTAN-04); a conciliação desses desembolsos sem caixa segue pendente.
+- Correção (pedido do Yuri): dar baixa apenas nas cobranças efetivamente pagas e manter as demais em aberto. A baixa das 8 parcelas com desconto foi desfeita. Agora só a parcela 8 de cada nota (TANTAN-03: R$ 169.655,67; TANTAN-05: R$ 179.775,32, iguais ao valor do extrato) está baixada; as parcelas 1 a 7 seguem em aberto e as notas voltaram a "paga". Sem lançamento de desconto concedido.
+- Correção final dos recebimentos de 25/06 e 25/09 da Tan Tan (apontada pelo Yuri): não eram liquidação nem parcela 8. 25/06 (R$ 169.655,67) = TANTAN-01 parcela 3 (R$ 160.105,66) + TANTAN-03 parcela 1 (R$ 9.550,01). 25/09 (R$ 179.775,32) = TANTAN-01 parcela 4 (R$ 160.105,66) + TANTAN-03 parcela 2 (R$ 9.550,01) + TANTAN-05 parcela 1 (R$ 10.119,65). Cada linha foi conciliada em lote com essas parcelas; as parcelas de juros das notas 03 e 05 foram baixadas. A baixa da parcela 8 foi desfeita. Parcela 8 e demais seguem em aberto.
+- Observação: as parcelas 3 e 4 da TANTAN-01 já estavam baixadas antes, sem linha de extrato.
+- TANTAN-08: aprovada (assinatura registrada pelo Yuri em 22/12/2026), paga na data de emissão (26/10/2026) e conciliada com a saída de R$ 152.398,87 do extrato da Conta Trio IP.
+
+## Conciliação do bloco 1 (dezembro/2026)
+- Pagas na data de emissão e conciliadas com a saída do extrato (Conta Trio IP): SCHON-04 (22/12), PADRAO-04 (26/06) e PADRAO-05 (25/09, duas saídas: R$ 14.231,61 e R$ 253.723,80).
+- Linhas de entrada vinculadas a cobranças já baixadas: SCHON-01 parcela 12 (22/12), IDEAL-01 parcela 6 (25/09), COMB-01 parcela 5 (28/09) e PULSE-01 parcela 1 (05/11, Celcoin).
+- PULSE-01: as duas saídas de 06/10 (R$ 178.910,89 e R$ 3.178,30) conciliadas com a operação, por indicação do Yuri.
+- PULSE-02: já conciliada pelo Yuri (linha de R$ 28.000,00 de 07/12 + pagamento avulso de R$ 582,32); a soma fecha o líquido de R$ 28.582,32, mas o avulso de R$ 582,32 não tem linha de extrato.
+- ID CTVM (01/12: R$ 5.000,00, R$ 1.065,53 e R$ 500,00): lançados com o evento "Custo de escrituração" (baixa "Escrituração e honorários a pagar", 2.1.01.002). Saldo a pagar caiu de R$ 6.667,94 para R$ 102,41.
+- 25 tarifas Pix de dezembro como despesa bancária e 1 pagamento ao Ministério da Fazenda como "A classificar".
+- Ficam aprovadas e não pagas: PADRAO-03 e PITANGA-01 (março; extrato da Trio de março/abril não importado).
+
+## Integralizações de debêntures (dezembro/2026)
+- 14 boletins de subscrição lidos (um deles é aditivo de cronograma). Série definida pelo texto de cada boletim; investidores cadastrados como "investidor" (CPF/CNPJ do boletim; o investidor do exterior sem endereço, por orientação do Yuri).
+- 1ª emissão 4ª série: R$ 20.000,00 (06/10) e R$ 500.000,00 (17/09). 4ª emissão 1ª série: R$ 2.000.000,00 (04/09) e R$ 300.000,00 (22/09). 5ª emissão: 11 integralizações pagas (R$ 20.490.030,00) + 1 pendente de R$ 713.000,00 em 01/03/2027, conforme o aditivo; o saldo do total subscrito (R$ 2.796.970,00) foi estornado, segundo o Yuri, e não foi lançado.
+- 6ª emissão: três investidores com 640 mil (02/12), 935 mil (07/12) e 1,17 mi (14/12) cada. As emissões 7ª e 8ª não existem (decisão do Yuri): tudo na 6ª, cujo total subiu de R$ 1.920.000,00 para R$ 8.235.000,00; as séries 7ª e 8ª vazias foram apagadas.
+- Conciliação: entradas de 02/12 e 07/12 ligadas por conta de origem (mesma conta = mesma pessoa; mapeamento inferido, não confirmado). 14/12: duas transações por pessoa (R$ 1.000.000,00 + R$ 170.000,00). Aditivo de setembro: boletim R$ 1.574.344,00 x extrato R$ 1.574.343,55 (R$ 0,45 de diferença, ligadas manualmente). Investidor do exterior: 6 Pix de R$ 45.000,00 (14 a 21/09) + R$ 30.000,00 (22/09), mesma conta de origem. JFK 1: R$ 4.380,00 (06/10) + R$ 15.620,00 (09/11).
+- Não verificado: assinaturas da maioria dos boletins (só a página 1 foi lida); tela não testada no navegador.
+
+## Operações SPE-01 a SPE-05 (cedente UFV Porangatu, cadastradas em 23/12/2026, status "em análise")
+- Fonte: 4 termos de emissão de nota comercial + 1 compromisso de cessão de fluxo futuro (14/09/2026). Numeração por data: SPE-01 (1ª nota, 17/06, R$ 2.500.000,00, tranches R$ 1.000.000,00 em 17/06 e R$ 1.500.000,00 em 22/06, venc. 17/06/2032), SPE-02 (2ª nota, 31/08, R$ 3.000.000,00, venc. 01/06/2032), SPE-03 (fluxo futuro, R$ 1.150.000,00, IPCA + 12% a.a., sem vencimento), SPE-04 (3ª nota, 22/09, R$ 5.000.000,00, venc. 01/06/2032), SPE-05 (4ª nota, 29/10, R$ 1.000.000,00, CDI + 7% a.a., carência de 12 meses, juros mensais depois, venc. 29/10/2030).
+- Notas 1ª a 3ª: bullet, parcela única no vencimento pelo valor do Anexo II de cada termo (R$ 4.934.556,71; R$ 5.727.650,10; R$ 9.481.904,67), que só traz a parte fixa de 12% a.a.; a correção pelo IPCA não está incluída. SPE-05: 36 parcelas mensais de juros (estimativa do Anexo II, com CDI projetado) e principal capitalizado na última (R$ 1.221.028,25); soma de parcelas R$ 1.809.906,53 contra R$ 1.809.906,49 do anexo (arredondamento).
+- Limitação: o sistema só indexa (IPCA/CDI) no fluxo futuro. As notas ficaram com taxa equivalente mensal prefixada (12% a.a. = 0,95% a.m.; 7% a.a. = 0,57% a.m., arredondada a 4 casas). Pendência: indexação de nota comercial por IPCA/CDI.
+- Sem série de debêntures vinculada (decisão do Yuri pendente). Sem tranches em SPE-02 e SPE-04 (o boletim não traz datas; "[•]"). Não aprovadas, não pagas, não conciliadas.
+- Indícios no extrato para a próxima etapa (não aplicados): saídas para o CNPJ da cedente em 18/06 (R$ 1.000.000,00, Celcoin, destinatário com outro nome), 02/07 (R$ 840.000,00) e 24/07 (R$ 660.000,00); 04/09 (2 x R$ 1.000.000,00), 11/09 (R$ 500.000,00 e R$ 1.150.000,00 na Celcoin), 22/09 (2 x R$ 1.000.000,00), 23/09 (R$ 400.000,00), 02/10 (R$ 700.000,00), 08/10 (R$ 340.000,00), 26/10 (2 x R$ 500.000,00), 29/10 (R$ 1.000.000,00) e 26/11 (R$ 300.000,00); entrada de R$ 1.159.832,59 em 08/10.
+- Cadastros: cedente criada com conta Itaú do termo de cessão. PDFs não anexados às operações.
+
+## SPE-01 a SPE-05: aprovação, pagamento e conciliação (23/12/2026)
+- Série vinculada: 5ª emissão, série única (cabe o bruto das cinco: R$ 23,1 mi de R$ 24 mi; 4ª emissão 2ª série, IPCA + 12%, não comporta o bruto das notas). Reversível por `partner_set_operation_series`. Decisão técnica do agente, a confirmar pelo Yuri.
+- Aprovadas as cinco. Datas de assinatura: SPE-02 a SPE-05 pela última assinatura dos certificados; SPE-01 pela data do termo (26/06/2026), sem certificado lido.
+- SPE-01: tranches pagas 18/06 (R$ 1.000.000,00, Celcoin, destinatário no extrato com outro nome de SPE do grupo) e 24/07 (R$ 1.500.000,00 em duas saídas: 02/07 R$ 840.000,00 e 24/07 R$ 660.000,00). SPE-02 (tranches definidas pelo extrato): R$ 2.000.000,00 em 04/09 (2 saídas), R$ 500.000,00 em 11/09 e R$ 500.000,00 em 26/10. SPE-03: R$ 1.150.000,00 em 11/09 (Celcoin). SPE-05: R$ 1.000.000,00 em 29/10. Todas as saídas conciliadas com a operação; contabilidade regenerada sem erro.
+- SPE-04 segue aprovada e NÃO paga: o extrato mostra R$ 4.240.000,00 possíveis (22/09 R$ 2.000.000,00, 23/09 R$ 400.000,00, 02/10 R$ 700.000,00, 08/10 R$ 340.000,00, 26/10 R$ 500.000,00 e 26/11 R$ 300.000,00) contra R$ 5.000.000,00 da nota. Diferença de R$ 760.000,00 sem lastro no extrato; decisão do Yuri.
+- Entrada de R$ 1.159.832,59 em 08/10 da cedente: provável liquidação da SPE-03; a cotação do sistema para 08/10 é R$ 1.164.353,59 (diferença de R$ 4.521,00). Não baixada; decisão do Yuri (desconto ou recebimento parcial).
+- Ferramentas usadas: o "pagamento por tranche" direto não registra conta nem finaliza a operação; foi necessário ajustar `account_id` das tranches e chamar `partner_register_payment`. Pendência: usar o caminho da Tesouraria (`kind: tranche`).
+
+## Nota comercial e CCB indexadas ao CDI ou IPCA (migração 20261230200000, aplicada)
+- `partner_manual_create` aceita `rate_kind = 'pos'` e `rate_index` (cdi/ipca) em nota comercial e CCB; `monthly_rate` guarda o spread mensal equivalente. As parcelas continuam as informadas (projeção só com o spread).
+- Nova RPC `partner_op_indexer(op, data)`: fator do índice, fator total e valor liberado atualizado (usa `index_rates` e a mesma conta do fluxo futuro); marca "índice projetado" quando faltam dados recentes.
+- Tela: o formulário de nova operação mostra "Tipo de taxa" e "Indexador" também para nota comercial e CCB; o detalhe da operação mostra "IPCA/CDI + x% a.a." e o valor liberado atualizado. SPE-01, 02 e 04 (IPCA) e SPE-05 (CDI) foram ajustadas para pós-fixada; SPE-03 já era.
+- Limitações: a coluna `monthly_rate` tem 4 casas, então 12% a.a. aparece como 12,01% a.a. e 7% como 7,06% a.a.; as parcelas e a cobrança não são recalculadas pelo índice (só o valor liberado atualizado é exibido); não testado no navegador.
+
+## Ajustes das SPE e integralização parcial de nota comercial ("Conta Corrente Cedente") — 23/12/2026
+- Confirmado pelo Yuri: a empresa do mesmo grupo que aparece como destinatário em 18/06 vale como a mesma cedente.
+- SPE-02 movida para a 4ª emissão 1ª série (IPCA + 10%); SPE-01, 03, 04 e 05 seguem na 5ª emissão. Alocação por série fica a conferir pelo Yuri (reversível).
+- Nova regra: nota comercial/CCB pode ter o valor definido de uma vez e ser integralizada aos poucos (`operations.funding_cc`). Juros correm sobre o valor todo desde o início.
+- Contabilidade: início D Nota Comercial / C Conta Corrente Cedente (2.1.01.005, criada sob demanda); cada integralização D Conta Corrente Cedente / C Banco; saldo zero = operação paga (gera as cobranças). Pagar a operação inteira de uma vez é recusado enquanto houver saldo (`funding_incomplete`).
+- RPCs: `partner_op_cc_set`, `partner_op_fund` (valor, data, conta, linhas de extrato opcionais que já ficam conciliadas), `partner_op_fund_undo`, `partner_op_fundings`. Tabela `operation_fundings` (RLS ligada, sem acesso direto). Migração 20261230210000 aplicada.
+- SPE-04 em conta corrente: R$ 5.000.000,00 lançado; integralizados R$ 4.240.000,00 (22/09 R$ 2.000.000,00, 23/09 R$ 400.000,00, 02/10 R$ 700.000,00, 08/10 R$ 340.000,00, 26/10 R$ 500.000,00, 26/11 R$ 300.000,00), com as linhas do extrato conciliadas; saldo da conta corrente R$ 760.000,00 a integralizar. Contabilidade regenerada sem erro.
+- Testado por dry-run revertido: pagar antes de zerar é recusado, passar do saldo é recusado, completar R$ 760.000,00 leva o saldo a zero e conclui a operação. Não testado: tela no navegador; apropriação de juros da SPE-04 sobre o valor total (conferir no balancete); `partner_op_tranches_set` ainda aceita tranches em operação de conta corrente (a evitar).
+
+## Integralizações da 4ª emissão 2ª série (23/12/2026)
+- 12 subscrições pagas, R$ 4.782.000,00 no total, a partir de 13 boletins (o boletim original do Pedro Linhares, que constava como 1ª série, foi substituído pela retificação de 29/09 e só esta foi lançada). 10 investidores novos cadastrados (CPF/CNPJ; endereço do boletim quando existe); JFK Corretora 1 e Alexandre Fernandes já existiam.
+- Datas = data do boletim; extrato conciliado por valor (±3 dias): 11 linhas automáticas e 2 manuais.
+- Diferença a registrar: subscrição de R$ 240.000,00 (24/06) conciliada com 2 entradas (26/06 R$ 200.000,00 e 27/06 R$ 40.373,40), sobra de R$ 373,40 no extrato. Inferência: a entrada de 27/06 inclui valor alheio; a confirmar.
+- Boletim sem valor/data (Felipe Ikeda, só a página de assinaturas): lançado R$ 300.000,00 em 26/11, o único Pix daquele dia com o mesmo CPF no extrato. A confirmar com o boletim completo.
+- Boletim da A.R.Z. (R$ 2.000.000,00, 22/09) indica 4ª emissão 1ª SÉRIE (IPCA+10%), divergindo da orientação de lançar tudo na 2ª série: NÃO lançado; aguarda decisão do Yuri. Extrato: 2 Pix de R$ 1.000.000,00 em 22/09 do CNPJ da empresa, pendentes.
+- A.R.Z. (R$ 2.000.000,00, 22/09): decisão do Yuri, 4ª emissão 2ª série (apesar do boletim indicar 1ª). Já havia uma subscrição dela na 1ª série com as 2 linhas do extrato conciliadas; foi movida para a 2ª série (sem duplicar). 4ª/2ª: R$ 6.782.000,00 integralizados; 4ª/1ª volta a R$ 2.300.000,00. Pendência: boletim da A.R.Z. diz 1ª série; pedir retificação como a do outro investidor.
+
+## Operações BRIGHT-01 a BRIGHT-03 (cedente Brightled, cadastradas em 23/12/2026, status "em análise")
+- Notas comerciais em série única, 24 meses, 2,65% a.m. com juros compostos pagos no vencimento (bullet), sem correção monetária, liberação em tranche única na data da emissão. Valores conferidos com o Anexo II de cada termo.
+- BRIGHT-01: emissão 02/12/2026, líquido R$ 1.920.000,00, bruto R$ 3.596.798,58, vencimento 02/12/2028. BRIGHT-02: 07/12/2026, R$ 2.805.000,00, bruto R$ 5.254.697,92, vencimento 07/12/2028. BRIGHT-03: 14/12/2026, R$ 3.510.000,00, bruto R$ 6.575.397,40, vencimento 14/12/2028.
+- Vinculadas à 6ª emissão série única (2,65% a.m.), por coincidência das taxas e dos valores: os três subscritores da 6ª integralizaram em 02/12, 07/12 e 14/12 valores que somam exatamente cada nota. Decisão técnica do agente, reversível.
+- Cedente cadastrada com a conta do boletim (Bradesco). Os PDFs não trazem assinaturas digitais: não aprovadas nem pagas. Códigos pelo modelo BRIGHT-XX.
+
+## BRIGHT-01 a BRIGHT-03: aprovação e pagamento (23/12/2026)
+- BRIGHT-01: aprovada (data do termo 02/12, sem assinatura digital nos PDFs), paga em 02/12 (R$ 1.920.000,00) e conciliada com a saída do extrato; contabilidade regenerada sem erro.
+- BRIGHT-02 e BRIGHT-03: aceite registrado, mas NÃO aprovadas, porque o bruto delas não cabe na 6ª emissão série única (total R$ 8.235.000,00; alocado R$ 3.596.798,58; bruto BRIGHT-02 R$ 5.254.697,92 e BRIGHT-03 R$ 6.575.397,40; os três brutos somam R$ 15.426.893,90). Resolver exige aumentar o total da série ou usar outra série: decisão do Yuri (tamanho da emissão).
+- Extrato já tem as saídas: 07/12 R$ 1.000.000,00 + R$ 1.000.000,00 + R$ 805.000,00 (BRIGHT-02) e 14/12 R$ 1.510.000,00 + R$ 1.000.000,00 + R$ 1.000.000,00 (BRIGHT-03), pendentes até a aprovação.
+
+## Alocação das séries pelo valor líquido (23/12/2026)
+- Decisão do Yuri: a alocação das debêntures usa o valor LÍQUIDO (liberado) das operações aprovadas/pagas, não o bruto. Aplicado a `_series_allocated`, ao gatilho de série, a `partner_manual_create`, `partner_operation_series` e `partner_set_operation_series` (migração `20261230220000_partners_alocacao_serie_liquido.sql`, aplicada). Listagem de séries e ofertas do Invest acompanham.
+- Efeito: 6ª emissão com R$ 8.235.000,00 passou a caber BRIGHT-01..03 (líquidos somam exatamente o total). Os "alocados" de todas as séries mudaram (menores que antes).
+- BRIGHT-02 e BRIGHT-03 aprovadas, pagas (07/12 e 14/12) e conciliadas com as 3 saídas de cada; BRIGHT-01 já estava. Contabilidade regenerada.
