@@ -266,3 +266,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - Índice projetado: quando o índice do mês ainda não saiu, o fator usa projeção; conferir contra os índices oficiais quando publicados. Confirmar com o Yuri se os recebimentos das SPE virão com a correção.
 
 - JFK Corretora de Seguros (1ª Emissão 4ª Série, Celcoin): registrar resgates de R$ 31.754,03 (11/07/2025), R$ 14.112,90 (10/09/2025), R$ 6.324,95 (10/11/2025) e integralização de R$ 20.000,00 (17/12/2025); faltam quantidade, PU, rendimento e IR (boletins). Resolvido: entrada de R$ 6.978,84 (TAC da SCHON-01).
+
+- Decidir se o limite de valorização ao valor contratual vale para todas as séries (hoje só a 5ª): excessos em CALURE-01 (R$ 250,00), PADRAO-03 (R$ 848,89) e TANTAN-02 (R$ 0,03).

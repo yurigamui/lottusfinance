@@ -834,3 +834,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 23/12/2026 · TAC da SCHON-01 e esclarecimento sobre as transações da JFK Corretora de Seguros
 - Decisão do Yuri: o Pix de R$ 6.978,84 de 31/10/2025 (Celcoin) é a TAC da operação SCHON-01. Criados a conta 4.1.02.003 "Receita de TAC" e o evento "Recebimento de TAC"; lançamento criado e conciliado. Migração: 20261231200000.
 - Esclarecimento do Yuri: as transações com a JFK Corretora de Seguros (Celcoin) são resgates e integralizações de debêntures da 1ª Emissão 4ª Série. Linhas ainda sem lançamento: Pix enviados de R$ 31.754,03 (11/07/2025), R$ 14.112,90 (10/09/2025) e R$ 6.324,95 (10/11/2025) e entrada de R$ 20.000,00 (17/12/2025). Faltam quantidade de debêntures, PU, rendimento e IR de cada uma (boletins) para registrar; não inventar.
+
+## 23/12/2026 · Valorização da 5ª Emissão limitada ao valor contratual
+- Decisão do Yuri: a valorização da 5ª Emissão - Série Única deve usar o valor contratual das parcelas da CONTE-01, não o valor recebido a mais. Valorização de 01/09: R$ 425.000,00 (era 425.656,45); de 01/12: R$ 1.085.000,00 (era 1.143.844,89). PU da série em 23/12: 1.091,589863 (era 1.094,692301). Resultado de dezembro: R$ 25.792,21 (era −R$ 33.052,68), antes de qualquer outra mudança.
+- Aplicado só à 5ª Emissão. Outras séries ainda valorizam pelo recebido: CALURE-01 +R$ 250,00 (1ª-4), PADRAO-03 +R$ 848,89 e TANTAN-02 +R$ 0,03 (3ª). Pendente decidir se vale a mesma regra para todas. Migração: 20261231210000.

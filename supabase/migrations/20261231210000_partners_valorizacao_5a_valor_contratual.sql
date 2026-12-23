@@ -1,0 +1,4 @@
+-- JÁ APLICADA no banco de produção. _series_ops_cum: para a 5ª Emissão - Série Única (f7a1d0c9-3c60-4062-8d32-3fc397185bad)
+-- o valor recebido de cada parcela é limitado ao valor contratual (face) ao calcular a valorização por operações.
+-- O excesso (CONTE-01: R$ 656,45 em 01/09 e R$ 58.844,89 em 01/12/2026) deixa de valorizar a série.
+-- Substituição por replace da expressão greatest(coalesce(rc.paid_amount, oi.amount) - ...). Demais séries inalteradas.
