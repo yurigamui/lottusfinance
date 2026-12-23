@@ -855,3 +855,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 23/12/2026 · Crédito de IR baixado contra Resgates a pagar
 - Pedido do Yuri: zerar o crédito de IR (diferença dos resgates, conta 1.1.09.003) contra Resgates a pagar (2.1.01.003). Lançamento manual de 23/12/2026: D 1.1.09.003 / C 2.1.01.003, R$ 11.101,59. Ambas as contas ficaram em R$ 0,00. O item de desconto futuro dos R$ 11.101,59 em resgates deixa de existir no razão. Nenhum lançamento desbalanceado.
+
+## 23/12/2026 · Demais TAC reclassificadas para "Receita de TAC"
+- Pedido do Yuri: os recebimentos de TAC que estavam em "Outras receitas" passam para a conta 4.1.02.003 "Receita de TAC". Reclassificados 6 recebimentos rotulados "TAC" (R$ 243.029,41: R$ 101.250,00 em 09/04/2025, R$ 33.750,00 em 08/07/2025, R$ 81.000,00 em 25/08/2025, R$ 9.000,00 e R$ 17.447,09 em 30/09/2025 e R$ 582,32 em 08/12/2026), trocando o evento para "Recebimento de TAC". Receita de TAC total: R$ 250.008,25 (inclui os R$ 6.978,84 da SCHON-01).
+- Ficou em "Outras receitas" apenas R$ 2.000,00 de 05/12/2025 (DS Personalize), que não está rotulado como TAC; confirmar se também é TAC.
