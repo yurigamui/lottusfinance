@@ -825,3 +825,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 23/12/2026 · Apropriação sem recebimento só nas operações da SPE
 - Decisão do Yuri: só as operações da SPE têm os juros apropriados antes do recebimento (diária). Todas as outras reconhecem a receita apenas na baixa da cobrança. O padrão passou a ser "só na baixa" (substitui o mensal); continua possível escolher outra periodicidade por operação. Operações futuras da SPE precisam ser ligadas em "Diária" no cartão da operação.
 - Posição em 23/12: direito creditório NC R$ 147.863.780,24; (-) Encargos NC R$ 39.553.994,28; Juros a receber (correção, SPE) R$ 148.063,55; Conta Corrente Cedente R$ 2.760.000,00; Juros Recebidos NC R$ 19.403.998,85 (= R$ 18.756.911,51 recebidos + apropriado da SPE − devolução à Conte R$ 59.530,89). Nenhum lançamento desbalanceado. Migração: 20261231180000.
+
+## 23/12/2026 · Boletos da conta Trio IP lançados e conciliados (20 linhas)
+- Decisão do Yuri: ID Corretora = custo de escrituração (6 boletos, R$ 9.275,42); DARF 385 = PIS (menor valor) e COFINS (maior valor) (5 pares; saldo das contas PIS R$ 447,77 e COFINS R$ 2.755,47 já inclui lançamentos anteriores nelas); Junta Comercial do Paraná = taxas de junta (3 boletos, R$ 807,60); Gestão Ideal = despesas diversas (Pix R$ 214,00).
+- Criadas as contas 5.1.03.008 PIS e 5.1.03.009 COFINS e os eventos de pagamento correspondentes. Pagamentos avulsos criados e ligados às linhas do extrato; contabilidade regenerada, nenhum lançamento desbalanceado.
+- Trio IP: razão R$ 2.846,07 x extrato R$ 2.845,64 (diferença R$ 0,43 = R$ 0,45 antigo − dois Pix de R$ 0,01 de 23/03 ainda sem lançamento). Migração: 20261231190000.

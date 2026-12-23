@@ -1,0 +1,2 @@
+-- JÁ APLICADA no banco de produção. Contas de despesa 5.1.03.008 PIS e 5.1.03.009 COFINS e eventos de pagamento
+-- "Pagamento de PIS" e "Pagamento de COFINS" (C banco / D despesa), usados nas DARFs 385 da conta Trio IP.
