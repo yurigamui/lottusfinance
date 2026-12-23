@@ -687,3 +687,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - 26/06 (R$ 253.673,16): PADRAO-01 #3 + PADRAO-02 #2 + PADRAO-03 #1. A diferença de R$ 848,89 sobre a parcela de R$ 14.231,61 ficou como valor pago da PADRAO-03 #1 (R$ 15.080,50), tratada como juros recebidos. Interpretação minha: confirmar com o Yuri.
 - 25 e 28/09 (R$ 14.231,61 + R$ 253.723,80): PADRAO-03 #2 + PADRAO-04 #1 + PADRAO-01 #4 + PADRAO-02 #3, soma exata.
 - Pendentes por falta de identificação: Pix de R$ 214,00 (05/05, CNPJ 58.147.501/0001-85) e demais "Boleto pago" sem favorecido; "Gestão Ideal" e "1825" não aparecem no extrato pendente.
+
+## 2026-12-23 · "Lançado na Lottus" ainda listava itens já conciliados
+- Causa: os recebimentos de fluxo futuro baixados pela linha do extrato (TRIOSEC-01 a 05 e SPE-03) ficam ligados à linha (`line_id`), mas não entram em lote de conciliação; a lista só escondia o que estava em lote. Migração `20261231020000_partners_conciliacao_ff_linha_conciliada.sql` (aplicada): o recebimento some da lista quando a linha ligada já está conciliada.
+- As 7 cobranças da Credit4Sure (C4S-01 a 04 em 03/09/2025; C4S-05, 06 e 08 em 18/05/2026) duplicavam recebimentos já conciliados por lote; foram dispensadas da lista (reversível).
+- Seguem na lista, sem linha de extrato correspondente: TANTAN-04 (27/04, saída de R$ 135.724,54), operação de R$ 5.000.000,00 de 23/12, cobranças de 22/04 (SCHON-01 #2, TANTAN-02 #1, REDE-01 #3), tranches, resgates e tarifas.
