@@ -771,3 +771,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **IR:** pelo sistema, R$ 283.175,76 (antes R$ 280.621,44); o controle segue R$ 272.074,17. Diferença de R$ 11.101,59 (antes R$ 8.547,27): lançamento manual em "Crédito de IR" ajustado para esse valor, igual ao saldo de "Resgates a pagar". IR retido a recolher voltou a R$ 1.776,12 a mais pago que o controle (sem mudança).
 - **Pendente (jurídico):** resgate fracionário continua a confirmar com as escrituras. Não testado na interface.
 - **IR a menos nos resgates (R$ 11.101,59):** decisão do Yuri em 23/12/2026: descontar dos investidores depois, em resgate ou pagamento futuro. Segue em "Resgates a pagar" (saldo devedor) contra "Crédito de IR" até o desconto; nenhum lançamento novo agora.
+
+## 2026-12-23 · Valorização contábil diária das séries pré e pós-fixadas
+- **Regra (decisão do Yuri):** debêntures pré ou pós-fixadas (pre, cdi, cdi_plus, ipca, ipca_plus) sem valorização pelas operações lançam a valorização (despesa x passivo da série) todos os dias, até o dia anterior, qualquer que seja a periodicidade cadastrada. Por operações: no dia do recebimento dos juros. Manuais: na periodicidade escolhida.
+- **Dados:** 1ª-3 (CDI+), 4ª-1 e 4ª-2 (IPCA+) passaram de lançamentos mensais para diários (4ª-1: 77 lançamentos, R$ 90.790,69; 4ª-2: 135, R$ 359.506,20; 1ª-3: 39, R$ 24.585,37, até 21/12 por limite do CDI publicado). Os totais subiram porque dezembro (mês aberto) agora entra.
+- **Automático:** tarefa agendada `lottus-series-acct-daily` às 09:55 (depois do PU das 09:45) lança o dia na contabilidade. Migração `20261231090000_partners_valorizacao_diaria_series_indexadas.sql`.
+- **Tela:** em Séries, a periodicidade fica travada com aviso quando a regra é automática (arquivo `apps/partners/js/series.js`). Não testado no navegador.

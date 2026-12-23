@@ -72,16 +72,26 @@
     const evOpts = (list, sel) => `<option value="">Sem evento</option>${list.map((e) => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(e.name)}${e.inactive ? ' (inativo)' : ''}</option>`).join('')}`;
     const noEv = (kind) => `<div class="help">Nenhum evento disponível ainda. <a class="linkbtn" href="#/config/contabilidade/eventos" data-ac-link>Criar em Configurações › Contabilidade</a></div>`;
 
+    // Séries indexadas (pré ou pós-fixadas) sem valorização pelas operações lançam todo dia; as por operações, no dia do recebimento dos juros
+    function autoFreq() {
+      if (st.cur.ops) return 'no dia do recebimento dos juros das operações';
+      return ['pre', 'cdi', 'cdi_plus', 'ipca', 'ipca_plus'].includes(st.indexer) ? 'diária' : '';
+    }
     function syncFreq() {
       const sel = body.querySelector('#ac-freq'); if (!sel) return;
       FREQ.forEach(([k, l]) => { const o = sel.querySelector(`option[value=${k}]`); const ok = freqFits(k, start(), end()); o.disabled = !ok; o.textContent = ok ? l : `${l} (indisponível)`; });
       const bad = !freqFits(st.cur.freq, start(), end());
-      B.fieldError(sel, bad ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade.` : '');
+      const auto = autoFreq();
+      sel.disabled = !!auto;
+      let hp = body.querySelector('#ac-freq-help');
+      if (!hp) { hp = document.createElement('div'); hp.className = 'help'; hp.id = 'ac-freq-help'; sel.insertAdjacentElement('afterend', hp); }
+      hp.textContent = auto ? `A contabilização desta série é ${auto}. A periodicidade acima não se aplica.` : '';
+      B.fieldError(sel, !auto && bad ? `${FREQ_L[st.cur.freq]} não cabe no prazo desta série. Escolha outra periodicidade.` : '');
       drawMan();
     }
     function drawMan() {
       const m = body.querySelector('#ac-man'); if (!m) return;
-      m.hidden = st.cur.freq !== 'manual';
+      m.hidden = st.cur.freq !== 'manual' || !!autoFreq();
       if (m.hidden) return;
       if (!sid()) { m.innerHTML = '<div class="help">Salve a série e abra <b>Editar</b> de novo para cadastrar as datas.</div>'; return; }
       m.innerHTML = `<div class="small"><b>Datas de lançamento</b></div>
@@ -117,7 +127,7 @@
       body.querySelector('#ac-val').onchange = (e) => { st.cur.val = e.target.value; };
       body.querySelector('#ac-red').onchange = (e) => { st.cur.red = e.target.value; };
       body.querySelector('#ac-ir').onchange = (e) => { st.cur.ir = e.target.value; };
-      const opsEl = body.querySelector('#ac-ops'); if (opsEl) opsEl.onchange = (e) => { st.cur.ops = e.target.checked; };
+      const opsEl = body.querySelector('#ac-ops'); if (opsEl) opsEl.onchange = (e) => { st.cur.ops = e.target.checked; syncFreq(); };
       body.querySelector('#ac-freq').onchange = (e) => { st.cur.freq = e.target.value; syncFreq(); };
       body.querySelectorAll('[data-ac-link]').forEach((a) => a.addEventListener('click', () => closeModal()));
       syncFreq();
