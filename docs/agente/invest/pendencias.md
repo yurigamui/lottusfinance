@@ -94,3 +94,12 @@ Processo enxuto liberado pelo Yuri (sem ciclos de verificação por seção). Na
 - **Detalhe da debênture (23/12/2026)**: `invest_serie` (migração `20261223120000_invest_serie_detalhe.sql`, NÃO aplicada) e a rota `#/debenture/<series_id>` entregues. Pendências: (1) cronograma de juros e amortização: não existe tabela de cronograma no banco, então a tela não tem a seção (`TXD.cronograma = null`); precisa de decisão do Yuri sobre a origem do dado; (2) taxa e indexador seguem FORA da tela (I-050, P2-05); (3) `issue_pu` (P.U. de emissão) e as datas de emissão/vencimento são mostrados: confirmar com o Yuri que podem aparecer; (4) a tabela ROUTES ganhou a chave `#/debenture` (só abre com UUID); a matriz de QA (`qa-lib.cjs`) a visita sem parâmetro e cai em "Página não encontrada".
 
 - MOV-1 (Movimentações): migração 20261223100000_invest_movimentos.sql NÃO aplicada; precisa de OK do Yuri. Textos da tela são só rótulos de interface (sem texto jurídico). Decisão provisória: cancelados ficam fora do extrato; rótulo da sidenav e título "Extrato" (curto, cabe nos 84 px); exportação CSV limitada a 2.000 linhas; impressão sai com a página exibida (25 linhas). Ideias novas (PDF, exportar tudo sem teto) ficam fora do escopo.
+
+## Verificação 23/12/2026 (ciclo 1, telas novas)
+- V4-M1: colunas "Valor" das tabelas Aportes/Resgates (Debênture) e Evolução ficam fora da vista a 390 px; avaliar cartões. Dono: Maestro/desenvolvedor.
+- V4-M2: barra de 5 itens no topo e só ícones a 320 px; confirmar com o Yuri se quer barra inferior.
+- V4-B1: foco visível em `input type=date` e skip link.
+- V4-B2: anos do Informe pela data de Brasília (ou tratar `invalid_year`).
+- V4-B3: rótulo "resgates pendentes" do Extrato inclui juros pendentes (C1 do auditor também).
+- V4-B4: 18 achados aria-live.
+- Reavaliar CLS da Conta a 390 px e P11 do Painel com o app publicado (I-020).
