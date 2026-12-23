@@ -32,3 +32,11 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Invest, Parte 3 (13/12/2026)
 - `20261213110000_invest_evolucao.sql` (**NÃO APLICADA**; depois de `20261213100000`, que NÃO foi alterada): `invest_evolucao(p_funder default null, p_period default '12m', p_series default null)`, leitura mensal de valor, aplicado e fluxos por fundo e por série (aal2 e termos em dia, escopo por `invest_accounts`/`auth.uid()`, lista branca de chaves, limites de pontos, série e custo) soma de mais de um cadastro do mesmo usuário no fundo, trava por usuário (`busy`) e `statement_timeout` de 5 s. Não cria índice (decisão do Maestro). Teste local: `PG_ONLY='invest' bash scripts/test-db.sh`. Reversão: `supabase/rollback/20261213_invest_evolucao_reverter.sql` (antes do rollback do gate e do rollback da migração 2). Nota e medições: `docs/agente/invest/arquitetura-parte-3.md`.
+
+## Invest, Partes 3 a 5 (23/12/2026)
+- `20261213110000_invest_evolucao.sql`: **APLICADA em 23/12/2026 com OK do Yuri** (ver `docs/agente/invest/decisoes.md`).
+- Abaixo, **NÃO APLICADAS** (aguardam OK do Yuri; aplicar nesta ordem, uma por vez; testes: `PG_ONLY='invest' bash scripts/test-db.sh`):
+  - `20261223100000_invest_movimentos.sql`: `invest_movimentos` (extrato paginado, filtros). Reversão: `supabase/rollback/20261223_invest_movimentos_reverter.sql`.
+  - `20261223110000_invest_informe.sql`: `invest_informe(p_year, p_funder)` (informe anual, informativo). Reversão: `supabase/rollback/20261223_invest_informe_reverter.sql`.
+  - `20261223120000_invest_serie_detalhe.sql`: `invest_serie(p_series)` (detalhe da debênture). Reversão: `supabase/rollback/20261223_invest_serie_detalhe_reverter.sql`.
+  - `20261223130000_invest_conta.sql`: `invest_conta_aceites()` (termos aceitos; sem `_invest_require_terms` de propósito, para o investidor ver e pedir dados mesmo com termo pendente).

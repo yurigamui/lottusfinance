@@ -72,3 +72,9 @@ R-01 (valor em R$ quebra no meio do número de 160 a 220 px): ACEITO como está 
 - Gráfico SVG próprio (`lib/grafico-svg.js`, sem biblioteca): desenhado na largura real do contêiner, janela dos K pontos mais recentes, cor/traço/fonte só por classes CSS, `fill="url(#...)"` como única exceção; quadro de leitura sempre no DOM; tabela equivalente com todos os pontos.
 - Textos do grupo B: propostas neutras do design como provisórias, em arquivo único (ver `pendencias.md`).
 - Movimentações e Informe de rendimentos: construídos por outro agente em paralelo (fora desta entrega); nenhuma migração criada por esta construção.
+
+## 23/12/2026 — `invest_conta_aceites` sem `_invest_require_terms` (decisão do Maestro, apontada pelo auditor)
+A RPC exige aal2 e vínculo, mas não termos em dia, de propósito: o investidor com termo pendente ou sem versão publicada precisa ver o que já aceitou e pedir seus dados (LGPD). Devolve só versões e datas de aceite do próprio usuário. Reversível.
+
+## 23/12/2026 — Timeout das RPCs de dado (achado A1 do auditor)
+`set statement_timeout to '5s'` dentro da função não interrompe a consulta em andamento; o teto efetivo é o `statement_timeout = 8s` do papel `authenticated` (conferido em produção). Texto e testes devem dizer isso. Custo de `invest_serie`/`invest_informe` é linear nos aportes do cadastro; maior cadastro hoje: 12 aportes e 7 resgates (risco baixo).
