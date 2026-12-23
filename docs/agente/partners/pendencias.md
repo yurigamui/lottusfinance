@@ -254,3 +254,9 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-FF-01:** desfazer do recebimento manual do fluxo futuro só vale para o último recebimento enquanto a cobrança está aberta; se o recebimento quitou a operação, o desfazer ainda não existe (o do extrato segue pela conciliação).
 
 - [ ] Descontar R$ 11.101,59 de IR pago a menos nos resgates da 2ª e 3ª Emissão (acordado: descontar depois, em resgate ou pagamento futuro). Conta: Resgates a pagar x Crédito de IR 1.1.09.003.
+
+
+## 23/12/2026 · Boletins JFK e Felipe
+- Séries com valorização manual ou índice (1ª-4, 4ª-2): o cálculo automático de rendimento/IR do resgate não bate com os boletins (1ª-4: 0 contra R$ 53.395,19; 4ª-2: R$ 16.198,32 contra R$ 18.571,79). Os valores dos boletins foram lançados à mão; definir se o sistema deve passar a calcular como os boletins (precisa da regra de remuneração do boletim).
+- Pagamento de juros ('juros') sem tela própria para valor informado: foi inserido por SQL; a tela atual só aceita valor até o disponível calculado.
+- Boletins ainda não anexados no sistema (PDFs).
