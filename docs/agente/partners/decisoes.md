@@ -762,3 +762,11 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Efeito no PU histórico:** o PU da 2ª e da 3ª mudou na 4ª casa decimal em diante (ex.: 3ª em 23/12: 1.277,84 -> 1.278,68; 2ª: 1.383,40 -> 1.383,65). Os resgates já lançados mantêm quantidade e valor pagos.
 - **Pendente (não alterado):** a base do cálculo ainda não desconta as debêntures já resgatadas (2ª e 3ª), o que subestima o ganho após os resgates; ajustar muda o PU histórico e exige reavaliar os resgates.
 - Migração `20261231060000_partners_valorizacao_no_dia_do_recebimento.sql` aplicada. Não testado na interface.
+
+## 2026-12-23 · PU das séries por operações desconta os resgates; resgates refeitos
+- **Regra:** o ganho de cada recebimento de juros é dividido pelo valor das debêntures ainda em circulação no dia: integralizadas antes do dia, menos os resgates com data anterior (baixados por lote, na ordem das integralizações de cada investidor), cada lote pelo seu PU. Migração `20261231070000_partners_valorizacao_desconta_resgates.sql`.
+- **Gatilhos:** qualquer inclusão ou alteração de resgate ou integralização de uma série por operações recalcula a valorização dela (`20261231080000_partners_revalorizacao_ao_mudar_resgate_ou_integralizacao.sql`). Antes disso, a baixa de cobrança já recalculava (`20261231050000`).
+- **Resgates corrigidos (36):** os valores brutos pagos foram mantidos; as quantidades foram refeitas em ordem de data para fechar o bruto com o novo PU (2ª: 2.845,992147 -> 2.841,473199; 3ª: 2.945,576928 -> 2.935,603521). Pagamentos e conciliações bancárias não foram tocados (saldos dos bancos iguais aos de antes).
+- **PU em 23/12:** 2ª 1.383,65 -> 1.388,64; 3ª 1.278,68 -> 1.287,77; 5ª e 6ª sem mudança.
+- **IR:** pelo sistema, R$ 283.175,76 (antes R$ 280.621,44); o controle segue R$ 272.074,17. Diferença de R$ 11.101,59 (antes R$ 8.547,27): lançamento manual em "Crédito de IR" ajustado para esse valor, igual ao saldo de "Resgates a pagar". IR retido a recolher voltou a R$ 1.776,12 a mais pago que o controle (sem mudança).
+- **Pendente (jurídico):** resgate fracionário continua a confirmar com as escrituras. Não testado na interface.
