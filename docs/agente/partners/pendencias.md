@@ -252,3 +252,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - **P-EDIT-01:** "Editar operação" sem as condições da nota (operações criadas à mão sem `operation_note_terms`) mostra só um resumo: não dá para editar prazo, taxa e garantias dessas operações. Sem teste de UI da coluna "O que paga".
 - **P-BX-02 (resolvida):** o recebimento parcial também pergunta "Em qual conta recebeu?" (migração 20261226100000); o lançamento do recebimento sai na conta do último parcial que fecha a parcela.
 - **P-FF-01:** desfazer do recebimento manual do fluxo futuro só vale para o último recebimento enquanto a cobrança está aberta; se o recebimento quitou a operação, o desfazer ainda não existe (o do extrato segue pela conciliação).
+
+- [ ] Descontar R$ 11.101,59 de IR pago a menos nos resgates da 2ª e 3ª Emissão (acordado: descontar depois, em resgate ou pagamento futuro). Conta: Resgates a pagar x Crédito de IR 1.1.09.003.

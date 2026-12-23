@@ -770,3 +770,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **PU em 23/12:** 2ª 1.383,65 -> 1.388,64; 3ª 1.278,68 -> 1.287,77; 5ª e 6ª sem mudança.
 - **IR:** pelo sistema, R$ 283.175,76 (antes R$ 280.621,44); o controle segue R$ 272.074,17. Diferença de R$ 11.101,59 (antes R$ 8.547,27): lançamento manual em "Crédito de IR" ajustado para esse valor, igual ao saldo de "Resgates a pagar". IR retido a recolher voltou a R$ 1.776,12 a mais pago que o controle (sem mudança).
 - **Pendente (jurídico):** resgate fracionário continua a confirmar com as escrituras. Não testado na interface.
+- **IR a menos nos resgates (R$ 11.101,59):** decisão do Yuri em 23/12/2026: descontar dos investidores depois, em resgate ou pagamento futuro. Segue em "Resgates a pagar" (saldo devedor) contra "Crédito de IR" até o desconto; nenhum lançamento novo agora.
