@@ -270,3 +270,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - Decidir se o limite de valorização ao valor contratual vale para todas as séries (hoje só a 5ª): excessos em CALURE-01 (R$ 250,00), PADRAO-03 (R$ 848,89) e TANTAN-02 (R$ 0,03).
 
 - Escrituração: o lançamento manual de R$ 15.565,53 fica em dezembro/2026 (confirmado pelo Yuri); conferir as datas das taxas da planilha x início das operações BRIGHT (22/08 x 02/12).
+
+- Resolvido em 23/12: crédito de IR de R$ 11.101,59 baixado contra Resgates a pagar (ver decisoes.md).

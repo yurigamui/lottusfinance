@@ -852,3 +852,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Correção do Yuri: os três Pix enviados à JFK Corretora de Seguros (R$ 31.754,03 em 11/07/2025, R$ 14.112,90 em 10/09/2025 e R$ 6.324,95 em 10/11/2025; total R$ 52.191,88) são repasses/comissões, não resgates. Lançados como "Comissão de originação" (D Comissões de originação / C banco) e conciliados.
 - A entrada de R$ 20.000,00 de 17/12/2025 é integralização da 1ª Emissão 4ª Série: criada subscrição de 20 debêntures a PU 1.000 (investidor JFK Corretora de Seguros) e conciliada. A subscrição de mesmo valor de 06/10/2026 (paga pela Trio IP) continua separada.
 - Celcoin: nenhuma linha pendente; razão = extrato = R$ 50,31. Nenhum lançamento desbalanceado.
+
+## 23/12/2026 · Crédito de IR baixado contra Resgates a pagar
+- Pedido do Yuri: zerar o crédito de IR (diferença dos resgates, conta 1.1.09.003) contra Resgates a pagar (2.1.01.003). Lançamento manual de 23/12/2026: D 1.1.09.003 / C 2.1.01.003, R$ 11.101,59. Ambas as contas ficaram em R$ 0,00. O item de desconto futuro dos R$ 11.101,59 em resgates deixa de existir no razão. Nenhum lançamento desbalanceado.
