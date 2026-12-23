@@ -1,15 +1,15 @@
 /* Seções 2.4 a 2.7: Painel (#/painel), dentro da casca. Uma chamada (invest_painel) alimenta Resumo, Posições, Próximos pagamentos e Avisos.
    O front não soma nem recalcula: mostra o que o servidor devolveu. Estados: carregando, erro (global ou só de uma parte), vazio, sucesso; sem permissão é do roteador.
    Troca de fundo: o painel antigo sai do DOM ANTES da chamada; resposta de uma troca já superada é descartada (vence a última). Nada da resposta é guardado fora do DOM. */
-import { h, setKids, setTitle } from '../lib/ui.js?v=20261223a';
-import { alertBox } from '../lib/campos.js?v=20261223a';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=20261223a';
-import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261223a';
-import { setAviso } from '../lib/aviso.js?v=20261223a';
-import { TX, textoErro } from '../lib/textos-painel.js?v=20261223a';
-import { dataBr, dataIso } from '../lib/painel-fmt.js?v=20261223a';
-import { mostrarCodigo } from './codigo.js?v=20261223a';
-import * as P from './painel-partes.js?v=20261223a';
+import { h, setKids, setTitle } from '../lib/ui.js?v=b11646b22e';
+import { alertBox } from '../lib/campos.js?v=b11646b22e';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=b11646b22e';
+import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b11646b22e';
+import { setAviso } from '../lib/aviso.js?v=b11646b22e';
+import { TX, textoErro } from '../lib/textos-painel.js?v=b11646b22e';
+import { dataBr, dataIso } from '../lib/painel-fmt.js?v=b11646b22e';
+import { mostrarCodigo } from './codigo.js?v=b11646b22e';
+import * as P from './painel-partes.js?v=b11646b22e';
 
 export const painel = {
   render(ctx) {

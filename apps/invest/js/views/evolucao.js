@@ -1,16 +1,16 @@
 /* Parte 3: Evolução (#/evolucao), dentro da casca. Uma chamada (invest_evolucao) por escolha de fundo, período ou série.
    O front não soma nem recalcula: desenha o que o servidor devolveu. Estados: carregando, vazio (por fundo), erro, sucesso; sem permissão é do roteador.
    Toda troca de seletor vai primeiro ao esqueleto (nenhum valor de outra escolha sobrevive); resposta de uma escolha superada ou com eco diferente do pedido é descartada. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261223a';
-import { alertBox } from '../lib/campos.js?v=20261223a';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=20261223a';
-import { getFundoSelecionado, setFundoSelecionado, getEvoFiltro, setEvoFiltro, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261223a';
-import { setAviso } from '../lib/aviso.js?v=20261223a';
-import { TX, textoErro } from '../lib/textos-painel.js?v=20261223a';
-import { TXE } from '../lib/textos-evolucao.js?v=20261223a';
-import { dataBr, dataIso } from '../lib/painel-fmt.js?v=20261223a';
-import { mostrarCodigo } from './codigo.js?v=20261223a';
-import * as P from './evolucao-partes.js?v=20261223a';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=b11646b22e';
+import { alertBox } from '../lib/campos.js?v=b11646b22e';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=b11646b22e';
+import { getFundoSelecionado, setFundoSelecionado, getEvoFiltro, setEvoFiltro, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b11646b22e';
+import { setAviso } from '../lib/aviso.js?v=b11646b22e';
+import { TX, textoErro } from '../lib/textos-painel.js?v=b11646b22e';
+import { TXE } from '../lib/textos-evolucao.js?v=b11646b22e';
+import { dataBr, dataIso } from '../lib/painel-fmt.js?v=b11646b22e';
+import { mostrarCodigo } from './codigo.js?v=b11646b22e';
+import * as P from './evolucao-partes.js?v=b11646b22e';
 
 const campo = (id, rotulo, ctl, extra) => h('div', { class: 'field' }, h('label', { for: id }, rotulo), ctl, extra || null);
 

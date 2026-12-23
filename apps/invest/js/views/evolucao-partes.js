@@ -1,12 +1,12 @@
 /* Lottus Invest, Evolução: blocos da tela (gráficos, quadro de leitura, tabela equivalente, notas) e esqueleto.
    Só monta DOM a partir do que o servidor devolveu (invest_evolucao): NÃO soma, não calcula variação e não compara. Todo texto do servidor entra por nó de texto.
    Texto do grupo B nulo (TXE.*) não gera bloco. Nada de HTML em texto e nenhum atributo de estilo (a CSP não admite). */
-import { h, setKids } from '../lib/ui.js?v=20261223a';
-import { TXE } from '../lib/textos-evolucao.js?v=20261223a';
-import { TX } from '../lib/textos-painel.js?v=20261223a';
-import { moeda, quantidade, dataBr, num } from '../lib/painel-fmt.js?v=20261223a';
-import { mesAno, chaveMes } from '../lib/evolucao-fmt.js?v=20261223a';
-import { criarGrafico, amostra, sv } from '../lib/grafico-svg.js?v=20261223a';
+import { h, setKids } from '../lib/ui.js?v=b11646b22e';
+import { TXE } from '../lib/textos-evolucao.js?v=b11646b22e';
+import { TX } from '../lib/textos-painel.js?v=b11646b22e';
+import { moeda, quantidade, dataBr, num } from '../lib/painel-fmt.js?v=b11646b22e';
+import { mesAno, chaveMes } from '../lib/evolucao-fmt.js?v=b11646b22e';
+import { criarGrafico, amostra, sv } from '../lib/grafico-svg.js?v=b11646b22e';
 
 const POR_VEZ = 36;
 

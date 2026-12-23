@@ -2,8 +2,8 @@
    Todo elemento nasce por createElementNS com atributos de geometria; cor, espessura, traço e fonte vêm só de classes CSS (a CSP não admite style).
    Única exceção: fill="url(#...)" nas colunas hachurada e pontilhada (atributo de apresentação, não é style).
    O SVG é desenhado na largura real do contêiner (1 unidade = 1 px de CSS) e redesenhado quando a largura muda. Sem animação. */
-import { moeda, num, dataBr } from './painel-fmt.js?v=20261223a';
-import { moedaEixo, mesAbrev } from './evolucao-fmt.js?v=20261223a';
+import { moeda, num, dataBr } from './painel-fmt.js?v=b11646b22e';
+import { moedaEixo, mesAbrev } from './evolucao-fmt.js?v=b11646b22e';
 
 const NS = 'http://www.w3.org/2000/svg';
 const TOPO = 18; const BASE = 30; const FAIXA_MIN = 16; const R_CIRC = 4.5; const R_LOS = 5.5;

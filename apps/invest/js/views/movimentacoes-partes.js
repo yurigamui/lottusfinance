@@ -1,8 +1,8 @@
 /* Lottus Invest, Movimentações: blocos da tela (resumo, tabela e cartões equivalentes, paginação, esqueleto) e linhas do CSV.
    Só monta DOM a partir do que o servidor devolveu (invest_movimentos): NÃO soma, não converte e não recalcula. Todo texto do servidor entra por nó de texto. */
-import { h } from '../lib/ui.js?v=20261223a';
-import { TXM } from '../lib/textos-movimentacoes.js?v=20261223a';
-import { moeda, quantidade, dataBr } from '../lib/painel-fmt.js?v=20261223a';
+import { h } from '../lib/ui.js?v=b11646b22e';
+import { TXM } from '../lib/textos-movimentacoes.js?v=b11646b22e';
+import { moeda, quantidade, dataBr } from '../lib/painel-fmt.js?v=b11646b22e';
 
 const vlr = (v) => h('span', { class: 'vlr' }, moeda(v));
 

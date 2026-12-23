@@ -1,9 +1,9 @@
 /* Lottus Invest, detalhe da debênture: gráfico de linha do P.U. em SVG, sem biblioteca. Só desenha o que recebe (pontos { date, pu } em ordem crescente).
    Elementos por createElementNS; cor, espessura e fonte vêm só de classes CSS (a CSP não admite style). Largura real do contêiner (1 unidade = 1 px), redesenhado quando a largura muda. */
-import { sv } from './grafico-svg.js?v=20261223a';
-import { moeda, num, dataBr } from './painel-fmt.js?v=20261223a';
-import { moedaEixo, mesAbrev } from './evolucao-fmt.js?v=20261223a';
-import { TXD } from './textos-debenture.js?v=20261223a';
+import { sv } from './grafico-svg.js?v=b11646b22e';
+import { moeda, num, dataBr } from './painel-fmt.js?v=b11646b22e';
+import { moedaEixo, mesAbrev } from './evolucao-fmt.js?v=b11646b22e';
+import { TXD } from './textos-debenture.js?v=b11646b22e';
 
 const H = 220; const TOPO = 14; const BASE = 28; const R = 4.5;
 const r1 = (n) => Math.round(n * 10) / 10;

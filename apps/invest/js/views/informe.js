@@ -1,15 +1,15 @@
 /* Informe de rendimentos (#/informe), dentro da casca. Uma chamada (invest_informe) por escolha de ano ou fundo. O front não soma nem calcula: desenha o que o servidor devolveu.
    Estados: carregando, vazio (ano sem saldo nem movimento), erro, sucesso; sem permissão é do roteador. O aviso "documento informativo, sem valor fiscal oficial" fica sempre visível.
    Toda troca de seletor vai primeiro ao esqueleto; resposta de uma escolha superada ou com eco diferente do pedido é descartada. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261223a';
-import { alertBox } from '../lib/campos.js?v=20261223a';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=20261223a';
-import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261223a';
-import { setAviso } from '../lib/aviso.js?v=20261223a';
-import { TX, textoErro } from '../lib/textos-painel.js?v=20261223a';
-import { TXI } from '../lib/textos-informe.js?v=20261223a';
-import { mostrarCodigo } from './codigo.js?v=20261223a';
-import * as P from './informe-partes.js?v=20261223a';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=b11646b22e';
+import { alertBox } from '../lib/campos.js?v=b11646b22e';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=b11646b22e';
+import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b11646b22e';
+import { setAviso } from '../lib/aviso.js?v=b11646b22e';
+import { TX, textoErro } from '../lib/textos-painel.js?v=b11646b22e';
+import { TXI } from '../lib/textos-informe.js?v=b11646b22e';
+import { mostrarCodigo } from './codigo.js?v=b11646b22e';
+import * as P from './informe-partes.js?v=b11646b22e';
 
 const PRIMEIRO_ANO = 2020;
 let anoEscolhido = null; /* só nesta aba e só em memória */

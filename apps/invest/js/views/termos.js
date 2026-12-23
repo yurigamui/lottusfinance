@@ -4,14 +4,14 @@
    enviando SÓ os kinds pendentes e a versão que o servidor informou (aceite parcial; config.js não é fonte de versão do aceite).
    mfa_required (sessão aal1 com fator verificado) leva ao passo do código e repete a chamada; terms_pending no aceite recarrega os pendentes.
    Nenhum texto jurídico é escrito aqui. Dado do servidor entra só por nó de texto. Nada é registrado em console; nada novo vai a storage ou URL. */
-import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=20261223a';
-import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso, perfilSemPendencia } from '../lib/estado.js?v=20261223a';
-import { limparAceite } from '../lib/aceite.js?v=20261223a';
-import { setAviso } from '../lib/aviso.js?v=20261223a';
-import { alertBox, busy } from '../lib/campos.js?v=20261223a';
-import { abrirModal } from '../lib/modal.js?v=20261223a';
-import { safeReturn } from '../lib/router.js?v=20261223a';
-import { mostrarCodigo } from './codigo.js?v=20261223a';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=b11646b22e';
+import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso, perfilSemPendencia } from '../lib/estado.js?v=b11646b22e';
+import { limparAceite } from '../lib/aceite.js?v=b11646b22e';
+import { setAviso } from '../lib/aviso.js?v=b11646b22e';
+import { alertBox, busy } from '../lib/campos.js?v=b11646b22e';
+import { abrirModal } from '../lib/modal.js?v=b11646b22e';
+import { safeReturn } from '../lib/router.js?v=b11646b22e';
+import { mostrarCodigo } from './codigo.js?v=b11646b22e';
 
 const T = {
   titulo: 'Termos e Privacidade',

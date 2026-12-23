@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261223a';
+const V = 'b11646b22e';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -898,7 +898,7 @@ const LABEL = (a, b) => `Li e aceito os Termos de uso e a Política de Privacida
     try { status = execSync('git status --porcelain', { cwd: REPO }).toString(); } catch (e) { status = null; }
     if (status === null) lines.push('  (git indisponível: verificação de arquivos alterados pulada)');
     else {
-      const fora = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(apps\/invest\/|scripts\/invest-local\/)/.test(f));
+      const fora = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(apps\/invest\/|scripts\/invest-local\/|docs\/agente\/invest\/release-manifesto\.txt$)/.test(f));
       check('AC10 nada alterado fora de apps/invest e scripts/invest-local', fora.length === 0, fora);
       check('AC10 nenhuma migração alterada', !status.split('\n').some((l) => /supabase\//.test(l)));
       check('AC10 _headers (CSP) intacto: não foi alterado', !status.split('\n').some((l) => /apps\/invest\/_headers/.test(l)));

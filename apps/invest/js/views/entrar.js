@@ -2,14 +2,14 @@
    Estados: verificando sessão (no roteador), formulário, enviando, erros (credenciais, limite, rede, genérico), e-mail não confirmado, código, avisos do topo,
    armazenamento bloqueado. E-mail inexistente e senha errada têm a mesma tela. A senha só existe no campo e no corpo da chamada: apagada depois de erro e de sucesso.
    Tudo o que vem do servidor ou do Auth entra por nó de texto (textContent). */
-import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, link } from '../lib/ui.js?v=20261223a';
-import { getToken } from '../lib/token.js?v=20261223a';
-import { peekConvite } from '../lib/convite-dados.js?v=20261223a';
-import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=20261223a';
-import { setErr, pwField, textField, busy, rotulo, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=20261223a';
-import { takeAviso, takeNaoConfirmado } from '../lib/aviso.js?v=20261223a';
-import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=20261223a';
-import { cartaoCodigo } from './codigo.js?v=20261223a';
+import { h, mount, setTitle, focusEl, focusH1, pagina, cartao, cartaoI, btnSeta, link } from '../lib/ui.js?v=b11646b22e';
+import { getToken } from '../lib/token.js?v=b11646b22e';
+import { peekConvite } from '../lib/convite-dados.js?v=b11646b22e';
+import { normEmail, isEmail, LIMITS } from '../lib/fmt.js?v=b11646b22e';
+import { setErr, pwField, textField, busy, rotulo, makeMsgs, alertBox, showOk, showErr, clearMsgs, keepVisible } from '../lib/campos.js?v=b11646b22e';
+import { takeAviso, takeNaoConfirmado } from '../lib/aviso.js?v=b11646b22e';
+import { criarReenvio, restanteMs, TXT as RT } from '../lib/reenvio.js?v=b11646b22e';
+import { cartaoCodigo } from './codigo.js?v=b11646b22e';
 
 const T = {
   login: 'E-mail ou senha incorretos.',

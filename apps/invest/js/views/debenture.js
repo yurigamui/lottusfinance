@@ -1,15 +1,15 @@
 /* Detalhe da debênture (#/debenture/<series_id>), dentro da casca. Uma chamada (invest_serie). O front não soma nem recalcula: desenha o que o servidor devolveu.
    Estados: carregando (esqueleto), erro (Tentar de novo), não encontrada (forbidden uniforme do servidor), vazio por parte, sucesso; sem permissão e sessão são do roteador/saída. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=20261223a';
-import { alertBox } from '../lib/campos.js?v=20261223a';
-import { montarCasca, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=20261223a';
-import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=20261223a';
-import { setAviso } from '../lib/aviso.js?v=20261223a';
-import { textoErro } from '../lib/textos-painel.js?v=20261223a';
-import { TXD } from '../lib/textos-debenture.js?v=20261223a';
-import { dataBr, dataIso } from '../lib/painel-fmt.js?v=20261223a';
-import { mostrarCodigo } from './codigo.js?v=20261223a';
-import * as P from './debenture-partes.js?v=20261223a';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=b11646b22e';
+import { alertBox } from '../lib/campos.js?v=b11646b22e';
+import { montarCasca, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=b11646b22e';
+import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b11646b22e';
+import { setAviso } from '../lib/aviso.js?v=b11646b22e';
+import { textoErro } from '../lib/textos-painel.js?v=b11646b22e';
+import { TXD } from '../lib/textos-debenture.js?v=b11646b22e';
+import { dataBr, dataIso } from '../lib/painel-fmt.js?v=b11646b22e';
+import { mostrarCodigo } from './codigo.js?v=b11646b22e';
+import * as P from './debenture-partes.js?v=b11646b22e';
 
 const idDe = (rota) => { const m = /^#\/debenture\/([0-9a-f-]{36})$/.exec(rota || ''); return m ? m[1] : ''; };
 
