@@ -463,3 +463,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - A baixa pelo extrato lançava direto, sem evento. Agora gera um lançamento por componente: principal (evento "Recebimento de principal") e juros (evento "Recebimento de juros e multa"), este com origem `bank:baixa:<lote>:j`. Vale para baixas de um só instrumento, uma só conta e sem desconto; os demais casos seguem o lançamento único antigo, sem evento.
 - Desfazer a conciliação e a tela de movimentos passaram a considerar a origem `:j`.
 - As 22 baixas já feitas foram reprocessadas. Fica sem evento 1 baixa de fluxo futuro com desconto de R$ 10,42 (19/02/2026): o evento de desconto não tem perna de banco; decidir o tratamento.
+
+## Notas comerciais Tan Tan 3ª a 8ª (TANTAN-03 a TANTAN-08)
+- Cadastradas pelo mesmo caminho da tela de nova operação (nota comercial, 1,95% a.m., bullet, juros trimestrais, 8 parcelas): sete parcelas só de juros e a última com principal + juros, conforme o Anexo II de cada termo. Valor líquido = valor nominal de cada nota.
+- Série vinculada: 2ª emissão, série única (mesma das operações de mar–set/2026). Escolha por precedência; confirmar.
+- TANTAN-04 a 07: termo marcado como assinado na data da última assinatura do certificado (27/07, 27/07, 28/07 e 28/09/2026), aprovadas e pagas na data de emissão. Os PDFs não foram anexados (sem upload possível a partir daqui).
+- TANTAN-03 e 08: cadastradas e NÃO aprovadas. O PDF da 8ª não traz assinaturas e o da 3ª não traz o certificado de assinatura; não foi registrada data de assinatura. Aguardam confirmação.
