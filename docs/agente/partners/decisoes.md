@@ -708,3 +708,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Audifactor (08/04) e Junta Comercial do Paraná (13/04) lançadas com os eventos de cada um; 7 tarifas Pix de R$ 0,99 lançadas como despesa bancária.
 - Pendentes: 3 Pix de R$ 359.302,06 de 22/04 para as contas dos três investidores (parecem resgates de debêntures; não há resgate cadastrado em abril, e o custo/ganho/IR dependem do Yuri).
 - Boletos: o OFX da Trio (maio) traz "OUT CNPJ  ISPB  AG  CC" vazios para boleto; o favorecido não vem no arquivo, só um ID. Descrições dos boletos não podem ser enriquecidas por esse arquivo.
+
+## 2026-12-23 · Resgates de 22/04/2026 (2ª Emissão, série única)
+- Os 3 Pix de R$ 359.302,06 de 22/04 (Trio IP) são resgates dos três investidores da família Koltun, confirmados pelo Yuri. Cadastrados com a data de 22/04/2026 e quantidade 291,549120 debêntures cada (a que dá líquido de R$ 359.302,06 exato): bruto R$ 373.673,90, custo R$ 291.549,12, ganho R$ 82.124,78, IR R$ 14.371,84, PU R$ 1.281,6842. Conciliados com as 3 linhas do extrato.
+- Saldo contábil da Trio IP: R$ 61.563,79 (antes R$ 1.139.469,97). IR retido a recolher aumentou R$ 43.115,52.
+- Ainda há R$ 14.714,69 entre a contabilidade da Trio IP e as linhas conciliadas, e R$ 453.561,07 em "Bancos a identificar". Em análise.
