@@ -641,3 +641,12 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Fora do controle (não tratado):** Pix de R$ 14.393,14 em 09/12 (ISPB 33264668, conta 407699-4) e boleto de R$ 9.344,16 em 21/09.
 
 - **Pix de R$ 14.393,14 (09/12) e boleto de R$ 9.344,16 (21/09):** pertencem a outro controle (Yuri); seguem pendentes até o envio dele.
+
+## 2026-12-23 · Trio Securitizadora (fluxo futuro): baixas e precisão da taxa
+
+- Conferidos os 5 termos de cessão da Trio Securitizadora contra o banco: TRIOSEC-01 (R$ 1,5 mi, face 1.687.850,93, venc. 24/02/2026), TRIOSEC-02 (face 257.086,12, venc. 14/01/2026), TRIOSEC-03 (face 257.589,58, venc. 14/02/2026), TRIOSEC-04 (250.000,00, venc. 04/03/2026). A 5ª cessão (R$ 200.000, venc. 14/03/2026) ainda não existe como operação (TRIOSEC-05).
+- Baixas refeitas com `partner_ff_receive_v2`: TRIOSEC-01 (extrato 24/02, Trio IP), TRIOSEC-02 (14/01, Celcoin), TRIOSEC-04 (04/03 R$ 200.000 + 05/03 R$ 50.000, Trio IP). As três ficaram `settled`. Havia baixas sem ligação com a linha do extrato (lote apontando para registro inexistente); foram removidas e refeitas.
+- Migração `20261231000000_operations_taxa_mensal_precisao.sql` (aplicada): `monthly_rate` e `effective_monthly_rate` passam a 8 casas. Com 4 casas o saldo do fluxo futuro não reproduzia o valor de face dos termos. Taxas das TRIOSEC-01 e 02 recalculadas para bater com a face; diferença de centavos (R$ 0,08 na TRIOSEC-01) lançada como desconto.
+- TRIOSEC-05 não foi criada: a trava de documentos (contrato de fluxo futuro e aceite da cessionária) exige anexos que ainda não estão no sistema. Não contornei a trava.
+- Pendente: a linha de 01/09 (+130.464,96, Trio IP, pagador Trio Securitizadora) corresponde à 1ª parcela da nota comercial da Trio Tecnologia (TRIOTEC); falta decidir como registrar. Tarifas Pix de R$ 0,99 (04/03, 05/03, 17/03) seguem pendentes.
+- J3FK: termos 2603020001 (R$ 1.500.000, venc. 02/03/2026) e 2604100001 (R$ 500.000, venc. 10/04/2026) ainda não lançados; há saídas de 02/03 (2 × 750.000) e 13/04 (500.000), mas nenhuma entrada da J3FK no extrato. Saídas de 18/05 (500.000) e 31/08 (201.000, devolvida em 03/09) sem termo correspondente.
