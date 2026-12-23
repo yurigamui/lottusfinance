@@ -358,7 +358,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     const d = await open({ modelo: M.um }); const p = d.page;
     await d.irPainel();
     await p.evaluate(() => { document.querySelector('.shell').__marca = 'mesma-casca'; });
-    check('P2 sidenav só com Painel e Conta; Painel é o item atual (aria-current)', JSON.stringify(await p.locator('.nav-btn').allInnerTexts()) === JSON.stringify(['Painel', 'Conta']) && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Painel');
+    check('P2 sidenav com Painel, Evolução e Conta; Painel é o item atual (aria-current)', JSON.stringify(await p.locator('.nav-btn').allInnerTexts()) === JSON.stringify(['Painel', 'Evolução', 'Conta']) && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Painel');
     await p.click('.nav-btn:has-text("Conta")'); await d.h1('Minha conta');
     check('P2 Conta dentro da casca: a MESMA casca (nó preservado), Conta é o item atual, foco no h1, título "Minha conta · Lottus Invest"', await p.evaluate(() => document.querySelector('.shell').__marca) === 'mesma-casca' && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Conta' && await focusedTag(p) === 'H1' && await p.title() === 'Minha conta · Lottus Invest');
     check('P2 Conta: sem botão "Voltar", sem .iv-actions final, um h1 só; "Sair" continua na tela', await p.locator('#invest a:text-is("Voltar")').count() === 0 && await p.locator('#invest .conta-card .iv-actions a').count() === 0 && await p.locator('#invest h1').count() === 1 && await p.locator('#invest button:text-is("Sair")').count() >= 1);
@@ -432,7 +432,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     for (let i = 0; i < 11; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; const v = a.matches(':focus-visible'); return [(a.getAttribute('aria-label') || a.textContent || a.id).trim().slice(0, 28), v, a.tagName]; })); }
     const fim = ordem.findIndex((o) => o[0] === 'Termos e Privacidade'); if (fim >= 0) ordem.splice(fim + 1); /* depois do último item o foco sai da página (sem armadilha) */
     const nomes = ordem.map((o) => o[0]);
-    check('P3 Tab percorre: pular, Painel, Conta, seletor, avatar, (conteúdo), Termos e Privacidade', nomes[0] === 'Ir para o conteúdo' && nomes[1] === 'Painel' && nomes[2] === 'Conta' && ordem[3][2] === 'SELECT' && nomes[4] === 'Menu da conta' && nomes.includes('Termos e Privacidade'), nomes);
+    check('P3 Tab percorre: pular, Painel, Evolução, Conta, seletor, avatar, (conteúdo, com o link Ver evolução), Termos e Privacidade', nomes[0] === 'Ir para o conteúdo' && nomes[1] === 'Painel' && nomes[2] === 'Evolução' && nomes[3] === 'Conta' && ordem[4][2] === 'SELECT' && nomes[5] === 'Menu da conta' && nomes.includes('Termos e Privacidade'), nomes);
     check('P3 todo foco é visível (:focus-visible)', ordem.every((o) => o[1]), ordem.filter((o) => !o[1]));
     const sombra = await p.evaluate(FOCO);
     check('P3 anel de foco forte dentro da casca (duas camadas, sem o rosa a 50%)', /rgb/.test(sombra) && !/rgba\(199, 48, 83, 0\.5\)/.test(sombra), sombra);
@@ -749,13 +749,13 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     // critério 3: geometria da sidenav por largura
     const d = await open({ modelo: M.um, w: 1280 }); const p = d.page; await d.irPainel();
     const geo = {};
-    for (const w of [2560, 1280, 761, 760, 421, 420, 241, 240, 160]) {
+    for (const w of [2560, 1280, 761, 760, 421, 420, 320, 319, 241, 240, 160]) {
       await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(50);
       geo[w] = await p.evaluate(() => { const s = document.querySelector('.sidenav').getBoundingClientRect(); const mk = getComputedStyle(document.querySelector('.sidenav-mark')).display; const txt = document.querySelector('.nav-txt'); const b = [...document.querySelectorAll('.nav-btn')].map((e) => [e.offsetWidth, e.offsetHeight]); return { vertical: s.height > s.width, w: Math.round(s.width), marca: mk !== 'none', txtVisivel: txt.getBoundingClientRect().width > 2, btn: b }; });
     }
     check('P10 sidenav vertical de 84 px a partir de 761 px; horizontal em 760 px ou menos', [2560, 1280, 761].every((w) => geo[w].vertical && geo[w].w === 84) && [760, 421, 420, 241, 240, 160].every((w) => !geo[w].vertical), geo);
     check('P10 marca visível acima de 420 px e oculta em 420 px ou menos', geo[421].marca && !geo[420].marca && !geo[160].marca, [geo[421].marca, geo[420].marca]);
-    check('P10 até 240 px: rótulo da sidenav só para leitor de tela e itens de 44x44; acima, rótulo visível de 12 px', !geo[240].txtVisivel && !geo[160].txtVisivel && geo[240].btn.every((b) => b[0] >= 44 && b[1] >= 44) && geo[241].txtVisivel && geo[160].btn.every((b) => b[0] >= 44 && b[1] >= 44), [geo[240], geo[241]]);
+    check('P10 até 319 px (sidenav de 3 itens, Parte 3): rótulo da sidenav só para leitor de tela e itens de 44x44; a partir de 320 px, rótulo visível', !geo[319].txtVisivel && !geo[240].txtVisivel && !geo[160].txtVisivel && geo[319].btn.every((b) => b[0] >= 44 && b[1] >= 44) && geo[320].txtVisivel && geo[160].btn.every((b) => b[0] >= 44 && b[1] >= 44), [geo[319], geo[320]]);
     await p.setViewportSize({ width: 1181, height: 800 }); await p.waitForTimeout(50);
     const g1100 = await p.evaluate(() => getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length);
     await p.setViewportSize({ width: 1180, height: 800 }); await p.waitForTimeout(50);

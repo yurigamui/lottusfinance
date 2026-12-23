@@ -378,7 +378,7 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .evo-notas p, .evo-bloco > .help { margin: 0; }
 .evo-skel-graf { height: calc(var(--evo-h-lin) + var(--evo-h-col) + 150px); border-radius: 24px; }
 .evo-skel-tab { height: 240px; border-radius: 24px; }
-.skel-btn { height: 44px; width: 160px; max-width: 100%; }
+.skel-btn { height: 44px; width: 100%; max-width: 160px; }
 .evo-card { padding: 16px 16px 12px; min-width: 0; }
 .evo-fig { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .evo-cap { font-size: 13.5px; font-weight: 600; color: var(--muted); }
