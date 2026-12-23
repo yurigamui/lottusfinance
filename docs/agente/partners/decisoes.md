@@ -588,3 +588,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## SPE-03: ajuste da baixa (23/12/2026)
 - Decisão do Yuri: reduzir os juros da baixa para o recebimento de R$ 1.159.832,59 quitar a operação. Baixa ajustada para R$ 9.832,59 de juros e R$ 1.150.000,00 de principal; os R$ 4.521,00 de juros calculados a mais não foram cobrados (perdoados). SPE-03 liquidada; lançamento contábil da baixa corrigido na mesma proporção (ajuste direto no banco, sem tela).
+
+## Tesouraria: pagamentos pendentes (23/12/2026)
+- Corrigidas 5 tranches que apareciam "a pagar" em operações já pagas e conciliadas (BRIGHT-01 a 03, PADRAO-05): marcadas como pagas nas datas do extrato, conta Trio IP. Contabilidade regenerada: o valor lançado por operação não mudou, só a origem passou de lançamento da operação para o da tranche.
+- Não pagos, por não haver saída correspondente no extrato ou por regra: PADRAO-03 (R$ 238.592,66) e PITANGA-01 (tranches de R$ 1.445.162,39 e R$ 447.361,24) sem saída no extrato; SPE-04 (R$ 5.000.000,00) segue pela conta corrente do cedente, não por pagamento único; tranche 12 da CONTE-01 é de 01/03/2027.
+- Escrituração (8 itens pendentes: R$ 500,00 ×3, R$ 1.000,00, R$ 1.892,52, R$ 2.000,00, R$ 2.684,17, R$ 7.500,00): os de COMB-01, TANTAN-01 e PADRAO-01 coincidem com boletos de 30/01/2026 já conciliados em lote; os demais têm boletos "Boleto pago" sem identificação no extrato (08/2026). Não pagos até confirmar a correspondência, para não pagar duas vezes.
