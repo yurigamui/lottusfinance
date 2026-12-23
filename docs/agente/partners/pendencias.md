@@ -260,3 +260,7 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - Séries com valorização manual ou índice (1ª-4, 4ª-2): o cálculo automático de rendimento/IR do resgate não bate com os boletins (1ª-4: 0 contra R$ 53.395,19; 4ª-2: R$ 16.198,32 contra R$ 18.571,79). Os valores dos boletins foram lançados à mão; definir se o sistema deve passar a calcular como os boletins (precisa da regra de remuneração do boletim).
 - Pagamento de juros ('juros') sem tela própria para valor informado: foi inserido por SQL; a tela atual só aceita valor até o disponível calculado.
 - Boletins ainda não anexados no sistema (PDFs).
+
+## 23/12/2026 · Reconhecimento dos juros
+- Tela do cartão "Reconhecimento dos juros" não testada no navegador. Sem o seletor ainda no formulário de nova operação (só na página da operação).
+- Juros pós-fixados das SPE sem a correção do índice: decidir se o reconhecimento deve incluir IPCA/CDI.

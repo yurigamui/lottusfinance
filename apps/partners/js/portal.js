@@ -198,6 +198,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const ff = o.instrument === 'fluxo_futuro' ? await rpc('partner_ff_status', { p_op: id }).catch(() => null) : null;
     const idx = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_indexer', { p_op: id }).catch(() => null) : null;
     const fnd = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_fundings', { p_op: id }).catch(() => null) : null;
+    const irc = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_interest', { p_op: id }).catch(() => null) : null;
     // Confere a chave de acesso da NF-e (44 dígitos, dígito verificador módulo 11)
     const keyOk = (k) => {
       const d = String(k || '').replace(/\D/g, ''); if (d.length !== 44) return false;
@@ -310,6 +311,12 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         ${fnd.items.length ? `<div style="overflow:auto"><table class="mini"><thead><tr><th>Data</th><th class="num">Valor</th><th>Extrato</th><th></th></tr></thead><tbody>${fnd.items.map((r) => `<tr><td>${date(r.funded_on)}</td><td class="num"><b>${brl(r.amount)}</b></td><td>${r.lines ? `${r.lines} ${r.lines === 1 ? 'linha' : 'linhas'}` : '—'}</td><td class="num">${Number(fnd.remaining) > 0 && me.is_admin !== false ? `<button class="btn ghost sm" data-fundundo="${esc(r.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small muted">Nenhuma integralização registrada.</div>'}
         ${Number(fnd.remaining) > 0 && me.is_admin !== false ? '<div class="row" style="margin-top:10px"><button class="btn sm" id="cc-fund">Registrar integralização</button></div>' : ''}</div>`
       : `<div class="card" id="cc-card"><div class="card-head"><h2>Integralização parcial</h2></div><div class="small muted" style="margin-bottom:10px">Use quando o valor da nota é definido de uma vez, mas o fundo só integraliza aos poucos. Cria a conta corrente do cedente com o valor líquido a integralizar.</div><button class="btn secondary sm" id="cc-on">Ativar integralização parcial</button></div>`;
+    const IRC_LBL = { daily: 'Diária', monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual' };
+    const ircCardHtml = !irc || !['paid', 'settled', 'approved'].includes(String(irc.status)) ? '' : `<div class="card" id="irc-card"><div class="card-head"><h2>Reconhecimento dos juros</h2></div>
+        <div class="small muted" style="margin:0 0 8px">Define quando os juros da operação entram na contabilidade. Sem opção, entram só no recebimento de cada parcela. Com uma periodicidade, os juros são apropriados em “Juros a receber” a cada período e, ao receber, passam para “Juros recebidos” sem contar duas vezes. O valor segue as parcelas cadastradas (sem a correção do índice, nas operações pós-fixadas).</div>
+        ${irc.cc ? '<div class="small muted">Operação em conta corrente do cedente: o reconhecimento periódico não se aplica.</div>' : `<label class="small" for="irc-mode">Periodicidade</label>
+        <select id="irc-mode" ${me.is_admin === false ? 'disabled' : ''}><option value="">Só no recebimento</option>${Object.keys(IRC_LBL).map((k) => `<option value="${k}" ${irc.mode === k ? 'selected' : ''}>${IRC_LBL[k]}</option>`).join('')}</select>
+        ${irc.mode ? `<dl class="kv" style="margin-top:8px"><dt>Já apropriado</dt><dd>${brl(irc.recognized)}</dd><dt>Já passado para recebido</dt><dd>${brl(irc.reclassified)}</dd></dl>` : ''}`}</div>`;
     const trCardHtml = !trList.length ? '' : (() => {
       const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
       const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
@@ -346,7 +353,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         </div></aside>
         <div class="stack">
           ${ffHtml}
-          ${noteHtml}${trCardHtml}${ccCardHtml}
+          ${noteHtml}${trCardHtml}${ccCardHtml}${ircCardHtml}
           ${ff || (note && !items.length) ? '' : `<div class="card titles">
             <div class="card-head"><h2>Títulos</h2>${selectable ? '<label class="small check-all"><input type="checkbox" id="all" checked> Todos</label>' : ''}</div>
             ${groups.map((g) => { const s = byCnpj[g.cnpj] || {}; return `<div class="t-group">
@@ -386,6 +393,11 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
       B.payItem('tranche', r.id, {}, B.reload);
     }));
+    const ircSel = el.querySelector('#irc-mode');
+    if (ircSel) ircSel.onchange = async () => {
+      const v = ircSel.value;
+      try { await run(ircSel, () => rpc('partner_op_interest_set', { p_op: id, p_mode: v || null }), v ? 'Reconhecimento ' + (IRC_LBL[v] || '').toLowerCase() + ' ativado' : 'Reconhecimento só no recebimento'); B.reload(); } catch (_) { ircSel.value = irc.mode || ''; }
+    };
     const ccOn = el.querySelector('#cc-on');
     if (ccOn) ccOn.onclick = async () => {
       const ok = await confirmAction({ title: 'Ativar integralização parcial', text: `O valor líquido de ${brl(fnd.net)} vai para a conta corrente do cedente e a nota passa a correr juros desde o início. Cada integralização baixa essa conta até zerar.`, confirmLabel: 'Ativar' });

@@ -788,3 +788,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Pagamento de rendimentos (sem principal) da 4ª Emissão - 2ª Série (09/12/2026): bruto R$ 18.571,79, IRRF 22,5% R$ 4.178,65, líquido R$ 14.393,14 (Pix de 09/12 na Trio IP, conciliado). O sistema calculava R$ 16.198,32 de rendimento até a data; diferença de R$ 2.373,47 a explicar (forma de capitalização do boletim: IPCA + 12% a.a., pro rata). Valem os valores do boletim.
 - Criados os eventos "Resgate" e "Retenção de IR" das séries 1ª-4 e 4ª-2 (como já havia na 2ª e na 3ª Emissão) e ajustado o lançamento de pagamento de juros ('jur:') para usar a conta do passivo da série. Migração registrada: 20261231110000.
 - IR retido a recolher: saldo credor de R$ 2.402,53 = R$ 4.178,65 (juros 4ª-2) menos R$ 1.776,12 pagos a mais anteriormente; a recolher no próximo DARF.
+
+## 23/12/2026 · Reconhecimento periódico dos juros das operações
+- Nova opção por operação (nota comercial e CCB): periodicidade do reconhecimento dos juros (diária, mensal, trimestral, semestral, anual); padrão continua sendo só no recebimento. Fica no cartão "Reconhecimento dos juros" da página da operação (só administradores alteram).
+- Contabilidade: apropriação em "Juros a receber das operações" (nova conta 1.1.09.004) contra "Juros Recebidos"; no recebimento de cada parcela o juros já apropriado passa de "Juros a receber" para "Juros recebidos" (sem contar a receita duas vezes). Os juros correm linearmente nos dias de cada parcela, a partir do início da operação, e só são lançados a partir do dia do pagamento da operação.
+- SPE-01, SPE-02, SPE-04 e SPE-05 ligadas em "diária". SPE-04 (conta corrente do cedente) não gera lançamentos, pois a opção não se aplica a esse tipo.
+- Posição em 23/12: apropriado SPE-01 R$ 209.913,88 (153 lançamentos), SPE-02 R$ 148.001,96 (59), SPE-05 R$ 2.305,40 (55). Teste em simulação: a receita a mais é igual ao saldo de "Juros a receber", e nenhum lançamento ficou desbalanceado.
+- Limitação: o valor segue as parcelas cadastradas; a correção pelo índice (IPCA/CDI) das operações pós-fixadas não entra. Migração: 20261231120000.
