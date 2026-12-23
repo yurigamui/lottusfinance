@@ -469,3 +469,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Série vinculada: 2ª emissão, série única (mesma das operações de mar–set/2026). Escolha por precedência; confirmar.
 - TANTAN-04 a 07: termo marcado como assinado na data da última assinatura do certificado (27/07, 27/07, 28/07 e 28/09/2026), aprovadas e pagas na data de emissão. Os PDFs não foram anexados (sem upload possível a partir daqui).
 - TANTAN-03 e 08: cadastradas e NÃO aprovadas. O PDF da 8ª não traz assinaturas e o da 3ª não traz o certificado de assinatura; não foi registrada data de assinatura. Aguardam confirmação.
+
+## Notas comerciais Schon 3ª e 4ª (SCHON-03 e SCHON-04)
+- Mesmo caminho da tela de nova operação: nota comercial, 1,95% a.m., bullet, juros trimestrais (8 parcelas), série vinculada à 2ª emissão (por precedência; confirmar).
+- SCHON-03 (R$ 64.042,26, liberação 22/07/2026, vence 22/07/2028): termo assinado em 27/07/2026 (última assinatura do certificado), aprovada e paga na data de liberação. O texto do termo cita emissão e vencimento em junho, mas a liberação e o Anexo II usam julho; foi seguido o Anexo II.
+- SCHON-04 (R$ 106.737,11, liberação 22/12/2026, vence 22/12/2028): o PDF não traz assinaturas; ficou em análise, sem aprovação nem pagamento.
+- Pendente: a planilha enviada como SCHON-02 (R$ 1.789.444,95) já está dentro da SCHON-01 (tranche 2 e parcelas 9 a 16). Aguarda decisão de separar.
