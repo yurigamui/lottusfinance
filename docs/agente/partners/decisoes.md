@@ -847,3 +847,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Feito: escrituração informada nas 4 operações (provisões geradas pelo sistema, C "Escrituração e honorários a pagar" / D "Custo de escrituração") e um lançamento manual de R$ 15.565,53 em 23/12/2026 para reconhecer como despesa os pagamentos à escrituradora que não tinham provisão. Saldo credor da conta 2.1.01.002: R$ 10.735,00.
 - Efeito no resultado: despesa de escrituração de R$ 26.300,53 no total (R$ 10.735,00 nos meses das operações e R$ 15.565,53 em dezembro/2026). Pendência: conferir se esses R$ 15.565,53 pertencem a competências anteriores; as datas das taxas na planilha (22/08, 07/12, 14/12) diferem das datas de início das operações BRIGHT no sistema.
 - Confirmado pelo Yuri em 23/12/2026: o ajuste de R$ 15.565,53 permanece em dezembro/2026.
+
+## 23/12/2026 · JFK Corretora de Seguros: comissões e integralização (Celcoin)
+- Correção do Yuri: os três Pix enviados à JFK Corretora de Seguros (R$ 31.754,03 em 11/07/2025, R$ 14.112,90 em 10/09/2025 e R$ 6.324,95 em 10/11/2025; total R$ 52.191,88) são repasses/comissões, não resgates. Lançados como "Comissão de originação" (D Comissões de originação / C banco) e conciliados.
+- A entrada de R$ 20.000,00 de 17/12/2025 é integralização da 1ª Emissão 4ª Série: criada subscrição de 20 debêntures a PU 1.000 (investidor JFK Corretora de Seguros) e conciliada. A subscrição de mesmo valor de 06/10/2026 (paga pela Trio IP) continua separada.
+- Celcoin: nenhuma linha pendente; razão = extrato = R$ 50,31. Nenhum lançamento desbalanceado.
