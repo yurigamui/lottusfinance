@@ -25,4 +25,9 @@ export const limparTermos = () => { termos = null; };
 export const setFundoSelecionado = (id) => { fundoSelecionado = typeof id === 'string' && id ? id : null; };
 export const getFundoSelecionado = () => fundoSelecionado;
 
-export function limparEstado() { perfil = null; semAcesso = null; termos = null; fundoSelecionado = null; }
+/* Evolução (Parte 3): período e série escolhidos, só memória; nunca URL, título ou storage. Trocar o fundo zera a série. */
+let evoFiltro = { periodo: '12m', serie: null };
+export const getEvoFiltro = () => evoFiltro;
+export const setEvoFiltro = (p) => { evoFiltro = { ...evoFiltro, ...p }; };
+
+export function limparEstado() { perfil = null; semAcesso = null; termos = null; fundoSelecionado = null; evoFiltro = { periodo: '12m', serie: null }; }

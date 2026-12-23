@@ -292,6 +292,90 @@ export async function painel(funderId) {
   } };
 }
 
+/* ---------- evolução (Parte 3) ---------- */
+const PERIODOS = ['6m', '12m', '24m', 'all'];
+const dataIsoOk = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+const nOuNulo = (v) => (v === null || v === undefined ? null : v);
+const cnt = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+
+/* um bloco (fundo ou série): pontos em ordem crescente de data, fluxos por mês, totais do período. Formato inválido: null (a resposta toda vira 'invalido'). */
+function blocoEvolucao(x) {
+  if (!obj(x) || !txt(x.fund_id) || !x.fund_id || !Array.isArray(x.points) || !Array.isArray(x.flows)) return null;
+  const points = []; let ant = '';
+  for (const p of x.points) {
+    if (!obj(p) || !dataIsoOk(p.date) || !numOk(p.value) || !numOk(p.invested) || !numOk(p.quantity)) return null;
+    const d = p.date.slice(0, 10);
+    if (d <= ant) return null; /* datas repetidas ou fora de ordem */
+    ant = d;
+    points.push({ date: d, value: nOuNulo(p.value), invested: nOuNulo(p.invested), quantity: nOuNulo(p.quantity) });
+  }
+  const flows = [];
+  for (const f of x.flows) {
+    if (!obj(f) || !dataIsoOk(f.month) || !numOk(f.contributions) || !numOk(f.redemptions_net) || !numOk(f.interest_net)) return null;
+    flows.push({ month: f.month.slice(0, 7), contributions: nOuNulo(f.contributions), redemptions: nOuNulo(f.redemptions_net), interest: nOuNulo(f.interest_net) });
+  }
+  const t = obj(x.period_totals) && numOk(x.period_totals.contributions) && numOk(x.period_totals.redemptions_net) && numOk(x.period_totals.interest_net)
+    ? { contributions: nOuNulo(x.period_totals.contributions), redemptions: nOuNulo(x.period_totals.redemptions_net), interest: nOuNulo(x.period_totals.interest_net) } : null;
+  const u = obj(x.undated_paid) ? x.undated_paid : {};
+  return { fundId: x.fund_id, fund: txt(x.fund) ? x.fund : '', seriesId: txt(x.series_id) ? x.series_id : null, series: txt(x.series) ? x.series : '', status: x.status === 'closed' ? 'closed' : 'open',
+    pending: cnt(x.pending_redemptions), points, flows, totals: t, undated: cnt(u.contributions) + cnt(u.redemptions) };
+}
+
+/* invest_evolucao(p_funder?, p_period, p_series?): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
+   p_funder e p_series são só filtros (o servidor confere contra os vínculos da sessão). 'busy' e 'invalid_period' viram 'rede' (a tela oferece "Tentar de novo"). Nada é guardado aqui. */
+export async function evolucao({ funder, period, series } = {}) {
+  const args = { p_period: PERIODOS.includes(period) ? period : '12m' };
+  if (typeof funder === 'string' && funder) args.p_funder = funder;
+  if (typeof series === 'string' && series) args.p_series = series;
+  const r = await rpcSessao('invest_evolucao', args, { termosIndisponivel: true });
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!obj(d) || !dataIsoOk(d.as_of) || !obj(d.period) || !txt(d.period.key)) return { kind: 'invalido' };
+  const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
+  if (!funds || (d.selected != null && !txt(d.selected)) || (d.selected_series != null && !txt(d.selected_series))) return { kind: 'invalido' };
+  const sl = lista(d.series_list, (x) => (txt(x.series_id) && x.series_id && txt(x.fund_id) && txt(x.series) ? { seriesId: x.series_id, fundId: x.fund_id, fund: txt(x.fund) ? x.fund : '', series: x.series, status: x.status === 'closed' ? 'closed' : 'open' } : null));
+  let blocos;
+  if (d.selected_series) { const b = blocoEvolucao(d.series_data); blocos = b ? [b] : null; } else blocos = lista(d.totals_series, blocoEvolucao);
+  if (!sl || !blocos) return { kind: 'invalido' };
+  const tr = obj(d.truncated) ? d.truncated : {}; const li = obj(d.limits) ? d.limits : {};
+  return { kind: 'ok', data: {
+    asOf: d.as_of.slice(0, 10), selected: d.selected || null, selectedSeries: d.selected_series || null,
+    period: { key: d.period.key, points: Number.isInteger(d.period.points) ? d.period.points : 0 },
+    funds, seriesList: sl, blocos, truncated: { points: tr.points === true, series: tr.series === true }, limits: { series: li.series },
+  } };
+}
+
+/* ---------- movimentações (extrato) ---------- */
+const KINDS_MOV = ['aporte', 'resgate', 'juros'];
+const STATUS_MOV = ['paid', 'pending'];
+/* invest_movimentos(p_funder, p_series, p_from, p_to, p_kind, p_limit, p_offset): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
+   Todos os parâmetros são só filtros (o servidor confere contra os vínculos da sessão). 'invalid_kind', 'invalid_period' e 'busy' viram 'rede'. Nada é guardado aqui. */
+export async function movimentos({ funder, series, from, to, tipo, limit, offset } = {}) {
+  const args = {};
+  if (typeof funder === 'string' && funder) args.p_funder = funder;
+  if (typeof series === 'string' && series) args.p_series = series;
+  if (dataIsoOk(from)) args.p_from = from.slice(0, 10);
+  if (dataIsoOk(to)) args.p_to = to.slice(0, 10);
+  if (KINDS_MOV.includes(tipo)) args.p_kind = tipo;
+  if (Number.isInteger(limit) && limit > 0) args.p_limit = Math.min(limit, 100);
+  if (Number.isInteger(offset) && offset > 0) args.p_offset = offset;
+  const r = await rpcSessao('invest_movimentos', args, { termosIndisponivel: true });
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!obj(d) || !dataIsoOk(d.as_of) || !Number.isInteger(d.total) || d.total < 0 || !Number.isInteger(d.limit) || !Number.isInteger(d.offset) || !obj(d.summary)) return { kind: 'invalido' };
+  const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
+  const seriesList = lista(d.series_list, (x) => (txt(x.series_id) && x.series_id && txt(x.fund_id) && txt(x.series) ? { seriesId: x.series_id, fundId: x.fund_id, fund: txt(x.fund) ? x.fund : '', series: x.series } : null));
+  const rows = lista(d.rows, (x) => (KINDS_MOV.includes(x.kind) && STATUS_MOV.includes(x.status) && (x.date === null || x.date === undefined || dataIsoOk(x.date)) && txt(x.series) && numOk(x.amount) && numOk(x.quantity) && numOk(x.unit_price)
+    && numOk(x.gross) && numOk(x.iof) && numOk(x.ir) && numOk(x.net)
+    ? { kind: x.kind, status: x.status, date: x.date ? x.date.slice(0, 10) : null, fund: txt(x.fund) ? x.fund : '', series: x.series, quantity: nOuNulo(x.quantity), unitPrice: nOuNulo(x.unit_price),
+        gross: nOuNulo(x.gross), iof: nOuNulo(x.iof), ir: nOuNulo(x.ir), net: nOuNulo(x.net), amount: nOuNulo(x.amount) } : null));
+  if (!funds || !seriesList || !rows) return { kind: 'invalido' };
+  const s = d.summary; const n = (k) => nOuNulo(s[k]);
+  return { kind: 'ok', data: { asOf: d.as_of.slice(0, 10), total: d.total, limit: d.limit, offset: d.offset, funds, seriesList, rows,
+    summary: { contributions: n('contributions'), contributionsCount: cnt(s.contributions_count), redemptions: n('redemptions_net'), redemptionsCount: cnt(s.redemptions_count), interest: n('interest_net'), interestCount: cnt(s.interest_count),
+      pendingRedemptions: n('pending_redemptions_net'), pendingRedemptionsCount: cnt(s.pending_redemptions_count), pendingContributions: n('pending_contributions'), pendingContributionsCount: cnt(s.pending_contributions_count) } } };
+}
+
 /* ---------- recuperar senha (seção 1.5) ---------- */
 /* Destino do link de recuperação: a tela de nova senha. O Auth acrescenta o hash (#access_token=...&type=recovery). */
 const redirectRecuperar = () => location.origin + '/#/nova-senha';
