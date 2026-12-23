@@ -555,3 +555,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - BRIGHT-01: aprovada (data do termo 02/12, sem assinatura digital nos PDFs), paga em 02/12 (R$ 1.920.000,00) e conciliada com a saída do extrato; contabilidade regenerada sem erro.
 - BRIGHT-02 e BRIGHT-03: aceite registrado, mas NÃO aprovadas, porque o bruto delas não cabe na 6ª emissão série única (total R$ 8.235.000,00; alocado R$ 3.596.798,58; bruto BRIGHT-02 R$ 5.254.697,92 e BRIGHT-03 R$ 6.575.397,40; os três brutos somam R$ 15.426.893,90). Resolver exige aumentar o total da série ou usar outra série: decisão do Yuri (tamanho da emissão).
 - Extrato já tem as saídas: 07/12 R$ 1.000.000,00 + R$ 1.000.000,00 + R$ 805.000,00 (BRIGHT-02) e 14/12 R$ 1.510.000,00 + R$ 1.000.000,00 + R$ 1.000.000,00 (BRIGHT-03), pendentes até a aprovação.
+
+## Alocação das séries pelo valor líquido (23/12/2026)
+- Decisão do Yuri: a alocação das debêntures usa o valor LÍQUIDO (liberado) das operações aprovadas/pagas, não o bruto. Aplicado a `_series_allocated`, ao gatilho de série, a `partner_manual_create`, `partner_operation_series` e `partner_set_operation_series` (migração `20261230220000_partners_alocacao_serie_liquido.sql`, aplicada). Listagem de séries e ofertas do Invest acompanham.
+- Efeito: 6ª emissão com R$ 8.235.000,00 passou a caber BRIGHT-01..03 (líquidos somam exatamente o total). Os "alocados" de todas as séries mudaram (menores que antes).
+- BRIGHT-02 e BRIGHT-03 aprovadas, pagas (07/12 e 14/12) e conciliadas com as 3 saídas de cada; BRIGHT-01 já estava. Contabilidade regenerada.
