@@ -868,3 +868,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 23/12/2026 · Balancete: Resultado (receitas − despesas) corrigido
 - O PDF/CSV do balancete somava a conta redutora "(-) Descontos concedidos" (4.1.01.002, natureza D, grupo 4) como receita em vez de subtraí-la: o Resultado de 01/01 a 30/11/2026 saía R$ 9.063,00 (2 × R$ 4.531,50) quando o razão dá R$ 0,00. O sinal do Resultado agora vem do grupo (4 = saldo credor líquido, 5 = saldo devedor líquido), não da natureza da conta. Só o cálculo do rodapé "Resultado" mudou; os saldos por conta e o resumo já estavam certos. Não testado no navegador.
+
+## 23/12/2026 · Valorização da 1ª Emissão - 4ª Série passa a refletir no PU
+- Decisão do Yuri: a valorização/desvalorização mensal que zera o resultado deve aparecer no PU da série. Os 20 lançamentos manuais de abril/2025 a novembro/2026 foram removidos e substituídos por 20 PUs de fim de mês (`debenture_valuations`, 30/04/2025 a 30/11/2026), calculados um a um (secante + bisseção contra `_acct_sync`) até o resultado de cada mês fechar em R$ 0,00; o sistema gera os lançamentos `val:` sozinho. PU em 30/04/2025: 1.589,5468; em 30/11/2026: 1.552,6400 (partindo de 1.000,00). Nenhum ajuste de centavos foi necessário. Passivo da série inalterado (R$ 6.702.443,33).
+- Março/2025 (desvalorização de R$ 22.500,00) continua como lançamento manual: ainda não havia debêntures integralizadas (a primeira é de 03/04/2025), então não há PU a mover.
+- Dezembro/2026 fica de fora (resultado R$ 1.991,68) e o PU continua o de 30/11/2026. Se algum resultado mensal mudar depois (novos lançamentos, conciliações, ajustes), o mês deixa de fechar em zero e os PUs seguintes precisam ser recalculados.
+- Efeito: o PU agora afeta o valor das posições e dos resgates futuros dessa série; o resgate de 17/09/2026 (457 debêntures, R$ 510.395,19) já estava pago e não muda.
