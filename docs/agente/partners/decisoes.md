@@ -838,3 +838,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 ## 23/12/2026 · Valorização da 5ª Emissão limitada ao valor contratual
 - Decisão do Yuri: a valorização da 5ª Emissão - Série Única deve usar o valor contratual das parcelas da CONTE-01, não o valor recebido a mais. Valorização de 01/09: R$ 425.000,00 (era 425.656,45); de 01/12: R$ 1.085.000,00 (era 1.143.844,89). PU da série em 23/12: 1.091,589863 (era 1.094,692301). Resultado de dezembro: R$ 25.792,21 (era −R$ 33.052,68), antes de qualquer outra mudança.
 - Aplicado só à 5ª Emissão. Outras séries ainda valorizam pelo recebido: CALURE-01 +R$ 250,00 (1ª-4), PADRAO-03 +R$ 848,89 e TANTAN-02 +R$ 0,03 (3ª). Pendente decidir se vale a mesma regra para todas. Migração: 20261231210000.
+
+## 23/12/2026 · Pix de R$ 4.206,22 ao Ministério da Fazenda classificado como IR
+- Decisão do Yuri: o pagamento de 17/12/2026 (Trio IP) passou do evento "A classificar" para "Recolhimento de IR retido". "Valores a classificar" zerou. IR retido a recolher passou de saldo credor R$ 2.402,53 para saldo devedor de R$ 1.803,69, ou seja, o IR pago já supera o retido registrado; ver pendência sobre R$ 11.101,59 pagos a menos em resgates (desconto futuro) e conferir se o tributo era IR de resgates.
