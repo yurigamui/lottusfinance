@@ -498,3 +498,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - ID CTVM (01/12: R$ 5.000,00, R$ 1.065,53 e R$ 500,00): lançados com o evento "Custo de escrituração" (baixa "Escrituração e honorários a pagar", 2.1.01.002). Saldo a pagar caiu de R$ 6.667,94 para R$ 102,41.
 - 25 tarifas Pix de dezembro como despesa bancária e 1 pagamento ao Ministério da Fazenda como "A classificar".
 - Ficam aprovadas e não pagas: PADRAO-03 e PITANGA-01 (março; extrato da Trio de março/abril não importado).
+
+## Integralizações de debêntures (dezembro/2026)
+- 14 boletins de subscrição lidos (um deles é aditivo de cronograma). Série definida pelo texto de cada boletim; investidores cadastrados como "investidor" (CPF/CNPJ do boletim; o investidor do exterior sem endereço, por orientação do Yuri).
+- 1ª emissão 4ª série: R$ 20.000,00 (06/10) e R$ 500.000,00 (17/09). 4ª emissão 1ª série: R$ 2.000.000,00 (04/09) e R$ 300.000,00 (22/09). 5ª emissão: 11 integralizações pagas (R$ 20.490.030,00) + 1 pendente de R$ 713.000,00 em 01/03/2027, conforme o aditivo; o saldo do total subscrito (R$ 2.796.970,00) foi estornado, segundo o Yuri, e não foi lançado.
+- 6ª emissão: três investidores com 640 mil (02/12), 935 mil (07/12) e 1,17 mi (14/12) cada. As emissões 7ª e 8ª não existem (decisão do Yuri): tudo na 6ª, cujo total subiu de R$ 1.920.000,00 para R$ 8.235.000,00; as séries 7ª e 8ª vazias foram apagadas.
+- Conciliação: entradas de 02/12 e 07/12 ligadas por conta de origem (mesma conta = mesma pessoa; mapeamento inferido, não confirmado). 14/12: duas transações por pessoa (R$ 1.000.000,00 + R$ 170.000,00). Aditivo de setembro: boletim R$ 1.574.344,00 x extrato R$ 1.574.343,55 (R$ 0,45 de diferença, ligadas manualmente). Investidor do exterior: 6 Pix de R$ 45.000,00 (14 a 21/09) + R$ 30.000,00 (22/09), mesma conta de origem. JFK 1: R$ 4.380,00 (06/10) + R$ 15.620,00 (09/11).
+- Não verificado: assinaturas da maioria dos boletins (só a página 1 foi lida); tela não testada no navegador.
