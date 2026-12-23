@@ -628,3 +628,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Fundo: criado o evento "Resgate | 2ª Emissão - Série Única" (D passivo da série 2ª Emissão / C Resgates a pagar), ligado à série; regra `pg_resgate` aponta para "Pagamento de resgate" (D Resgates a pagar / C Banco).
 - Resultado dos 18 resgates: passivo D R$ 4.287.116,13; IR retido C R$ 200.211,57; banco C R$ 4.086.904,56 (= soma dos Pix); Resgates a pagar zerado.
 - Pendente: pagamento do IR (DARF) e as demais séries ainda sem evento de resgate.
+
+- **IR dos resgates (23/12/2026):** 4 boletos conciliados no evento "Recolhimento de IR retido" (01/07 R$ 55.578,57; 05/08 R$ 32.333,52; 02/10 R$ 74.911,83; 05/11 R$ 46.817,61 = R$ 209.641,53). IR retido pelos 18 resgates: R$ 200.211,57; a conta 2.1.03.001 fica com saldo devedor de R$ 9.429,96 (pago a mais que o calculado). Não ajustado; aguarda o Yuri. Boletos de 21/09 (R$ 9.344,16) e 15/05 (R$ 61.579,20) seguem sem conciliar.
