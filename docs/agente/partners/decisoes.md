@@ -675,3 +675,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Criada a TRIOTEC-01 (R$ 1.500.000, início 27/04/2026, 2,5% a.m., Price) com o plano do 1º Aditivo: parcela de 01/09/2026 (R$ 130.464,96) e 11 parcelas de R$ 172.639,91 de 01/01 a 01/11/2027 (carência de 01/10 a 01/12 com juros capitalizados). O sistema recalculou a divisão entre juros e principal de cada parcela por conta própria; o total (R$ 2.029.503,97) confere com o termo.
 - Saída conciliada como pagamento da operação; a parcela de 01/09 (+130.464,96, pagador Trio Securitizadora) baixada e conciliada.
 - Termo registrado como assinado fora do sistema, sem PDF anexado.
+
+## 2026-12-23 · Conta contábil dos resgates e idas e voltas com a J3FK/JFK
+
+- Os resgates da 2ª Emissão debitavam a conta de sistema "Debêntures · 2ª Emissão · Série Única" (2.1.02.02.001), enquanto integralização e valorização usam "2ª Emissão - Série Única" (2.1.02.002.01). Migração `20261231010000_partners_resgate_conta_da_serie.sql` (aplicada): no lançamento do resgate, quando a série tem evento de resgate, a conta de débito do principal passa a ser a do evento (e a valorização, a despesa do evento de valorização da série). Contabilidade regenerada: os R$ 6.233.108,46 de resgates agora estão em 2.1.02.002.01; a conta de sistema ficou sem movimento. Vale para as demais séries que ganharem evento de resgate.
+- Idas e voltas com a J3FK e a JFK sem efeito líquido, lançadas com os eventos de transferência entre contas (conta em trânsito, saldo zero): 09/01/2026 (-100.000 e -900.000), 13/01 (+1.000.000), 31/08 (-201.000) e 03/09 (+201.000). A conciliação em lote do sistema não aceita seleção com soma zero e sem itens.
