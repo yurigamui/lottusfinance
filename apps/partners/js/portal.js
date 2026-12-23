@@ -197,6 +197,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const o = d.operation, c = d.company, a = x.assignor || {}, bh = a.behavior || {};
     const ff = o.instrument === 'fluxo_futuro' ? await rpc('partner_ff_status', { p_op: id }).catch(() => null) : null;
     const idx = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_indexer', { p_op: id }).catch(() => null) : null;
+    const fnd = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_fundings', { p_op: id }).catch(() => null) : null;
     // Confere a chave de acesso da NF-e (44 dígitos, dígito verificador módulo 11)
     const keyOk = (k) => {
       const d = String(k || '').replace(/\D/g, ''); if (d.length !== 44) return false;
@@ -302,6 +303,13 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const trEditOk = !!(note && note.can_edit) || (canBaixaTr && me.is_admin !== false);
     const AMORT_LBL = { price: 'Price', sac: 'SAC', bullet: 'Bullet' };
     const amortOp = AMORT_LBL[String((note && note.amortization) || o.amortization || x.amortization || '').toLowerCase()] || '';
+    const ccCanOn = !!fnd && !fnd.cc && (x.status || o.status) === 'approved' && !trList.some((r) => r.status === 'paid') && me.is_admin !== false;
+    const ccCardHtml = !fnd || (!fnd.cc && !ccCanOn) ? '' : fnd.cc ? `<div class="card" id="cc-card"><div class="card-head"><h2>Conta corrente do cedente</h2><span class="small muted">${brl(fnd.funded)} de ${brl(fnd.net)}</span></div>
+        <div class="small muted" style="margin:0 0 8px">A nota corre juros sobre o valor todo desde o início; o fundo integraliza conforme tem caixa. Quando o saldo chega a zero, a operação fica paga.</div>
+        <dl class="kv"><dt>Integralizado</dt><dd>${brl(fnd.funded)}</dd><dt>Falta integralizar</dt><dd><b>${brl(fnd.remaining)}</b></dd></dl>
+        ${fnd.items.length ? `<div style="overflow:auto"><table class="mini"><thead><tr><th>Data</th><th class="num">Valor</th><th>Extrato</th><th></th></tr></thead><tbody>${fnd.items.map((r) => `<tr><td>${date(r.funded_on)}</td><td class="num"><b>${brl(r.amount)}</b></td><td>${r.lines ? `${r.lines} ${r.lines === 1 ? 'linha' : 'linhas'}` : '—'}</td><td class="num">${Number(fnd.remaining) > 0 && me.is_admin !== false ? `<button class="btn ghost sm" data-fundundo="${esc(r.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small muted">Nenhuma integralização registrada.</div>'}
+        ${Number(fnd.remaining) > 0 && me.is_admin !== false ? '<div class="row" style="margin-top:10px"><button class="btn sm" id="cc-fund">Registrar integralização</button></div>' : ''}</div>`
+      : `<div class="card" id="cc-card"><div class="card-head"><h2>Integralização parcial</h2></div><div class="small muted" style="margin-bottom:10px">Use quando o valor da nota é definido de uma vez, mas o fundo só integraliza aos poucos. Cria a conta corrente do cedente com o valor líquido a integralizar.</div><button class="btn secondary sm" id="cc-on">Ativar integralização parcial</button></div>`;
     const trCardHtml = !trList.length ? '' : (() => {
       const TS = { paid: ['Paga', 'success'], pending: ['A pagar', 'warning'], cancelled: ['Cancelada', ''] };
       const tot = trList.filter((r) => r.status !== 'cancelled').reduce((n, r) => n + Number(r.amount), 0);
@@ -338,7 +346,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         </div></aside>
         <div class="stack">
           ${ffHtml}
-          ${noteHtml}${trCardHtml}
+          ${noteHtml}${trCardHtml}${ccCardHtml}
           ${ff || (note && !items.length) ? '' : `<div class="card titles">
             <div class="card-head"><h2>Títulos</h2>${selectable ? '<label class="small check-all"><input type="checkbox" id="all" checked> Todos</label>' : ''}</div>
             ${groups.map((g) => { const s = byCnpj[g.cnpj] || {}; return `<div class="t-group">
@@ -378,6 +386,37 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       const r = (note.tranches || []).find((q) => String(q.id) === b.dataset.tpay); if (!r) return;
       B.payItem('tranche', r.id, {}, B.reload);
     }));
+    const ccOn = el.querySelector('#cc-on');
+    if (ccOn) ccOn.onclick = async () => {
+      const ok = await confirmAction({ title: 'Ativar integralização parcial', text: `O valor líquido de ${brl(fnd.net)} vai para a conta corrente do cedente e a nota passa a correr juros desde o início. Cada integralização baixa essa conta até zerar.`, confirmLabel: 'Ativar' });
+      if (ok == null) return;
+      try { await run(ccOn, () => rpc('partner_op_cc_set', { p_op: id, p_on: true }), 'Integralização parcial ativada'); B.reload(); } catch (_) { /* já avisado */ }
+    };
+    el.querySelectorAll('[data-fundundo]').forEach((b) => (b.onclick = async () => {
+      const ok = await confirmAction({ title: 'Desfazer integralização', text: 'Desfazer esta integralização? O saldo a integralizar volta ao valor anterior e as linhas do extrato ligadas a ela voltam a pendentes.', confirmLabel: 'Desfazer', danger: true });
+      if (ok == null) return;
+      try { await run(b, () => rpc('partner_op_fund_undo', { p_id: b.dataset.fundundo }), 'Integralização desfeita'); B.reload(); } catch (_) { /* já avisado */ }
+    }));
+    const ccFund = el.querySelector('#cc-fund');
+    if (ccFund) ccFund.onclick = async () => {
+      const accs = await rpc('partner_bank_accounts').catch(() => []);
+      const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const bx = modal({ title: 'Registrar integralização', subtitle: `Falta integralizar ${brl(fnd.remaining)}.`,
+        body: `<form id="cf" novalidate class="stack"><div class="field"><label for="cf-v">Valor</label>${B.affix('<input class="input" id="cf-v" name="v" data-mask="money" inputmode="decimal" placeholder="0,00">', { pre: 'R$' })}</div>
+          <div class="field"><label for="cf-d">Data do pagamento</label><input class="input" id="cf-d" name="d" data-mask="date" inputmode="numeric" value="${esc(B.mask.toBr(today))}"></div>
+          <div class="field"><label for="cf-a">Conta que pagou</label><select class="input" id="cf-a" name="a">${(accs || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select></div>
+          <div class="error-box" id="cf-e" hidden></div></form>`,
+        foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Registrar</button>' });
+      B.mask.attach(bx);
+      bx.querySelector('[data-act=cancel]').onclick = () => closeModal();
+      bx.querySelector('[data-act=ok]').onclick = async (ev) => {
+        const er = bx.querySelector('#cf-e'), f = bx.querySelector('#cf'), v = B.mask.parse(f.v.value) || 0, dt = B.mask.iso(f.d);
+        if (!(v > 0) || !dt) { er.hidden = false; er.textContent = 'Informe valor e data.'; return; }
+        if (v > Number(fnd.remaining) + 0.005) { er.hidden = false; er.textContent = `O valor passa do que falta (${brl(fnd.remaining)}).`; return; }
+        try { await run(ev.currentTarget, () => rpc('partner_op_fund', { p: { op_id: id, amount: v, date: dt, account_id: f.a.value || null } }), 'Integralização registrada'); closeModal(); B.reload(); }
+        catch (e) { er.hidden = false; er.textContent = B.message(e); }
+      };
+    };
     const wireTr = () => { const te = el.querySelector('#tr-edit'); if (!te) return; te.onclick = () => {
       const pend = (note.tranches || []).filter((r) => r.status === 'pending');
       const paid = (note.tranches || []).filter((r) => r.status === 'paid').reduce((n, r) => n + Number(r.amount), 0);

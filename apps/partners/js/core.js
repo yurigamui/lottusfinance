@@ -151,6 +151,10 @@
     interest_no_boletim: 'Pagamento de juros não tem boletim. Consulte os valores no detalhe do pagamento.',
     /* Configurações › Marca (forbidden e invalid_phone têm texto próprio em js/marca.js, porque outras telas já usam estes códigos com outro sentido) */
     invalid_input: 'Confira os valores informados.',
+    funding_incomplete: 'Esta operação está em conta corrente do cedente e ainda tem valor a integralizar. Registre as integralizações até zerar o saldo.',
+    above_remaining: 'O valor passa do que falta integralizar nesta operação.',
+    has_paid_tranches: 'A operação já tem tranches pagas; não dá para usar a integralização parcial.',
+    has_fundings: 'Desfaça as integralizações antes de desativar a conta corrente do cedente.',
     tranches_sum: 'A soma das tranches precisa ser igual ao valor líquido da operação. Ajuste os valores e tente de novo.',
     unknown_field: 'Campo desconhecido. Atualize a página e tente de novo.',
     invalid_name: 'O nome deve ter de 2 a 60 caracteres, sem < ou >.',
