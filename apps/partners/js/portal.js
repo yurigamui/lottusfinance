@@ -196,6 +196,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const note = await rpc('partner_operation_note', { p_id: id }).catch(() => null);
     const o = d.operation, c = d.company, a = x.assignor || {}, bh = a.behavior || {};
     const ff = o.instrument === 'fluxo_futuro' ? await rpc('partner_ff_status', { p_op: id }).catch(() => null) : null;
+    const idx = (o.instrument === 'nota_comercial' || o.instrument === 'ccb') ? await rpc('partner_op_indexer', { p_op: id }).catch(() => null) : null;
     // Confere a chave de acesso da NF-e (44 dígitos, dígito verificador módulo 11)
     const keyOk = (k) => {
       const d = String(k || '').replace(/\D/g, ''); if (d.length !== 44) return false;
@@ -329,7 +330,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
           <dl class="lines">
             <dt>Você paga</dt><dd><b id="sel-net">${brl(o.net)}</b></dd>
             ${x.lottus_amount != null && Number(x.lottus_amount) > 0 ? `<dt title="Remuneração da Lottus nesta operação (spread e tarifa), paga junto com o Pix ao cedente">Parte da Lottus</dt><dd id="sel-lottus">${brl(x.lottus_amount)}</dd>` : ''}
-            <dt>Taxa</dt><dd>${pct(o.monthly_rate)} a.m.</dd>
+            ${idx && idx.rate_kind === 'pos' ? `<dt>Taxa</dt><dd>${idx.rate_index === 'ipca' ? 'IPCA' : 'CDI'} + ${String(idx.spread_aa).replace('.', ',')}% a.a.</dd><dt title="Valor liberado corrigido pelo índice e pelo spread até hoje">Liberado atualizado</dt><dd>${brl(idx.updated)}${idx.projected ? ' <span class="small muted">· índice projetado</span>' : ''}</dd>` : `<dt>Taxa</dt><dd>${pct(o.monthly_rate)} a.m.</dd>`}
             ${amortOp ? `<dt>Tipo de parcelas</dt><dd id="sel-amort">${esc(amortOp)}</dd>` : ''}
             ${o.start_date ? `<dt>Início</dt><dd>${date(o.start_date)}</dd>` : ''}${o.end_date && o.end_date < '2099' ? `<dt>Término</dt><dd>${date(o.end_date)}</dd>` : ''}
           </dl>

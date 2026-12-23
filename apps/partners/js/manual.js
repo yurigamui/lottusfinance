@@ -59,6 +59,7 @@
           <div class="field full"><label id="amt-l">Valor de face</label>${B.affix('<input class="input" name="amount" data-mask="money" placeholder="0,00">', { pre: 'R$' })}</div>
           <div class="field" id="rk-row" style="display:none"><label>Tipo de taxa</label>${B.seg('rk', [['pre', 'Pré-fixada'], ['pos', 'Pós-fixada']], 'pre')}</div>
           <div class="field" id="ri-row" style="display:none"><label>Indexador</label>${B.seg('ri', [['cdi', 'CDI +'], ['ipca', 'IPCA +']], 'cdi')}</div>
+          <div class="help" id="idx-help" style="display:none;grid-column:1/-1">As parcelas abaixo mostram só o spread (a projeção do contrato). O índice (CDI ou IPCA) corrige o valor e aparece na operação como valor liberado atualizado.</div>
           <div class="field"><label id="rate-l">Taxa</label>${B.affix('<input class="input" name="rate" data-mask="rate" placeholder="0,00">', { suf: '% a.m.' })}</div>
           <div class="field"><label>Parcelas</label><input class="input" name="n" data-mask="int" value="1"></div>
           <div class="field" id="am-row"><label for="am-sel">Tipo de parcelas</label><select class="input" id="am-sel" name="amort"><option value="price">Price (parcela fixa)</option><option value="sac">SAC (amortização igual)</option><option value="bullet">Bullet (principal no fim)</option></select><div class="help" id="am-help"></div></div>
@@ -90,12 +91,14 @@
         <div class="error-box" id="nf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Criar operação</button>' });
     const f = box.querySelector('#nf'), err = box.querySelector('#nf-err'), sched = box.querySelector('#sched');
-    B.rateUnit(f.rate, () => (isCf() ? null : isFf() ? (f.rk.value === 'pre' ? 1 : null) : parseInt(f.period.value, 10) || 1));
+    B.rateUnit(f.rate, () => (isCf() ? null : isPos() ? null : isFf() ? (f.rk.value === 'pre' ? 1 : null) : parseInt(f.period.value, 10) || 1));
     let manual = null, tmr = null;
     const isFf = () => f.instrument.value === 'fluxo_futuro';
+    const isLoanIdx = () => f.instrument.value === 'nota_comercial' || f.instrument.value === 'ccb';
+    const isPos = () => (isFf() || isLoanIdx()) && f.rk.value === 'pos';
     const party = (list, sel) => (sel.value === '' ? null : list[+sel.value]);
     const payload = () => { const c = party(ceds, f.ced), s = party(sacs, f.sac);
-      return { instrument: f.instrument.value, rate_kind: isFf() ? (f.rk.value === 'pre' && f.rate.dataset.unit === 'ap' ? 'periodo' : f.rk.value) : 'pre', rate_index: isFf() && f.rk.value === 'pos' ? f.ri.value : null, amount: num(f.amount.value), monthly_rate: B.rateMonthly(f.rate), n: isFf() ? 1 : parseInt(f.n.value, 10) || 1, period_months: isFf() ? 1 : parseInt(f.period.value, 10) || 1, first_due: isFf() ? B.mask.iso(f.start_date) : B.mask.iso(f.first_due), start_date: B.mask.iso(f.start_date),
+      return { instrument: f.instrument.value, rate_kind: isFf() ? (f.rk.value === 'pre' && f.rate.dataset.unit === 'ap' ? 'periodo' : f.rk.value) : (isPos() ? 'pos' : 'pre'), rate_index: isPos() ? f.ri.value : null, amount: num(f.amount.value), monthly_rate: B.rateMonthly(f.rate), n: isFf() ? 1 : parseInt(f.n.value, 10) || 1, period_months: isFf() ? 1 : parseInt(f.period.value, 10) || 1, first_due: isFf() ? B.mask.iso(f.start_date) : B.mask.iso(f.first_due), start_date: B.mask.iso(f.start_date),
         installments: manual, ...(isFf() || manual ? {} : { amortization: f.amort.value }), series_id: f.series.value || null,
         cedente: { cnpj: c ? c.cnpj : '', legal_name: c ? c.legal_name : '' }, sacado: { cnpj: s ? s.cnpj : '', legal_name: s ? s.legal_name : '' } }; };
     const showErr = (m, keep) => { err.hidden = !m; err.textContent = m || ''; err.dataset.keep = m && keep ? '1' : ''; };
@@ -137,8 +140,9 @@
       f.amort.disabled = !!manual;
       amHelp.textContent = manual ? 'Parcelas informadas à mão: o tipo de parcelas não se aplica. Para usar Price, SAC ou Bullet, volte ao cálculo automático alterando valor, taxa, parcelas ou datas.' : f.instrument.value === 'cessao' ? 'Em cessão, Price e SAC dividem o valor igualmente e Bullet gera uma parcela única no último vencimento.' : '';
       box.querySelector('#tr-sec').style.display = '';
-      const pos = isFf() && f.rk.value === 'pos';
-      box.querySelector('#rk-row').style.display = isFf() ? '' : 'none'; box.querySelector('#ri-row').style.display = pos ? '' : 'none';
+      const pos = isPos();
+      box.querySelector('#rk-row').style.display = (isFf() || isLoanIdx()) ? '' : 'none'; box.querySelector('#ri-row').style.display = pos ? '' : 'none';
+      box.querySelector('#idx-help').style.display = pos && isLoanIdx() ? '' : 'none';
       box.querySelector('#rate-l').textContent = pos ? 'Spread (acima do ' + (f.ri.value === 'ipca' ? 'IPCA' : 'CDI') + ')' : 'Taxa';
     };
     let nfe = null;
