@@ -603,3 +603,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Junta Comercial do Paraná**: R$ 404,05 (14/12) com o evento "Pagamento de Taxas de Junta Comercial".
 - Trio Securitizadora: mantida pendente por decisão do Yuri.
 - Pendentes desta rodada: Pitanga/Padrão de março, baixa das cobranças de março, resgates de debêntures com IR.
+
+## Pitanga e cobranças de março (23/12/2026)
+
+- **PITANGA-01**: tranches de R$ 1.445.162,39 (25/03) e R$ 447.361,24 (26/03) pagas pela Conta Trio IP e conciliadas como "operação". Parcelas 1 e 2 (R$ 112.885,56 em 25/06 e 25/09) baixadas com as entradas do extrato, sem diferença. Parcela 3 (25/12) segue em aberto.
+- **Cobranças de março já pagas** conciliadas por "parcela" às entradas do extrato: SCHON-01 #9, GARANTIZA-01 #1, TANTAN-01 #2, IDEAL-01 #4, COMB-01 #3.
+- **Não conciliadas**: DSPERS-01 #3 (R$ 11.425,88, sem entrada correspondente); PADRAO-01 #2 + PADRAO-02 #1 (2 × R$ 119.296,33 contra entrada de R$ 238.586,66, R$ 6,00 a menos); PADRAO-03 (saída de R$ 238.592,66 com devolução de R$ 238.586,66 no mesmo dia, aguardando decisão do Yuri).
