@@ -662,3 +662,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Termos das operações novas registrados como assinados fora do sistema, sem PDF anexado.
 - Trio Securitizadora: TRIOSEC-05 criada (R$ 200.000, 25/02 a 17/03/2026) e quitada.
 - Pendente: tarifa Pix de R$ 0,99 (16/03) da Credit4Sure; J3FK e Trio Tecnologia.
+
+## 2026-12-23 · J3FK (fluxo futuro)
+
+- Lançadas J3FK-01 (R$ 1.500.000, 02/03/2026), J3FK-02 (R$ 500.000, 10/04/2026) e J3FK-03 (R$ 500.000, 18/05/2026), todas em aberto, sem juros (face = valor pago). Vencimento = data de início, conforme o relatório da cessionária.
+- Saídas conciliadas na conta Celcoin: 02/03 (2 × 750.000), 13/04 e 18/05 (500.000 cada, lançadas como transferência interna no extrato).
+- Pendente: par de 31/08 (-201.000) e 03/09 (+201.000) com a J3FK, sem operação; Trio Tecnologia (nota comercial) segue sem lançar por falta da saída de R$ 1.500.000.
