@@ -585,3 +585,6 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## SPE-03 quitada (23/12/2026)
 - Decisão do Yuri: perdoar o saldo de R$ 4.521,00. Lançado como desconto concedido (débito em descontos concedidos, crédito no principal do fluxo futuro, em 08/10/2026), registrado como perdoado no recebimento, cobrança baixada e operação em "quitada". Saldo em 23/12/2026: R$ 0,00. Contabilidade regenerada e o lançamento do desconto permaneceu.
+
+## SPE-03: ajuste da baixa (23/12/2026)
+- Decisão do Yuri: reduzir os juros da baixa para o recebimento de R$ 1.159.832,59 quitar a operação. Baixa ajustada para R$ 9.832,59 de juros e R$ 1.150.000,00 de principal; os R$ 4.521,00 de juros calculados a mais não foram cobrados (perdoados). SPE-03 liquidada; lançamento contábil da baixa corrigido na mesma proporção (ajuste direto no banco, sem tela).
