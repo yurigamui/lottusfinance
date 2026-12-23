@@ -21,16 +21,20 @@
 --       quantidade zero hoje e sem resgate pendente, P2-04). Pontos por série SÓ com p_series (uma série por chamada); com p_series a chamada devolve series_data e totals_series vem vazio (o front reutiliza os totais já recebidos).
 --   Limites (hipóteses medidas em docs/agente/invest/arquitetura-parte-3.md): no máximo 61 pontos; custo = pontos x aportes pagos do escopo <= 3000 (acima disso o período é reduzido do mais antigo para o mais novo e
 --       truncated.points = true); no máximo 50 séries na lista (truncated.series; os totais continuam somando TODAS as séries).
+--   Sem aporte pago datado no escopo: period.points = 0 e period.from = null (estado vazio); totals_series traz o fundo com pontos e fluxos vazios e zeros.
 --   Resposta: {as_of, selected, selected_series, period{key,from,to,step,points}, funds[], totals_series[], series_list[], series_data, truncated{points,series}, limits{points,series,cost}}.
 --       Lista branca de chaves: NUNCA devolve document, email, investor, investor_id, indexer, rate, comissão, originador ou dado de oferta.
 --       Diferenças conhecidas com o Painel no último ponto além do resgate pendente: aporte/resgate 'paid' com pay_date futuro (o Painel os conta, a Evolução só até as_of). Ver arquitetura-parte-3.md.
 --   Leitura pura (stable, não grava).
---   (B) Um índice em debenture_subscriptions (investor_id, series_id) para os filtros por investidor (create index if not exists).
---       CONFERIR EM PRODUÇÃO antes de aplicar se já existe índice equivalente (pg_indexes de debenture_subscriptions); se existir, remover (B) da migração aprovada. debenture_redemptions já tem (series_id, investor_id).
+--   (B) NENHUM índice novo (decisão do Maestro após a auditoria 3.1 a 3.3: sem ganho com 118 aportes; reavaliar com pg_stat_user_indexes quando houver volume). debenture_redemptions já tem (series_id, investor_id).
+--   (C) Proteção de recurso (auditoria A1): `set statement_timeout to '5s'` na função e trava por usuário (pg_try_advisory_xact_lock): uma chamada por vez por usuário; a concorrente recebe 'busy' (depois
+--       das guardas, do vínculo e da validação dos parâmetros). MEDIDO: o SET de função NÃO interrompe a consulta que já está em andamento (com 1 ms a chamada terminou normalmente em ~390 ms); o teto efetivo é o statement_timeout do papel, a trava por usuário e o limite de custo.
+--   (D) Mais de um cadastro (party_id) do mesmo usuário no mesmo fundo (PK de invest_accounts é (user_id, party_id)): os valores, aplicados, fluxos e contagens SOMAM os cadastros por série e por fundo;
+--       series_list e series_data trazem cada série uma única vez (igual ao invest_painel, que soma os cadastros nos totais).
 --
 -- Pré-condições verificadas no início (aborta com mensagem se faltar algo).
 -- NÃO muda: invest_painel, as RPCs da Parte 1, _positions, _position_*, _lot_pu*, _series_pu e demais funções de Partners, tabelas e RLS.
--- Reverter: supabase/rollback/20261213_invest_evolucao_reverter.sql (remove invest_evolucao e o índice). ANTES de reverter a migração 20261212100000 (a trava dela aborta enquanto invest_evolucao existir).
+-- Reverter: supabase/rollback/20261213_invest_evolucao_reverter.sql (remove invest_evolucao). ANTES de reverter a migração 20261212100000 (a trava dela aborta enquanto invest_evolucao existir).
 -- Teste local: PG_ONLY='invest' bash scripts/test-db.sh   (supabase/tests/invest_evolucao.sql).
 
 -- ---------- pré-condições ----------
@@ -49,9 +53,6 @@ begin
   end if;
 end $pre$;
 
--- ---------- (B) índice ----------
-create index if not exists debenture_subscriptions_investor_series_idx on public.debenture_subscriptions (investor_id, series_id);
-
 -- ---------- (A) invest_evolucao ----------
 create or replace function public.invest_evolucao(p_funder uuid default null, p_period text default '12m', p_series uuid default null)
  returns jsonb
@@ -59,6 +60,7 @@ create or replace function public.invest_evolucao(p_funder uuid default null, p_
  stable
  security definer
  set search_path to ''
+set statement_timeout to '5s'
 as $function$
 declare
   c_max_points constant int := 61;     -- RN3.1.4 (hipótese da ficha)
@@ -82,6 +84,10 @@ begin
   end if;
   if p_period is null or p_period not in ('6m', '12m', '24m', 'all') then
     raise exception 'invalid_period';
+  end if;
+  -- uma chamada por vez por usuário (auditoria A1); a concorrente falha rápido e o front tenta de novo
+  if not pg_try_advisory_xact_lock(hashtextextended('invest_evolucao:' || v_uid::text, 0)) then
+    raise exception 'busy';
   end if;
   v_today := public._today_br();
   v_cur := v_today - (extract(day from v_today)::int - 1);   -- primeiro dia do mês corrente (aritmética de data pura, sem fuso)
@@ -113,6 +119,9 @@ begin
   where b.status = 'paid' and b.pay_date is not null and (v_pfund is null or x.fund_id = v_pfund) and (p_series is null or x.series_id = p_series);
 
   -- eixo: primeiro dia do primeiro mês; controle de custo reduz o período do mais antigo para o mais novo
+  if v_first is null or v_first > v_today then
+    v_start := null; v_months := 0;   -- sem aporte pago datado até hoje: estado vazio (period.points = 0, from = null)
+  else
   v_start := case p_period when '6m' then (v_cur - make_interval(months => 5))::date when '12m' then (v_cur - make_interval(months => 11))::date
                            when '24m' then (v_cur - make_interval(months => 23))::date
                            else least(coalesce(v_first - (extract(day from v_first)::int - 1), v_cur), v_cur) end;
@@ -124,6 +133,7 @@ begin
     v_trunc_points := true;
   end if;
   v_months := (extract(year from v_cur)::int - extract(year from v_start)::int) * 12 + extract(month from v_cur)::int - extract(month from v_start)::int + 1;
+  end if;
 
   with
   sc as (select c.* from jsonb_to_recordset(v_sers) as c(fund_id uuid, fund text, party_id uuid, series_id uuid, series text, first_paid date) where v_pfund is null or c.fund_id = v_pfund),
@@ -131,26 +141,31 @@ begin
   ax as (select (v_start + make_interval(months => i))::date as m0, least((v_start + make_interval(months => i + 1))::date - 1, v_today) as d from generate_series(0, v_months - 1) i),
   -- única chamada cara: valor por série e por data (uma vez; só a partir do primeiro aporte da série)
   vv as materialized (
-    select c.series_id, c.grp, a.d, round(public._position_value(c.series_id, c.party_id, a.d), 2) as v
+    select c.series_id, c.party_id, c.grp, a.d, round(public._position_value(c.series_id, c.party_id, a.d), 2) as v
     from scc c join ax a on c.first_paid is not null and a.d >= c.first_paid),
   fu as (select ff.funder_id as fund_id, ff.fund, (select min(s.first_paid) from sc s where s.fund_id = ff.funder_id) as first_paid
          from (select distinct ia.funder_id, coalesce(f.trade_name, f.legal_name) as fund
                from public.invest_accounts ia join public.funders f on f.id = ia.funder_id
                where ia.user_id = v_uid and f.active is true and (p_funder is null or ia.funder_id = p_funder) and (v_pfund is null or ia.funder_id = v_pfund)) ff),
-  un as (select fu.fund_id, fu.fund, fu.first_paid, fu.fund_id as grp, null::uuid as series_id, null::uuid as party_id, null::text as series, null::date as s_first from fu where p_series is null
+  -- uma linha por fundo (sem p_series) ou por série (com p_series), mesmo que o usuário tenha mais de um cadastro (party_id) no fundo
+  un as (select fu.fund_id, fu.fund, fu.first_paid, fu.fund_id as grp, null::uuid as series_id, null::text as series, null::date as s_first from fu where p_series is null
          union all
-         select c.fund_id, c.fund, (select f2.first_paid from fu f2 where f2.fund_id = c.fund_id), c.series_id, c.series_id, c.party_id, c.series, c.first_paid from scc c where p_series is not null),
-  ls as (select c.fund_id, c.fund, c.series_id, c.series,
+         select c.fund_id, c.fund, (select f2.first_paid from fu f2 where f2.fund_id = c.fund_id), c.series_id, c.series_id, c.series, min(c.first_paid)
+           from scc c where p_series is not null group by c.fund_id, c.fund, c.series_id, c.series),
+  lp as (select c.fund_id, c.fund, c.series_id, c.series,
            case when c.first_paid is null or c.first_paid > v_today then 0::numeric
-                else coalesce((select vv.v from vv where vv.series_id = c.series_id and vv.d = v_today), round(public._position_value(c.series_id, c.party_id, v_today), 2)) end as cur,
-           (public._position_qty(c.series_id, c.party_id, v_today) = 0
-            and not exists (select 1 from public.debenture_redemptions r where r.series_id = c.series_id and r.investor_id = c.party_id and r.kind = 'resgate' and r.status = 'pending')) as closed
+                else coalesce((select vv.v from vv where vv.series_id = c.series_id and vv.party_id = c.party_id and vv.d = v_today), round(public._position_value(c.series_id, c.party_id, v_today), 2)) end as cur,
+           public._position_qty(c.series_id, c.party_id, v_today) as qty,
+           exists (select 1 from public.debenture_redemptions r where r.series_id = c.series_id and r.investor_id = c.party_id and r.kind = 'resgate' and r.status = 'pending') as pend
          from sc c),
+  ls as (select l.fund_id, l.fund, l.series_id, l.series, sum(l.cur) as cur, (sum(l.qty) = 0 and not bool_or(l.pend)) as closed
+         from lp l group by l.fund_id, l.fund, l.series_id, l.series),
   lsr as (select l.*, row_number() over (order by l.fund, l.closed, l.cur desc, l.series, l.series_id) as rn from ls l),
   pt as (
     select un.grp, a.m0, a.d,
            case when p_series is null then coalesce(vs.s, 0) else vs.s end as value,
-           case when p_series is not null and un.s_first is not null and a.d >= un.s_first then public._position_qty(un.series_id, un.party_id, a.d) end as quantity,
+           case when p_series is not null and un.s_first is not null and a.d >= un.s_first
+                then (select sum(public._position_qty(c2.series_id, c2.party_id, a.d)) from scc c2 where c2.series_id = un.series_id) end as quantity,
            case when p_series is not null and (un.s_first is null or a.d < un.s_first) then null
                 else (select coalesce(sum(b.amount), 0) from public.debenture_subscriptions b join scc on scc.series_id = b.series_id and scc.party_id = b.investor_id
                        where scc.grp = un.grp and b.status = 'paid' and b.pay_date <= a.d)
