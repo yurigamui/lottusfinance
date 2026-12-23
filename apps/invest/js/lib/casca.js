@@ -92,6 +92,7 @@ export function montarCasca(ctx, ativo) {
   for (const [id, a] of Object.entries(C.nav)) { if (id === ativo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   pintarPerfil();
   C.page.replaceChildren();
+  reservarSeletor(ativo);
   return C.page;
 }
 
@@ -110,7 +111,16 @@ export function seletorFundos({ funds, selecionado, onChange, todos, rotulo }) {
   C.right.insertBefore(C.sel, C.profile);
   return sel;
 }
-export const temSeletor = () => !!(C && C.sel);
+/* Reserva o espaço do seletor antes dos dados chegarem (evita o salto de layout): só nas telas com seletor e com mais de um fundo.
+   O seletor real (ou limparSeletor) troca o reservado; fica aria-hidden e fora do Tab. */
+const COM_SELETOR = ['painel', 'evolucao', 'movimentacoes', 'informe'];
+function reservarSeletor(ativo) {
+  const perfil = getPerfil();
+  if (!C || !COM_SELETOR.includes(ativo) || !perfil || !Array.isArray(perfil.funds) || perfil.funds.length < 2) return;
+  C.sel = h('div', { class: 'fundo-sel fundo-sel-res', 'aria-hidden': 'true' });
+  C.right.insertBefore(C.sel, C.profile);
+}
+export const temSeletor = () => !!(C && C.sel && !C.sel.classList.contains('fundo-sel-res'));
 /* mantém o select igual ao conteúdo mostrado (ex.: depois do retry com todos os fundos) */
 export function sincronizarSeletor(id) { const s = C && C.sel && C.sel.querySelector('select'); if (s) s.value = id || ''; }
 export function limparSeletor() { if (C && C.sel) { C.sel.remove(); C.sel = null; } }

@@ -40,11 +40,11 @@ export const conta = {
     let pendentesAntigos = []; /* sobras de tentativas anteriores, removidas antes de uma nova inscrição */
     let reenvio = null; let modal = null; let codigo = null; let erroDaGuardaUsado = false;
 
-    const boxConta = h('div', { class: 'iv-bloco' }, spinner());
+    const boxConta = h('div', { class: 'iv-bloco iv-res-conta' }, spinner());
     const boxSenha = h('div', { class: 'iv-bloco' });
-    const boxMfa = h('div', { class: 'iv-bloco' }, spinner());
+    const boxMfa = h('div', { class: 'iv-bloco iv-res-mfa' }, spinner());
     const boxSair = h('div', { class: 'iv-bloco' });
-    const boxAceites = h('div', { class: 'iv-bloco' }, spinner());
+    const boxAceites = h('div', { class: 'iv-bloco iv-res-aceites' }, spinner());
     const boxLgpd = h('div', { class: 'iv-bloco' });
     const bloco = (id, titulo, ...kids) => h('section', { class: 'iv-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...kids);
 

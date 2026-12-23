@@ -101,7 +101,7 @@ p { margin: 0; }
 
 /* ---------- Casco de autenticação ---------- */
 .ico { width: 20px; height: 20px; flex: none; }
-.iv-root { min-height: 100vh; min-height: 100dvh; }
+.iv-root { min-height: 100vh; min-height: 100dvh; display: flow-root; } /* flow-root: a margem do spinner não vaza para o body (evita salto de 24 px quando a casca entra) */
 .iv-root:focus { outline: none; }
 .auth {
   min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(380px, 0.9fr) minmax(0, 1.1fr); padding: 14px; gap: 14px;
@@ -309,7 +309,7 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .tbl-pos tbody th { font-weight: 700; }
 .tbl-pos tbody tr:last-child > * { border-bottom: 0; }
 .tbl-pos .num { text-align: right; font-variant-numeric: tabular-nums; }
-.pos-tabela { display: none; }
+.pos-tabela { display: none; position: relative; }
 .pos-cards, .prox-lista, .avisos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .pos-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 .pos-nome { font-weight: 700; }
@@ -452,7 +452,7 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 /* Informe (prefixo inf-): cartões por série, quadro de linhas e impressão */
 .inf { display: grid; gap: 16px; }
 .inf-filtros { align-items: end; }
-.inf-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.inf-acoes { min-height: 44px; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .inf-fundo { display: grid; gap: 16px; }
 .inf-fh { font-size: 18px; margin: 8px 0 0; overflow-wrap: anywhere; }
 .inf-serie, .inf-total { display: grid; gap: 14px; min-width: 0; }
@@ -577,3 +577,26 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
   .nav-btn .nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media print { .tbl-mov { font-size: 12px; } .tbl-mov .mov-td-serie { min-width: 0; } }
+
+/* QA: com 5 itens a barra de baixo só mostra rótulo a partir de 641 px (abaixo, só ícone; o texto continua para leitor de tela) e a marca não encolhe */
+.sidenav-mark { flex: none; }
+@media (max-width: 640px) {
+  .sidenav-items { flex: 1 1 auto; min-width: 0; }
+  .nav-btn { flex: 1 1 0; width: auto; min-width: 44px; padding: 8px 4px; justify-content: center; }
+  .nav-btn .nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* QA: barra inferior com 5 itens cabe de 160 a 2560 px sem rolagem horizontal; abaixo de 320 px os itens dividem a largura (alvo menor que 44 px só quando não cabe) */
+@media (max-width: 319px) {
+  .sidenav { padding: 6px 2px; gap: 0; }
+  .sidenav-items { flex: 1 1 auto; min-width: 0; gap: 0; justify-content: stretch; }
+  .nav-btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; padding: 0; border-radius: 12px; }
+  .nav-btn .ico { width: 20px; height: 20px; }
+}
+@media (max-width: 200px) { .nav-btn { border-radius: 8px; } .nav-btn .ico { width: 18px; height: 18px; } }
+/* QA/CLS: espaço do seletor de fundo reservado até os dados chegarem (a altura do select é a mesma, 44 px) */
+.fundo-sel-res { min-height: 44px; }
+@media (min-width: 561px) { .fundo-sel-res { margin-right: -14px; } }
+/* QA/CLS: alturas reservadas dos blocos da Conta que carregam por rede (medidas com o conteúdo final) */
+.iv-res-conta { min-height: 71px; } .iv-res-mfa { min-height: 86px; } .iv-res-aceites { min-height: 82px; }
+@media (max-width: 420px) { .iv-res-conta { min-height: 113px; } .iv-res-mfa { min-height: 140px; } .iv-res-aceites { min-height: 145px; } }
+@media (max-width: 560px) { .topbar-right:has(.fundo-sel) { flex: 1 1 100%; } }
