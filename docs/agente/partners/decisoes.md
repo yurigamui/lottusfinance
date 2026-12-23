@@ -830,3 +830,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Decisão do Yuri: ID Corretora = custo de escrituração (6 boletos, R$ 9.275,42); DARF 385 = PIS (menor valor) e COFINS (maior valor) (5 pares; saldo das contas PIS R$ 447,77 e COFINS R$ 2.755,47 = só estes lançamentos); Junta Comercial do Paraná = taxas de junta (3 boletos, R$ 807,60); Gestão Ideal = despesas diversas (Pix R$ 214,00).
 - Criadas as contas 5.1.03.008 PIS e 5.1.03.009 COFINS e os eventos de pagamento correspondentes. Pagamentos avulsos criados e ligados às linhas do extrato; contabilidade regenerada, nenhum lançamento desbalanceado.
 - Trio IP: razão R$ 2.846,07 x extrato R$ 2.845,64 (diferença R$ 0,43 = R$ 0,45 antigo − dois Pix de R$ 0,01 de 23/03 ainda sem lançamento). Migração: 20261231190000.
+
+## 23/12/2026 · TAC da SCHON-01 e esclarecimento sobre as transações da JFK Corretora de Seguros
+- Decisão do Yuri: o Pix de R$ 6.978,84 de 31/10/2025 (Celcoin) é a TAC da operação SCHON-01. Criados a conta 4.1.02.003 "Receita de TAC" e o evento "Recebimento de TAC"; lançamento criado e conciliado. Migração: 20261231200000.
+- Esclarecimento do Yuri: as transações com a JFK Corretora de Seguros (Celcoin) são resgates e integralizações de debêntures da 1ª Emissão 4ª Série. Linhas ainda sem lançamento: Pix enviados de R$ 31.754,03 (11/07/2025), R$ 14.112,90 (10/09/2025) e R$ 6.324,95 (10/11/2025) e entrada de R$ 20.000,00 (17/12/2025). Faltam quantidade de debêntures, PU, rendimento e IR de cada uma (boletins) para registrar; não inventar.

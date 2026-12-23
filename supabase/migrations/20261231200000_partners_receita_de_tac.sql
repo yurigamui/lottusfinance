@@ -1,0 +1,2 @@
+-- JÁ APLICADA no banco de produção. Conta de receita 4.1.02.003 "Receita de TAC" e evento "Recebimento de TAC" (C receita / D banco).
+-- Usados no Pix de R$ 6.978,84 recebido em 31/10/2025 na Celcoin (TAC da operação SCHON-01).
