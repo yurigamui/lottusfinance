@@ -754,3 +754,11 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Outros casos:** simulei o recálculo completo em todas as séries com valorização por operações (2ª, 3ª, 5ª, 6ª); só a 5ª mudava. As séries indexadas (1ª-3, 4ª-1, 4ª-2) e manuais usam fórmula e não têm esse problema.
 - **Correção da causa:** migração `20261231050000_partners_revalorizacao_ao_baixar_cobranca.sql` (aplicada): gatilho em `receivable_charges` recalcula a série ao mudar status, data ou valor pago de uma cobrança. Testado com baixa e desfazer (revertido).
 - Não testado na interface.
+
+## 2026-12-23 · Valorização das séries por operações no dia do recebimento dos juros
+- **Regra (decisão do Yuri):** nas séries com valorização atrelada aos juros das operações (2ª, 3ª, 5ª, 6ª), o PU e a despesa de valorização andam no dia em que o juro é recebido, sem esperar o fechamento do mês.
+- **PU:** ganho do dia = juros recebidos / valor atual das debêntures integralizadas antes daquele dia (cada lote pelo seu PU). Integralização posterior (PU 1.000) só participa das valorizações seguintes; só dilui um recebimento passado se for cadastrada com data de pagamento anterior a ele.
+- **Contabilidade:** um lançamento por data de recebimento (débito em despesa da série, crédito no passivo da série), valor = juros recebidos no dia. Totais conferem: 2ª R$ 10.515.079,58 (igual ao anterior); 3ª R$ 6.375.331,00 (antes R$ 6.268.593,89, +R$ 106.737,11 do recebimento de 22/12, mês aberto); 5ª R$ 1.569.501,34 (09/12 e 01/12).
+- **Efeito no PU histórico:** o PU da 2ª e da 3ª mudou na 4ª casa decimal em diante (ex.: 3ª em 23/12: 1.277,84 -> 1.278,68; 2ª: 1.383,40 -> 1.383,65). Os resgates já lançados mantêm quantidade e valor pagos.
+- **Pendente (não alterado):** a base do cálculo ainda não desconta as debêntures já resgatadas (2ª e 3ª), o que subestima o ganho após os resgates; ajustar muda o PU histórico e exige reavaliar os resgates.
+- Migração `20261231060000_partners_valorizacao_no_dia_do_recebimento.sql` aplicada. Não testado na interface.
