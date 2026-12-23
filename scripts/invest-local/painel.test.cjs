@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261214c';
+const V = '20261223a';
 const KEY_AUTH = 'lottus.invest.auth';
 const WIDTHS = [160, 240, 320, 360, 390, 430, 768, 1024, 1100, 1280, 1440, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -334,7 +334,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     for (const [rotulo, resp, texto] of [['rede', REDE, E_REDE], ['5xx', E500, E_5XX], ['502 sem corpo', E502, E_5XX], ['resposta fora do formato', { json: { foo: 1 } }, 'Não foi possível carregar agora. Tente de novo.']]) {
       let k = 0; const e = await open({ painel: (n2, rec) => (++k === 1 ? resp : mundo(M.um)(n2, rec)) }); await e.go('#/painel'); await e.h1('Painel'); await e.page.waitForSelector('#invest .painel [role=alert]');
       const t = await e.text();
-      check(`P1 erro (${rotulo}): "${texto}" com "Tentar de novo"; Resumo, Posições e valores não aparecem; a casca (menu com Sair, navegação) fica`, t.includes(texto) && !t.includes('Posições') && !/R\$/.test(t) && await e.page.locator('#invest .painel button:text-is("Tentar de novo")').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 2 && await e.page.locator('#avatar').count() === 1, t);
+      check(`P1 erro (${rotulo}): "${texto}" com "Tentar de novo"; Resumo, Posições e valores não aparecem; a casca (menu com Sair, navegação) fica`, t.includes(texto) && !t.includes('Posições') && !/R\$/.test(t) && await e.page.locator('#invest .painel button:text-is("Tentar de novo")').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 3 && await e.page.locator('#avatar').count() === 1, t);
       await e.page.click('#invest .painel button:text-is("Tentar de novo")'); await e.pronto();
       check(`P1 erro (${rotulo}): "Tentar de novo" recupera e mostra o painel`, (await e.text()).includes('Valor atual') && e.calls.painel.length === 2);
       await e.close();

@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '20261214c';
+const V = '20261223a';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -621,7 +621,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC10 Painel: a sidenav tem "Conta" apontando para #/conta e "Painel" como item atual', await p.locator('#invest .nav-btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest .nav-btn[aria-current=page]').innerText() === 'Painel');
     await p.click('#invest .nav-btn:has-text("Conta")'); await d.h1(H1_CONTA); await d.pronto();
     const hrefs = await p.locator('#invest a:visible').evaluateAll((a) => a.map((x) => [x.textContent.trim(), x.getAttribute('href')]));
-    check('AC10 links visíveis da Conta: sidenav (Painel, Conta), marca (-> #/painel) e rodapé (-> #/termos); NENHUM "Voltar"', JSON.stringify(hrefs.filter((x) => x[0] !== '')) === JSON.stringify([['Painel', '#/painel'], ['Conta', '#/conta'], ['Termos e Privacidade', '#/termos']]) && !hrefs.some((x) => x[0] === 'Voltar'), hrefs);
+    check('AC10 links visíveis da Conta: sidenav (Painel, Evolução, Conta), marca (-> #/painel) e rodapé (-> #/termos); NENHUM "Voltar"', JSON.stringify(hrefs.filter((x) => x[0] !== '')) === JSON.stringify([['Painel', '#/painel'], ['Evolução', '#/evolucao'], ['Conta', '#/conta'], ['Termos e Privacidade', '#/termos']]) && !hrefs.some((x) => x[0] === 'Voltar'), hrefs);
     const btns = await p.locator('#invest .conta-card button').allInnerTexts();
     check('AC10 botões da Conta (sem beco: Trocar senha, Ativar, Sair, Sair de todos)', JSON.stringify(btns) === JSON.stringify(['Trocar senha', BTN_ATIVAR, 'Sair', 'Sair de todos os dispositivos']), btns);
     await p.click('#invest .nav-btn:has-text("Painel")'); await d.h1(H1_SOON);
@@ -640,7 +640,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC10 Trocar senha -> link por e-mail; Ativar -> chave (e Cancelar volta); Sair -> "Sair da conta?"; Sair de todos -> modal próprio', d.calls.recover.length === 1 && m1 === 'Sair da conta?' && m2 === 'Sair de todos os dispositivos?' && d.calls.enroll.length === 1 && d.calls.unenroll.length === 1, [m1, m2]);
     // sem beco sem saída nos erros: me 500 e MFA 500 ainda deixam Sair (na tela e no menu) e a navegação
     const e = await open({ me: () => ERRO500, getUser: () => ERRO500 }); await e.go('#/conta'); await e.h1(H1_CONTA); await e.pronto(); await e.page.waitForSelector('#invest [role=alert] .btn');
-    check('AC10 com os dois blocos em erro ainda há "Sair" (tela e menu do avatar) e a sidenav (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#avatar').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 2);
+    check('AC10 com os dois blocos em erro ainda há "Sair" (tela e menu do avatar) e a sidenav (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#avatar').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 3);
     await e.close();
     check('AC10 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();

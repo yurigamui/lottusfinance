@@ -2,15 +2,15 @@
    Variantes: padrão, e-mail diferente (convite em cache de outro e-mail, só e-mail mascarado) e precisa de convite (sem sessão).
    A tela vinda do vínculo (1.4) ou da Conta (1.6) já traz a variante em memória e não chama o servidor; F5 ou link direto revalida com invest_me (1 chamada).
    O servidor nunca diz a causa real: os textos são fixos. Tudo o que vem de fora entra por nó de texto (textContent). Nada é registrado em console. */
-import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=20261214c';
-import { getToken } from '../lib/token.js?v=20261214c';
-import { peekConvite } from '../lib/convite-dados.js?v=20261214c';
-import { getSemAcesso, setSemAcesso, setPerfil, limparSemAcesso, setTermos } from '../lib/estado.js?v=20261214c';
-import { setAviso } from '../lib/aviso.js?v=20261214c';
-import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261214c';
-import { alertBox } from '../lib/campos.js?v=20261214c';
-import { abrirModal } from '../lib/modal.js?v=20261214c';
-import { mostrarCodigo } from './codigo.js?v=20261214c';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=20261223a';
+import { getToken } from '../lib/token.js?v=20261223a';
+import { peekConvite } from '../lib/convite-dados.js?v=20261223a';
+import { getSemAcesso, setSemAcesso, setPerfil, limparSemAcesso, setTermos } from '../lib/estado.js?v=20261223a';
+import { setAviso } from '../lib/aviso.js?v=20261223a';
+import { normEmail, isEmail, maskEmail } from '../lib/fmt.js?v=20261223a';
+import { alertBox } from '../lib/campos.js?v=20261223a';
+import { abrirModal } from '../lib/modal.js?v=20261223a';
+import { mostrarCodigo } from './codigo.js?v=20261223a';
 
 const T = {
   carregando: 'Verificando seu acesso…',

@@ -1,9 +1,9 @@
 /* Lottus Invest: limpeza total ao sair (seção 1.6). Estado em memória, aceite, token do convite e todo storage do Invest,
    exceto os contadores de reenvio e de recuperação (a defesa contra repetição não some ao sair). */
-import { limparEstado } from './estado.js?v=20261214c';
-import { limparAceite } from './aceite.js?v=20261214c';
-import { clearToken } from './token.js?v=20261214c';
-import { KEY_REENVIO, KEY_RECUPERAR } from './reenvio.js?v=20261214c';
+import { limparEstado } from './estado.js?v=20261223a';
+import { limparAceite } from './aceite.js?v=20261223a';
+import { clearToken } from './token.js?v=20261223a';
+import { KEY_REENVIO, KEY_RECUPERAR } from './reenvio.js?v=20261223a';
 
 const PREFIXO = 'lottus.invest.';
 const MANTER = [KEY_REENVIO, KEY_RECUPERAR];

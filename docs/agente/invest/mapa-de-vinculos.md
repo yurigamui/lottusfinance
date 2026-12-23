@@ -62,3 +62,8 @@ Fase 5 (verificador): 15 rotas em 4 estados (anônimo, anônimo com convite, log
 - `#/sair` não é rota (cai em "Página não encontrada"); Sair é botão com modal. Voltar depois de sair fica em `#/entrar`.
 - "Página não encontrada" logado oferece só "Entrar" (V2-06, baixo).
 - Código morto: `views/em-breve.js` ainda importado e sem rota (I-036 N6).
+
+## Parte 3 (23/12/2026): Evolução
+- `#/painel` (Resumo) -> link "Ver evolução" -> `#/evolucao` (fundo escolhido segue pelo estado compartilhado). Sidenav: Painel, Evolução, Conta; marca -> `#/painel`.
+- `#/evolucao` -> `invest_evolucao(p_funder, p_period, p_series)` (aal2 + termos): `forbidden` com série guardada tenta sem série; com fundo guardado tenta sem filtro; depois `#/sem-acesso`. `terms_pending` -> `#/termos` (destino `#/evolucao`). `mfa_required` -> código -> `#/evolucao`. 401 -> `#/entrar` com retorno. Rota desligada (E-T01 nulo) -> `#/painel`.
+- Estado só em memória: `estado.evoFiltro` (período, série), apagado em `limparEstado`. Fundo = `fundoSelecionado` do Painel.
