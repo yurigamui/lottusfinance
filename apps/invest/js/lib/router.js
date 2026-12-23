@@ -148,6 +148,7 @@ export function createRouter({ root, api, views, cfg }) {
     const privada = !!(r && !r.pub);
     const emCasca = !!(r && r.casca);
     const reuso = emCasca && cascaMontada(root); /* Painel <-> Conta: a casca (sidenav e topbar) fica; só o conteúdo troca */
+    const pgBusy = reuso ? root.querySelector('.page') : null; if (pgBusy) pgBusy.setAttribute('aria-busy', 'true'); /* casca reaproveitada: o conteúdo antigo fica ocupado até a tela nova chegar */
     let acesso = 'nenhum';
     let tinha = false;
     /* guarda de rota: privada e a entrada olham a sessão; sem nada guardado não há requisição nenhuma */
@@ -185,11 +186,23 @@ export function createRouter({ root, api, views, cfg }) {
       }
     }
     if (cleanup) { try { cleanup(); } catch (e) { /* limpeza best effort */ } cleanup = null; }
-    const view = views[gate === 'mfa' ? 'codigoPasso' : r ? r.view : 'naoEncontrada'];
+    const carregarView = views[gate === 'mfa' ? 'codigoPasso' : r ? r.view : 'naoEncontrada']; /* views carregam sob demanda (import dinâmico): menos requisições no caminho crítico */
     if (!emCasca || gate === 'mfa') destruirCasca();
     if (!(emCasca && gate !== 'mfa' && reuso && cascaMontada(root))) mount(root, spinner());
+    let view = carregarView(); /* já carregada: devolve a tela na hora (mesma temporização de antes); senão, uma promessa do import dinâmico */
+    if (view && typeof view.then === 'function') {
+      try { view = await view; } catch (e) {
+        if (my !== seq) return;
+        mount(root, h('div', { class: 'iv-center' }, h('h1', { class: 'auth-title', tabindex: '-1' }, 'Não foi possível carregar a página'),
+          h('p', { class: 'iv-lead', role: 'alert' }, 'Verifique sua conexão e tente de novo.'),
+          h('button', { class: 'btn secondary', type: 'button', onclick: () => handle() }, 'Tentar de novo')));
+        focusH1(root); return;
+      }
+    }
+    if (my !== seq) return; /* outra navegação começou enquanto a tela carregava */
     if (lastHash !== hash) { if (!(LEGAIS.includes(lastHash) && LEGAIS.includes(hash))) origem = lastHash; lastHash = hash; }
     const ctx = { root, route: hash, origem: () => origem, perfilErro, api, go, replace, cfg, mfa: acesso === 'mfa', afterLogin, sair, getReturn: () => returnTo, takeReturn: () => { const x = returnTo; returnTo = null; return x; } };
+    if (pgBusy) pgBusy.removeAttribute('aria-busy');
     cleanup = view.render(ctx) || null;
     if (!view.ownFocus) focusH1(root);
   }
