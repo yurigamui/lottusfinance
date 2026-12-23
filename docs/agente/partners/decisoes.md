@@ -489,3 +489,12 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Correção final dos recebimentos de 25/06 e 25/09 da Tan Tan (apontada pelo Yuri): não eram liquidação nem parcela 8. 25/06 (R$ 169.655,67) = TANTAN-01 parcela 3 (R$ 160.105,66) + TANTAN-03 parcela 1 (R$ 9.550,01). 25/09 (R$ 179.775,32) = TANTAN-01 parcela 4 (R$ 160.105,66) + TANTAN-03 parcela 2 (R$ 9.550,01) + TANTAN-05 parcela 1 (R$ 10.119,65). Cada linha foi conciliada em lote com essas parcelas; as parcelas de juros das notas 03 e 05 foram baixadas. A baixa da parcela 8 foi desfeita. Parcela 8 e demais seguem em aberto.
 - Observação: as parcelas 3 e 4 da TANTAN-01 já estavam baixadas antes, sem linha de extrato.
 - TANTAN-08: aprovada (assinatura registrada pelo Yuri em 22/12/2026), paga na data de emissão (26/10/2026) e conciliada com a saída de R$ 152.398,87 do extrato da Conta Trio IP.
+
+## Conciliação do bloco 1 (dezembro/2026)
+- Pagas na data de emissão e conciliadas com a saída do extrato (Conta Trio IP): SCHON-04 (22/12), PADRAO-04 (26/06) e PADRAO-05 (25/09, duas saídas: R$ 14.231,61 e R$ 253.723,80).
+- Linhas de entrada vinculadas a cobranças já baixadas: SCHON-01 parcela 12 (22/12), IDEAL-01 parcela 6 (25/09), COMB-01 parcela 5 (28/09) e PULSE-01 parcela 1 (05/11, Celcoin).
+- PULSE-01: as duas saídas de 06/10 (R$ 178.910,89 e R$ 3.178,30) conciliadas com a operação, por indicação do Yuri.
+- PULSE-02: já conciliada pelo Yuri (linha de R$ 28.000,00 de 07/12 + pagamento avulso de R$ 582,32); a soma fecha o líquido de R$ 28.582,32, mas o avulso de R$ 582,32 não tem linha de extrato.
+- ID CTVM (01/12: R$ 5.000,00, R$ 1.065,53 e R$ 500,00): lançados com o evento "Custo de escrituração" (baixa "Escrituração e honorários a pagar", 2.1.01.002). Saldo a pagar caiu de R$ 6.667,94 para R$ 102,41.
+- 25 tarifas Pix de dezembro como despesa bancária e 1 pagamento ao Ministério da Fazenda como "A classificar".
+- Ficam aprovadas e não pagas: PADRAO-03 e PITANGA-01 (março; extrato da Trio de março/abril não importado).
