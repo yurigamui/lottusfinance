@@ -611,3 +611,12 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **Não conciliadas**: DSPERS-01 #3 (R$ 11.425,88, sem entrada correspondente); PADRAO-01 #2 + PADRAO-02 #1 (2 × R$ 119.296,33 contra entrada de R$ 238.586,66, R$ 6,00 a menos); PADRAO-03 (saída de R$ 238.592,66 com devolução de R$ 238.586,66 no mesmo dia, aguardando decisão do Yuri).
 
 - **Padrão (26/03)**: entrada de R$ 238.586,66 conciliada às cobranças PADRAO-01 #2 e PADRAO-02 #1. Por decisão do Yuri, a diferença de R$ 6,00 foi absorvida: o valor pago da PADRAO-02 #1 passou de R$ 119.296,33 para R$ 119.290,33 e o lançamento de juros recebidos caiu em R$ 6,00. PADRAO-03 continua sem pagamento.
+
+## Resgates de debêntures dos 3 investidores pessoa física (23/12/2026)
+
+- **Critério (Yuri):** cada Pix é um resgate retirado do primeiro lote integralizado de cada investidor (FIFO, menor alíquota de IR) e o IR incide só sobre o ganho (juros). Série: 2ª Emissão, série única (lote mais antigo).
+- **Cadastro:** 18 resgates (6 por investidor: 22/06, 25/06 ×2, 26/06, 22/07, 22/10) com o líquido igual ao Pix. A quantidade é fracionária (resolvida para o líquido fechar no centavo); IR, P.U. e bruto saem do cálculo do sistema (`_redemption_calc`). Por investidor: líquido R$ 1.362.301,52, IR R$ 66.737,19, bruto R$ 1.429.038,71, 1.047,683234 debêntures.
+- **Conciliação:** as 18 linhas do extrato da Conta Trio IP ficaram conciliadas ao resgate correspondente (match_kind `lote`).
+- **Contabilidade:** NÃO gerada. O motor exige regras parametrizadas `resgate` e `pg_resgate` (Contabilidade → regras) e o fundo não as tem; `_acct_sync` informa "missing". Pendente decisão do evento.
+- **IR pago:** o IR calculado pelo sistema (R$ 200.222,57 no total) não bate com os boletos candidatos (01/07 R$ 55.578,57; 05/08 R$ 32.333,52; 02/10 R$ 74.911,83; 05/11 R$ 46.817,61). Boletos não conciliados; aguardando o Yuri.
+- **Pix de setembro (ISPB) e 09/12:** não tratados (não confirmado que sejam resgates).
