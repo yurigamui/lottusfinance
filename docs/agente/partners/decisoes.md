@@ -747,3 +747,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - **DARF de 15/05/2026 (Celcoin, R$ 61.579,20):** conciliado no evento "Recolhimento de IR retido" (era o IR dos 3 resgates de 22/04). Celcoin: razão = extrato conciliado = R$ 526.314,38. IR retido a recolher ficou com saldo devedor de R$ 1.776,12 (pago a mais que o IR do controle, R$ 59.803,05 + 0,03); não ajustado.
 - **C4S-07, parcela 4 (15/10/2026):** não há Pix da Credit4Sure em outubro em nenhum extrato; está em aberto. As entradas de R$ 53.469,44 de "Vault Securitizadora" em agosto, setembro e outubro são transferências entre contas do próprio fundo.
 - **Ainda pendentes na Trio IP (23 linhas, −R$ 37.237,54):** Pix de R$ 0,01 ×2 (23/03), Pix de R$ 214,00 (05/05, CNPJ 58.147.501/0001-85), boletos sem favorecido (R$ 9.344,16 em 21/09 e valores menores de maio a novembro) e Pix de R$ 14.393,14 em 09/12 (ISPB 33264668, CC 407699-4). Sem dado para identificar; aguardam o Yuri.
+
+## 2026-12-23 · Valorização da 5ª Série não refletia os juros recebidos da Conte
+- **Causa:** a valorização por rendimento das operações só preenchia dias que ainda não existiam. Os juros da CONTE-01 (R$ 425.656,45 em 01/09 e R$ 1.143.844,89 em 01/12) foram conciliados em 23/12 com data passada; o histórico gravado já existia e ficou em PU 1.000 de 28/08 a 22/12 (só o dia 23/12 refletiu).
+- **Correção dos dados:** histórico da 5ª recalculado: PU 1.035,47 a partir de 01/09 e 1.094,69 a partir de 01/12 (81 dias alterados). A contabilidade foi regenerada.
+- **Outros casos:** simulei o recálculo completo em todas as séries com valorização por operações (2ª, 3ª, 5ª, 6ª); só a 5ª mudava. As séries indexadas (1ª-3, 4ª-1, 4ª-2) e manuais usam fórmula e não têm esse problema.
+- **Correção da causa:** migração `20261231050000_partners_revalorizacao_ao_baixar_cobranca.sql` (aplicada): gatilho em `receivable_charges` recalcula a série ao mudar status, data ou valor pago de uma cobrança. Testado com baixa e desfazer (revertido).
+- Não testado na interface.
