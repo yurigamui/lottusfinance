@@ -475,3 +475,4 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - SCHON-03 (R$ 64.042,26, liberação 22/07/2026, vence 22/07/2028): termo assinado em 27/07/2026 (última assinatura do certificado), aprovada e paga na data de liberação. O texto do termo cita emissão e vencimento em junho, mas a liberação e o Anexo II usam julho; foi seguido o Anexo II.
 - SCHON-04 (R$ 106.737,11, liberação 22/12/2026, vence 22/12/2028): o PDF não traz assinaturas; ficou em análise, sem aprovação nem pagamento.
 - Pendente: a planilha enviada como SCHON-02 (R$ 1.789.444,95) já está dentro da SCHON-01 (tranche 2 e parcelas 9 a 16). Aguarda decisão de separar.
+- Decisão do Yuri: a 2ª nota da Schon (R$ 1.789.444,95) permanece dentro da SCHON-01; não será criada SCHON-02 separada.
