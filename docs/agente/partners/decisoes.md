@@ -650,3 +650,15 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - TRIOSEC-05 não foi criada: a trava de documentos (contrato de fluxo futuro e aceite da cessionária) exige anexos que ainda não estão no sistema. Não contornei a trava.
 - Pendente: a linha de 01/09 (+130.464,96, Trio IP, pagador Trio Securitizadora) corresponde à 1ª parcela da nota comercial da Trio Tecnologia (TRIOTEC); falta decidir como registrar. Tarifas Pix de R$ 0,99 (04/03, 05/03, 17/03) seguem pendentes.
 - J3FK: termos 2603020001 (R$ 1.500.000, venc. 02/03/2026) e 2604100001 (R$ 500.000, venc. 10/04/2026) ainda não lançados; há saídas de 02/03 (2 × 750.000) e 13/04 (500.000), mas nenhuma entrada da J3FK no extrato. Saídas de 18/05 (500.000) e 31/08 (201.000, devolvida em 03/09) sem termo correspondente.
+
+## 2026-12-23 · Credit4Sure (fluxo futuro): baixas, renovação sem caixa e confissão de dívida
+
+- Base: relatório de cobranças do sistema da cessionária (QPROF) enviado em 23/12. Cobranças com principal, deságio (juros) e mora; mora lançada como multa/mora.
+- C4S-01 a 04 quitadas em 03/09/2025 com o recebimento único de R$ 206.349,82 (soma exata das quatro cobranças).
+- C4S-05, 06 e 08 quitadas em 18/05/2026: R$ 12.768 em dinheiro (= mora) e R$ 190.000 de principal pela renovação sem caixa. Criada a C4S-09 (R$ 190.000, 2,5% a.m., início 18/05/2026), em aberto; a compensação foi lançada em duas linhas manuais de 18/05 na conta Trio IP (-190.000 pagamento da C4S-09, +190.000 baixa do principal), sem efeito no saldo.
+- C4S-07 (R$ 250.000): liquidada em 16/06/2026 por confissão de dívida em 6 parcelas de R$ 53.469,44 (15/07 a 15/12/2026). Recebidas e conciliadas 5 parcelas (15/07, 17/08, 24/09, 16/11, 16/12); principal e juros rateados igualmente por parcela (41.666,67 + 11.802,77). Falta a parcela 4 (15/10). Interpretação minha: a confissão refere-se à C4S-07; confirmar.
+- Novas operações de fluxo futuro a 2,5% a.m., em aberto: C4S-10 (R$ 250.000, saída de 16/03/2026) e C4S-11 (R$ 320.000, saída de 18/12/2026).
+- Recebimentos de juros avulsos (evento "Recebimento de juros e multa · Fluxo futuro"): R$ 7.441,44 (17/06/2025) e R$ 11.109,00 (11/02/2026). O de 11/02 equivale a 0,07% ao dia sobre C4S-05, 06 e 08 (R$ 5.208 + 4.704 + 1.197). O de 17/06 é muito próximo de 0,07% ao dia sobre as faces de C4S-01 a 03 (R$ 7.441,17).
+- Termos das operações novas registrados como assinados fora do sistema, sem PDF anexado.
+- Trio Securitizadora: TRIOSEC-05 criada (R$ 200.000, 25/02 a 17/03/2026) e quitada.
+- Pendente: tarifa Pix de R$ 0,99 (16/03) da Credit4Sure; J3FK e Trio Tecnologia.
