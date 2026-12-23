@@ -1,10 +1,11 @@
 /* Lottus Invest, Painel: as quatro partes (Resumo 2.4, Posições 2.5, Próximos pagamentos 2.6, Avisos 2.7) e os esqueletos.
    Só monta DOM a partir do que o servidor devolveu (invest_painel): NÃO soma, não reordena e não recalcula nada. Todo texto do servidor entra por nó de texto.
    Texto que depende de aprovação (TX.* = null) não gera bloco. */
-import { h, focusEl } from '../lib/ui.js?v=20261214c';
-import { alertBox } from '../lib/campos.js?v=20261214c';
-import { TX } from '../lib/textos-painel.js?v=20261214c';
-import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=20261214c';
+import { h, focusEl } from '../lib/ui.js?v=20261223a';
+import { alertBox } from '../lib/campos.js?v=20261223a';
+import { TX } from '../lib/textos-painel.js?v=20261223a';
+import { TXE, evolucaoDisponivel } from '../lib/textos-evolucao.js?v=20261223a';
+import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=20261223a';
 
 const POR_VEZ_PROX = 10;
 const MAX_AVISOS = 3;
@@ -26,7 +27,7 @@ export function erroParte(onRetry) {
 const sk = (cls) => h('div', { class: 'skel ' + cls, 'aria-hidden': 'true' });
 export function esqueleto() {
   return [
-    secao('h-resumo', TX.resumo, h('div', { class: 'kpis' }, sk('kpi main'), sk('kpi'))),
+    secao('h-resumo', TX.resumo, h('div', { class: 'kpis' }, sk('kpi main'), sk('kpi')), evolucaoDisponivel() ? sk('skel-btn') : null),
     h('div', { class: 'painel-grid' },
       secao('h-pos', TX.posicoes, sk('skel-linha'), sk('skel-linha'), sk('skel-linha')),
       secao('h-prox', TX.proximos, sk('skel-linha'), sk('skel-linha'), sk('skel-linha'))),
@@ -51,7 +52,10 @@ export function resumo({ grupos, totais, multi }) {
         ] : null);
     return multi ? h('div', { class: 'painel-fundo' }, h('h3', { class: 'iv-h3' }, g.nome), bloco) : bloco;
   });
-  return secao('h-resumo', TX.resumo, ...corpo, TX.notaPainel ? h('p', { class: 'help' }, TX.notaPainel) : null);
+  /* Parte 3: um só link "Ver evolução" por tela, e só se algum fundo tem Resumo (o fundo escolhido segue pelo estado compartilhado) */
+  const algum = grupos.some((g) => { const t = totais.find((x) => x.fundId === g.id); return t && !(zero(t.positions) && zero(t.value) && zero(t.invested) && zero(t.interestPaid)); });
+  return secao('h-resumo', TX.resumo, ...corpo, TX.notaPainel ? h('p', { class: 'help' }, TX.notaPainel) : null,
+    evolucaoDisponivel() && algum ? h('a', { class: 'btn secondary', href: '#/evolucao' }, TXE.verEvolucao) : null);
 }
 
 /* ---------- 2.5 Posições ---------- */

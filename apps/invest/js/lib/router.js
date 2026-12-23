@@ -1,14 +1,15 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=20261214c';
-import { isInviteToken } from './fmt.js?v=20261214c';
-import { setToken, clearToken } from './token.js?v=20261214c';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261214c';
-import { setTokens, limparTokens } from './recuperacao.js?v=20261214c';
-import { AUTH_KEY } from './api.js?v=20261214c';
-import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=20261214c';
-import { cascaMontada, destruirCasca } from './casca.js?v=20261214c';
-import { limparTudo } from './saida.js?v=20261214c';
+import { mount, spinner, focusH1, h } from './ui.js?v=20261223a';
+import { isInviteToken } from './fmt.js?v=20261223a';
+import { setToken, clearToken } from './token.js?v=20261223a';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=20261223a';
+import { setTokens, limparTokens } from './recuperacao.js?v=20261223a';
+import { AUTH_KEY } from './api.js?v=20261223a';
+import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=20261223a';
+import { cascaMontada, destruirCasca } from './casca.js?v=20261223a';
+import { limparTudo } from './saida.js?v=20261223a';
+import { evolucaoDisponivel } from './textos-evolucao.js?v=20261223a';
 
 /* view: nome da view; pub: rota pública; casca: rota dentro da casca interna (sidenav + topbar), com a guarda de me() (seção 2.3). */
 const ROUTES = {
@@ -17,6 +18,7 @@ const ROUTES = {
   '#/criar': { view: 'criar', pub: true },
   '#/vincular': { view: 'vincular', pub: false }, /* seção 1.4 */
   '#/painel': { view: 'painel', pub: false, casca: true }, /* seções 2.3 a 2.7 */
+  '#/evolucao': { view: 'evolucao', pub: false, casca: true }, /* Parte 3: só abre com o rótulo E-T01 aprovado (evolucaoDisponivel) */
   '#/recuperar': { view: 'recuperar', pub: true }, /* seção 1.5 */
   '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
   '#/termos': { view: 'termos', pub: true }, /* seção 1.8: informativa, ou aceite quando há versão pendente */
@@ -131,6 +133,7 @@ export function createRouter({ root, api, views, cfg }) {
     takeInviteToken();
     let hash = currentHash();
     if (hash === null) hash = DEFAULT_ROUTE;
+    if (hash === '#/evolucao' && !evolucaoDisponivel()) hash = '#/painel'; /* rota ainda não liberada: cai no Painel */
     if (location.hash !== hash) replaceHash(hash); /* raiz e hash solto nunca deixam tela em branco */
     if (hash !== '#/nova-senha') limparTokens(); /* tokens do link de recuperação: só vivem enquanto a rota de nova senha está aberta */
     const my = ++seq;

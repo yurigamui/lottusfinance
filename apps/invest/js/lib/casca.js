@@ -1,10 +1,11 @@
 /* Lottus Invest: casca interna (seção 2.3). Sidenav, topbar com identidade e menu do avatar, conteúdo e rodapé.
    Persiste entre rotas privadas: montarCasca() só troca o conteúdo de .page quando a casca já está na tela. Tudo por DOM (textContent), nunca HTML em texto.
-   O nome do investidor e o fundo entram só por nó de texto. Itens da sidenav só de rotas que existem (Painel e Conta). */
-import { h, setKids } from './ui.js?v=20261214c';
-import { icone } from './icones.js?v=20261214c';
-import { getPerfil } from './estado.js?v=20261214c';
-import { confirmarSaida } from './saida-ui.js?v=20261214c';
+   O nome do investidor e o fundo entram só por nó de texto. Itens da sidenav só de rotas que existem (Painel, Evolução quando liberada, e Conta). */
+import { h, setKids } from './ui.js?v=20261223a';
+import { icone } from './icones.js?v=20261223a';
+import { getPerfil } from './estado.js?v=20261223a';
+import { evolucaoDisponivel, TXE } from './textos-evolucao.js?v=20261223a';
+import { confirmarSaida } from './saida-ui.js?v=20261223a';
 
 let C = null; /* { root, shell, nav, orgName, orgSub, avatar, avatarTxt, menu, menuHead, profile, right, sel, page, off, aberto, modal } */
 
@@ -53,13 +54,13 @@ function construir(ctx) {
   const profile = h('div', { class: 'profile' }, avatar, menuEl);
   const right = h('div', { class: 'topbar-right' }, profile);
   const page = h('div', { class: 'page' });
-  const nav = { painel: navLink('painel', 'Painel', '#/painel', 'painel'), conta: navLink('conta', 'Conta', '#/conta', 'usuario') };
+  const nav = { painel: navLink('painel', 'Painel', '#/painel', 'painel'), ...(evolucaoDisponivel() ? { evolucao: navLink('evolucao', TXE.titulo, '#/evolucao', 'evolucao') } : {}), conta: navLink('conta', 'Conta', '#/conta', 'usuario') };
   const shell = h('div', { class: 'shell iv-page' },
     h('aside', { class: 'sidenav' },
       /* a marca leva ao Painel com o mouse e o toque; fora da ordem do Tab (o item "Painel" já faz o mesmo) */
       h('a', { class: 'sidenav-mark', href: '#/painel', tabindex: '-1', 'aria-label': 'Lottus Invest, ir ao Painel' },
         h('picture', null, h('source', { media: '(prefers-color-scheme: dark)', srcset: 'img/mark-creme.png' }), h('img', { src: 'img/mark-rosa.png', alt: '', width: '40', height: '38' }))),
-      h('nav', { class: 'sidenav-items', 'aria-label': 'Menu principal' }, nav.painel, nav.conta)),
+      h('nav', { class: 'sidenav-items', 'aria-label': 'Menu principal' }, ...Object.values(nav))),
     h('div', { class: 'frame' }, h('div', { class: 'surface' },
       h('header', { class: 'topbar' }, h('div', { class: 'org' }, orgName, orgSub), right),
       h('div', { class: 'content' }, page),
@@ -84,7 +85,7 @@ function construir(ctx) {
   root.replaceChildren(shell);
 }
 
-/* Monta (ou reaproveita) a casca e devolve o .page vazio. ativo: 'painel' | 'conta'. */
+/* Monta (ou reaproveita) a casca e devolve o .page vazio. ativo: 'painel' | 'evolucao' | 'conta'. */
 export function montarCasca(ctx, ativo) {
   if (!cascaMontada(ctx.root)) { destruirCasca(); construir(ctx); } else { menu(false, false); limparSeletor(); }
   for (const [id, a] of Object.entries(C.nav)) { if (id === ativo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
