@@ -630,3 +630,12 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Pendente: pagamento do IR (DARF) e as demais séries ainda sem evento de resgate.
 
 - **IR dos resgates (23/12/2026):** 4 boletos conciliados no evento "Recolhimento de IR retido" (01/07 R$ 55.578,57; 05/08 R$ 32.333,52; 02/10 R$ 74.911,83; 05/11 R$ 46.817,61 = R$ 209.641,53). IR retido pelos 18 resgates: R$ 200.211,57; a conta 2.1.03.001 fica com saldo devedor de R$ 9.429,96 (pago a mais que o calculado). Não ajustado; aguarda o Yuri. Boletos de 21/09 (R$ 9.344,16) e 15/05 (R$ 61.579,20) seguem sem conciliar.
+
+## Resgates refeitos pelo controle do Yuri (23/12/2026)
+
+- **Base:** planilha de controle (principal + juros − IR de 17,5% sobre os juros = líquido). Os 18 resgates anteriores (calculados pelo sistema) foram desfeitos (linhas voltaram a pendentes, pagamentos e lotes apagados) e refeitos: 11 eventos × 3 investidores = 33 resgates (22/06, 25/06 ×2, 26/06, 22/07, 22/09, 25/09, 28/09 e 22/10 ×3), série 2ª Emissão, lote mais antigo.
+- **Regra de cadastro:** bruto = principal + juros do controle; IR = valor do controle (mesmo que o cálculo do sistema difira); líquido = Pix. Quantidade = bruto ÷ P.U. do sistema (P.U. correto); custo e ganho saem do lote.
+- **Ajustes de centavos:** líquido = Pix em todos. SCHON-02 de 22/09 (IR R$ 1.151,34 em vez de 1.151,33), SCHON-01 de 22/10 (R$ 877,46 em vez de 877,47) e SHON-03 de 22/10 (R$ 47,84 em vez de 47,83), para a soma dos 3 itens de 22/10 bater com o Pix único de R$ 364.903,87.
+- **Investidor dos Pix de setembro:** os Pix identificados só por ISPB foram atribuídos por conta (25738-2, 00794-1 e 281091-1) a cada investidor, de forma consistente nas 3 datas; os valores são idênticos entre eles, mas a atribuição individual não foi confirmada.
+- **Conciliação:** 27 linhas Pix conciliadas aos resgates (18 por CPF + 9 por ISPB). IR: boletos de 23/06, 01/07, 05/08, 02/10 e 05/11 conciliados no evento de recolhimento; IR retido ficou com saldo de R$ 0,03; Resgates a pagar zerado.
+- **Fora do controle (não tratado):** Pix de R$ 14.393,14 em 09/12 (ISPB 33264668, conta 407699-4) e boleto de R$ 9.344,16 em 21/09.
