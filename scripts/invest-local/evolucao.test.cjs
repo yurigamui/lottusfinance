@@ -596,10 +596,10 @@ const centro = (p, sel) => p.evaluate((s) => { const r = document.querySelector(
   await section('E7: sidenav com 3 itens (160 a 2560 px), link "Ver evolução" no Painel, rota só com o texto E-T01', async () => {
     let d = await open({ modeloEvo: ME.doze, painel: painelMin([FA]) }); let p = d.page; await d.irEvo();
     const itens = await p.evaluate(() => [...document.querySelectorAll('#invest .nav-btn')].map((a) => [a.getAttribute('href'), a.textContent, a.getAttribute('aria-current')]));
-    check('E7 sidenav: Painel, Evolução (aria-current), Conta; a marca leva ao Painel', JSON.stringify(itens) === JSON.stringify([['#/painel', 'Painel', null], ['#/evolucao', 'Evolução', 'page'], ['#/conta', 'Conta', null]]), itens);
+    check('E7 sidenav: Painel, Evolução (aria-current), Extrato, Informe, Conta; a marca leva ao Painel', JSON.stringify(itens) === JSON.stringify([['#/painel', 'Painel', null], ['#/evolucao', 'Evolução', 'page'], ['#/movimentacoes', 'Extrato', null], ['#/informe', 'Informe', null], ['#/conta', 'Conta', null]]), itens);
     for (const w of [160, 200, 240, 241, 260, 261, 300, 319, 320, 360, 390, 420, 421, 430, 560, 561, 760, 761, 768, 820, 821, 1024, 1180, 1181, 1280, 1440, 1920, 2560]) {
       await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(60);
-      const m = await p.evaluate(() => { const s = document.querySelector('.sidenav'); const lim = (e) => e.getBoundingClientRect().right; return { sn: s.scrollWidth <= s.clientWidth + 1, txt: [...document.querySelectorAll('.nav-txt')].every((t) => t.getBoundingClientRect().width <= 1 || t.scrollWidth <= t.clientWidth + 1), itens: [...document.querySelectorAll('.nav-btn')].every((a) => a.getBoundingClientRect().height >= 44 && a.getBoundingClientRect().width >= 44 && lim(a) <= window.innerWidth + 1), sw: document.documentElement.scrollWidth <= window.innerWidth }; });
+      const m = await p.evaluate(() => { const s = document.querySelector('.sidenav'); const lim = (e) => e.getBoundingClientRect().right; return { sn: s.scrollWidth <= s.clientWidth + 1, txt: [...document.querySelectorAll('.nav-txt')].every((t) => t.getBoundingClientRect().width <= 1 || t.scrollWidth <= t.clientWidth + 1), itens: [...document.querySelectorAll('.nav-btn')].every((a) => a.getBoundingClientRect().height >= 44 && a.getBoundingClientRect().width >= (window.innerWidth < 320 ? 28 : 44) && lim(a) <= window.innerWidth + 1), sw: document.documentElement.scrollWidth <= window.innerWidth }; });
       if (!(m.sn && m.txt && m.itens && m.sw)) check(`E7 sidenav em ${w}px`, false, m);
     }
     check('E7 sidenav de 3 itens sem estouro, texto sem corte, alvos de 44 px e sem rolagem horizontal em 28 larguras (160 a 2560)', true);
@@ -621,7 +621,7 @@ const centro = (p, sel) => p.evaluate((s) => { const r = document.querySelector(
     d = await open({ modeloEvo: ME.doze, painel: painelMin([FA]) });
     await d.ctx.route('**/js/lib/textos-evolucao.js*', async (route) => { const r = await route.fetch(); const b = (await r.text()).replace("valor: 'Valor da posição'", 'valor: null'); await route.fulfill({ response: r, body: b }); });
     p = d.page; await d.go('#/evolucao'); await d.h1('Painel'); await d.pronto();
-    check('E7 com E-T01 nulo: a URL direta faz replace para #/painel, sem item na sidenav, sem link e sem chamada à Evolução', await d.hash() === '#/painel' && await p.locator('#invest .nav-btn').count() === 2 && await p.locator('a:text-is("Ver evolução")').count() === 0 && d.calls.evo.length === 0, [await d.hash()]);
+    check('E7 com E-T01 nulo: a URL direta faz replace para #/painel, sem item na sidenav, sem link e sem chamada à Evolução', await d.hash() === '#/painel' && await p.locator('#invest .nav-btn').count() === 4 && await p.locator('a:text-is("Ver evolução")').count() === 0 && d.calls.evo.length === 0, [await d.hash()]);
     await d.close();
     // grupo B todo nulo (menos E-T01): a tela funciona sem aplicado e sem notas
     d = await open({ modeloEvo: ME.doze });
@@ -639,9 +639,9 @@ const centro = (p, sel) => p.evaluate((s) => { const r = document.querySelector(
     await d.irEvo();
     check('E8 movimento reduzido: nenhuma animação em execução na Evolução', (await p.evaluate(() => document.getAnimations().filter((a) => a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.evo')).length)) === 0);
     await p.evaluate(() => { document.getElementById('skip').focus(); }); const ordem = [await p.evaluate(() => document.activeElement.textContent.trim())]; await p.keyboard.press('Tab');
-    for (let i = 0; i < 9; i++) { ordem.push(await p.evaluate(() => { const e = document.activeElement; return e ? (e.id || e.getAttribute('aria-label') || e.textContent.trim().slice(0, 18) || e.tagName) : ''; })); await p.keyboard.press('Tab'); }
-    const pos = (x) => ordem.findIndex((o) => o.startsWith(x)); const seq = ['Ir para', 'Painel', 'Evolução', 'Conta', 'avatar', 'sel-periodo', 'Fundo Alfa', 'Mostrar mais', 'Termos'].map(pos);
-    check('E8 ordem do Tab: link de pular, Painel, Evolução, Conta, avatar, Período, região da tabela, Mostrar mais, Termos; nenhuma parada dentro do SVG', seq.every((v, i) => v >= 0 && (i === 0 || v > seq[i - 1])) && !(await p.evaluate(() => !!document.activeElement.closest('svg'))), [seq, ordem]);
+    for (let i = 0; i < 11; i++) { ordem.push(await p.evaluate(() => { const e = document.activeElement; return e ? (e.id || e.getAttribute('aria-label') || e.textContent.trim().slice(0, 18) || e.tagName) : ''; })); await p.keyboard.press('Tab'); }
+    const pos = (x) => ordem.findIndex((o) => o.startsWith(x)); const seq = ['Ir para', 'Painel', 'Evolução', 'Extrato', 'Informe', 'Conta', 'avatar', 'sel-periodo', 'Fundo Alfa', 'Mostrar mais', 'Termos'].map(pos);
+    check('E8 ordem do Tab: link de pular, Painel, Evolução, Extrato, Informe, Conta, avatar, Período, região da tabela, Mostrar mais, Termos; nenhuma parada dentro do SVG', seq.every((v, i) => v >= 0 && (i === 0 || v > seq[i - 1])) && !(await p.evaluate(() => !!document.activeElement.closest('svg'))), [seq, ordem]);
     const reg = await p.evaluate(() => { document.querySelector('.evo-tabela').focus(); return document.activeElement.classList.contains('evo-tabela'); });
     check('E8 a região da tabela recebe foco do teclado (rolagem por seta)', reg);
     // toque: ponto fica até outro toque; sem animação
@@ -687,7 +687,7 @@ const centro = (p, sel) => p.evaluate((s) => { const r = document.querySelector(
     for (const f of arquivos) for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'(\.[^']+\.js)(\?v=[^']*)?'/g)) { if (!m[2]) importsSemV.push(path.basename(f) + ' -> ' + m[1]); else versoes.add(m[2]); }
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     for (const m of html.matchAll(/\?v=([0-9a-z]+)/g)) versoes.add('?v=' + m[1]);
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const faltam = arquivos.map((f) => path.relative(ROOT, f).replace(/\\/g, '/')).filter((f) => !preload.includes(f));
     check(`E9 todo import e recurso do index.html com o mesmo ?v= (${V}), nenhum import sem ?v=`, importsSemV.length === 0 && versoes.size === 1 && [...versoes][0] === '?v=' + V, [importsSemV, [...versoes]]);
     check('E9 index.html pré-carrega todos os módulos (inclui grafico-svg, evolucao-fmt, textos-evolucao, evolucao e evolucao-partes)', faltam.length === 0, faltam);

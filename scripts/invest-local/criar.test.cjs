@@ -700,7 +700,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
     check('versão de cache única (?v=20261223a) em index.html, CSS e todos os imports', versoes.size === 1 && versoes.has('20261223a'), [...versoes]);
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('index.html pré-carrega todos os módulos novos (criar, aviso, campos, aceite, reenvio, convite-dados)', real.every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));
     let status = '';

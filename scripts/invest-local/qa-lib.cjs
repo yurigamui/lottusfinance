@@ -34,7 +34,8 @@ function readRoutes() {
 /* rota inexistente (view naoEncontrada) entra como pseudo-rota pública */
 function allRoutes() {
   const only = process.env.QA_ONLY ? process.env.QA_ONLY.split(',') : null;
-  const rs = [...readRoutes(), { hash: '#/nao-existe-qa', view: 'naoEncontrada', pub: true, casca: false }];
+  /* #/debenture só abre com id (UUID): usa a série de exemplo uuid(1), a mesma devolvida por invest_painel */
+  const rs = [...readRoutes().map((r) => (r.hash === '#/debenture' ? { ...r, hash: '#/debenture/' + uuid(1) } : r)), { hash: '#/nao-existe-qa', view: 'naoEncontrada', pub: true, casca: false }];
   return only ? rs.filter((r) => only.some((o) => r.hash.includes(o))) : rs;
 }
 
@@ -108,6 +109,12 @@ const rpcData = {
       upcoming: [{ date: '2026-12-15', type: 'redemption', fund_id: FA.id, fund: FA.name, series_id: uuid(1), series: '1ª Emissão · 1ª Série', net: 1500.5, overdue: false }, { date: '2027-01-02', type: 'maturity', fund_id: FA.id, fund: FA.name, series_id: uuid(2), series: '2ª Emissão · 2ª Série', net: null, overdue: false }].filter((u) => ids.includes(u.fund_id)),
       notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } };
   },
+  serie: (body) => ({ as_of: AS_OF, series: { series_id: body.p_series, fund: FA.name, emission: '1ª Emissão', series: '1ª Série', issue_date: '2026-01-01', maturity: '2030-06-15', issue_pu: 1000 },
+    position: { quantity: 10, value: 123456.78, pu_today: 1000.123456, closed: false },
+    pu_history: datas(9).map((d, i) => ({ date: d, pu: 1000 + i * 12.345678 })),
+    subscriptions: [{ date: '2026-04-20', amount: 42000, quantity: 40, unit_price: 1050 }, { date: '2026-01-10', amount: 100000, quantity: 100, unit_price: 1000 }],
+    redemptions: [{ date: null, status: 'pending', quantity: 5, net: 5700 }, { date: '2026-06-15', status: 'paid', quantity: 10, net: 10950 }], interest: [{ date: '2026-07-01', net: 800 }],
+    totals: { invested: 142000, redeemed_net: 10950, interest_net: 800, pending_redemptions: 1 }, truncated: { subscriptions: false, redemptions: false, interest: false } }),
   evolucao: (body) => {
     const funds = [FA, FB]; const per = body.p_period || '12m'; const np = { '6m': 6, '12m': 12, '24m': 24, all: 30 }[per] || 12;
     const sel = body.p_funder || null; const ds = datas(np); const escopo = sel ? funds.filter((f) => f.id === sel) : funds;

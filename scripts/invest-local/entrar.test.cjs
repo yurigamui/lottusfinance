@@ -139,6 +139,7 @@ async function open({ w = 390, h = 800, scheme = 'light', login, refresh, verify
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim = (d.calls.claim || []); d.calls.claim.push(rec); return answer(route, { hang: true }); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { return answer(route, { json: [] }); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; aqui, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
+    if (u.pathname === '/rest/v1/rpc/invest_conta_aceites') return answer(route, { json: [] }); /* tela Conta: termos aceitos (só leitura) */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me = (d.calls.me || []); d.calls.me.push(rec); return answer(route, { json: { name: 'Maria Exemplo', funds: ['Fundo Exemplo'], pending_legal: [] } }); } /* seção 1.6: a Conta lê o perfil */
     if (u.pathname === '/rest/v1/rpc/invest_invite_get') { d.calls.rpc.push(rec); return answer(route, d.rpcFn(d.calls.rpc.length)); }
     if (u.pathname === '/auth/v1/token' && u.searchParams.get('grant_type') === 'password') { d.calls.token.push(rec); return answer(route, d.loginFn(d.calls.token.length, JSON.parse(rec.body || '{}'))); }
@@ -854,7 +855,7 @@ const sessaoExpirada = () => JSON.stringify({ access_token: ACC1, refresh_token:
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
     check(`AC16 versão de cache única (?v=${V}) em index.html, CSS e todos os imports`, versoes.size === 1 && versoes.has(V), [...versoes]);
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('AC16 index.html pré-carrega todos os módulos (inclui views/entrar.js e views/codigo.js)', real.every((f) => preload.includes(f)) && preload.includes('js/views/entrar.js') && preload.includes('js/views/codigo.js'), real.filter((f) => !preload.includes(f)));
     const fonte = real.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');

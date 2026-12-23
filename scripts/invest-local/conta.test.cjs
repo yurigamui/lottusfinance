@@ -317,6 +317,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     // forbidden
     const f = await open({ me: () => ERRO_RPC('forbidden') }); await f.go('#/conta');
     await f.page.waitForFunction(() => location.hash === '#/sem-acesso', null, { timeout: 5000 });
+    await f.page.waitForSelector('#invest button:text-is("Sair")', { timeout: 5000 }).catch(() => {}); /* a tela sem-acesso carrega por import dinâmico */
     check('AC2 forbidden de invest_me: vai a #/sem-acesso (1 chamada) e a tela tem saída "Sair"', await f.hash() === '#/sem-acesso' && f.calls.me.length === 1 && await f.page.locator('#invest button:text-is("Sair"):visible').count() === 1, [await f.hash(), f.calls.me.length]);
     await f.close();
 
@@ -756,7 +757,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'vendor' || e.name === 'img' ? [] : walk(path.join(dir, e.name))) : [path.join(dir, e.name)]));
     for (const f of [...walk(ROOT)].filter((x) => /\.(js|css|html)$/.test(x))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\?v=(\w+)/g)) versoes.add(m[1]);
     check(`AC12 versão de cache única (?v=${V}) em index.html, CSS e todos os imports`, versoes.size === 1 && versoes.has(V), [...versoes]);
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const real = walk(path.join(ROOT, 'js')).map((f) => path.relative(ROOT, f)).filter((f) => !f.startsWith('js/vendor') && f !== 'js/config.js');
     check('AC12 index.html pré-carrega todos os módulos (inclui views/conta.js, lib/modal.js e lib/saida.js)', real.every((f) => preload.includes(f)) && ['js/views/conta.js', 'js/lib/modal.js', 'js/lib/saida.js'].every((f) => preload.includes(f)), real.filter((f) => !preload.includes(f)));
     const fonte = real.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');

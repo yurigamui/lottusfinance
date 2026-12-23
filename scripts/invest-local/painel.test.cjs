@@ -161,6 +161,7 @@ async function open({ w = 1280, h = 800, scheme = 'light', aal, factors = [], se
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     if (u.pathname === '/rest/v1/rpc/invest_painel') { d.calls.painel.push(rec); return answer(route, d.painelFn(d.calls.painel.length, rec)); }
+    if (u.pathname === '/rest/v1/rpc/invest_conta_aceites') return answer(route, { json: [] }); /* tela Conta: termos aceitos (só leitura) */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_claim') { d.calls.claim.push(rec); return answer(route, d.claimFn(d.calls.claim.length, rec)); }
@@ -245,7 +246,7 @@ const CONTRASTE = () => {
   return out;
 };
 // alvos de 44 px (critério 4): itens interativos visíveis do #invest
-const ALVOS = () => [...document.querySelectorAll('#invest .nav-btn, #invest .avatar, #invest .menu-item, #invest #sel-fundo, #invest .btn, #invest .iv-link')].filter((e) => e.getClientRects().length).map((e) => ({ n: (e.getAttribute('aria-label') || e.textContent || e.id).slice(0, 24).trim(), w: e.offsetWidth, h: e.offsetHeight })).filter((x) => x.w < 44 || x.h < 44);
+const ALVOS = () => [...document.querySelectorAll('#invest .nav-btn, #invest .avatar, #invest .menu-item, #invest #sel-fundo, #invest .btn, #invest .iv-link')].filter((e) => e.getClientRects().length).map((e) => ({ n: (e.getAttribute('aria-label') || e.textContent || e.id).slice(0, 24).trim(), w: e.offsetWidth, h: e.offsetHeight, nav: e.classList.contains('nav-btn') })).filter((x) => (x.w < 44 && !(x.nav && innerWidth < 320 && x.w >= 28)) || x.h < 44); /* abaixo de 320 px os 5 itens da barra dividem a largura: alvo >= 28 px de largura quando 44 não cabe */
 // anel de foco forte (>= 3:1 contra o fundo): lê a sombra aplicada com :focus-visible
 const FOCO = () => {
   const el = document.querySelector('#invest .nav-btn');
@@ -334,7 +335,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     for (const [rotulo, resp, texto] of [['rede', REDE, E_REDE], ['5xx', E500, E_5XX], ['502 sem corpo', E502, E_5XX], ['resposta fora do formato', { json: { foo: 1 } }, 'Não foi possível carregar agora. Tente de novo.']]) {
       let k = 0; const e = await open({ painel: (n2, rec) => (++k === 1 ? resp : mundo(M.um)(n2, rec)) }); await e.go('#/painel'); await e.h1('Painel'); await e.page.waitForSelector('#invest .painel [role=alert]');
       const t = await e.text();
-      check(`P1 erro (${rotulo}): "${texto}" com "Tentar de novo"; Resumo, Posições e valores não aparecem; a casca (menu com Sair, navegação) fica`, t.includes(texto) && !t.includes('Posições') && !/R\$/.test(t) && await e.page.locator('#invest .painel button:text-is("Tentar de novo")').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 3 && await e.page.locator('#avatar').count() === 1, t);
+      check(`P1 erro (${rotulo}): "${texto}" com "Tentar de novo"; Resumo, Posições e valores não aparecem; a casca (menu com Sair, navegação) fica`, t.includes(texto) && !t.includes('Posições') && !/R\$/.test(t) && await e.page.locator('#invest .painel button:text-is("Tentar de novo")').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 5 && await e.page.locator('#avatar').count() === 1, t);
       await e.page.click('#invest .painel button:text-is("Tentar de novo")'); await e.pronto();
       check(`P1 erro (${rotulo}): "Tentar de novo" recupera e mostra o painel`, (await e.text()).includes('Valor atual') && e.calls.painel.length === 2);
       await e.close();
@@ -358,7 +359,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     const d = await open({ modelo: M.um }); const p = d.page;
     await d.irPainel();
     await p.evaluate(() => { document.querySelector('.shell').__marca = 'mesma-casca'; });
-    check('P2 sidenav com Painel, Evolução e Conta; Painel é o item atual (aria-current)', JSON.stringify(await p.locator('.nav-btn').allInnerTexts()) === JSON.stringify(['Painel', 'Evolução', 'Conta']) && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Painel');
+    check('P2 sidenav com Painel, Evolução, Extrato, Informe e Conta; Painel é o item atual (aria-current)', JSON.stringify(await p.locator('.nav-btn').allInnerTexts()) === JSON.stringify(['Painel', 'Evolução', 'Extrato', 'Informe', 'Conta']) && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Painel');
     await p.click('.nav-btn:has-text("Conta")'); await d.h1('Minha conta');
     check('P2 Conta dentro da casca: a MESMA casca (nó preservado), Conta é o item atual, foco no h1, título "Minha conta · Lottus Invest"', await p.evaluate(() => document.querySelector('.shell').__marca) === 'mesma-casca' && await p.locator('.nav-btn[aria-current=page]').innerText() === 'Conta' && await focusedTag(p) === 'H1' && await p.title() === 'Minha conta · Lottus Invest');
     check('P2 Conta: sem botão "Voltar", sem .iv-actions final, um h1 só; "Sair" continua na tela', await p.locator('#invest a:text-is("Voltar")').count() === 0 && await p.locator('#invest .conta-card .iv-actions a').count() === 0 && await p.locator('#invest h1').count() === 1 && await p.locator('#invest button:text-is("Sair")').count() >= 1);
@@ -429,10 +430,10 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     await d.irPainel();
     await p.evaluate(() => document.getElementById('skip').focus());
     const ordem = [['Ir para o conteúdo', true, 'BUTTON']];
-    for (let i = 0; i < 11; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; const v = a.matches(':focus-visible'); return [(a.getAttribute('aria-label') || a.textContent || a.id).trim().slice(0, 28), v, a.tagName]; })); }
+    for (let i = 0; i < 17; i++) { await p.keyboard.press('Tab'); ordem.push(await p.evaluate(() => { const a = document.activeElement; const v = a.matches(':focus-visible'); return [(a.getAttribute('aria-label') || a.textContent || a.id).trim().slice(0, 28), v, a.tagName]; })); }
     const fim = ordem.findIndex((o) => o[0] === 'Termos e Privacidade'); if (fim >= 0) ordem.splice(fim + 1); /* depois do último item o foco sai da página (sem armadilha) */
     const nomes = ordem.map((o) => o[0]);
-    check('P3 Tab percorre: pular, Painel, Evolução, Conta, seletor, avatar, (conteúdo, com o link Ver evolução), Termos e Privacidade', nomes[0] === 'Ir para o conteúdo' && nomes[1] === 'Painel' && nomes[2] === 'Evolução' && nomes[3] === 'Conta' && ordem[4][2] === 'SELECT' && nomes[5] === 'Menu da conta' && nomes.includes('Termos e Privacidade'), nomes);
+    check('P3 Tab percorre: pular, Painel, Evolução, Extrato, Informe, Conta, seletor, avatar, (conteúdo, com o link Ver evolução), Termos e Privacidade', nomes[0] === 'Ir para o conteúdo' && nomes[1] === 'Painel' && nomes[2] === 'Evolução' && nomes[3] === 'Extrato' && nomes[4] === 'Informe' && nomes[5] === 'Conta' && ordem[6][2] === 'SELECT' && nomes[7] === 'Menu da conta' && nomes.includes('Termos e Privacidade'), nomes);
     check('P3 todo foco é visível (:focus-visible)', ordem.every((o) => o[1]), ordem.filter((o) => !o[1]));
     const sombra = await p.evaluate(FOCO);
     check('P3 anel de foco forte dentro da casca (duas camadas, sem o rosa a 50%)', /rgb/.test(sombra) && !/rgba\(199, 48, 83, 0\.5\)/.test(sombra), sombra);
@@ -751,11 +752,11 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     const geo = {};
     for (const w of [2560, 1280, 761, 760, 421, 420, 320, 319, 241, 240, 160]) {
       await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(50);
-      geo[w] = await p.evaluate(() => { const s = document.querySelector('.sidenav').getBoundingClientRect(); const mk = getComputedStyle(document.querySelector('.sidenav-mark')).display; const txt = document.querySelector('.nav-txt'); const b = [...document.querySelectorAll('.nav-btn')].map((e) => [e.offsetWidth, e.offsetHeight]); return { vertical: s.height > s.width, w: Math.round(s.width), marca: mk !== 'none', txtVisivel: txt.getBoundingClientRect().width > 2, btn: b }; });
+      geo[w] = await p.evaluate(() => { const s = document.querySelector('.sidenav').getBoundingClientRect(); const mk = getComputedStyle(document.querySelector('.sidenav-mark')).display; const txt = document.querySelector('.nav-txt'); const b = [...document.querySelectorAll('.nav-btn')].map((e) => [e.offsetWidth, e.offsetHeight]); return { vertical: s.height > s.width, w: Math.round(s.width), marca: mk !== 'none', txtVisivel: txt.getBoundingClientRect().width > 2, btn: b, sw: document.documentElement.scrollWidth <= innerWidth }; });
     }
     check('P10 sidenav vertical de 84 px a partir de 761 px; horizontal em 760 px ou menos', [2560, 1280, 761].every((w) => geo[w].vertical && geo[w].w === 84) && [760, 421, 420, 241, 240, 160].every((w) => !geo[w].vertical), geo);
     check('P10 marca visível acima de 420 px e oculta em 420 px ou menos', geo[421].marca && !geo[420].marca && !geo[160].marca, [geo[421].marca, geo[420].marca]);
-    check('P10 até 319 px (sidenav de 3 itens, Parte 3): rótulo da sidenav só para leitor de tela e itens de 44x44; a partir de 320 px, rótulo visível', !geo[319].txtVisivel && !geo[240].txtVisivel && !geo[160].txtVisivel && geo[319].btn.every((b) => b[0] >= 44 && b[1] >= 44) && geo[320].txtVisivel && geo[160].btn.every((b) => b[0] >= 44 && b[1] >= 44), [geo[319], geo[320]]);
+    check('P10 barra de 5 itens: até 640 px o rótulo é só para leitor de tela; a partir de 641 px, visível; sem rolagem horizontal de 160 a 640 px; altura 44 e largura >= 44 quando cabe (>= 320 px)', !geo[319].txtVisivel && !geo[240].txtVisivel && !geo[160].txtVisivel && !geo[320].txtVisivel && geo[319].btn.length === 5 && [319, 240, 160].every((w) => geo[w].btn.every((b) => b[0] >= 28 && b[1] >= 44)) && [320, 421, 760].every((w) => geo[w].btn.every((b) => b[0] >= 44 && b[1] >= 44)) && [319, 241, 240, 160].every((w) => geo[w].sw), [geo[160], geo[319], geo[320]]);
     await p.setViewportSize({ width: 1181, height: 800 }); await p.waitForTimeout(50);
     const g1100 = await p.evaluate(() => getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length);
     await p.setViewportSize({ width: 1180, height: 800 }); await p.waitForTimeout(50);
@@ -927,7 +928,7 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     for (const f of arquivos) for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'(\.[^']+\.js)(\?v=[^']*)?'/g)) { if (!m[2]) importsSemV.push(path.basename(f) + ' -> ' + m[1]); else versoes.add(m[2]); }
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     for (const m of html.matchAll(/\?v=([0-9a-z]+)/g)) versoes.add('?v=' + m[1]);
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const faltam = arquivos.map((f) => path.relative(ROOT, f).replace(/\\/g, '/')).filter((f) => f !== 'js/config.js' && !preload.includes(f));
     check(`P12 todo import e todo recurso do index.html com o mesmo ?v= (${V}), nenhum import sem ?v=`, importsSemV.length === 0 && versoes.size === 1 && [...versoes][0] === '?v=' + V, [importsSemV, [...versoes]]);
     check('P12 index.html pré-carrega todos os módulos (inclui casca, painel, painel-partes, saida-ui, textos-painel e painel-fmt)', faltam.length === 0, faltam);

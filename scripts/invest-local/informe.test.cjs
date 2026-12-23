@@ -317,7 +317,8 @@ const CONTRASTE = () => {
     await d.close();
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const novos = ['js/views/informe.js', 'js/views/informe-partes.js', 'js/lib/textos-informe.js'];
-    check('I4 index.html pré-carrega os módulos do informe', novos.every((f) => html.includes(`href="${f}?v=${V}"`)));
+    const alc = require('./alcance.cjs').alcancaveis(ROOT);
+    check('I4 os módulos do informe são carregados (import dinâmico em app.js)', novos.every((f) => alc.includes(f)) && /import\('\.\/views\/informe\.js\?v=/.test(fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8')));
     const js = ['views/informe.js', 'views/informe-partes.js', 'lib/textos-informe.js'].map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')).join('\n');
     check('I4 sem innerHTML, eval nem style inline no JS do informe', !/innerHTML|insertAdjacentHTML|\beval\(|\.style\.|setAttribute\('style'/.test(js));
     const imports = [...js.matchAll(/from\s+'(\.[^']+\.js)(\?v=[^']*)?'/g)];

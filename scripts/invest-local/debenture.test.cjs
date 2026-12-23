@@ -208,8 +208,8 @@ async function section(name, fn) { lines.push('# ' + name); try { await fn(); } 
     await section('5 Teclado e navegação', async () => {
       const d = await open({ w: 1280 }); await d.go('#/painel'); await d.pronto();
       await d.page.focus('#invest .pos-tabela .pos-link'); await d.page.keyboard.press('Enter');
-      await d.page.waitForFunction(() => /^#\/debenture\//.test(location.hash)); await d.pronto();
-      check('5.1 Enter no link abre o detalhe e o foco vai ao h1', await d.page.evaluate(() => document.activeElement && document.activeElement.tagName) === 'H1');
+      await d.page.waitForFunction(() => /^#\/debenture\//.test(location.hash)); await d.page.waitForFunction(() => (document.querySelector('#invest h1') || {}).textContent === '1ª · A'); await d.pronto();
+      const _ae = await d.page.evaluate(() => document.activeElement && (document.activeElement.tagName + '.' + document.activeElement.className + ' ' + location.hash + ' ' + (document.querySelector('#invest h1')||{}).textContent)); check('5.1 Enter no link abre o detalhe e o foco vai ao h1', _ae.startsWith('H1'), _ae);
       await d.page.goBack(); await d.pronto();
       check('5.2 botão Voltar do navegador retorna ao Painel', (await d.page.innerText('#invest h1')) === 'Painel');
       const t = await d.page.evaluate(() => document.title); check('5.3 título da página do Painel intacto', /Painel/.test(t), t);

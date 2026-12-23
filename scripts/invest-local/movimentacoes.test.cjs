@@ -437,7 +437,7 @@ const corpoReq = (rec) => JSON.parse(rec.body || '{}');
     for (const f of arquivos) for (const m of fs.readFileSync(f, 'utf8').matchAll(/from\s+'(\.[^']+\.js)(\?v=[^']*)?'/g)) if (!m[2]) importsSemV.push(path.basename(f) + ' -> ' + m[1]);
     check('M8 nenhum import sem ?v=', importsSemV.length === 0, importsSemV);
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    const preload = [...html.matchAll(/modulepreload" href="(js\/[^"?]+)/g)].map((m) => m[1]);
+    const preload = require("./alcance.cjs").alcancaveis(ROOT); /* pré-carregados + telas por import() dinâmico */
     const meus = ['js/views/movimentacoes.js', 'js/views/movimentacoes-partes.js', 'js/lib/textos-movimentacoes.js', 'js/lib/csv.js'];
     check('M8 index.html pré-carrega os 4 módulos novos', meus.every((f) => preload.includes(f)), meus.filter((f) => !preload.includes(f)));
     const codigo = meus.map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
