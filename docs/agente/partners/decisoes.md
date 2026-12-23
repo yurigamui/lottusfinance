@@ -483,3 +483,5 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - 49 tarifas Pix de setembro lançadas como despesa bancária e conciliadas.
 - Ficam pendentes por dependerem de decisão: recebimentos de 25/06 (R$ 169.655,67) e 25/09 (R$ 179.775,32) da Tan Tan, iguais ao valor líquido das notas 05 e 07 emitidas no mesmo dia (devolução ou liquidação antecipada das notas 03 e 05?); saída de 26/10 (R$ 152.398,87) da TANTAN-08, que está sem aprovação.
 - O ajuste do razão foi recalculado (diferença 0,00).
+- Decisão do Yuri: os recebimentos de 25/06 (R$ 169.655,67) e 25/09 (R$ 179.775,32) da Tan Tan são liquidação antecipada das notas TANTAN-03 e TANTAN-05. Baixadas as 8 parcelas de cada uma com o valor do extrato; a diferença (juros dos trimestres não decorridos, R$ 66.850,07 e R$ 70.837,55) foi lançada como desconto concedido. Resultado líquido de juros reconhecido: R$ 9.550,01 e R$ 10.119,65. Notas com status liquidada.
+- TANTAN-03 foi aprovada (assinatura registrada pelo Yuri) e paga na data de emissão (25/03/2026), sem linha de extrato correspondente (como a TANTAN-04); a conciliação desses desembolsos sem caixa segue pendente.
