@@ -668,3 +668,10 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Lançadas J3FK-01 (R$ 1.500.000, 02/03/2026), J3FK-02 (R$ 500.000, 10/04/2026) e J3FK-03 (R$ 500.000, 18/05/2026), todas em aberto, sem juros (face = valor pago). Vencimento = data de início, conforme o relatório da cessionária.
 - Saídas conciliadas na conta Celcoin: 02/03 (2 × 750.000), 13/04 e 18/05 (500.000 cada, lançadas como transferência interna no extrato).
 - Pendente: par de 31/08 (-201.000) e 03/09 (+201.000) com a J3FK, sem operação; Trio Tecnologia (nota comercial) segue sem lançar por falta da saída de R$ 1.500.000.
+
+## 2026-12-23 · Trio Tecnologia (nota comercial)
+
+- A saída de R$ 1.500.000 de 27/04/2026 (Celcoin) é o pagamento da nota comercial. Desfeito o espelho de transferência entre contas que eu havia criado para essa saída (linha manual na conta XP e os dois pagamentos avulsos de transferência).
+- Criada a TRIOTEC-01 (R$ 1.500.000, início 27/04/2026, 2,5% a.m., Price) com o plano do 1º Aditivo: parcela de 01/09/2026 (R$ 130.464,96) e 11 parcelas de R$ 172.639,91 de 01/01 a 01/11/2027 (carência de 01/10 a 01/12 com juros capitalizados). O sistema recalculou a divisão entre juros e principal de cada parcela por conta própria; o total (R$ 2.029.503,97) confere com o termo.
+- Saída conciliada como pagamento da operação; a parcela de 01/09 (+130.464,96, pagador Trio Securitizadora) baixada e conciliada.
+- Termo registrado como assinado fora do sistema, sem PDF anexado.
