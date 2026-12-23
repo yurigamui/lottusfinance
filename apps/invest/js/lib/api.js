@@ -539,3 +539,66 @@ export async function mfaRemover(factorId) {
   }
   return { kind: 'ok' };
 }
+
+/* ---------- detalhe da debênture (#/debenture/<series_id>) ---------- */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const listaOuNula = (arr, linha) => { if (!Array.isArray(arr)) return null; const out = []; for (const x of arr) { const l = obj(x) ? linha(x) : null; if (!l) return null; out.push(l); } return out; };
+
+/* invest_serie(p_series): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
+   'forbidden' é a resposta única do servidor para série de outro, inexistente, cota ou sem aporte (a tela mostra "não encontrada"). Só entram as chaves da lista branca; nada é guardado aqui. */
+export async function serie(seriesId) {
+  if (typeof seriesId !== 'string' || !UUID_RE.test(seriesId)) return { kind: 'forbidden' };
+  const r = await rpcSessao('invest_serie', { p_series: seriesId }, { termosIndisponivel: true });
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!obj(d) || !dataIsoOk(d.as_of) || !obj(d.series) || !obj(d.position) || d.series.series_id !== seriesId) return { kind: 'invalido' };
+  const s = d.series; const p = d.position;
+  if (!txt(s.emission) || !txt(s.series) || !numOk(p.quantity) || !numOk(p.value) || !numOk(p.pu_today)) return { kind: 'invalido' };
+  const hist = listaOuNula(d.pu_history, (x) => (dataIsoOk(x.date) && numOk(x.pu) ? { date: x.date.slice(0, 10), pu: nOuNulo(x.pu) } : null));
+  const subs = listaOuNula(d.subscriptions, (x) => (numOk(x.amount) && numOk(x.quantity) && numOk(x.unit_price) && dataOuNula(x.date) ? { date: x.date || null, amount: nOuNulo(x.amount), quantity: nOuNulo(x.quantity), unitPrice: nOuNulo(x.unit_price) } : null));
+  const reds = listaOuNula(d.redemptions, (x) => (numOk(x.net) && numOk(x.quantity) && dataOuNula(x.date) && (x.status === 'paid' || x.status === 'pending') ? { date: x.date || null, status: x.status, quantity: nOuNulo(x.quantity), net: nOuNulo(x.net) } : null));
+  const ints = listaOuNula(d.interest, (x) => (numOk(x.net) && dataOuNula(x.date) ? { date: x.date || null, net: nOuNulo(x.net) } : null));
+  const t = obj(d.totals) && numOk(d.totals.invested) && numOk(d.totals.redeemed_net) && numOk(d.totals.interest_net)
+    ? { invested: nOuNulo(d.totals.invested), redeemedNet: nOuNulo(d.totals.redeemed_net), interestNet: nOuNulo(d.totals.interest_net), pending: cnt(d.totals.pending_redemptions) } : null;
+  const tr = obj(d.truncated) ? d.truncated : {};
+  return { kind: 'ok', data: {
+    asOf: d.as_of.slice(0, 10),
+    serie: { id: s.series_id, fund: txt(s.fund) ? s.fund : '', emission: s.emission, series: s.series, issueDate: txt(s.issue_date) ? s.issue_date : null, maturity: txt(s.maturity) ? s.maturity : null, issuePu: nOuNulo(s.issue_pu) },
+    position: { quantity: nOuNulo(p.quantity), value: nOuNulo(p.value), puToday: nOuNulo(p.pu_today), closed: p.closed === true },
+    history: hist, subscriptions: subs, redemptions: reds, interest: ints, totals: t,
+    truncated: { subscriptions: tr.subscriptions === true, redemptions: tr.redemptions === true, interest: tr.interest === true },
+  } };
+}
+
+/* ---------- informe anual ---------- */
+const CAMPOS_INFORME = ['balance_prev', 'balance_end', 'contributions', 'redemptions_gross', 'redemptions_cost', 'redemptions_gain', 'redemptions_iof', 'redemptions_ir', 'redemptions_net',
+  'interest_gross', 'interest_iof', 'interest_ir', 'interest_net'];
+function linhaInforme(x) {
+  if (!obj(x) || !txt(x.fund_id) || !x.fund_id) return null;
+  for (const c of CAMPOS_INFORME) if (!numOk(x[c])) return null;
+  const o = { fundId: x.fund_id, fund: txt(x.fund) ? x.fund : '', contributionsCount: cnt(x.contributions_count), redemptionsCount: cnt(x.redemptions_count), interestCount: cnt(x.interest_count), undated: cnt(x.undated_paid) };
+  for (const c of CAMPOS_INFORME) o[c.replace(/_([a-z])/g, (m, l) => l.toUpperCase())] = nOuNulo(x[c]);
+  return o;
+}
+/* invest_informe(p_year, p_funder?): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
+   p_funder é só filtro (o servidor confere contra os vínculos da sessão). 'invalid_year' e 'busy' viram 'rede'. Nada é guardado aqui. */
+export async function informe({ year, funder } = {}) {
+  if (!Number.isInteger(year)) return { kind: 'invalido' };
+  const args = { p_year: year };
+  if (typeof funder === 'string' && funder) args.p_funder = funder;
+  const r = await rpcSessao('invest_informe', args, { termosIndisponivel: true });
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  const d = r.data;
+  if (!obj(d) || !dataIsoOk(d.as_of) || d.year !== year || !obj(d.period) || !dataIsoOk(d.period.to) || !dataIsoOk(d.period.prev_date)) return { kind: 'invalido' };
+  const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
+  const series = lista(d.series, (x) => { const l = linhaInforme(x); return l && txt(x.series_id) && x.series_id && txt(x.series) ? { ...l, seriesId: x.series_id, series: x.series } : null; });
+  const fundTotals = lista(d.fund_totals, linhaInforme);
+  const totals = linhaInforme({ ...(obj(d.totals) ? d.totals : {}), fund_id: 'total' });
+  if (!funds || !series || !fundTotals || !totals || (d.selected != null && !txt(d.selected))) return { kind: 'invalido' };
+  const tr = obj(d.truncated) ? d.truncated : {}; const li = obj(d.limits) ? d.limits : {};
+  return { kind: 'ok', data: {
+    asOf: d.as_of.slice(0, 10), year: d.year, selected: d.selected || null,
+    period: { to: d.period.to.slice(0, 10), prev: d.period.prev_date.slice(0, 10), partial: d.period.partial === true },
+    funds, series, fundTotals, totals, truncated: tr.series === true, limit: li.series,
+  } };
+}

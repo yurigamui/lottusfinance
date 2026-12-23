@@ -5,6 +5,7 @@ import { h, setKids } from './ui.js?v=20261223a';
 import { icone } from './icones.js?v=20261223a';
 import { getPerfil } from './estado.js?v=20261223a';
 import { evolucaoDisponivel, TXE } from './textos-evolucao.js?v=20261223a';
+import { TXI } from './textos-informe.js?v=20261223a';
 import { confirmarSaida } from './saida-ui.js?v=20261223a';
 
 let C = null; /* { root, shell, nav, orgName, orgSub, avatar, avatarTxt, menu, menuHead, profile, right, sel, page, off, aberto, modal } */
@@ -54,7 +55,7 @@ function construir(ctx) {
   const profile = h('div', { class: 'profile' }, avatar, menuEl);
   const right = h('div', { class: 'topbar-right' }, profile);
   const page = h('div', { class: 'page' });
-  const nav = { painel: navLink('painel', 'Painel', '#/painel', 'painel'), ...(evolucaoDisponivel() ? { evolucao: navLink('evolucao', TXE.titulo, '#/evolucao', 'evolucao') } : {}), conta: navLink('conta', 'Conta', '#/conta', 'usuario') };
+  const nav = { painel: navLink('painel', 'Painel', '#/painel', 'painel'), ...(evolucaoDisponivel() ? { evolucao: navLink('evolucao', TXE.titulo, '#/evolucao', 'evolucao') } : {}), movimentacoes: navLink('movimentacoes', 'Extrato', '#/movimentacoes', 'movimentacoes'), informe: navLink('informe', TXI.nav, '#/informe', 'documentos'), conta: navLink('conta', 'Conta', '#/conta', 'usuario') };
   const shell = h('div', { class: 'shell iv-page' },
     h('aside', { class: 'sidenav' },
       /* a marca leva ao Painel com o mouse e o toque; fora da ordem do Tab (o item "Painel" já faz o mesmo) */

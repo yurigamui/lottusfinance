@@ -64,6 +64,10 @@ const celVenc = (v) => {
   return d ? tempo(v) : [h('span', { 'aria-hidden': 'true' }, '—'), h('span', { class: 'sr-only' }, TX.semVencimento)];
 };
 
+/* Detalhe da debênture (#/debenture/<series_id>): o nome da série vira link quando o id é um UUID (senão fica texto) */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const serieLink = (p) => (typeof p.seriesId === 'string' && UUID.test(p.seriesId) ? h('a', { class: 'pos-link', href: '#/debenture/' + p.seriesId }, p.series) : p.series);
+
 function tabela(linhas, rotuloId) {
   const th = (t, cls) => h('th', { scope: 'col', class: cls || null }, t);
   /* região rolável por teclado (a tabela pode rolar por dentro com dados extremos) */
@@ -71,7 +75,7 @@ function tabela(linhas, rotuloId) {
     h('table', { class: 'tbl-pos', 'aria-labelledby': rotuloId },
       h('thead', null, h('tr', null, th(TX.serie), th(TX.quantidade, 'num'), th(TX.puAtual, 'num'), th(TX.valorAtual, 'num'), th(TX.vencimento))),
       h('tbody', null, ...linhas.map((p) => h('tr', null,
-        h('th', { scope: 'row', class: 'pos-serie' }, p.series),
+        h('th', { scope: 'row', class: 'pos-serie' }, serieLink(p)),
         h('td', { class: 'num' }, quantidade(p.quantity)),
         h('td', { class: 'num' }, pu(p.pu)),
         h('td', { class: 'num' }, valor(p.value)),
@@ -79,7 +83,7 @@ function tabela(linhas, rotuloId) {
 }
 function cartoes(linhas) {
   return h('ul', { class: 'pos-cards' }, ...linhas.map((p) => h('li', { class: 'pos-card' },
-    h('p', { class: 'pos-nome' }, p.series),
+    h('p', { class: 'pos-nome' }, serieLink(p)),
     h('dl', { class: 'pos-dl' },
       h('dt', null, TX.valorAtual), h('dd', { class: 'pos-valor' }, valor(p.value)),
       h('dt', null, TX.quantidade), h('dd', null, quantidade(p.quantity)),

@@ -30,4 +30,11 @@ let evoFiltro = { periodo: '12m', serie: null };
 export const getEvoFiltro = () => evoFiltro;
 export const setEvoFiltro = (p) => { evoFiltro = { ...evoFiltro, ...p }; };
 
-export function limparEstado() { perfil = null; semAcesso = null; termos = null; fundoSelecionado = null; evoFiltro = { periodo: '12m', serie: null }; }
+/* Movimentações: filtros e página, só memória; nunca URL, título ou storage. */
+const movVazio = () => ({ serie: null, tipo: '', de: '', ate: '', pagina: 0 });
+let movFiltro = movVazio();
+export const getMovFiltro = () => movFiltro;
+export const setMovFiltro = (p) => { movFiltro = { ...movFiltro, ...p }; };
+export const limparMovFiltro = () => { movFiltro = movVazio(); };
+
+export function limparEstado() { perfil = null; semAcesso = null; termos = null; fundoSelecionado = null; evoFiltro = { periodo: '12m', serie: null }; movFiltro = movVazio(); }

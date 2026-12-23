@@ -632,9 +632,9 @@ select pg_temp.t('K4 SECURITY DEFINER, STABLE, search_path vazio, jsonb, 3 parâ
 select pg_temp.t('K5 as duas guardas são as 2 primeiras instruções, nessa ordem (texto da função)', (
   select p.prosrc ~ 'begin\s+perform public\._invest_require_aal2\(\);\s+perform public\._invest_require_terms\(\);' from pg_proc p where p.oid = 'public.invest_evolucao(uuid,text,uuid)'::regprocedure));
 select pg_temp.t('K6 nenhuma outra RPC invest_* (fora invest_painel e invest_evolucao) tem parâmetro de usuário, pessoa, fundo ou data; só estas duas têm p_funder, e só invest_evolucao tem p_series', (
-  select coalesce(bool_and(case when p.proname in ('invest_painel', 'invest_evolucao') then true else coalesce(array_to_string(p.proargnames, ','), '') !~* '(user|party|uid|funder|investor|account|date)' end), false)
+  select coalesce(bool_and(case when p.proname in ('invest_painel', 'invest_evolucao', 'invest_movimentos', 'invest_informe') then true else coalesce(array_to_string(p.proargnames, ','), '') !~* '(user|party|uid|funder|investor|account|date)' end), false)
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'invest\_%' and p.proname <> 'invest_invite_get')
-  and (select count(*) = 2 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'invest\_%' and coalesce(array_to_string(p.proargnames, ','), '') ~ 'p_funder'));
+  and (select count(*) = 4 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'invest\_%' and coalesce(array_to_string(p.proargnames, ','), '') ~ 'p_funder'));
 select pg_temp.t('K7 leitura pura: o corpo não tem insert/update/delete/truncate e usa _position_value/_position_qty, nunca _positions (que devolve document, e-mail, nome, taxa e indexador)', (
   select p.prosrc !~* '\m(insert|update|delete|truncate)\M' and p.prosrc ~ '_position_value' and p.prosrc ~ '_position_qty' and p.prosrc !~ '_positions' and p.prosrc !~* '(document|cnpj|email|indexer|commission)'
   from pg_proc p where p.oid = 'public.invest_evolucao(uuid,text,uuid)'::regprocedure));

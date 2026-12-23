@@ -504,8 +504,8 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     check('P5 cada série aparece uma vez em Posições (os dois DOMs alternados não se leem duas vezes) e uma em Próximos', semRepeticao, txt);
     // linhas não clicáveis
     const hash0 = await d.hash();
-    await p.locator('table.tbl-pos tbody tr').first().click(); await p.keyboard.press('Enter');
-    check('P5 clicar ou Enter na linha não leva a lugar nenhum (sem detalhe nesta parte): hash igual, sem foco nem tabindex na linha', await d.hash() === hash0 && await p.locator('table.tbl-pos tbody tr[tabindex], table.tbl-pos tbody tr a').count() === 0);
+    await p.locator('table.tbl-pos tbody tr td').first().click(); await p.keyboard.press('Enter');
+    check('P5 a linha não é clicável (só o nome da série é link para #/debenture/<id>, detalhe da debênture): clique fora do link não navega, linha sem tabindex', await d.hash() === hash0 && await p.locator('table.tbl-pos tbody tr[tabindex]').count() === 0 && await p.locator('table.tbl-pos tbody tr a.pos-link[href^="#/debenture/"]').count() === 3);
     await d.close();
 
     // 320: cartões visíveis, tabela oculta

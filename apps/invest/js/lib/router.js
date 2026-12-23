@@ -18,7 +18,10 @@ const ROUTES = {
   '#/criar': { view: 'criar', pub: true },
   '#/vincular': { view: 'vincular', pub: false }, /* seção 1.4 */
   '#/painel': { view: 'painel', pub: false, casca: true }, /* seções 2.3 a 2.7 */
+  '#/debenture': { view: 'debenture', pub: false, casca: true }, /* detalhe da debênture; só entra por #/debenture/<uuid> (rotaDe) */
   '#/evolucao': { view: 'evolucao', pub: false, casca: true }, /* Parte 3: só abre com o rótulo E-T01 aprovado (evolucaoDisponivel) */
+  '#/movimentacoes': { view: 'movimentacoes', pub: false, casca: true }, /* extrato de aportes, resgates e juros */
+  '#/informe': { view: 'informe', pub: false, casca: true }, /* informe anual por fundo e série */
   '#/recuperar': { view: 'recuperar', pub: true }, /* seção 1.5 */
   '#/nova-senha': { view: 'novaSenha', pub: true }, /* seção 1.5 */
   '#/termos': { view: 'termos', pub: true }, /* seção 1.8: informativa, ou aceite quando há versão pendente */
@@ -27,6 +30,9 @@ const ROUTES = {
   '#/conta': { view: 'conta', pub: false, casca: true }, /* seção 1.6, dentro da casca desde a 2.3 */
 };
 const LEGAIS = ['#/termos', '#/privacidade'];
+/* Rota com parâmetro: #/debenture/<series_id> (UUID minúsculo). O hash completo segue como rota; a tabela usa a chave '#/debenture'. Hash com outro formato não é rota (tela "não encontrada"). */
+const DEBENTURE_RE = /^#\/debenture\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const rotaDe = (hash) => (DEBENTURE_RE.test(hash) ? ROUTES['#/debenture'] : hash === '#/debenture' ? undefined : ROUTES[hash]);
 export const DEFAULT_ROUTE = '#/entrar';
 export const AFTER_LOGIN = '#/vincular';
 
@@ -35,8 +41,9 @@ export const AFTER_LOGIN = '#/vincular';
 export function safeReturn(raw) {
   if (typeof raw !== 'string' || raw.length > 120) return null;
   const hash = raw.split('?')[0];
+  if (DEBENTURE_RE.test(hash)) return hash;
   if (!/^#\/[a-z0-9-]+$/.test(hash)) return null;
-  const r = ROUTES[hash];
+  const r = rotaDe(hash);
   return r && !r.pub && hash !== AFTER_LOGIN ? hash : null;
 }
 
@@ -137,7 +144,7 @@ export function createRouter({ root, api, views, cfg }) {
     if (location.hash !== hash) replaceHash(hash); /* raiz e hash solto nunca deixam tela em branco */
     if (hash !== '#/nova-senha') limparTokens(); /* tokens do link de recuperação: só vivem enquanto a rota de nova senha está aberta */
     const my = ++seq;
-    const r = ROUTES[hash];
+    const r = rotaDe(hash);
     const privada = !!(r && !r.pub);
     const emCasca = !!(r && r.casca);
     const reuso = emCasca && cascaMontada(root); /* Painel <-> Conta: a casca (sidenav e topbar) fica; só o conteúdo troca */
@@ -197,7 +204,7 @@ export function createRouter({ root, api, views, cfg }) {
     if (e.key !== null && e.key !== AUTH_KEY) return;
     const removed = e.key === null || e.newValue === null;
     const hash = currentHash();
-    const r = ROUTES[hash];
+    const r = rotaDe(hash);
     if (removed) {
       if (!hadSession) return;
       hadSession = false; limparEstado();
