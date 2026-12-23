@@ -795,3 +795,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - SPE-01, SPE-02, SPE-04 e SPE-05 ligadas em "diária". SPE-04 (conta corrente do cedente) não gera lançamentos, pois a opção não se aplica a esse tipo.
 - Posição em 23/12: apropriado SPE-01 R$ 209.913,88 (153 lançamentos), SPE-02 R$ 148.001,96 (59), SPE-05 R$ 2.305,40 (55). Teste em simulação: a receita a mais é igual ao saldo de "Juros a receber", e nenhum lançamento ficou desbalanceado.
 - Limitação: o valor segue as parcelas cadastradas; a correção pelo índice (IPCA/CDI) das operações pós-fixadas não entra. Migração: 20261231120000.
+
+## 23/12/2026 · Reconhecimento dos juros inclui a correção do índice
+- Decisão do Yuri: nas operações pós-fixadas (IPCA/CDI) o reconhecimento passa a incluir a correção pelo índice, além dos juros contratuais das parcelas. Fórmula: (principal da parcela + juros contratuais proporcionais ao tempo) × fator do índice desde o início da janela da parcela − principal da parcela.
+- Posição em 23/12: SPE-01 R$ 247.982,26 (antes R$ 209.913,88); SPE-02 R$ 197.514,95 (antes R$ 148.001,96); SPE-05 R$ 2.349,12 (antes R$ 2.305,40). Nenhum lançamento desbalanceado. Migração: 20261231130000.
+- No recebimento, o valor apropriado (com correção) passa de "Juros a receber" para "Juros recebidos"; a receita final é o que foi efetivamente recebido. Se o cedente pagar só o valor da parcela sem correção, a diferença sai da receita.

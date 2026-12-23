@@ -263,4 +263,4 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 
 ## 23/12/2026 · Reconhecimento dos juros
 - Tela do cartão "Reconhecimento dos juros" não testada no navegador. Sem o seletor ainda no formulário de nova operação (só na página da operação).
-- Juros pós-fixados das SPE sem a correção do índice: decidir se o reconhecimento deve incluir IPCA/CDI.
+- Índice projetado: quando o índice do mês ainda não saiu, o fator usa projeção; conferir contra os índices oficiais quando publicados. Confirmar com o Yuri se os recebimentos das SPE virão com a correção.
