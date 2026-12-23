@@ -141,6 +141,18 @@ end $$;
 -- Parte 3: invest_evolucao também chama os helpers; o rollback dela (idempotente) vem antes do rollback do gate.
 \set rbe :ROOT '/supabase/rollback/20261213_invest_evolucao_reverter.sql'
 \i :rbe
+-- Conta: invest_conta_aceites também chama os helpers; o rollback dela (idempotente) vem antes.
+\set rbc :ROOT '/supabase/rollback/20261223_invest_conta_reverter.sql'
+\i :rbc
+-- Movimentações: invest_movimentos também chama os helpers; o rollback dela (idempotente) vem antes.
+\set rbm :ROOT '/supabase/rollback/20261223_invest_movimentos_reverter.sql'
+\i :rbm
+-- Informe: invest_informe também chama os helpers; o rollback dela (idempotente) vem antes.
+\set rbi :ROOT '/supabase/rollback/20261223_invest_informe_reverter.sql'
+\i :rbi
+-- Detalhe da debênture: invest_serie também chama os helpers; o rollback dela (idempotente) vem antes.
+\set rbs :ROOT '/supabase/rollback/20261223_invest_serie_detalhe_reverter.sql'
+\i :rbs
 \i :rbp
 \i :rb
 do $$ begin

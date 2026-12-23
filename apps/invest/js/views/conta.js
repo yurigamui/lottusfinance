@@ -11,6 +11,7 @@ import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?
 import { abrirConfirmacao, TS } from '../lib/saida-ui.js?v=20261223a';
 import { montarCasca, atualizarPerfil } from '../lib/casca.js?v=20261223a';
 import { mostrarCodigo } from './codigo.js?v=20261223a';
+import { contatoValido } from './sem-acesso.js?v=20261223a';
 
 const T = {
   carregando: 'Carregando…',
@@ -22,6 +23,10 @@ const T = {
   curto: 'Digite o código de 6 dígitos.',
   senhaLead: 'Para trocar a senha, enviamos um link para o seu e-mail. Nenhuma senha é digitada aqui.',
   mfaLead: 'Opcional. Além da senha, você digita um código de 6 dígitos do aplicativo autenticador ao entrar.',
+  aceitesLead: 'Versões dos documentos que você aceitou, com a data do aceite.',
+  aceitesVazio: 'Nenhum aceite registrado ainda.',
+  lgpdLead: 'Para pedir a exportação ou a exclusão dos seus dados, fale com o fundo.',
+  lgpdSem: 'O canal para esses pedidos será informado aqui em breve.',
   globalTitulo: 'Sair de todos os dispositivos?',
   globalTexto: 'Todos os aparelhos e navegadores em que você entrou serão desconectados. Você precisará entrar de novo.',
 };
@@ -39,6 +44,8 @@ export const conta = {
     const boxSenha = h('div', { class: 'iv-bloco' });
     const boxMfa = h('div', { class: 'iv-bloco' }, spinner());
     const boxSair = h('div', { class: 'iv-bloco' });
+    const boxAceites = h('div', { class: 'iv-bloco' }, spinner());
+    const boxLgpd = h('div', { class: 'iv-bloco' });
     const bloco = (id, titulo, ...kids) => h('section', { class: 'iv-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...kids);
 
     /* dentro da casca (2.3): h1 no cabeçalho da página e os quatro blocos num cartão de leitura confortável; a navegação é a sidenav (sem "Voltar") */
@@ -49,6 +56,8 @@ export const conta = {
         bloco('sec-seg', 'Segurança',
           h('h3', { class: 'iv-h3' }, 'Trocar senha'), boxSenha,
           h('h3', { class: 'iv-h3' }, 'Verificação em duas etapas'), boxMfa),
+        bloco('sec-aceites', 'Termos aceitos', boxAceites),
+        bloco('sec-lgpd', 'Seus dados', boxLgpd),
         bloco('sec-sair', 'Sair', boxSair)));
 
     const vivo = () => !dead;
@@ -85,6 +94,35 @@ export const conta = {
       if (perfil && perfil.name) linhas.push(h('p', { class: 'iv-data' }, 'Nome: ', h('strong', null, perfil.name)));
       if (perfil && perfil.funds.length) linhas.push(h('p', { class: 'iv-data' }, perfil.funds.length === 1 ? 'Fundo vinculado: ' : 'Fundos vinculados: ', h('strong', null, perfil.funds.join(', '))));
       return h('div', { class: 'iv-dados' }, ...linhas);
+    }
+
+    /* ---------- termos aceitos (só leitura, invest_conta_aceites) ---------- */
+    const KIND = { terms: 'Termos de uso', privacy: 'Política de privacidade' };
+    const dataBr = (iso) => { try { return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(iso)); } catch (e) { return '—'; } };
+    async function carregarAceites() {
+      if (!vivo()) return;
+      mount(boxAceites, spinner());
+      const r = await ctx.api.contaAceites();
+      if (!vivo()) return;
+      if (r.kind === 'sessao') { await sessaoPerdida(); return; }
+      if (r.kind === 'forbidden') { setSemAcesso('padrao'); ctx.replace('#/sem-acesso'); return; }
+      if (r.kind !== 'ok') {
+        mount(boxAceites, h('div', { class: 'iv-msg', role: 'alert' }, alertBox('err', h('span', null, T.leitura),
+          h('button', { class: 'btn secondary', type: 'button', onclick: carregarAceites }, 'Tentar de novo'))));
+        return;
+      }
+      if (!r.aceites.length) { mount(boxAceites, h('p', { class: 'iv-lead' }, T.aceitesVazio)); return; }
+      mount(boxAceites, h('p', { class: 'iv-lead' }, T.aceitesLead),
+        h('ul', { class: 'iv-aceites' }, ...r.aceites.map((a) => h('li', null, h('strong', null, KIND[a.kind]), ' · versão ', a.version, ' · aceito em ', dataBr(a.at)))));
+    }
+
+    /* ---------- LGPD: pedido por contato (texto do canal pendente: nada inventado) ---------- */
+    function montarLgpd() {
+      const contato = ctx.cfg && ctx.cfg.contatoFundo;
+      mount(boxLgpd, h('p', { class: 'iv-lead' }, T.lgpdLead),
+        contatoValido(contato)
+          ? h('div', { class: 'iv-actions' }, h('a', { class: 'btn secondary lg block', href: 'mailto:' + contato.trim(), rel: 'noopener noreferrer' }, 'Falar com o fundo'))
+          : h('p', { class: 'iv-lead iv-contato' }, T.lgpdSem));
     }
 
     /* ---------- bloco 2: trocar senha (mesma regra de erro e limites da 1.5) ---------- */
@@ -286,7 +324,9 @@ export const conta = {
       if (!email) { await sessaoPerdida(); return; }
       montarSair();
       montarSenha();
+      montarLgpd();
       carregarConta();
+      carregarAceites();
       carregarMfa();
     })();
 

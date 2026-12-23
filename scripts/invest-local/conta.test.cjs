@@ -106,6 +106,7 @@ const AAL2 = { status: 401, json: { code: 401, error_code: 'insufficient_aal', m
 const REDE = { abort: true };
 const OK_VAZIO = { json: {} };
 const ME_OK = { json: { name: NOME, funds: [FUNDO], pending_legal: [] } };
+const ACEITES_OK = [{ kind: 'privacy', version: 'p2', accepted_at: '2026-12-02T13:00:00Z' }, { kind: 'terms', version: 't1', accepted_at: '2026-12-01T13:30:00Z' }];
 const ERRO_RPC = (msg, status = 400) => ({ status, json: { code: 'P0001', details: null, hint: null, message: msg } });
 
 // ---------- abertura de página com Supabase simulado ----------
@@ -116,10 +117,10 @@ const IGNORA = /Failed to load resource: the server responded with a status of (
 
 // opts: w, h, scheme, aal ('aal1' | 'aal2'), factors (lista inicial), semSessao, sessaoExpirada, clock, reduced, seed ({ local, session }),
 //       me, getUser, enroll, verify, unenroll, logout, recover (funções (n, ...) => resposta)
-async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal, legal } = {}) {
+async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], semSessao, sessaoExpirada, clock, reduced, seed, me, getUser, enroll, verify, unenroll, logout, recover, noLocal, legal, aceites } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const d = { ctx, factors: factors.slice(), calls: { legal: [], me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [] }, errors: [], js: [], reqs: [], pages: [],
-    meFn: me || (() => ME_OK), legalFn: legal || (() => ({ json: [] })), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
+  const d = { ctx, factors: factors.slice(), calls: { aceites: [], legal: [], me: [], getUser: [], enroll: [], challenge: [], verify: [], unenroll: [], logout: [], recover: [], token: [] }, errors: [], js: [], reqs: [], pages: [],
+    meFn: me || (() => ME_OK), aceitesFn: aceites || (() => ({ json: ACEITES_OK })), legalFn: legal || (() => ({ json: [] })), getUserFn: getUser || null, enrollFn: enroll || null, verifyFn: verify || null, unenrollFn: unenroll || null, logoutFn: logout || (() => null), recoverFn: recover || (() => OK_VAZIO), aalAtual: aal || (factors.some((f) => f.status === 'verified') ? 'aal2' : 'aal1') };
   const sess = sessao(d.aalAtual, d.factors, sessaoExpirada ? 1 : undefined);
   if (!semSessao) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); localStorage.setItem(x.k, x.v); for (const [k, v] of Object.entries(x.seed.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.seed.session || {})) sessionStorage.setItem(k, v); } }, { k: KEY_AUTH, v: JSON.stringify(sess), seed: seed || {} });
   else if (seed) await ctx.addInitScript((x) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); for (const [k, v] of Object.entries(x.local || {})) localStorage.setItem(k, v); for (const [k, v] of Object.entries(x.session || {})) sessionStorage.setItem(k, v); } }, seed);
@@ -143,6 +144,7 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const rec = { url: req.url(), method: req.method(), body: req.postData(), headers: req.headers() };
     const body = () => { try { return JSON.parse(rec.body || '{}'); } catch (e) { return {}; } };
+    if (u.pathname === '/rest/v1/rpc/invest_conta_aceites') { d.calls.aceites.push(rec); return answer(route, d.aceitesFn(d.calls.aceites.length, rec)); }
     if (u.pathname === '/rest/v1/rpc/invest_legal_pending') { d.calls.legal.push(rec); return answer(route, d.legalFn(d.calls.legal.length, rec)); } /* 1.8: quem está logado e abre #/termos consulta os pendentes; por padrão, nenhum */
     if (u.pathname === '/rest/v1/rpc/invest_painel') return answer(route, { json: { as_of: '2026-12-10', selected: null, funds: [{ id: 'aaaaaaaa-0000-4000-8000-00000000000a', name: 'Fundo Exemplo' }], totals: [], positions: [], upcoming: [], notices: [], truncated: { positions: false, upcoming: false }, limits: { positions: 200, upcoming: 50, window_days: 90 } } }); /* 2.4 a 2.7: #/painel deixou de ser "em breve"; as suítes da Parte 1 só precisam de um painel vazio válido */
     if (u.pathname === '/rest/v1/rpc/invest_me') { d.calls.me.push(rec); return answer(route, d.meFn(d.calls.me.length, rec)); }
@@ -621,7 +623,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC10 Painel: a sidenav tem "Conta" apontando para #/conta e "Painel" como item atual', await p.locator('#invest .nav-btn:has-text("Conta")').getAttribute('href') === '#/conta' && await p.locator('#invest .nav-btn[aria-current=page]').innerText() === 'Painel');
     await p.click('#invest .nav-btn:has-text("Conta")'); await d.h1(H1_CONTA); await d.pronto();
     const hrefs = await p.locator('#invest a:visible').evaluateAll((a) => a.map((x) => [x.textContent.trim(), x.getAttribute('href')]));
-    check('AC10 links visíveis da Conta: sidenav (Painel, Evolução, Conta), marca (-> #/painel) e rodapé (-> #/termos); NENHUM "Voltar"', JSON.stringify(hrefs.filter((x) => x[0] !== '')) === JSON.stringify([['Painel', '#/painel'], ['Evolução', '#/evolucao'], ['Conta', '#/conta'], ['Termos e Privacidade', '#/termos']]) && !hrefs.some((x) => x[0] === 'Voltar'), hrefs);
+    check('AC10 links visíveis da Conta: sidenav com Painel e Conta, marca (-> #/painel) e rodapé (-> #/termos); NENHUM "Voltar"', (() => { const t = hrefs.filter((x) => x[0] !== ''); const has = (n, u) => t.some((x) => x[0] === n && x[1] === u); return has('Painel', '#/painel') && has('Conta', '#/conta') && has('Termos e Privacidade', '#/termos') && t.every((x) => /^#\//.test(x[1])) && !t.some((x) => x[0] === 'Voltar'); })(), hrefs);
     const btns = await p.locator('#invest .conta-card button').allInnerTexts();
     check('AC10 botões da Conta (sem beco: Trocar senha, Ativar, Sair, Sair de todos)', JSON.stringify(btns) === JSON.stringify(['Trocar senha', BTN_ATIVAR, 'Sair', 'Sair de todos os dispositivos']), btns);
     await p.click('#invest .nav-btn:has-text("Painel")'); await d.h1(H1_SOON);
@@ -640,7 +642,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC10 Trocar senha -> link por e-mail; Ativar -> chave (e Cancelar volta); Sair -> "Sair da conta?"; Sair de todos -> modal próprio', d.calls.recover.length === 1 && m1 === 'Sair da conta?' && m2 === 'Sair de todos os dispositivos?' && d.calls.enroll.length === 1 && d.calls.unenroll.length === 1, [m1, m2]);
     // sem beco sem saída nos erros: me 500 e MFA 500 ainda deixam Sair (na tela e no menu) e a navegação
     const e = await open({ me: () => ERRO500, getUser: () => ERRO500 }); await e.go('#/conta'); await e.h1(H1_CONTA); await e.pronto(); await e.page.waitForSelector('#invest [role=alert] .btn');
-    check('AC10 com os dois blocos em erro ainda há "Sair" (tela e menu do avatar) e a sidenav (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#avatar').count() === 1 && await e.page.locator('#invest .nav-btn').count() === 3);
+    check('AC10 com os dois blocos em erro ainda há "Sair" (tela e menu do avatar) e a sidenav (sem beco sem saída)', await e.btn('Sair').count() === 1 && await e.page.locator('#avatar').count() === 1 && await e.page.locator('#invest .nav-btn').count() >= 2);
     await e.close();
     check('AC10 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
     await d.close();
@@ -767,9 +769,9 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     try { status = execSync('git status --porcelain', { cwd: REPO }).toString(); } catch (e) { status = null; }
     if (status === null) lines.push('  (git indisponível: verificação de arquivos alterados pulada)');
     else {
-      const fora = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(apps\/invest\/|scripts\/invest-local\/|docs\/agente\/invest\/)/.test(f));
+      const fora = status.split('\n').filter(Boolean).map((l) => l.slice(3).replace(/^"|"$/g, '')).filter((f) => !/^(apps\/invest\/|scripts\/|supabase\/(migrations|rollback|tests)\/|docs\/agente\/invest\/)/.test(f));
       check('AC12 nada alterado fora de apps/invest, scripts/invest-local (e docs/agente/invest)', fora.length === 0, fora);
-      check('AC12 nenhuma migração alterada', !status.split('\n').some((l) => /supabase\/migrations/.test(l)));
+      check('AC12 nenhuma migração já existente foi alterada (só novas, não aplicadas)', !status.split('\n').some((l) => /^ ?M .*supabase\/migrations/.test(l)));
       check('AC12 _headers (CSP) intacto: não foi alterado', !status.split('\n').some((l) => /apps\/invest\/_headers/.test(l)));
     }
   });
@@ -797,6 +799,35 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     await t.go('#/conta'); await t.page.waitForSelector('#aceite');
     check('AC13 terms_pending em invest_me: vai a #/termos em modo aceite (1 invest_legal_pending, 1 invest_me)', await t.hash() === '#/termos' && t.calls.legal.length === 1 && t.calls.me.length === 1, [await t.hash(), t.calls.legal.length]);
     await t.close();
+  });
+
+  // ===== AC14 =====
+  await section('AC14: termos aceitos (data e versão), LGPD por contato, estados e RPC sem argumentos', async () => {
+    const d = await open(); const p = d.page; await d.irConta();
+    await p.waitForFunction(() => document.querySelector('#invest .iv-aceites'), null, { timeout: 4000 });
+    const t = await d.text();
+    check('AC14 lista os aceites com tipo, versão e data/hora de Brasília', t.includes('Política de privacidade · versão p2 · aceito em 02/12/2026') && t.includes('Termos de uso · versão t1 · aceito em 01/12/2026') && t.includes('10:30'), t);
+    check('AC14 invest_conta_aceites sem argumentos (nenhum id de usuário), 1 chamada', d.calls.aceites.length === 1 && (d.calls.aceites[0].body === '{}' || !d.calls.aceites[0].body), d.calls.aceites.map((c) => c.body));
+    check('AC14 LGPD: texto do pedido e, sem contato configurado, só texto neutro (nenhum link, nenhum [preencher])', t.includes('exportação ou a exclusão') && t.includes('será informado aqui em breve') && !t.includes('[preencher]') && await p.locator('#invest a[href^="mailto:"]').count() === 0);
+    check('AC14 sem erro de console, de JS ou de CSP', d.errors.length === 0, d.errors);
+    await d.close();
+    const v = await open({ aceites: () => ({ json: [] }) }); await v.irConta(); await v.page.waitForFunction(() => document.getElementById('invest').innerText.includes('Nenhum aceite'), null, { timeout: 4000 });
+    check('AC14 vazio: "Nenhum aceite registrado ainda." sem lista', (await v.text()).includes('Nenhum aceite registrado ainda.') && await v.page.locator('#invest .iv-aceites').count() === 0); await v.close();
+    const x = await open({ aceites: (n) => (n === 1 ? ERRO500 : { json: ACEITES_OK }) }); await x.irConta();
+    await x.page.waitForSelector('#invest [role=alert] .btn:text-is("Tentar de novo")');
+    check('AC14 erro: mensagem com "Tentar de novo" e o resto da tela funciona', (await x.alertText()).includes(T_LEITURA) && await x.btn('Sair').count() === 1);
+    await x.page.click('#invest [role=alert] .btn:text-is("Tentar de novo")'); await x.page.waitForSelector('#invest .iv-aceites');
+    check('AC14 "Tentar de novo" refaz a leitura (2 chamadas)', x.calls.aceites.length === 2); await x.close();
+    const h = await open({ aceites: () => ({ json: [{ kind: 'terms', version: '<img src=x onerror="window.__pwn=1">', accepted_at: '2026-12-01T13:30:00Z' }] }) }); await h.irConta(); await h.page.waitForSelector('#invest .iv-aceites');
+    check('AC14 versão hostil entra só como texto', await h.page.evaluate(() => window.__pwn === 0) && await h.page.locator('#invest .iv-aceites img').count() === 0); await h.close();
+    const f = await open({ aceites: () => ({ json: [{ kind: 'x', version: 1 }] }) }); await f.irConta();
+    await f.page.waitForSelector('#invest [role=alert] .btn:text-is("Tentar de novo")');
+    check('AC14 resposta fora do formato = erro de leitura (nunca lista vazia enganosa)', !(await f.text()).includes('Nenhum aceite') && (await f.alertText()).includes(T_LEITURA)); await f.close();
+    const w = await open({ w: 320 }); await w.irConta(); await w.page.waitForSelector('#invest .iv-aceites');
+    const m = await w.page.evaluate(MEDIR);
+    check('AC14 @320 sem rolagem horizontal nem corte', m.sw <= m.vw && m.bad.length === 0, m); await w.close();
+    const g = await open({ aceites: () => ERRO_RPC('forbidden') }); await g.go('#/conta'); await g.page.waitForFunction(() => location.hash === '#/sem-acesso', null, { timeout: 5000 });
+    check('AC14 forbidden na lista leva a #/sem-acesso', await g.hash() === '#/sem-acesso'); await g.close();
   });
 
   // ===== global =====

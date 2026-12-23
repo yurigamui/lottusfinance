@@ -476,6 +476,20 @@ export async function emailSessao() {
   return s && s.user && typeof s.user.email === 'string' ? s.user.email : '';
 }
 
+/* invest_conta_aceites() (Conta): { kind: 'ok', aceites: [{kind: 'terms'|'privacy', version, at}] } | { kind } = 'forbidden' | 'sessao' | 'mfa_required' | 'rede' (servidor: true no 5xx).
+   Só leitura dos aceites da própria pessoa; nada é guardado. Resposta fora do formato = 'rede'. */
+export async function contaAceites() {
+  const r = await rpcSessao('invest_conta_aceites', {});
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'mfa_required'].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (!Array.isArray(r.data)) return { kind: 'rede' };
+  const aceites = [];
+  for (const x of r.data) {
+    if (!x || (x.kind !== 'terms' && x.kind !== 'privacy') || typeof x.version !== 'string' || typeof x.accepted_at !== 'string' || Number.isNaN(Date.parse(x.accepted_at))) return { kind: 'rede' };
+    aceites.push({ kind: x.kind, version: x.version, at: x.accepted_at });
+  }
+  return { kind: 'ok', aceites };
+}
+
 /* encerra a sessão em todos os dispositivos. { kind } = 'ok' | 'rede' | 'servidor' | 'geral'. Falha NÃO apaga a sessão local (não sair pela metade).
    O Auth trata 401/403/404 como "sessão já inválida" e devolve sucesso. */
 export async function signOutGlobal() {
