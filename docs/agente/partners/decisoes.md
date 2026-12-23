@@ -841,3 +841,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 23/12/2026 · Pix de R$ 4.206,22 ao Ministério da Fazenda classificado como IR
 - Decisão do Yuri: o pagamento de 17/12/2026 (Trio IP) passou do evento "A classificar" para "Recolhimento de IR retido". "Valores a classificar" zerou. IR retido a recolher passou de saldo credor R$ 2.402,53 para saldo devedor de R$ 1.803,69, ou seja, o IR pago já supera o retido registrado; ver pendência sobre R$ 11.101,59 pagos a menos em resgates (desconto futuro) e conferir se o tributo era IR de resgates.
+
+## 23/12/2026 · Escrituração a pagar da Vault ajustada para R$ 10.735,00
+- Pedido do Yuri (planilha de taxas): devemos R$ 10.735,00 de escrituração da Vault = SPE-01 R$ 2.500,00 + BRIGHT-01 R$ 1.920,00 + BRIGHT-02 R$ 2.805,00 + BRIGHT-03 R$ 3.510,00 (taxa = 0,1% do valor de aquisição de cada operação). As linhas do outro fundo da planilha não entram.
+- Feito: escrituração informada nas 4 operações (provisões geradas pelo sistema, C "Escrituração e honorários a pagar" / D "Custo de escrituração") e um lançamento manual de R$ 15.565,53 em 23/12/2026 para reconhecer como despesa os pagamentos à escrituradora que não tinham provisão. Saldo credor da conta 2.1.01.002: R$ 10.735,00.
+- Efeito no resultado: despesa de escrituração de R$ 26.300,53 no total (R$ 10.735,00 nos meses das operações e R$ 15.565,53 em dezembro/2026). Pendência: conferir se esses R$ 15.565,53 pertencem a competências anteriores; as datas das taxas na planilha (22/08, 07/12, 14/12) diferem das datas de início das operações BRIGHT no sistema.
