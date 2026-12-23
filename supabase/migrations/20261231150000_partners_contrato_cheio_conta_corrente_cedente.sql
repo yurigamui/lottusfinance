@@ -1,0 +1,10 @@
+-- JÁ APLICADA no banco de produção. Operações com parte do líquido ainda não desembolsada (conta corrente do cedente e operações com
+-- tranches a pagar): o direito creditório entra pelo valor final do contrato, os juros previstos ficam em "(-) Encargos" e o líquido se
+-- divide entre banco (o já desembolsado) e "Conta Corrente Cedente" (o que falta desembolsar).
+--  * ccop: D direito creditório (valor final) / C (-) Encargos (juros) / C Conta Corrente Cedente (líquido). As integralizações (ccf:) baixam a conta corrente.
+--  * trop: operação paga com tranche pendente: D direito creditório (líquido) / C Conta Corrente Cedente (líquido); cada tranche paga passa a
+--    ser D Conta Corrente Cedente / C banco. Quando a última tranche é paga, a operação volta ao lançamento direto (D direito creditório / C banco).
+--  * Apropriação de juros passa a valer também para operação em conta corrente aprovada (data de início = início da operação).
+-- Substituições feitas por replace nas funções _acct_sync e _acct_post_op_interest (ver 20261231140000).
+-- Resultado em 23/12: direito creditório NC R$ 147.863.780,24 (= parcelas em aberto R$ 138.381.875,58 + SPE-04 R$ 9.481.904,67, ±R$ 0,01);
+-- (-) Encargos NC R$ 34.689.999,41; Conta Corrente Cedente R$ 2.760.000,00 (SPE-04 R$ 760.000,00 + CONTE-01 R$ 2.000.000,00).

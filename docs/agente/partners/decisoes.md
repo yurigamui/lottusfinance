@@ -809,3 +809,7 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 
 ## 23/12/2026 · Diferença de R$ 3.000.000,00 no direito creditório NC: explicada
 - Não é erro de lançamento. Direito creditório NC (R$ 141.381.875,57) = valor total das parcelas em aberto (R$ 138.381.875,58) + R$ 5.000.000,00 da SPE-04 (conta corrente do cedente: integralizado pelo principal, sem juros previstos lançados) − R$ 2.000.000,00 da CONTE-01 (tranche 12 de R$ 2.000.000,00 ainda a pagar, então o fundo ainda não desembolsou).
+
+## 23/12/2026 · Valor final do contrato, encargos e conta corrente do cedente
+- Decisão do Yuri: nas operações em conta corrente do cedente (SPE-04) e nas com tranches ainda a pagar (CONTE-01), o direito creditório NC entra pelo valor final do contrato, os juros previstos ficam em "(-) Encargos" e o líquido se divide entre o banco (já desembolsado) e a "Conta Corrente Cedente" (a desembolsar). Os juros passam a ser apropriados também na operação em conta corrente.
+- Posição em 23/12: direito creditório NC R$ 147.863.780,24 (igual às parcelas em aberto R$ 138.381.875,58 + SPE-04 R$ 9.481.904,67, com R$ 0,01 de arredondamento); (-) Encargos NC R$ 34.689.999,41; Conta Corrente Cedente R$ 2.760.000,00 (SPE-04 R$ 760.000,00 + CONTE-01 R$ 2.000.000,00); bancos inalterados; nenhum lançamento desbalanceado. Fica resolvida a pendência dos juros da CONTE-01 e da SPE-04. Migração: 20261231150000.

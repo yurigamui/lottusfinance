@@ -314,7 +314,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const IRC_LBL = { daily: 'Diária', monthly: 'Mensal (padrão)', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual' };
     const ircCardHtml = !irc || !['paid', 'settled', 'approved'].includes(String(irc.status)) ? '' : `<div class="card" id="irc-card"><div class="card-head"><h2>Reconhecimento dos juros</h2></div>
         <div class="small muted" style="margin:0 0 8px">Todos os juros previstos das parcelas ficam em “(-) Encargos” quando a operação é paga e passam para “Juros recebidos” na periodicidade escolhida. Ao receber cada parcela, o que sobrou em encargos é baixado. Nas operações pós-fixadas a correção pelo índice (IPCA ou CDI) também é apropriada.</div>
-        ${irc.cc ? '<div class="small muted">Operação em conta corrente do cedente: o reconhecimento periódico não se aplica.</div>' : `<label class="small" for="irc-mode">Periodicidade</label>
+        ${`<label class="small" for="irc-mode">Periodicidade</label>
         <select id="irc-mode" ${me.is_admin === false ? 'disabled' : ''}>${Object.keys(IRC_LBL).map((k) => `<option value="${k}" ${irc.mode === k ? 'selected' : ''}>${IRC_LBL[k]}</option>`).join('')}</select>
         <dl class="kv" style="margin-top:8px"><dt>Já reconhecido como receita</dt><dd>${brl(irc.recognized)}</dd><dt>Já baixado no recebimento</dt><dd>${brl(irc.received)}</dd></dl>`}</div>`;
     const trCardHtml = !trList.length ? '' : (() => {
