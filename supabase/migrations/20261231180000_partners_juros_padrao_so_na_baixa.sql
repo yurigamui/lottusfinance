@@ -1,0 +1,3 @@
+-- JÁ APLICADA no banco de produção. O padrão do reconhecimento dos juros passa a ser 'receipt' (só na baixa da cobrança) para toda operação;
+-- só as operações da SPE (SPE-01, SPE-02, SPE-04 e SPE-05) ficam apropriadas ao longo do tempo (diária). Substituição por replace de
+-- coalesce(o.interest_recognition, 'monthly') por 'receipt' em _acct_post_op_interest e partner_op_interest.

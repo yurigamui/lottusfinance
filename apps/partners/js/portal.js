@@ -311,9 +311,9 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         ${fnd.items.length ? `<div style="overflow:auto"><table class="mini"><thead><tr><th>Data</th><th class="num">Valor</th><th>Extrato</th><th></th></tr></thead><tbody>${fnd.items.map((r) => `<tr><td>${date(r.funded_on)}</td><td class="num"><b>${brl(r.amount)}</b></td><td>${r.lines ? `${r.lines} ${r.lines === 1 ? 'linha' : 'linhas'}` : '—'}</td><td class="num">${Number(fnd.remaining) > 0 && me.is_admin !== false ? `<button class="btn ghost sm" data-fundundo="${esc(r.id)}">Desfazer</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="small muted">Nenhuma integralização registrada.</div>'}
         ${Number(fnd.remaining) > 0 && me.is_admin !== false ? '<div class="row" style="margin-top:10px"><button class="btn sm" id="cc-fund">Registrar integralização</button></div>' : ''}</div>`
       : `<div class="card" id="cc-card"><div class="card-head"><h2>Integralização parcial</h2></div><div class="small muted" style="margin-bottom:10px">Use quando o valor da nota é definido de uma vez, mas o fundo só integraliza aos poucos. Cria a conta corrente do cedente com o valor líquido a integralizar.</div><button class="btn secondary sm" id="cc-on">Ativar integralização parcial</button></div>`;
-    const IRC_LBL = { receipt: 'Só na baixa da cobrança', daily: 'Diária', monthly: 'Mensal (padrão)', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual' };
+    const IRC_LBL = { receipt: 'Só na baixa da cobrança (padrão)', daily: 'Diária', monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', annual: 'Anual' };
     const ircCardHtml = !irc || !['paid', 'settled', 'approved'].includes(String(irc.status)) ? '' : `<div class="card" id="irc-card"><div class="card-head"><h2>Reconhecimento dos juros</h2></div>
-        <div class="small muted" style="margin:0 0 8px">Todos os juros previstos das parcelas ficam em “(-) Encargos” quando a operação é paga e passam para “Juros recebidos” na periodicidade escolhida. Ao receber cada parcela, o que sobrou em encargos é baixado. Nas operações pós-fixadas a correção pelo índice (IPCA ou CDI) também é apropriada.</div>
+        <div class="small muted" style="margin:0 0 8px">Todos os juros previstos das parcelas ficam em “(-) Encargos” quando a operação é paga. Por padrão a receita só entra na baixa de cada cobrança; com uma periodicidade, os juros passam para “Juros recebidos” ao longo do tempo (usado nas operações da SPE). Ao receber cada parcela, o que sobrou em encargos é baixado. Nas operações pós-fixadas a correção pelo índice (IPCA ou CDI) também é apropriada.</div>
         ${`<label class="small" for="irc-mode">Periodicidade</label>
         <select id="irc-mode" ${me.is_admin === false ? 'disabled' : ''}>${Object.keys(IRC_LBL).map((k) => `<option value="${k}" ${irc.mode === k ? 'selected' : ''}>${IRC_LBL[k]}</option>`).join('')}</select>
         <dl class="kv" style="margin-top:8px"><dt>Já reconhecido como receita</dt><dd>${brl(irc.recognized)}</dd><dt>Já baixado no recebimento</dt><dd>${brl(irc.received)}</dd></dl>`}</div>`;
@@ -396,7 +396,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const ircSel = el.querySelector('#irc-mode');
     if (ircSel) ircSel.onchange = async () => {
       const v = ircSel.value;
-      try { await run(ircSel, () => rpc('partner_op_interest_set', { p_op: id, p_mode: v === 'monthly' ? null : v }), 'Periodicidade do reconhecimento alterada'); B.reload(); } catch (_) { ircSel.value = irc.mode || ''; }
+      try { await run(ircSel, () => rpc('partner_op_interest_set', { p_op: id, p_mode: v === 'receipt' ? null : v }), 'Periodicidade do reconhecimento alterada'); B.reload(); } catch (_) { ircSel.value = irc.mode || ''; }
     };
     const ccOn = el.querySelector('#cc-on');
     if (ccOn) ccOn.onclick = async () => {
