@@ -264,3 +264,7 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 ## 23/12/2026 · Reconhecimento dos juros
 - Tela do cartão "Reconhecimento dos juros" não testada no navegador. Sem o seletor ainda no formulário de nova operação (só na página da operação).
 - Índice projetado: quando o índice do mês ainda não saiu, o fator usa projeção; conferir contra os índices oficiais quando publicados. Confirmar com o Yuri se os recebimentos das SPE virão com a correção.
+
+## 23/12/2026 · Juros da CONTE-01 e SPE-04
+- CONTE-01: 11 de 12 tranches pagas; os juros previstos foram lançados pelo valor total das parcelas, inclusive sobre a tranche 12 (R$ 2.000.000,00) ainda não paga. Confirmar com o Yuri se os juros devem correr só sobre o que foi desembolsado.
+- SPE-04 (conta corrente do cedente): sem juros previstos nem apropriação; direito creditório pelo principal integralizado (R$ 5.000.000,00). Definir se também deve seguir o modelo de encargos.
