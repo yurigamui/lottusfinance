@@ -272,3 +272,5 @@ Banco: `20261216100000_partners_conexoes_api.sql` (APLICADA em produção em 14/
 - Escrituração: o lançamento manual de R$ 15.565,53 fica em dezembro/2026 (confirmado pelo Yuri); conferir as datas das taxas da planilha x início das operações BRIGHT (22/08 x 02/12).
 
 - Resolvido em 23/12: crédito de IR de R$ 11.101,59 baixado contra Resgates a pagar (ver decisoes.md).
+
+- Valorização da 1ª-4 pelo resultado mensal é só contábil (não muda PU nem posição dos investidores); decidir se deve refletir no PU. Meses futuros e dezembro/2026 ainda não zerados.
