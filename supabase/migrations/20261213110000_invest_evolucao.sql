@@ -1,5 +1,5 @@
 -- Invest · Parte 3 (Evolução) · seções 3.1 a 3.3: RPC de leitura invest_evolucao
--- NÃO APLICADA em produção (criada em 13/12/2026; precisa de verificação independente e do OK do Yuri). Rollback em supabase/rollback/20261213_invest_evolucao_reverter.sql.
+-- APLICADA em produção em 23/12/2026 (OK do Yuri). Rollback em supabase/rollback/20261213_invest_evolucao_reverter.sql.
 -- ORDEM: depois de 20261213100000_invest_painel_gate.sql e 20261212100000_invest_aal2_termos_parciais.sql (as duas JÁ APLICADAS e INALTERADAS aqui). Idempotente (create or replace / if not exists / revoke / grant).
 -- Origem: docs/agente/invest/ficha-parte-3-evolucao.md (RN3.1.1 a RN3.3.7, Anexo do Maestro). Nota de construção e medições: docs/agente/invest/arquitetura-parte-3.md.
 --

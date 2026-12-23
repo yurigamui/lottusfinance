@@ -65,3 +65,4 @@ Pontos de quebra: tabela de Posições a partir de 821 px (cartões até 820; an
 
 ## 12/12/2026 · Verificação 2.3 a 2.7 ciclo 2: aprovada com ressalvas
 R-01 (valor em R$ quebra no meio do número de 160 a 220 px): ACEITO como está (dentro do que a ficha 2.4 AC5 prevê para 160 px; fonte 14 px legível; sem corte nem rolagem). R-02/R-03 (rolagem interna da tabela sem sinal visual e sem acesso por teclado, só com dados extremos em 821 a 840 e 1181 a 1200 px): corrigir (role=region, aria-label, tabindex=0 e sinal visual) antes de fechar a Parte 2. V-05 segue em I-039.
+- 23/12 · invest_evolucao APLICADA em produção (OK do Yuri); grants conferidos: anon=false, authenticated=true, public=false. Sem medição de p95 real.
