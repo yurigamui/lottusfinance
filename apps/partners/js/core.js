@@ -14,6 +14,7 @@
     mfa_required: 'Não foi possível confirmar o seu acesso. Entre de novo.',
     aal2_required: 'Não foi possível confirmar o seu acesso. Entre de novo.',
     insufficient_level: 'Seu nível de acesso não permite esta ação.',
+    email_locked: 'A Lottus travou os e-mails deste fundo. Fale com a Lottus para liberar.',
     template_required: 'Escolha o modelo de e-mail: para cedente e usuário do fundo ele é obrigatório no vencimento.',
     audience_not_allowed: 'Investidores e parceiros ainda não entram no gatilho Vencimento do título. Use o gatilho Data.',
     too_many_recipients: 'O máximo é 200 pessoas por rotina. Use “Todos do grupo” ou escolha menos pessoas.',

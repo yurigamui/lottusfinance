@@ -380,13 +380,13 @@
     document.getElementById('logout').onclick = () => signOut();
     if (me.partner) {
       const view = document.getElementById('view');
-      window.BO.emailBanner = (on) => {
+      window.BO.emailBanner = (on, locked) => {
         let b = document.getElementById('pause-banner');
         if (!on) { if (b) b.remove(); return; }
         if (!b) { b = document.createElement('a'); b.id = 'pause-banner'; b.className = 'pause-banner'; b.href = '#/config/notificacoes'; view.parentNode.insertBefore(b, view); }
-        b.textContent = 'Modo de ambientação ligado: nenhum e-mail está sendo enviado. Clique para desligar.';
+        b.textContent = locked ? 'Envio de e-mails deste fundo travado pela Lottus.' : 'Modo de ambientação ligado: nenhum e-mail deste fundo está sendo enviado. Clique para ver.';
       };
-      rpc('partner_email_pause_get').then((r) => window.BO.emailBanner(!!r.paused)).catch(() => {});
+      rpc('partner_email_pause_get').then((r) => window.BO.emailBanner(!!r.paused, !!r.locked)).catch(() => {});
       // Faturamento incompleto: só o administrador do fundo vê (os outros não podem agir). Falha na consulta = sem banner, sem travar o portal.
       const dismissKey = `lottus.bo.billing-banner.${me.funder && me.funder.id}`;
       const dismissed = () => { try { return sessionStorage.getItem(dismissKey) === '1'; } catch (_) { return false; } };
