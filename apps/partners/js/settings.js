@@ -415,11 +415,13 @@
       const { data, error } = await sb.functions.invoke('backoffice-access', { body: { action, ...p, redirect_to: location.origin + location.pathname } });
       let code = data && data.error;
       if (error) { try { code = (await error.context.json()).error; } catch { code = 'unavailable'; } }
-      if (code) { fail(new Error(code)); return; }
+      // { sent: false, error } não é falha: a pessoa foi adicionada e só o e-mail não saiu (tratado abaixo)
+      if (code && !(data && data.sent === false)) { fail(new Error(code)); return; }
+      if (!data) { fail(new Error('unavailable')); return; }
       closeModal();
       if (data.sent) toast(action === 'partner_resend' ? 'Convite reenviado' : 'Convite enviado');
       else if (!data.link) {
-        modal({ title: 'O e-mail não saiu', body: '<p class="u-m0">Esta pessoa já tem conta na Lottus. Peça para ela entrar no Lottus Partners e usar <b>Esqueci minha senha</b>.</p>' });
+        modal({ title: 'O e-mail não saiu', body: data.error === 'paused' ? '<p class="u-m0">Os e-mails deste fundo estão pausados. A pessoa já foi adicionada; reenvie o convite quando os envios voltarem. Se ela já tem senha na Lottus, pode entrar normalmente.</p>' : '<p class="u-m0">Esta pessoa já tem conta na Lottus. Peça para ela entrar no Lottus Partners e usar <b>Esqueci minha senha</b>.</p>' });
       } else {
         modal({ title: 'O e-mail não saiu', body: `<div class="stack"><p class="u-m0">Mande este link para a pessoa por outro canal. Ele vale por 7 dias.</p>
           <div class="copy-row"><code>${esc(data.link)}</code><button class="btn ghost sm" data-copy>Copiar</button></div></div>` })

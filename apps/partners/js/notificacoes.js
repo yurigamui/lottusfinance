@@ -19,17 +19,17 @@
   const opts = (obj, cur) => Object.entries(obj).map(([k, l]) => `<option value="${esc(k)}" ${String(cur) === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
   const fail = (e) => toast(B.message(e), true);
 
-  /* Modo de ambientação: pausa todos os e-mails da plataforma (para importar dados de outro sistema sem avisar ninguém) */
+  /* Modo de ambientação: pausa os e-mails só deste fundo (para importar dados de outro sistema sem avisar ninguém) */
   async function pausa(box, adm) {
     const r = await rpc('partner_email_pause_get');
     box.innerHTML = `<div class="card row between" style="gap:12px;flex-wrap:wrap;align-items:center">
       <div><h2 class="u-m0">Modo de ambientação ${r.paused ? '<span class="tag warning">Ligado</span>' : ''}</h2>
-        <p class="small muted" style="margin:4px 0 0;max-width:600px">Ligado, o sistema não envia nenhum e-mail (rotinas, cobranças, assinaturas, avisos). Use enquanto traz as informações de outro sistema; os envios que seriam feitos ficam registrados como “pausado”. Vale para toda a plataforma.</p></div>
-      ${adm ? `<button class="btn rt-btn ${r.paused ? '' : 'secondary'}" id="pz-t">${r.paused ? 'Desligar e voltar a enviar e-mails' : 'Ligar modo de ambientação'}</button>` : ''}</div>`;
+        <p class="small muted" style="margin:4px 0 0;max-width:600px">Ligado, nenhum e-mail deste fundo é enviado: rotinas, cobranças, recompras, assinaturas e avisos. O que seria enviado nesse período não sai depois. Vale só para este fundo.${r.locked ? ' <b>A Lottus travou os envios deste fundo. Fale com a Lottus para liberar.</b>' : r.platform ? ' <b>No momento a Lottus está com os envios pausados para todos os fundos: nada sai, mesmo com este modo desligado.</b>' : ''}</p></div>
+      ${adm && !r.locked ? `<button class="btn rt-btn ${r.paused ? '' : 'secondary'}" id="pz-t">${r.paused ? 'Desligar para este fundo' : 'Ligar modo de ambientação'}</button>` : ''}</div>`;
     const b = box.querySelector('#pz-t');
     if (b) b.onclick = async () => {
-      if (!r.paused && (await confirmAction({ title: 'Ligar modo de ambientação', text: 'Nenhum e-mail será enviado até você desligar.', confirmLabel: 'Ligar' })) == null) return;
-      try { const x = await run(b, () => rpc('partner_email_pause_set', { p_on: !r.paused }), r.paused ? 'E-mails voltaram a ser enviados' : 'Modo de ambientação ligado'); if (B.emailBanner) B.emailBanner(!r.paused); pausa(box, adm).catch(fail); return x; } catch (_) { /* já avisado */ }
+      if (!r.paused && (await confirmAction({ title: 'Ligar modo de ambientação', text: 'Nenhum e-mail deste fundo será enviado até você desligar.', confirmLabel: 'Ligar' })) == null) return;
+      try { const x = await run(b, () => rpc('partner_email_pause_set', { p_on: !r.paused }), r.paused ? 'Modo de ambientação desligado para este fundo' : 'Modo de ambientação ligado'); if (B.emailBanner) B.emailBanner(!r.paused); pausa(box, adm).catch(fail); return x; } catch (_) { /* já avisado */ }
     };
   }
   async function pane(host, adm) {
