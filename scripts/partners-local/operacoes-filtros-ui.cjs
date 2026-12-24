@@ -56,8 +56,9 @@ function rpcReply(w, fn, a) {
     case 'partner_payment_schedule': if (w.failTac) throw new Err('invalid_account'); return { id: 'pay1' };
     case 'partner_party_save': w.saved = a.p; return { id: 'pp1' };
     case 'partner_manual_create': if (w.failCreate) throw new Err(w.failCreate); return { id: 'op9' };
-    case 'partner_operations': return [{ id: 'o1', stage: 'ativo', legal_name: 'Cedente Um SA', cnpj: '45723174000110', instrument: 'nota_comercial', start_date: '2026-01-10', end_date: '2026-12-10', gross: 1000, net: 900, mine: true }, { id: 'o2', stage: 'ativo', legal_name: 'Outro Cedente Ltda', cnpj: '11222333000181', instrument: 'cessao', start_date: '2026-03-10', end_date: '2026-09-10', gross: 2000, net: 1900, mine: true }];
-    case 'partner_operation': return DET(w);
+    case 'partner_operations': return [{ id: 'o1', stage: 'ativo', legal_name: 'Cedente Um SA', cnpj: '45723174000110', instrument: 'nota_comercial', start_date: '2026-01-10', end_date: '2026-12-10', gross: 1000, net: 900, mine: true }, { id: 'o2', stage: 'ativo', legal_name: 'Outro Cedente Ltda', cnpj: '11222333000181', instrument: 'cessao', start_date: '2026-03-10', end_date: '2026-09-10', gross: 2000, net: 1900, mine: true }, ...(w.app ? [{ id: 'o3', stage: 'analise', legal_name: 'Cedente do App Ltda', cnpj: '45723174000110', instrument: null, start_date: null, end_date: '2027-03-09', gross: 5500, net: 5218.93, mine: true }] : [])];
+    case 'partner_receivables': return w.app ? { totals: {}, items: [{ installment_id: 'p1', operation_id: 'o3', op_code: 'APP1', parcela: 1, parcelas_total: 2, instrument: null, due_date: '2027-02-07', amount: 2750, cedente: 'Cedente do App Ltda', cedente_cnpj: '45723174000110', sacado: 'Sacado Alfa Ltda', sacado_cnpj: '11222333000181', status: 'open' }] } : [];
+    case 'partner_operation': { const x = DET(w); if (w.app) Object.assign(x.operation, { id: 'o3', stage: 'analise', instrument: null }); return x; }
     case 'partner_operation_details': return { assignor: {}, status: 'paid', checks: [], invoices: [], documents: [], debtors: [], payout: null, bank: null };
     case 'partner_operation_note': return w.note;
     case 'partner_operation_series': return { series: [], current: null };
@@ -123,6 +124,24 @@ const srv = serve(false);
   await pg.click('[data-fl-clear=ops]'); await pg.waitForTimeout(400);
   ok((await n()) === 2, 'Limpar filtros volta às 2');
   ok(c.errs.length === 0, 'sem erro de JS/CSP ' + c.errs.join(';'));
-  await c.ctx.close(); await browser.close(); srv.close();
+  await c.ctx.close();
+
+  // Operação que veio do app: instrument nulo aparece como Cessão na lista, no filtro, no detalhe e na Cobrança
+  const w2 = newWorld(); w2.app = true; const a = await setup(browser, 1280, w2); const p2 = a.pg;
+  const pick = async (panel) => { await p2.click(`[data-fl-btn=${panel}]`); await p2.waitForSelector(`[data-fl-panel=${panel}]:not([hidden])`); const op = await p2.locator(`[data-fl-panel=${panel}] [name=instrument] option`).allTextContents(); await p2.evaluate((k) => { const e = document.querySelector(`[data-fl-panel=${k}] [name=instrument]`); e.value = 'cessao'; e.dispatchEvent(new Event('change', { bubbles: true })); }, panel); await p2.waitForTimeout(400); return op; };
+  await p2.goto(OR + '/#/assinar/todas'); await p2.waitForSelector('#stage-list tbody tr', { timeout: 10000 });
+  const appRow = p2.locator('#stage-list tbody tr', { hasText: 'Cedente do App' });
+  ok((await appRow.locator('td').nth(1).textContent()) === 'Cessão', 'operação do app: coluna Tipo mostra Cessão');
+  if (SHOTS) await p2.screenshot({ path: path.join(SHOTS, 'operacoes-tipo.png') });
+  const op = await pick('ops');
+  ok(op.filter((x) => x === 'Cessão').length === 1, 'filtro por Tipo traz Cessão uma vez só');
+  ok((await p2.locator('#stage-list tbody tr').count()) === 2 && (await appRow.count()) === 1, 'filtro Cessão inclui a operação do app');
+  await p2.goto(OR + '/#/assinar/o3'); await p2.waitForFunction(() => (document.querySelector('#op-docs') || { dataset: {} }).dataset.summary, null, { timeout: 10000 });
+  ok(/^Cessão · /.test(await p2.evaluate(() => document.querySelector('#op-docs').dataset.summary)), 'detalhe: resumo da operação do app mostra Cessão');
+  await p2.waitForTimeout(600); // o detalhe termina de carregar antes de trocar de tela
+  await p2.goto(OR + '/#/cobranca/open'); await p2.waitForSelector('#list tbody tr', { timeout: 10000 });
+  ok((await pick('cobr')).includes('Cessão') && (await p2.locator('#list tbody tr').count()) === 1, 'Cobrança: filtro Cessão inclui a parcela do app');
+  ok(a.errs.length === 0, 'app: sem erro de JS/CSP ' + a.errs.join(';'));
+  await a.ctx.close(); await browser.close(); srv.close();
   console.log(fails ? '\n' + fails + ' FALHA(S)' : '\nTudo certo'); process.exit(fails ? 1 : 0);
 })();

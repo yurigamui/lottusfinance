@@ -7,6 +7,8 @@
 
   const TONE = (t) => (['AAA', 'AA', 'A'].includes(t) ? 'success' : ['BBB', 'BB', 'B'].includes(t) ? 'brand' : ['CCC', 'CC', 'C'].includes(t) ? 'warning' : 'danger');
   const OP_TIPO = { cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida', fluxo_futuro: 'Fluxo futuro' };
+  /* Operação que veio do app chega sem tipo (instrument nulo): é sempre cessão de duplicatas. O nulo continua no dado, porque separa o app da operação manual. */
+  const opTipo = (o) => o.instrument || 'cessao';
   B.tierTag = (t) => (t ? `<span class="tag ${TONE(t)}">${esc(t)}</span>` : '');
 
   /* ===================================================== Lottus Partners */
@@ -86,7 +88,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       <div class="ops-bar">${tabs(TABS, stage)}<input class="input search" id="q" type="search" placeholder="Buscar cedente ou CNPJ" aria-label="Buscar cedente ou CNPJ"></div>
       <div id="stage-list"></div>`;
     const of = B.opFilter || (B.opFilter = { instrument: '', cedente: '', sFrom: '', sTo: '', eFrom: '', eTo: '' });
-    const uq = (k) => [...new Set(all.map((o) => o[k]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')).map((v) => [v, k === 'instrument' ? (OP_TIPO[v] || v) : v]);
+    const uq = (k) => [...new Set(all.map((o) => (k === 'instrument' ? opTipo(o) : o[k])).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')).map((v) => [v, k === 'instrument' ? (OP_TIPO[v] || v) : v]);
     const FIELDS = [{ k: 'instrument', label: 'Tipo', type: 'select', all: 'Todos os tipos', options: uq('instrument') }, { k: 'legal_name', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uq('legal_name') },
       { k: 'start', label: 'Início', type: 'range', from: 'sFrom', to: 'sTo' }, { k: 'end', label: 'Vencimento', type: 'range', from: 'eFrom', to: 'eTo', future: true }];
     el.querySelector('#stage-list').insertAdjacentHTML('beforebegin', B.ui.filters.html('ops', FIELDS, of));
@@ -101,15 +103,15 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     const paint = () => {
       const q = norm(el.querySelector('#q').value).replace(/[.\-/]/g, '');
       shown = all.filter((o) => (stage === 'todas' || o.stage === stage) && (!q || norm(o.legal_name).includes(q) || String(o.cnpj || '').includes(q))
-        && (!of.instrument || o.instrument === of.instrument) && (!of.legal_name || o.legal_name === of.legal_name)
+        && (!of.instrument || opTipo(o) === of.instrument) && (!of.legal_name || o.legal_name === of.legal_name)
         && (!of.sFrom || String(o.start_date || '') >= of.sFrom) && (!of.sTo || (o.start_date && String(o.start_date) <= of.sTo))
         && (!of.eFrom || String(o.end_date || '') >= of.eFrom) && (!of.eTo || (o.end_date && String(o.end_date) <= of.eTo)));
-      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, (o) => OP_TIPO[o.instrument] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.settled_at ? String(o.settled_at).slice(0, 10) : ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : fin(o) - Number(o.net)), (o) => fin(o), ...(stage === 'todas' ? [(o) => o.stage] : [])], sum: shown.reduce((t, o) => t + fin(o), 0) });
+      const pg = B.ui.pager('ops', shown, { unit: shown.length === 1 ? 'operação' : 'operações', sig: stage + '|' + q + '|' + JSON.stringify(of), cols: [(o) => o.legal_name, (o) => OP_TIPO[opTipo(o)] || '', (o) => o.start_date || '', (o) => (o.instrument === 'fluxo_futuro' ? '' : o.end_date || ''), (o) => (o.settled_at ? String(o.settled_at).slice(0, 10) : ''), (o) => (o.net == null ? null : Number(o.net)), (o) => (o.net == null ? null : fin(o) - Number(o.net)), (o) => fin(o), ...(stage === 'todas' ? [(o) => o.stage] : [])], sum: shown.reduce((t, o) => t + fin(o), 0) });
       el.querySelector('#stage-list').innerHTML = shown.length ? `
         <div class="card"><table><thead><tr><th>Cedente</th><th>Tipo</th><th>Início</th><th>Vencimento</th><th>Liquidação</th><th class="num">Valor inicial</th><th class="num">Juros</th><th class="num">Valor final</th>${stage === 'todas' ? '<th>Fase</th>' : ''}</tr></thead><tbody>
         ${pg.rows.map((o) => `<tr class="${o.mine === false ? 'ghost' : 'row-link'}" ${o.mine === false ? '' : `data-id="${esc(o.id)}" tabindex="0"`}>
           <td><b>${esc(o.legal_name)}</b> ${tierTagP(o.tier)}</td>
-          <td>${esc(OP_TIPO[o.instrument] || '—')}</td>
+          <td>${esc(OP_TIPO[opTipo(o)] || '—')}</td>
           <td style="white-space:nowrap">${o.start_date ? date(o.start_date) : '—'}</td>
           <td style="white-space:nowrap">${o.end_date && o.instrument !== 'fluxo_futuro' && o.end_date < '2099' ? date(o.end_date) : '—'}</td>
           <td style="white-space:nowrap">${o.settled_at ? date(String(o.settled_at).slice(0, 10)) : '-'}</td>
@@ -451,7 +453,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       if (v) B.downloadFile('invoices', v.xml_path, `NF-e ${it.nfe_number || ''}.xml`);
     }));
     const cd = el.querySelector('#ced-docs');
-    const od = el.querySelector('#op-docs'); if (od) od.dataset.summary = `${({ cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida', fluxo_futuro: 'Fluxo futuro' })[o.instrument] || 'Operação'} · ${items.length ? items.length + (items.length === 1 ? ' título' : ' títulos') + ' · ' : ''}${brl(o.gross)}`;
+    const od = el.querySelector('#op-docs'); if (od) od.dataset.summary = `${OP_TIPO[opTipo(o)] || 'Operação'} · ${items.length ? items.length + (items.length === 1 ? ' título' : ' títulos') + ' · ' : ''}${brl(o.gross)}`;
     /* Código da operação: o do usuário, ou o automático (8 primeiros caracteres do id) */
     const codeBtn = el.querySelector('#op-code');
     if (codeBtn) {
