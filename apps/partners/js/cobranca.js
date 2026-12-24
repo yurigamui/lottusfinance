@@ -6,6 +6,8 @@
   const { head, tabs, onTabs, empty } = B.ui;
   const TABS = [['open', 'Em aberto'], ['overdue', 'Vencidas'], ['next7', 'Próximos 7 dias'], ['paid', 'Pagas'], ['all', 'Tudo']];
   const INSTR = { cessao: 'Cessão', nota_comercial: 'Nota comercial', ccb: 'CCB', confissao_divida: 'Confissão de dívida', fluxo_futuro: 'Fluxo futuro' };
+  /* Parcela de operação que veio do app chega sem tipo: é cessão. */
+  const tipoOf = (x) => x.instrument || 'cessao';
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const { today } = B;
   /* Nota comercial e CCB: o devedor é o próprio cedente (o sacado interno é só um código) */
@@ -287,7 +289,7 @@
     const kpi = (l, v, sub, bad) => `<div class="card kpi${bad && Number(v) > 0 ? ' alert' : ''}"><span class="lbl">${l}</span><span class="big">${brl(v)}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`;
     el.innerHTML = head('Cobrança', 'Parcelas a receber das operações pagas pelo fundo') + `<div class="kpis">${kpi('A receber', t.open, `${t.open_count} ${t.open_count === 1 ? 'parcela' : 'parcelas'}`)}${kpi('Vencido', t.overdue, `${t.overdue_count} ${t.overdue_count === 1 ? 'parcela' : 'parcelas'}`, true)}${kpi('Vence em 7 dias', t.next7)}${kpi('Recebido em 30 dias', t.received30)}</div>`
       + '<div class="ops-bar" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px">' + tabs(TABS, tab) + '<input class="input search" style="flex:0 1 320px;width:auto;min-width:160px" id="q" type="search" placeholder="Buscar sacado, cedente, operação ou CNPJ" aria-label="Buscar"><span id="sel" class="small muted"></span><button class="btn sm" id="bulk" hidden>Registrar recebimento das selecionadas</button>' + '</div><div id="list"></div>';
-    const uniq = (k) => [...new Set(d.items.map((x) => (k === 'sacado' ? sacOf(x) : x[k])).filter(Boolean))].sort((a, b2) => String(a).localeCompare(String(b2), 'pt-BR')).map((v) => [v, k === 'instrument' ? (INSTR[v] || v) : v]);
+    const uniq = (k) => [...new Set(d.items.map((x) => (k === 'sacado' ? sacOf(x) : k === 'instrument' ? tipoOf(x) : x[k])).filter(Boolean))].sort((a, b2) => String(a).localeCompare(String(b2), 'pt-BR')).map((v) => [v, k === 'instrument' ? (INSTR[v] || v) : v]);
     const FIELDS = [{ k: 'op_code', label: 'Operação', type: 'select', all: 'Todas as operações', options: uniq('op_code') }, { k: 'cedente', label: 'Cedente', type: 'select', all: 'Todos os cedentes', options: uniq('cedente') }, { k: 'sacado', label: 'Sacado', type: 'select', all: 'Todos os sacados', options: uniq('sacado') },
       { k: 'instrument', label: 'Tipo de operação', type: 'select', all: 'Todos os tipos', options: uniq('instrument') }, { k: 'series', label: 'Série', type: 'select', all: 'Todas as séries', options: uniq('series') },
       { k: 'due', label: 'Vencimento', type: 'range', future: true }];
@@ -299,7 +301,7 @@
     const paint = () => {
       const q = norm(el.querySelector('#q').value), qd = q.replace(/\D/g, '');
       const rows = d.items.filter((x) => (!q || norm(sacOf(x)).includes(q) || norm(x.cedente).includes(q) || norm(x.op_code).includes(q) || (qd && (String(x.sacado_cnpj).includes(qd) || String(x.cedente_cnpj).includes(qd))))
-        && (!cf.op_code || x.op_code === cf.op_code) && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || sacOf(x) === cf.sacado) && (!cf.instrument || x.instrument === cf.instrument) && (!cf.series || x.series === cf.series)
+        && (!cf.op_code || x.op_code === cf.op_code) && (!cf.cedente || x.cedente === cf.cedente) && (!cf.sacado || sacOf(x) === cf.sacado) && (!cf.instrument || tipoOf(x) === cf.instrument) && (!cf.series || x.series === cf.series)
         && (!cf.from || String(x.due_date) >= cf.from) && (!cf.to || String(x.due_date) <= cf.to));
       const openRow = (x) => x.status !== 'paid' && x.status !== 'cancelled';
       const pg = B.ui.pager('cobr:' + tab, rows, { unit: rows.length === 1 ? 'cobrança' : 'cobranças', sig: tab + '|' + q + '|' + JSON.stringify(cf), cols: [...(canBaixa ? [null] : []), (x) => x.due_date, (x) => x.op_code || "", (x) => Number(x.parcela || 0), (x) => sacOf(x), (x) => x.cedente, (x) => Number(x.amount || 0)], sum: rows.reduce((t, x) => t + Number(x.amount || 0), 0) });
