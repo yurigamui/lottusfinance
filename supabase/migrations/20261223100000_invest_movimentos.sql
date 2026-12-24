@@ -1,5 +1,5 @@
 -- Invest · Extrato de movimentações: RPC de leitura invest_movimentos
--- NÃO APLICADA em produção. Rollback em supabase/rollback/20261223_invest_movimentos_reverter.sql. Teste: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_movimentos.sql).
+-- APLICADA em produção em 24/12/2026 com OK do Yuri. Rollback em supabase/rollback/20261223_invest_movimentos_reverter.sql. Teste: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_movimentos.sql).
 -- ORDEM: depois de 20261213110000_invest_evolucao.sql (e das anteriores, todas INALTERADAS aqui). Idempotente (create or replace / revoke / grant).
 --
 -- invest_movimentos(p_funder uuid, p_series uuid, p_from date, p_to date, p_kind text, p_limit int, p_offset int): SECURITY DEFINER, STABLE, search_path vazio.

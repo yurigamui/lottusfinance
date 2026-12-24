@@ -78,3 +78,6 @@ A RPC exige aal2 e vínculo, mas não termos em dia, de propósito: o investidor
 
 ## 23/12/2026 — Timeout das RPCs de dado (achado A1 do auditor)
 `set statement_timeout to '5s'` dentro da função não interrompe a consulta em andamento; o teto efetivo é o `statement_timeout = 8s` do papel `authenticated` (conferido em produção). Texto e testes devem dizer isso. Custo de `invest_serie`/`invest_informe` é linear nos aportes do cadastro; maior cadastro hoje: 12 aportes e 7 resgates (risco baixo).
+
+## 24/12/2026 — 4 migrações aplicadas em produção, com OK do Yuri ("Aplicar as 4")
+`invest_movimentos`, `invest_informe`, `invest_serie_detalhe`, `invest_conta`, uma por vez, nessa ordem. Antes: as 4 funções não existiam (nada a copiar de backup; só funções novas, sem alteração de dados; reversão em `supabase/rollback/20261223_*`). Depois: SECURITY DEFINER, search_path vazio, anon=false, public=false, authenticated=true. A `invest_conta` teve uma colisão de versão no registro de migrações do Supabase na 1ª tentativa (nada criado); repetida com sucesso. Não testado em produção: chamada real com usuário aal2 (nenhum investidor tem termos publicados, ver I-033).

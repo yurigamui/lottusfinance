@@ -1,4 +1,4 @@
--- Invest · Conta e segurança · lista dos aceites de termos já dados (NÃO APLICADA em produção).
+-- Invest · Conta e segurança · lista dos aceites de termos já dados (APLICADA em produção em 24/12/2026 com OK do Yuri).
 -- O que faz: invest_conta_aceites() devolve [{kind, version, accepted_at}] do auth.uid(), do mais recente ao mais antigo (máx. 50).
 -- Decisão: exige aal2 (_invest_require_aal2) e vínculo em invest_accounts, mas NÃO exige _invest_require_terms: é metadado da própria pessoa
 --   (como invest_legal_pending) e deve continuar legível enquanto não houver versão ativa ou houver aceite pendente.

@@ -1,5 +1,5 @@
 -- Invest · Detalhe da debênture (rota #/debenture/<series_id>): RPC de leitura invest_serie(p_series uuid)
--- NÃO APLICADA em produção. Rollback em supabase/rollback/20261223_invest_serie_detalhe_reverter.sql. Teste local: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_serie.sql).
+-- APLICADA em produção em 24/12/2026 com OK do Yuri. Rollback em supabase/rollback/20261223_invest_serie_detalhe_reverter.sql. Teste local: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_serie.sql).
 -- ORDEM: depois de 20261213110000_invest_evolucao.sql (já aplicada) e das migrações do Invest anteriores (INALTERADAS aqui). Idempotente (create or replace / revoke / grant).
 --
 -- O que faz

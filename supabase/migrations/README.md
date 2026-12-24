@@ -35,7 +35,7 @@ Migrações **novas**, preparadas pelo time de agentes, no formato `AAAAMMDDHHMM
 
 ## Invest, Partes 3 a 5 (23/12/2026)
 - `20261213110000_invest_evolucao.sql`: **APLICADA em 23/12/2026 com OK do Yuri** (ver `docs/agente/invest/decisoes.md`).
-- Abaixo, **NÃO APLICADAS** (aguardam OK do Yuri; aplicar nesta ordem, uma por vez; testes: `PG_ONLY='invest' bash scripts/test-db.sh`):
+- Abaixo, **APLICADAS em 24/12/2026 com OK do Yuri** (nomes no Supabase: invest_movimentos, invest_informe, invest_serie_detalhe, invest_conta; grants conferidos: anon e public false, authenticated true; testes: `PG_ONLY='invest' bash scripts/test-db.sh`):
   - `20261223100000_invest_movimentos.sql`: `invest_movimentos` (extrato paginado, filtros). Reversão: `supabase/rollback/20261223_invest_movimentos_reverter.sql`.
   - `20261223110000_invest_informe.sql`: `invest_informe(p_year, p_funder)` (informe anual, informativo). Reversão: `supabase/rollback/20261223_invest_informe_reverter.sql`.
   - `20261223120000_invest_serie_detalhe.sql`: `invest_serie(p_series)` (detalhe da debênture). Reversão: `supabase/rollback/20261223_invest_serie_detalhe_reverter.sql`.

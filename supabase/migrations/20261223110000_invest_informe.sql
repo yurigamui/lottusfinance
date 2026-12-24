@@ -1,5 +1,5 @@
 -- Invest · Informe de rendimentos (ano-calendário): RPC de leitura invest_informe(p_year, p_funder)
--- NÃO APLICADA em produção. Rollback em supabase/rollback/20261223_invest_informe_reverter.sql. Teste: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_informe.sql).
+-- APLICADA em produção em 24/12/2026 com OK do Yuri. Rollback em supabase/rollback/20261223_invest_informe_reverter.sql. Teste: PG_ONLY='invest' bash scripts/test-db.sh (supabase/tests/invest_informe.sql).
 -- ORDEM: depois de 20261213110000_invest_evolucao.sql (mesmas pré-condições). Idempotente (create or replace / revoke / grant).
 --
 -- O que faz
