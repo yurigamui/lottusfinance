@@ -874,3 +874,8 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Março/2025 (desvalorização de R$ 22.500,00) continua como lançamento manual: ainda não havia debêntures integralizadas (a primeira é de 03/04/2025), então não há PU a mover.
 - Dezembro/2026 fica de fora (resultado R$ 1.991,68) e o PU continua o de 30/11/2026. Se algum resultado mensal mudar depois (novos lançamentos, conciliações, ajustes), o mês deixa de fechar em zero e os PUs seguintes precisam ser recalculados.
 - Efeito: o PU agora afeta o valor das posições e dos resgates futuros dessa série; o resgate de 17/09/2026 (457 debêntures, R$ 510.395,19) já estava pago e não muda.
+
+## 2026-12-24 · Resgate com quantidade quebrada
+- Causa do "Confira os valores informados": a prévia `partner_redemption_preview` recebia a quantidade como `bigint`, então o PostgREST recusava qualquer fração. A criação do resgate e o cálculo já aceitavam até 6 casas.
+- Correção: a prévia passou a receber `numeric` (migração `20261231220000_partners_resgate_quantidade_fracionada.sql`, já aplicada). Grants: só `authenticated`.
+- Verificado: o cálculo com 10,5 debêntures devolve valor bruto. Não testado: a tela no navegador.
