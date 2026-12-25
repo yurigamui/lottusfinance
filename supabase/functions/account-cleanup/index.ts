@@ -36,7 +36,8 @@ Deno.serve(async (req) => {
     let roundFailed = false;
     for (const [bucket, list] of byBucket) {
       // Arquivo que já não existe não é erro: a API só devolve os que apagou
-      const { error: rmError } = await admin.storage.from(bucket).remove(list.map((x) => x.path));
+      const { error: rmError } = await admin.storage.from(bucket).remove(list.map((x) => x.path))
+        .catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : 'falha de rede' } }));
       await admin.rpc('_storage_purge_done', { p_ids: list.map((x) => x.id), p_error: rmError?.message ?? null });
       if (rmError) {
         failed += list.length;

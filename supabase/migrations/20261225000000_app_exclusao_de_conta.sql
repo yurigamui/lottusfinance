@@ -190,8 +190,51 @@ begin
   where id = p_uid;
 end $$;
 
-/** Faz a exclusão. Quem chama já conferiu o plano, com as empresas travadas. */
-create or replace function public._account_delete(p_request uuid) returns void
+/** Trava as empresas da pessoa e as equipes: ninguém sai nem muda de acesso enquanto o plano é conferido */
+create or replace function public._account_lock_companies(p_uid uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- "no key": set_member_access e remove_member gravam no histórico, que referencia a empresa; com "for update" daria deadlock
+  perform 1 from public.companies where id in (select company_id from public.company_members where user_id = p_uid) order by id for no key update;
+  perform 1 from public.company_members where company_id in (select company_id from public.company_members where user_id = p_uid)
+  order by company_id, user_id for update;
+end $$;
+
+/**
+ * Tira o nome e o e-mail da pessoa do histórico e dos avisos das empresas por onde ela passou. Fica o
+ * identificador: enquanto durar a guarda legal, account_records diz de quem é.
+ */
+create or replace function public._account_scrub_history(p_uid uuid, p_name text, p_email text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare c uuid; k text;
+begin
+  -- Entrada e saída da própria pessoa
+  update public.activity_log set details = details || jsonb_build_object('name', 'Conta excluída', 'user_id', p_uid)
+  where actor_id = p_uid and action in ('member_joined', 'member_left') and details ? 'name';
+
+  for c in select company_id from public.company_members where user_id = p_uid
+           union select company_id from public.activity_log where actor_id = p_uid
+           union select company_id from public.company_invites where accepted_by = p_uid or email = lower(p_email) loop
+    update public.activity_log set details = details || jsonb_build_object('email', 'conta excluída')
+    where company_id = c and lower(details ->> 'email') = lower(p_email);
+
+    -- O resto só tem o nome. Se outra pessoa que está ou esteve na empresa tem o mesmo nome, não dá para saber de quem é
+    continue when exists (
+      select 1 from public.profiles o where o.full_name = p_name and o.id <> p_uid
+        and (exists (select 1 from public.company_members m where m.company_id = c and m.user_id = o.id)
+          or exists (select 1 from public.activity_log l where l.company_id = c and l.actor_id = o.id)
+          or exists (select 1 from public.company_invites i where i.company_id = c and i.accepted_by = o.id)));
+    foreach k in array array['name', 'member', 'requested_by'] loop
+      update public.activity_log set details = details || jsonb_build_object(k, 'Conta excluída', 'user_id', p_uid)
+      where company_id = c and details ->> k in (p_name, p_email) and action not in ('member_joined', 'member_left');
+    end loop;
+    update public.notifications set body = 'Conta excluída' || substr(body, length(p_name) + 1)
+    where company_id = c and kind = 'request_pending' and starts_with(body, p_name || ' pediu ');
+  end loop;
+end $$;
+
+/** Faz a exclusão e diz se fez. Quem chama já conferiu o plano, com as empresas travadas. */
+create or replace function public._account_delete(p_request uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare
   r        public.account_deletions%rowtype;
@@ -203,7 +246,7 @@ declare
   v_until  date;
 begin
   select * into r from public.account_deletions where id = p_request and status = 'scheduled' for update;
-  if not found then return; end if;
+  if not found then return false; end if;
   select * into p from public.profiles where id = r.user_id;
   select * into u from auth.users where id = r.user_id;
   v_other := public._account_other_access(r.user_id);
@@ -214,12 +257,15 @@ begin
   update public.scheduled_withdrawals set status = 'cancelled', executed_at = now() where created_by = r.user_id and status = 'scheduled';
   update public.operation_requests set status = 'cancelled', decided_at = now() where requested_by = r.user_id and status = 'pending';
 
-  -- Empresas
+  -- Histórico: quem mantém o login em outra plataforma mantém o nome
+  if cardinality(v_other) = 0 then perform public._account_scrub_history(r.user_id, p.full_name, u.email); end if;
+
+  -- Empresas. O nome no histórico vem de _display_name, então some junto com o cadastro
   for m in select company_id,
                   not exists (select 1 from public.company_members o where o.company_id = x.company_id and o.user_id <> r.user_id) as alone
            from public.company_members x where user_id = r.user_id loop
     insert into public.activity_log (company_id, actor_id, action, details)
-    values (m.company_id, r.user_id, 'member_left', jsonb_build_object('name', p.full_name, 'via', 'account_deleted'));
+    values (m.company_id, r.user_id, 'member_left', jsonb_build_object('via', 'account_deleted'));
     delete from public.company_members where company_id = m.company_id and user_id = r.user_id;
     if m.alone then perform public._account_close_company(m.company_id); end if;
   end loop;
@@ -239,6 +285,8 @@ begin
     on conflict do nothing;
     perform set_config('lottus.allow_purge', 'on', true);
     delete from public.identity_verifications where user_id = r.user_id;
+    -- O aceite da biometria não é de nenhuma empresa: sai junto com as fotos
+    delete from public.consents where user_id = r.user_id and company_id is null;
     perform set_config('lottus.allow_purge', 'off', true);
   end if;
 
@@ -261,6 +309,7 @@ begin
   set status = 'done', finished_at = now(), login_kept = cardinality(v_other) > 0, other_access = v_other, records_until = v_until
   where id = r.id;
   perform public._call_function('account-cleanup', '{}'::jsonb);
+  return true;
 end $$;
 
 -- ------------------------------------------------------------------ app
@@ -288,7 +337,7 @@ begin
   -- Trava a pessoa e as empresas: dois administradores saindo juntos não deixam a equipe sem administrador
   perform 1 from auth.users where id = v_uid and deleted_at is null for update;
   if not found then raise exception 'not_authenticated' using errcode = '28000'; end if;
-  perform 1 from public.companies where id in (select company_id from public.company_members where user_id = v_uid) order by id for update;
+  perform public._account_lock_companies(v_uid);
 
   v_plan := public._account_deletion_plan(v_uid);
   if v_plan ->> 'outcome' = 'blocked' then raise exception 'last_admin'; end if;
@@ -319,29 +368,33 @@ declare r record; v_email text; v_name text; v_mail uuid; v_done int := 0; v_pur
 begin
   for r in select id, user_id from public.account_deletions where status = 'scheduled' order by requested_at loop
     begin
-      perform 1 from public.companies where id in (select company_id from public.company_members where user_id = r.user_id) order by id for update;
+      perform public._account_lock_companies(r.user_id);
       continue when public._account_deletion_plan(r.user_id) ->> 'outcome' <> 'now';
       select u.email, split_part(coalesce(p.full_name, ''), ' ', 1) into v_email, v_name
       from auth.users u left join public.profiles p on p.id = u.id where u.id = r.user_id;
-      perform public._account_delete(r.id);
+      -- Desistiu enquanto a rotina esperava a trava
+      continue when not public._account_delete(r.id);
       v_done := v_done + 1;
       -- A Apple pede a confirmação quando a exclusão não é na hora. Respeita a pausa geral de e-mails.
       if v_email is not null then
-        v_mail := public._send_email(
-          v_email, 'Sua conta na Lottus foi excluída',
-          public._email_html('Sua conta foi excluída.', array[
-            'Olá, ' || public._html_escape(v_name) || '.',
-            'Você pediu a exclusão da sua conta no app Lottus. As antecipações da empresa foram quitadas e a exclusão foi concluída.',
-            'Contratos, operações e assinaturas continuam guardados pelo prazo da lei, como explica a nossa Política de Privacidade.'], null, null),
-          'Sua conta na Lottus foi excluída. Contratos, operações e assinaturas continuam guardados pelo prazo da lei.',
-          'account_deleted', '{}'::jsonb);
-        update public.email_log set recipient = 'conta-excluida' where id = v_mail;
+        begin
+          v_mail := public._send_email(
+            v_email, 'Sua conta no app Lottus foi excluída',
+            public._email_html('Sua conta no app foi excluída.', array[
+              'Olá, ' || public._html_escape(v_name) || '.',
+              'Você pediu a exclusão da sua conta no app Lottus. Não há mais nada em aberto na empresa e a exclusão foi concluída.',
+              'Contratos, operações e assinaturas continuam guardados pelo prazo da lei, como explica a nossa Política de Privacidade.'], null, null),
+            'Sua conta no app Lottus foi excluída. Contratos, operações e assinaturas continuam guardados pelo prazo da lei.',
+            'account_deleted', '{}'::jsonb);
+          update public.email_log set recipient = 'conta-excluida' where id = v_mail;
+        exception when others then raise warning 'lottus: conta % excluída, mas a confirmação não saiu: %', r.id, sqlerrm;
+        end;
       end if;
     exception when others then raise warning 'lottus: exclusão de conta % não concluída: %', r.id, sqlerrm;
     end;
   end loop;
 
-  for r in select deletion_id, user_id, email from public.account_records where purge_after <= current_date loop
+  for r in select deletion_id, user_id, email, created_at from public.account_records where purge_after <= current_date loop
     begin
       insert into public.storage_purge_queue (bucket, path)
       select 'kyc', name from storage.objects where bucket_id = 'kyc' and (storage.foldername(name))[1] = r.user_id::text
@@ -349,21 +402,26 @@ begin
       perform set_config('lottus.allow_purge', 'on', true);
       delete from public.identity_verifications where user_id = r.user_id;
       perform set_config('lottus.allow_purge', 'off', true);
-      update public.email_log set recipient = 'conta-excluida' where recipient = lower(r.email);
+      -- O mesmo e-mail pode ter voltado com uma conta nova: só os registros de antes da exclusão
+      update public.email_log set recipient = 'conta-excluida' where recipient = lower(r.email) and created_at <= r.created_at;
       delete from public.account_records where deletion_id = r.deletion_id;
       v_purged := v_purged + 1;
     exception when others then raise warning 'lottus: guarda vencida % não apagada: %', r.deletion_id, sqlerrm;
     end;
   end loop;
 
+  if exists (select 1 from public.storage_purge_queue where attempts >= 20) then
+    raise warning 'lottus: há arquivos de contas excluídas que falharam 20 vezes ou mais; ver storage_purge_queue.last_error';
+  end if;
   if exists (select 1 from public.storage_purge_queue) then perform public._call_function('account-cleanup', '{}'::jsonb); end if;
   return jsonb_build_object('done', v_done, 'purged', v_purged);
 end $$;
 
+/** Sem limite de tentativas: arquivo de conta excluída não pode ficar esquecido. Os que mais falharam vão para o fim. */
 create or replace function public._storage_purge_next(p_limit int default 100) returns table (id bigint, bucket text, path text)
 language sql security definer set search_path = '' as $$
   update public.storage_purge_queue q set attempts = q.attempts + 1
-  where q.id in (select x.id from public.storage_purge_queue x where x.attempts < 20 order by x.attempts, x.id limit p_limit for update skip locked)
+  where q.id in (select x.id from public.storage_purge_queue x order by x.attempts, x.id limit p_limit for update skip locked)
   returning q.id, q.bucket, q.path
 $$;
 
@@ -393,7 +451,8 @@ do $$
 declare f text;
 begin
   foreach f in array array['_account_records_period()', '_account_other_access(uuid)', '_company_open_items(uuid)', '_account_deletion_plan(uuid)',
-    '_account_has_records(uuid)', '_password_just_typed()', '_account_close_company(uuid)', '_account_close_login(uuid)', '_account_delete(uuid)',
+    '_account_has_records(uuid)', '_password_just_typed()', '_account_close_company(uuid)', '_account_close_login(uuid)', '_account_lock_companies(uuid)',
+    '_account_scrub_history(uuid, text, text)', '_account_delete(uuid)',
     '_account_deletion_routine()', '_storage_purge_next(int)', '_storage_purge_done(bigint[], text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
