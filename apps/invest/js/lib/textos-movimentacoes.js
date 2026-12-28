@@ -26,7 +26,7 @@ export const TXM = Object.freeze({
   resumoAportes: 'Aportes pagos',
   resumoResgates: 'Resgates pagos (líquido)',
   resumoJuros: 'Juros pagos (líquido)',
-  resumoPendResg: 'Resgates pendentes (líquido)',
+  resumoPendResg: 'Resgates e juros pendentes (líquido)',
   resumoPendAp: 'Aportes pendentes',
   qtdMov: (n) => (n === 1 ? '1 movimentação' : `${n} movimentações`),
   mostrando: (a, b, n) => `Mostrando ${a} a ${b} de ${n}`,
