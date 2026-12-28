@@ -1,12 +1,12 @@
 /* Lottus Invest, Evolução: blocos da tela (gráficos, quadro de leitura, tabela equivalente, notas) e esqueleto.
    Só monta DOM a partir do que o servidor devolveu (invest_evolucao): NÃO soma, não calcula variação e não compara. Todo texto do servidor entra por nó de texto.
    Texto do grupo B nulo (TXE.*) não gera bloco. Nada de HTML em texto e nenhum atributo de estilo (a CSP não admite). */
-import { h, setKids } from '../lib/ui.js?v=b11646b22e';
-import { TXE } from '../lib/textos-evolucao.js?v=b11646b22e';
-import { TX } from '../lib/textos-painel.js?v=b11646b22e';
-import { moeda, quantidade, dataBr, num } from '../lib/painel-fmt.js?v=b11646b22e';
-import { mesAno, chaveMes } from '../lib/evolucao-fmt.js?v=b11646b22e';
-import { criarGrafico, amostra, sv } from '../lib/grafico-svg.js?v=b11646b22e';
+import { h, setKids, tabelaCartoes } from '../lib/ui.js?v=7748ce79a9';
+import { TXE } from '../lib/textos-evolucao.js?v=7748ce79a9';
+import { TX } from '../lib/textos-painel.js?v=7748ce79a9';
+import { moeda, quantidade, dataBr, num } from '../lib/painel-fmt.js?v=7748ce79a9';
+import { mesAno, chaveMes } from '../lib/evolucao-fmt.js?v=7748ce79a9';
+import { criarGrafico, amostra, sv } from '../lib/grafico-svg.js?v=7748ce79a9';
 
 const POR_VEZ = 36;
 
@@ -65,11 +65,11 @@ function tabela({ b, k, flowDe, rotuloCap, temQtd, titulo }) {
     h('td', { class: 'num' }, celula(f && f.redemptions, TXE.semInformacao)),
     h('td', { class: 'num' }, celula(f && f.interest, TXE.semInformacao))));
   const t = b.totals;
-  const na = () => h('td', { class: 'num' }, nulo(TXE.naoSeAplica));
+  const na = () => h('td', { class: 'num evo-na' }, nulo(TXE.naoSeAplica));
   const rodape = t ? h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, TXE.totalPeriodo), temQtd ? na() : null, na(), temAplic ? na() : null,
     h('td', { class: 'num' }, celula(t.contributions, TXE.semInformacao)), h('td', { class: 'num' }, celula(t.redemptions, TXE.semInformacao)), h('td', { class: 'num' }, celula(t.interest, TXE.semInformacao)))) : null;
   const regiao = h('div', { class: 'evo-tabela table-wrap card flush', role: 'region', tabindex: '0', 'aria-labelledby': capId },
-    h('table', { class: 'tbl-evo' }, h('caption', { id: capId, class: 'sr-only' }, rotuloCap), h('thead', null, cab), h('tbody', { id: tbId }, ...corpo), rodape));
+    tabelaCartoes(h('table', { class: 'tbl-evo' }, h('caption', { id: capId, class: 'sr-only' }, rotuloCap), h('thead', null, cab), h('tbody', { id: tbId }, ...corpo), rodape)));
   let botao = null;
   const extra = linhas.length - POR_VEZ;
   if (extra > 0) {

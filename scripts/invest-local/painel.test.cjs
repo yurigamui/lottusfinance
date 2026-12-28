@@ -14,7 +14,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = 'b11646b22e';
+const V = '7748ce79a9';
 const KEY_AUTH = 'lottus.invest.auth';
 const WIDTHS = [160, 240, 320, 360, 390, 430, 768, 1024, 1100, 1280, 1440, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -750,13 +750,13 @@ const TEXTO_PAINEL = () => (document.querySelector('#invest .painel') || documen
     // critério 3: geometria da sidenav por largura
     const d = await open({ modelo: M.um, w: 1280 }); const p = d.page; await d.irPainel();
     const geo = {};
-    for (const w of [2560, 1280, 761, 760, 421, 420, 320, 319, 241, 240, 160]) {
+    for (const w of [2560, 1280, 761, 760, 641, 640, 421, 420, 320, 319, 280, 279, 241, 240, 160]) {
       await p.setViewportSize({ width: w, height: 800 }); await p.waitForTimeout(50);
-      geo[w] = await p.evaluate(() => { const s = document.querySelector('.sidenav').getBoundingClientRect(); const mk = getComputedStyle(document.querySelector('.sidenav-mark')).display; const txt = document.querySelector('.nav-txt'); const b = [...document.querySelectorAll('.nav-btn')].map((e) => [e.offsetWidth, e.offsetHeight]); return { vertical: s.height > s.width, w: Math.round(s.width), marca: mk !== 'none', txtVisivel: txt.getBoundingClientRect().width > 2, btn: b, sw: document.documentElement.scrollWidth <= innerWidth }; });
+      geo[w] = await p.evaluate(() => { const s = document.querySelector('.sidenav').getBoundingClientRect(); const mk = getComputedStyle(document.querySelector('.sidenav-mark')).display; const txt = document.querySelector('.nav-txt'); const b = [...document.querySelectorAll('.nav-btn')].map((e) => [e.offsetWidth, e.offsetHeight]); const fixa = getComputedStyle(document.querySelector('.sidenav')).position === 'fixed' && Math.round(s.bottom) === innerHeight; return { fixa, vertical: s.height > s.width, w: Math.round(s.width), marca: mk !== 'none', txtVisivel: txt.getBoundingClientRect().width > 2, btn: b, sw: document.documentElement.scrollWidth <= innerWidth }; });
     }
-    check('P10 sidenav vertical de 84 px a partir de 761 px; horizontal em 760 px ou menos', [2560, 1280, 761].every((w) => geo[w].vertical && geo[w].w === 84) && [760, 421, 420, 241, 240, 160].every((w) => !geo[w].vertical), geo);
-    check('P10 marca visível acima de 420 px e oculta em 420 px ou menos', geo[421].marca && !geo[420].marca && !geo[160].marca, [geo[421].marca, geo[420].marca]);
-    check('P10 barra de 5 itens: até 640 px o rótulo é só para leitor de tela; a partir de 641 px, visível; sem rolagem horizontal de 160 a 640 px; altura 44 e largura >= 44 quando cabe (>= 320 px)', !geo[319].txtVisivel && !geo[240].txtVisivel && !geo[160].txtVisivel && !geo[320].txtVisivel && geo[319].btn.length === 5 && [319, 240, 160].every((w) => geo[w].btn.every((b) => b[0] >= 28 && b[1] >= 44)) && [320, 421, 760].every((w) => geo[w].btn.every((b) => b[0] >= 44 && b[1] >= 44)) && [319, 241, 240, 160].every((w) => geo[w].sw), [geo[160], geo[319], geo[320]]);
+    check('P10 sidenav vertical de 84 px a partir de 761 px; horizontal em 760 px ou menos', [2560, 1280, 761].every((w) => geo[w].vertical && geo[w].w === 84) && [760, 641, 640, 421, 420, 241, 240, 160].every((w) => !geo[w].vertical), geo);
+    check('P10 marca visível a partir de 641 px e oculta em 640 px ou menos (barra inferior)', geo[641].marca && geo[761].marca && !geo[640].marca && !geo[421].marca && !geo[160].marca, [geo[641].marca, geo[640].marca]);
+    check('V4-M2 barra de 5 itens: até 640 px fica FIXA NA PARTE INFERIOR; a partir de 641 px não é fixa; rótulo visível de 280 a 2560 px e só para leitor de tela abaixo de 280 px; sem rolagem horizontal de 160 a 640 px; altura >= 44 sempre e largura >= 44 de 320 a 640 px', [640, 421, 320, 280, 279, 160].every((w) => geo[w].fixa && geo[w].btn.length === 5) && [641, 760, 761, 1280].every((w) => !geo[w].fixa) && [640, 421, 320, 280, 641, 1280].every((w) => geo[w].txtVisivel) && [279, 241, 240, 160].every((w) => !geo[w].txtVisivel) && [640, 421, 320, 280, 279, 160].every((w) => geo[w].btn.every((b) => b[1] >= 44)) && [640, 421, 320].every((w) => geo[w].btn.every((b) => b[0] >= 44)) && [640, 421, 320, 319, 280, 279, 241, 240, 160].every((w) => geo[w].sw), [geo[160], geo[279], geo[320]]);
     await p.setViewportSize({ width: 1181, height: 800 }); await p.waitForTimeout(50);
     const g1100 = await p.evaluate(() => getComputedStyle(document.querySelector('.painel-grid')).gridTemplateColumns.split(' ').length);
     await p.setViewportSize({ width: 1180, height: 800 }); await p.waitForTimeout(50);

@@ -572,27 +572,9 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
   .mov-kpi dt, .mov-kpi-n, .mov-fundo, .mov .help { color: #000; }
   .mov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Informe: com 5 itens a barra de baixo não cabe com rótulos em telas estreitas; até 380 px só ícones (o texto continua para leitor de tela) */
-@media (max-width: 380px) {
-  .nav-btn .nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
 @media print { .tbl-mov { font-size: 12px; } .tbl-mov .mov-td-serie { min-width: 0; } }
 
-/* QA: com 5 itens a barra de baixo só mostra rótulo a partir de 641 px (abaixo, só ícone; o texto continua para leitor de tela) e a marca não encolhe */
 .sidenav-mark { flex: none; }
-@media (max-width: 640px) {
-  .sidenav-items { flex: 1 1 auto; min-width: 0; }
-  .nav-btn { flex: 1 1 0; width: auto; min-width: 44px; padding: 8px 4px; justify-content: center; }
-  .nav-btn .nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
-/* QA: barra inferior com 5 itens cabe de 160 a 2560 px sem rolagem horizontal; abaixo de 320 px os itens dividem a largura (alvo menor que 44 px só quando não cabe) */
-@media (max-width: 319px) {
-  .sidenav { padding: 6px 2px; gap: 0; }
-  .sidenav-items { flex: 1 1 auto; min-width: 0; gap: 0; justify-content: stretch; }
-  .nav-btn { flex: 1 1 0; width: auto; min-width: 0; min-height: 44px; padding: 0; border-radius: 12px; }
-  .nav-btn .ico { width: 20px; height: 20px; }
-}
-@media (max-width: 200px) { .nav-btn { border-radius: 8px; } .nav-btn .ico { width: 18px; height: 18px; } }
 /* QA/CLS: espaço do seletor de fundo reservado até os dados chegarem (a altura do select é a mesma, 44 px) */
 .fundo-sel-res { min-height: 44px; }
 @media (min-width: 561px) { .fundo-sel-res { margin-right: -14px; } }
@@ -600,3 +582,50 @@ button.iv-link { background: transparent; border: 0; cursor: pointer; font-famil
 .iv-res-conta { min-height: 71px; } .iv-res-mfa { min-height: 86px; } .iv-res-aceites { min-height: 82px; }
 @media (max-width: 420px) { .iv-res-conta { min-height: 113px; } .iv-res-mfa { min-height: 140px; } .iv-res-aceites { min-height: 145px; } }
 @media (max-width: 560px) { .topbar-right:has(.fundo-sel) { flex: 1 1 100%; } }
+
+/* V4-M2: até 640 px a barra principal (5 itens) fica fixa na parte inferior, ícone + rótulo curto, alvo de 44 px ou mais, respeitando a área segura;
+   o conteúdo ganha folga embaixo para não ficar coberto. A partir de 641 px segue a sidenav (lateral ou faixa no topo até 760 px). */
+@media (max-width: 640px) {
+  .shell { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .sidenav { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; width: 100%; height: auto; flex-direction: row; align-items: stretch; justify-content: stretch; gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px)); overflow: visible; background: var(--surface); border-top: 1px solid var(--line-strong); box-shadow: 0 -4px 16px rgba(43, 35, 33, 0.08); }
+  .sidenav-mark { display: none; }
+  .sidenav-items { flex: 1 1 auto; min-width: 0; flex-direction: row; justify-content: stretch; align-items: stretch; gap: 2px; }
+  .nav-btn { flex: 1 1 0; min-width: 0; width: auto; min-height: 56px; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 2px; border-radius: 12px; }
+  .nav-btn .ico { width: 22px; height: 22px; flex: none; }
+  .nav-txt { font-size: 11px; line-height: 1.15; max-width: 100%; white-space: nowrap; position: static; width: auto; height: auto; clip: auto; }
+}
+@media (max-width: 279px) {
+  .sidenav { padding-left: 1px; padding-right: 1px; }
+  .sidenav-items { gap: 0; }
+  .nav-btn { min-height: 48px; padding: 4px 0; border-radius: 8px; }
+  .nav-btn .ico { width: 20px; height: 20px; }
+  .nav-btn .nav-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 199px) { .nav-btn .ico { width: 18px; height: 18px; } }
+@media print { .shell { padding-bottom: 0; } }
+
+/* V4-M1: tabelas de Aportes, Resgates, PU e dados da Evolução viram cartões de 241 a 640 px (abaixo disso, zoom de 200% em 320 px, volta a tabela que rola por dentro, para os números não quebrarem); o rótulo da coluna vem de data-label e a semântica de tabela fica nos papéis ARIA (ver tabelaCartoes em ui.js) */
+@media (min-width: 241px) and (max-width: 640px) {
+  .table-wrap:has(.tbl-cartoes) { overflow: visible; background: none; border: 0; padding: 0; }
+  .table-wrap:has(.tbl-cartoes):not(:focus-visible) { box-shadow: none; }
+  .tbl-cartoes, .tbl-cartoes tbody, .tbl-cartoes tfoot, .tbl-cartoes tr, .tbl-cartoes th, .tbl-cartoes td { display: block; width: auto; }
+  .tbl-cartoes { display: grid; gap: 10px; border-collapse: separate; }
+  .tbl-cartoes thead, .tbl-cartoes caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tbl-cartoes tbody, .tbl-cartoes tfoot { display: grid; gap: 10px; }
+  .tbl-cartoes tr { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); min-width: 0; }
+  .tbl-cartoes tr[hidden] { display: none; }
+  .tbl-cartoes tfoot tr { border-color: var(--line-strong); }
+  .iv-page .tbl-cartoes th, .iv-page .tbl-cartoes td { white-space: normal; overflow-wrap: anywhere; border: 0; padding: 0; position: static; background: none; text-align: left; }
+  .tbl-cartoes tbody th, .tbl-cartoes tfoot th { font-size: 15px; padding-bottom: 4px; }
+  .tbl-cartoes td { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+  .tbl-cartoes td::before { content: attr(data-label); color: var(--muted); font-size: 13px; font-weight: 600; }
+  .tbl-cartoes td.num { text-align: right; }
+  .tbl-cartoes .evo-na { display: none; }
+  .iv-page .tbl-cartoes .vlr, .iv-page .tbl-cartoes .vlr-pre { white-space: normal; }
+}
+
+/* V4-B1: foco visível no skip link e nos campos de data (o anel do campo vem do wrapper e do próprio input) */
+.skip-link:focus, .skip-link:focus-visible { box-shadow: var(--focus-forte); outline: 2px solid transparent; }
+input[type='date']:focus, input[type='date']:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-forte); border-color: var(--ink); }
+.field:focus-within > input[type='date'] { box-shadow: var(--focus-forte); }
+@media (forced-colors: active) { .skip-link:focus, input[type='date']:focus { outline: 2px solid Highlight; } }

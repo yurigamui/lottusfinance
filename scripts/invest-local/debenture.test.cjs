@@ -217,6 +217,35 @@ async function section(name, fn) { lines.push('# ' + name); try { await fn(); } 
       check('5.4 título do detalhe usa emissão · série', /^1ª · A/.test(await d.page.evaluate(() => document.title)));
       await d.close();
     });
+
+    await section('6 UX ciclo 1: barra inferior, tabelas em cartões, foco', async () => {
+      for (const w of [160, 240, 280, 320, 390, 640]) {
+        const d = await open({ w }); await d.go('#/debenture/' + S1); await d.pronto(); await d.page.waitForTimeout(200);
+        const r = await d.page.evaluate(() => {
+          const sn = document.querySelector('.sidenav').getBoundingClientRect(); const bt = [...document.querySelectorAll('.nav-btn')].map((b) => b.getBoundingClientRect());
+          const vis = [...document.querySelectorAll('.nav-btn .nav-txt')].map((t) => { const b = t.getBoundingClientRect(); return b.width > 2 && b.height > 2; });
+          const ult = document.querySelector('.shell-foot, .content').getBoundingClientRect();
+          return { vh: window.innerHeight, sw: document.documentElement.scrollWidth, vw: window.innerWidth, snTop: Math.round(sn.top), snBottom: Math.round(sn.bottom), n: bt.length, minH: Math.min(...bt.map((b) => b.height)), minW: Math.min(...bt.map((b) => b.width)), rotulos: vis.every(Boolean), nenhum: vis.some(Boolean), pos: getComputedStyle(document.querySelector('.sidenav')).position, pb: parseFloat(getComputedStyle(document.querySelector('.shell')).paddingBottom) };
+        });
+        check(`6.${w} barra de 5 itens fixa embaixo, sem rolagem horizontal`, r.n === 5 && r.pos === 'fixed' && r.snBottom === r.vh && r.sw <= r.vw, r);
+        check(`6.${w} alvos de toque da barra: altura >= 44` + (w < 320 ? ' (largura pode ser menor que 44 só abaixo de 320 px)' : ' e largura >= 44'), r.minH >= 44 && (w < 320 || r.minW >= 44), r);
+        check(`6.${w} rótulo visível ${w >= 280 ? 'em todos' : 'em nenhum (só ícone, texto para leitor de tela)'}`, w >= 280 ? r.rotulos : !r.nenhum, r);
+        check(`6.${w} o conteúdo tem folga embaixo para a barra`, r.pb >= 60, r);
+        if (w >= 241) {
+          const c = await d.page.evaluate(() => { const t = document.querySelector('.tbl-cartoes'); const tr = t.querySelector('tbody tr'); const td = tr.querySelector('td'); return { rowDisplay: getComputedStyle(tr).display, role: t.getAttribute('role'), rows: t.querySelectorAll('[role=row]').length, label: td.getAttribute('data-label'), thHidden: getComputedStyle(t.querySelector('thead')).position === 'absolute', sw: document.documentElement.scrollWidth, vw: window.innerWidth, valorNoVp: [...document.querySelectorAll('.tbl-cartoes td:last-child')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= window.innerWidth + 1; }) }; });
+          check(`6.${w} tabelas viram cartões (linhas em grade), com papel de tabela, rótulo por célula e Valor visível`, c.rowDisplay === 'grid' && c.role === 'table' && c.rows > 1 && !!c.label && c.thHidden && c.valorNoVp && c.sw <= c.vw, c);
+        }
+        await d.close();
+      }
+      let d = await open({ w: 1280 }); await d.go('#/debenture/' + S1); await d.pronto();
+      const g = await d.page.evaluate(() => ({ nav: getComputedStyle(document.querySelector('.sidenav')).position, w: document.querySelector('.sidenav').getBoundingClientRect().width, row: getComputedStyle(document.querySelector('.tbl-cartoes tbody tr')).display }));
+      check('6.1280 telas largas: sidenav lateral de 84 px (não fixa) e tabela como tabela', g.nav !== 'fixed' && Math.round(g.w) === 84 && g.row === 'table-row', g); await d.close();
+      // foco visível: skip link e campo de data
+      d = await open({ w: 390 }); await d.go('#/debenture/' + S1); await d.pronto();
+      await d.page.focus('#skip');
+      const sk = await d.page.evaluate(() => { const a = document.activeElement; return { id: a.id, sombra: getComputedStyle(a).boxShadow }; });
+      check('6.foco: o skip link ganha anel visível (--focus-forte)', sk.id === 'skip' && sk.sombra !== 'none', sk); await d.close();
+    });
   } finally { await browser.close(); srv.close(); }
   console.log(lines.join('\n')); console.log(`\n${pass} ok, ${fail} falha(s)`); process.exit(fail ? 1 : 0);
 })();

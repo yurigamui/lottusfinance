@@ -1,5 +1,5 @@
 /* Lottus Invest: auxiliares de interface. Tudo é montado por DOM (textContent), nunca por HTML em texto: dado do servidor não vira HTML. */
-import { icone as iconeSvg } from './icones.js?v=b11646b22e';
+import { icone as iconeSvg } from './icones.js?v=7748ce79a9';
 
 export const BRAND = 'Lottus Invest';
 
@@ -28,6 +28,21 @@ function kids(children) {
 function append(el, children) { el.append(...kids(children)); }
 
 /* troca os filhos ignorando null, undefined e false (o replaceChildren nativo escreveria "null") */
+/* Tabela que vira lista de cartões em telas estreitas (CSS .tbl-cartoes, até 640 px). Cada célula recebe o rótulo da coluna em data-label (mostrado pelo CSS)
+   e os papéis ARIA explícitos de tabela, porque display:block nas células faz alguns leitores de tela perderem a semântica de tabela. Devolve a própria tabela. */
+export function tabelaCartoes(t) {
+  t.classList.add('tbl-cartoes'); t.setAttribute('role', 'table');
+  const rotulos = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+  for (const g of t.querySelectorAll('thead, tbody, tfoot')) g.setAttribute('role', 'rowgroup');
+  for (const tr of t.querySelectorAll('tr')) {
+    tr.setAttribute('role', 'row');
+    [...tr.children].forEach((c, i) => {
+      if (c.tagName === 'TH') c.setAttribute('role', c.getAttribute('scope') === 'row' ? 'rowheader' : 'columnheader');
+      else { c.setAttribute('role', 'cell'); if (rotulos[i]) c.setAttribute('data-label', rotulos[i]); }
+    });
+  }
+  return t;
+}
 export function setKids(el, ...children) { el.replaceChildren(...kids(children)); return el; }
 export function mount(root, ...nodes) { setKids(root, ...nodes); }
 

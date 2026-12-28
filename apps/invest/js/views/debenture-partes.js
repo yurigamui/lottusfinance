@@ -1,10 +1,10 @@
 /* Lottus Invest, detalhe da debênture: as partes da tela (Resumo, Histórico do P.U., Aportes, Resgates, Juros) e os esqueletos.
    Só monta DOM a partir do que invest_serie devolveu: NÃO soma nem recalcula valores. Todo texto do servidor entra por nó de texto. */
-import { h } from '../lib/ui.js?v=b11646b22e';
-import { alertBox } from '../lib/campos.js?v=b11646b22e';
-import { TXD } from '../lib/textos-debenture.js?v=b11646b22e';
-import { moeda, pu, quantidade, negativo, dataBr, dataIso } from '../lib/painel-fmt.js?v=b11646b22e';
-import { graficoPu } from '../lib/debenture-grafico.js?v=b11646b22e';
+import { h, tabelaCartoes } from '../lib/ui.js?v=7748ce79a9';
+import { alertBox } from '../lib/campos.js?v=7748ce79a9';
+import { TXD } from '../lib/textos-debenture.js?v=7748ce79a9';
+import { moeda, pu, quantidade, negativo, dataBr, dataIso } from '../lib/painel-fmt.js?v=7748ce79a9';
+import { graficoPu } from '../lib/debenture-grafico.js?v=7748ce79a9';
 
 const secao = (id, titulo, ...filhos) => h('section', { class: 'painel-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...filhos);
 function valor(v, fmt) {
@@ -56,9 +56,9 @@ export function historico(pontos, onRetry) {
   const tab = h('details', { class: 'dbt-det' },
     h('summary', null, TXD.graficoTabela),
     h('div', { class: 'table-wrap card flush', role: 'region', tabindex: '0', 'aria-label': TXD.grafico },
-      h('table', { class: 'tbl-pos', 'aria-label': TXD.grafico },
+      tabelaCartoes(h('table', { class: 'tbl-pos', 'aria-label': TXD.grafico },
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, TXD.data), h('th', { scope: 'col', class: 'num' }, TXD.puCol))),
-        h('tbody', null, ...linhas.map((x) => h('tr', null, h('th', { scope: 'row' }, tempo(x.date)), h('td', { class: 'num' }, valor(x.pu, pu))))))));
+        h('tbody', null, ...linhas.map((x) => h('tr', null, h('th', { scope: 'row' }, tempo(x.date)), h('td', { class: 'num' }, valor(x.pu, pu)))))))));
   const sec = secao('h-dbt-graf', TXD.grafico, h('div', { class: 'card dbt-card' }, caixa, leitura), tab);
   return { el: sec, desenhar: () => g.desenhar(caixa.clientWidth), destruir: () => g.destruir(), caixa };
 }
@@ -66,9 +66,9 @@ export function historico(pontos, onRetry) {
 /* ---------- listas ---------- */
 function tabela(id, rotulo, colunas, linhas, linha) {
   return h('div', { class: 'table-wrap card flush', role: 'region', tabindex: '0', 'aria-labelledby': id },
-    h('table', { class: 'tbl-pos', 'aria-labelledby': id },
+    tabelaCartoes(h('table', { class: 'tbl-pos', 'aria-labelledby': id },
       h('thead', null, h('tr', null, ...colunas.map(([t, num]) => h('th', { scope: 'col', class: num ? 'num' : null }, t)))),
-      h('tbody', null, ...linhas.map(linha))));
+      h('tbody', null, ...linhas.map(linha)))));
 }
 const corte = (trunc, n) => (trunc ? h('p', { class: 'help' }, TXD.recentes(n)) : null);
 
