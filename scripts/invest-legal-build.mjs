@@ -30,7 +30,7 @@ export function conteudo(md) {
   const i = L.findIndex((l) => /^## Texto curto do aceite/.test(l));
   if (i >= 0) L = L.slice(0, i); /* a seção vai até o fim da minuta */
   L = L.filter((l) => !/^>\s*\*\*MINUTA, NÃO REVISADA POR ADVOGADO, NÃO PUBLICAR\*\*\s*$/.test(l)
-    && !/^>\s*Nota ao revisor:/.test(l) && !/^>\s*Itens de conformidade a validar pelo advogado/.test(l) && !/^Minuta v0\.1 · /.test(l));
+    && !/^>\s*Nota ao revisor:/.test(l) && !/^>\s*Itens de conformidade a validar pelo advogado/.test(l) && !/^Minuta v0\.1 · /.test(l) && !/^Versionamento: o texto aprovado entra em/.test(l));
   return L.join('\n').replace(/\n---+\s*$/, '').replace(/^\s+/, '').replace(/\s+$/, '').replace(/\n{3,}/g, '\n\n') + '\n';
 }
 export const hashDe = (md) => createHash('sha256').update(conteudo(md), 'utf8').digest('hex');

@@ -1,6 +1,6 @@
 /* Lottus Invest: registro do aceite dos Termos e da Política (seção 1.2). Só em memória e em sessionStorage da aba.
    Ele só é gravado no banco por invest_accept_terms depois do vínculo (seção 1.4): aqui nenhuma RPC é chamada. */
-import { safeStore } from './ui.js?v=d29ef0dedf';
+import { safeStore } from './ui.js?v=b46852538b';
 
 const KEY = 'lottus.invest.aceite';
 const store = safeStore('sessionStorage');

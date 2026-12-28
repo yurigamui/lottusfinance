@@ -1,6 +1,6 @@
 /* Lottus Invest: confirmação de saída em janela modal, usada pela Conta (1.6) e pelo menu do avatar da casca (2.3).
    Textos iguais nos dois lugares. O modal torna inerte tudo fora dele (host = ctx.root: casca inteira, link de pular e rodapé). */
-import { abrirModal } from './modal.js?v=d29ef0dedf';
+import { abrirModal } from './modal.js?v=b46852538b';
 
 export const TS = Object.freeze({
   titulo: 'Sair da conta?',

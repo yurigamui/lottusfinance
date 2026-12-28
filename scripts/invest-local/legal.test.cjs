@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
-const V = 'd29ef0dedf';
+const V = 'b46852538b';
 const VERSAO = '2026-12-28';
 const WIDTHS = [160, 200, 320, 360, 390, 768, 1024, 1280, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.txt': 'text/plain' };
@@ -74,7 +74,7 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const md = fs.readFileSync(path.join(REPO, 'docs/agente/invest/juridico', d.md), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, d.arq), 'utf8');
     check(`A5 ${d.arq}: sem banner "MINUTA, NÃO REVISADA" no HTML; o markdown-fonte continua intacto`, !/MINUTA, NÃO REVISADA/i.test(html) && /MINUTA, NÃO REVISADA/.test(md));
-    const interno = /Nota ao revisor|Minuta v0\.1|Texto curto do aceite|Itens de conformidade a validar/;
+    const interno = /Nota ao revisor|Versionamento: o texto|Minuta v0\.1|Texto curto do aceite|Itens de conformidade a validar/;
     const nPre = (t) => (t.match(/\[preencher/g) || []).length;
     const mdInt = md.split('\n').filter((l) => interno.test(l) || /^## Texto curto/.test(l)).join('\n');
     const cauda = md.includes('## Texto curto do aceite') ? md.slice(md.indexOf('## Texto curto do aceite')) : '';

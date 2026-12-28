@@ -2,16 +2,16 @@
    Nenhuma RPC recebe id de usuário; a escrita de MFA é pelo Auth. Tudo o que vem do servidor entra por nó de texto (textContent).
    A chave secreta do TOTP vive só na memória e no DOM desta tela: some ao sair da tela, nunca vai a storage, URL ou console.
    Nenhuma senha é digitada aqui: a troca de senha usa o link por e-mail da seção 1.5. */
-import { icone } from '../lib/icones.js?v=d29ef0dedf';
-import { h, mount, setKids, setTitle, focusEl, spinner } from '../lib/ui.js?v=d29ef0dedf';
-import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=d29ef0dedf';
-import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=d29ef0dedf';
-import { setAviso } from '../lib/aviso.js?v=d29ef0dedf';
-import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=d29ef0dedf';
-import { abrirConfirmacao, TS } from '../lib/saida-ui.js?v=d29ef0dedf';
-import { montarCasca, atualizarPerfil } from '../lib/casca.js?v=d29ef0dedf';
-import { mostrarCodigo } from './codigo.js?v=d29ef0dedf';
-import { contatoValido } from './sem-acesso.js?v=d29ef0dedf';
+import { icone } from '../lib/icones.js?v=b46852538b';
+import { h, mount, setKids, setTitle, focusEl, spinner } from '../lib/ui.js?v=b46852538b';
+import { setErr, textField, busy, makeMsgs, showOk, showErr, clearMsgs, alertBox, keepVisible } from '../lib/campos.js?v=b46852538b';
+import { criarReenvio, restanteMs, KEY_RECUPERAR } from '../lib/reenvio.js?v=b46852538b';
+import { setAviso } from '../lib/aviso.js?v=b46852538b';
+import { getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b46852538b';
+import { abrirConfirmacao, TS } from '../lib/saida-ui.js?v=b46852538b';
+import { montarCasca, atualizarPerfil } from '../lib/casca.js?v=b46852538b';
+import { mostrarCodigo } from './codigo.js?v=b46852538b';
+import { contatoValido } from './sem-acesso.js?v=b46852538b';
 
 const T = {
   carregando: 'Carregando…',

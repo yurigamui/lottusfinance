@@ -1,6 +1,6 @@
 /* Lottus Invest: token do convite (RN17). Só em memória e em sessionStorage da aba; nunca localStorage, console ou URL externa. */
-import { safeStore } from './ui.js?v=d29ef0dedf';
-import { isInviteToken } from './fmt.js?v=d29ef0dedf';
+import { safeStore } from './ui.js?v=b46852538b';
+import { isInviteToken } from './fmt.js?v=b46852538b';
 
 const KEY = 'lottus.invest.convite';
 const store = safeStore('sessionStorage');

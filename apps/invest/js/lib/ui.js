@@ -1,5 +1,5 @@
 /* Lottus Invest: auxiliares de interface. Tudo é montado por DOM (textContent), nunca por HTML em texto: dado do servidor não vira HTML. */
-import { icone as iconeSvg } from './icones.js?v=d29ef0dedf';
+import { icone as iconeSvg } from './icones.js?v=b46852538b';
 
 export const BRAND = 'Lottus Invest';
 

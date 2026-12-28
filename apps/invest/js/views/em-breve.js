@@ -1,6 +1,6 @@
 /* Telas provisórias (por exemplo #/criar sem convite) e página não encontrada. Sempre com saída (nenhum beco sem saída). O Painel já não é provisório (2.4 a 2.7). */
-import { h, mount, setTitle, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=d29ef0dedf';
-import { getToken } from '../lib/token.js?v=d29ef0dedf';
+import { h, mount, setTitle, pagina, cartaoI, linkSeta, link } from '../lib/ui.js?v=b46852538b';
+import { getToken } from '../lib/token.js?v=b46852538b';
 
 const TITULOS = {
   '#/criar': 'Criar conta',

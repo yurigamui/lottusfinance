@@ -1,7 +1,7 @@
 /* Lottus Invest: campos de formulário (adaptado de apps/sign/js/views/campo-senha.js, com classes iv-).
    A senha só vive no value do input: quem chama apaga depois do uso. Texto de erro só por textContent. */
-import { h, setKids } from './ui.js?v=d29ef0dedf';
-import { icone as iconeSvg } from './icones.js?v=d29ef0dedf';
+import { h, setKids } from './ui.js?v=b46852538b';
+import { icone as iconeSvg } from './icones.js?v=b46852538b';
 
 export function field({ id, label, type, autocomplete, help, value, maxlength, extra, readonly, inputmode, pattern, icone, cls }) {
   const err = h('div', { class: 'ferr', id: id + '-err', role: 'alert', hidden: true });
