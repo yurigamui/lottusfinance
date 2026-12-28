@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
-const V = '24e1922c7f';
+const V = 'd29ef0dedf';
 const VERSAO = '2026-12-28';
 const WIDTHS = [160, 200, 320, 360, 390, 768, 1024, 1280, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.txt': 'text/plain' };
@@ -74,7 +74,12 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const md = fs.readFileSync(path.join(REPO, 'docs/agente/invest/juridico', d.md), 'utf8');
     const html = fs.readFileSync(path.join(ROOT, d.arq), 'utf8');
     check(`A5 ${d.arq}: sem banner "MINUTA, NÃO REVISADA" no HTML; o markdown-fonte continua intacto`, !/MINUTA, NÃO REVISADA/i.test(html) && /MINUTA, NÃO REVISADA/.test(md));
-    check(`A6 ${d.arq}: todos os [preencher] do markdown seguem visíveis (mesma contagem)`, (html.match(/\[preencher/g) || []).length === (md.match(/\[preencher/g) || []).length && (md.match(/\[preencher/g) || []).length > 5, [(html.match(/\[preencher/g) || []).length, (md.match(/\[preencher/g) || []).length]);
+    const interno = /Nota ao revisor|Minuta v0\.1|Texto curto do aceite|Itens de conformidade a validar/;
+    const nPre = (t) => (t.match(/\[preencher/g) || []).length;
+    const mdInt = md.split('\n').filter((l) => interno.test(l) || /^## Texto curto/.test(l)).join('\n');
+    const cauda = md.includes('## Texto curto do aceite') ? md.slice(md.indexOf('## Texto curto do aceite')) : '';
+    check(`A6 ${d.arq}: sem material interno (notas ao revisor, linha Minuta v0.1, texto curto do aceite, itens de conformidade); o markdown-fonte os mantém`, !interno.test(html) && interno.test(md));
+    check(`A6b ${d.arq}: [preencher] visíveis = os do markdown menos os que estavam só no material interno removido`, nPre(html) === nPre(md) - nPre(mdInt + '\n' + cauda.replace(mdInt, '')) && nPre(html) > 5, [nPre(html), nPre(md), nPre(mdInt), nPre(cauda)]);
     check(`A7 ${d.arq}: sem script, estilo inline, atributo on*, iframe nem link externo; lang pt-BR; noindex; um h1; título`, !/<script/i.test(html) && !/\sstyle=/i.test(html) && !/<style/i.test(html) && !/\son[a-z]+=/i.test(html) && !/<iframe/i.test(html) && !/(href|src)="https?:/i.test(html) && /<html lang="pt-BR">/.test(html) && /name="robots" content="noindex, nofollow"/.test(html) && (html.match(/<h1>/g) || []).length === 1 && /<title>[^<]+ \| Lottus Invest<\/title>/.test(html));
     check(`A8 ${d.arq}: css com ?v= igual ao das demais páginas`, html.includes(`styles.css?v=${V}`));
   }

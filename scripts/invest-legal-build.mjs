@@ -22,11 +22,16 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 // inline: escapa primeiro, depois marca **negrito** e `código` (os marcadores não são afetados pelo escape)
 const inline = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 
-// Conteúdo que vai ao ar: o markdown sem o banner de minuta (linha "> **MINUTA, ...") e sem linhas em branco no início.
+// Conteúdo que vai ao ar: o markdown sem o banner de minuta e sem o material interno que a própria minuta declara fora do texto final
+// (blocos "Nota ao revisor", linha "Minuta v0.1 · ...", seção "Texto curto do aceite" e bloco "Itens de conformidade a validar pelo advogado").
+// Nenhum outro texto é tocado. Este é também o conteúdo que gera o content_hash.
 export function conteudo(md) {
-  const linhas = md.replace(/\r\n/g, '\n').split('\n');
-  const sem = linhas.filter((l) => !/^>\s*\*\*MINUTA, NÃO REVISADA POR ADVOGADO, NÃO PUBLICAR\*\*\s*$/.test(l));
-  return sem.join('\n').replace(/^\s+/, '').replace(/\s+$/, '') + '\n';
+  let L = md.replace(/\r\n/g, '\n').split('\n');
+  const i = L.findIndex((l) => /^## Texto curto do aceite/.test(l));
+  if (i >= 0) L = L.slice(0, i); /* a seção vai até o fim da minuta */
+  L = L.filter((l) => !/^>\s*\*\*MINUTA, NÃO REVISADA POR ADVOGADO, NÃO PUBLICAR\*\*\s*$/.test(l)
+    && !/^>\s*Nota ao revisor:/.test(l) && !/^>\s*Itens de conformidade a validar pelo advogado/.test(l) && !/^Minuta v0\.1 · /.test(l));
+  return L.join('\n').replace(/\n---+\s*$/, '').replace(/^\s+/, '').replace(/\s+$/, '').replace(/\n{3,}/g, '\n\n') + '\n';
 }
 export const hashDe = (md) => createHash('sha256').update(conteudo(md), 'utf8').digest('hex');
 
