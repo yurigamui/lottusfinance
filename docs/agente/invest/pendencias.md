@@ -103,3 +103,4 @@ Processo enxuto liberado pelo Yuri (sem ciclos de verificação por seção). Na
 - ~~V4-B3~~ FEITO 28/12 (rótulo "Resgates e juros pendentes (líquido)"). Original: rótulo "resgates pendentes" do Extrato inclui juros pendentes (C1 do auditor também).
 - V4-B4: 18 achados aria-live.
 - Reavaliar CLS da Conta a 390 px e P11 do Painel com o app publicado (I-020).
+| I-040 | Textos jurídicos publicáveis como estão (decisão do Yuri em 28/12): front e migração `20261228100000` prontos, NÃO aplicados. Os J-01 a J-29 (`juridico-pendencias.md`) seguem ABERTOS e visíveis como `[preencher]`; preenchê-los = nova versão e novo aceite. Também visíveis: "Nota ao revisor" e o bloco final das minutas (decidir se limpa na próxima versão). Aplicar a migração só com OK do Yuri e junto com o front (I-033) | Alta, jurídico | Yuri | Publicação legal 28/12 |

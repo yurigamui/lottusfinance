@@ -2,17 +2,17 @@
    paginação, exportação CSV e impressão. Uma chamada (invest_movimentos) por escolha; o front não soma nem recalcula: desenha o que o servidor devolveu.
    Estados: carregando, vazio (sem movimentos / filtro sem resultado), erro, sucesso; sem permissão é do roteador e do 'forbidden' do servidor.
    Toda troca de filtro vai primeiro ao esqueleto; resposta de uma escolha superada é descartada. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=7748ce79a9';
-import { alertBox } from '../lib/campos.js?v=7748ce79a9';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=7748ce79a9';
-import { getFundoSelecionado, setFundoSelecionado, getMovFiltro, setMovFiltro, limparMovFiltro, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=7748ce79a9';
-import { setAviso } from '../lib/aviso.js?v=7748ce79a9';
-import { TX, textoErro } from '../lib/textos-painel.js?v=7748ce79a9';
-import { TXM } from '../lib/textos-movimentacoes.js?v=7748ce79a9';
-import { dataBr } from '../lib/painel-fmt.js?v=7748ce79a9';
-import { montarCsv, baixarCsv } from '../lib/csv.js?v=7748ce79a9';
-import { mostrarCodigo } from './codigo.js?v=7748ce79a9';
-import * as P from './movimentacoes-partes.js?v=7748ce79a9';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=24e1922c7f';
+import { alertBox } from '../lib/campos.js?v=24e1922c7f';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=24e1922c7f';
+import { getFundoSelecionado, setFundoSelecionado, getMovFiltro, setMovFiltro, limparMovFiltro, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=24e1922c7f';
+import { setAviso } from '../lib/aviso.js?v=24e1922c7f';
+import { TX, textoErro } from '../lib/textos-painel.js?v=24e1922c7f';
+import { TXM } from '../lib/textos-movimentacoes.js?v=24e1922c7f';
+import { dataBr } from '../lib/painel-fmt.js?v=24e1922c7f';
+import { montarCsv, baixarCsv } from '../lib/csv.js?v=24e1922c7f';
+import { mostrarCodigo } from './codigo.js?v=24e1922c7f';
+import * as P from './movimentacoes-partes.js?v=24e1922c7f';
 
 const POR_PAGINA = 25;
 const EXPORT_LOTE = 100;

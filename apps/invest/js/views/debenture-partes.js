@@ -1,10 +1,10 @@
 /* Lottus Invest, detalhe da debênture: as partes da tela (Resumo, Histórico do P.U., Aportes, Resgates, Juros) e os esqueletos.
    Só monta DOM a partir do que invest_serie devolveu: NÃO soma nem recalcula valores. Todo texto do servidor entra por nó de texto. */
-import { h, tabelaCartoes } from '../lib/ui.js?v=7748ce79a9';
-import { alertBox } from '../lib/campos.js?v=7748ce79a9';
-import { TXD } from '../lib/textos-debenture.js?v=7748ce79a9';
-import { moeda, pu, quantidade, negativo, dataBr, dataIso } from '../lib/painel-fmt.js?v=7748ce79a9';
-import { graficoPu } from '../lib/debenture-grafico.js?v=7748ce79a9';
+import { h, tabelaCartoes } from '../lib/ui.js?v=24e1922c7f';
+import { alertBox } from '../lib/campos.js?v=24e1922c7f';
+import { TXD } from '../lib/textos-debenture.js?v=24e1922c7f';
+import { moeda, pu, quantidade, negativo, dataBr, dataIso } from '../lib/painel-fmt.js?v=24e1922c7f';
+import { graficoPu } from '../lib/debenture-grafico.js?v=24e1922c7f';
 
 const secao = (id, titulo, ...filhos) => h('section', { class: 'painel-sec', 'aria-labelledby': id }, h('h2', { id, class: 'iv-h2' }, titulo), ...filhos);
 function valor(v, fmt) {

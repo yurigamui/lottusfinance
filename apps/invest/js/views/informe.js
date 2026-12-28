@@ -1,15 +1,15 @@
 /* Informe de rendimentos (#/informe), dentro da casca. Uma chamada (invest_informe) por escolha de ano ou fundo. O front não soma nem calcula: desenha o que o servidor devolveu.
    Estados: carregando, vazio (ano sem saldo nem movimento), erro, sucesso; sem permissão é do roteador. O aviso "documento informativo, sem valor fiscal oficial" fica sempre visível.
    Toda troca de seletor vai primeiro ao esqueleto; resposta de uma escolha superada ou com eco diferente do pedido é descartada. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=7748ce79a9';
-import { alertBox } from '../lib/campos.js?v=7748ce79a9';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=7748ce79a9';
-import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=7748ce79a9';
-import { setAviso } from '../lib/aviso.js?v=7748ce79a9';
-import { TX, textoErro } from '../lib/textos-painel.js?v=7748ce79a9';
-import { TXI } from '../lib/textos-informe.js?v=7748ce79a9';
-import { mostrarCodigo } from './codigo.js?v=7748ce79a9';
-import * as P from './informe-partes.js?v=7748ce79a9';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=24e1922c7f';
+import { alertBox } from '../lib/campos.js?v=24e1922c7f';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=24e1922c7f';
+import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=24e1922c7f';
+import { setAviso } from '../lib/aviso.js?v=24e1922c7f';
+import { TX, textoErro } from '../lib/textos-painel.js?v=24e1922c7f';
+import { TXI } from '../lib/textos-informe.js?v=24e1922c7f';
+import { mostrarCodigo } from './codigo.js?v=24e1922c7f';
+import * as P from './informe-partes.js?v=24e1922c7f';
 
 const PRIMEIRO_ANO = 2020;
 /* ano corrente pela data de Brasília (o servidor também usa a data de Brasília; perto da virada o relógio do aparelho pode estar em outro ano) */

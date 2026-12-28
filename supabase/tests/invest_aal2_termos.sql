@@ -1,6 +1,8 @@
 -- Teste da migração 20261212100000_invest_aal2_termos_parciais.sql (Invest, migração 2). Roda numa transação desfeita no fim.
 -- Simula auth.uid() com 'test.uid' e o claim aal com 'test.aal' (vazio = ausente); auth.mfa_factors é stub (ver _stub_invest.sql). Não testa o Auth real.
 begin;
+-- Estes testes montam as próprias versões de termos: desativa as de produção publicadas pela migração 20261228100000 (desfeito pelo rollback do teste).
+update public.invest_legal_versions set active = false where version = '2026-12-28';
 create temp table t_res (n serial, name text, ok boolean);
 create function pg_temp.t(p_name text, p_ok boolean) returns void language plpgsql as $$
 begin

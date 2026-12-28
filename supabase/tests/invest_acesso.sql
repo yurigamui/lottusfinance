@@ -1,6 +1,8 @@
 -- Teste da migração 20261211100000_invest_acesso_convite_termos.sql (Invest, Parte 1). Roda numa transação que é desfeita no fim.
 -- Simula auth.uid() com o setting 'test.uid' (ver _stub_invest.sql). Não testa o Auth real nem produção.
 begin;
+-- Estes testes montam as próprias versões de termos: desativa as de produção publicadas pela migração 20261228100000 (desfeito pelo rollback do teste).
+update public.invest_legal_versions set active = false where version = '2026-12-28';
 create temp table t_res (n serial, name text, ok boolean);
 create function pg_temp.t(p_name text, p_ok boolean) returns void language plpgsql as $$
 begin

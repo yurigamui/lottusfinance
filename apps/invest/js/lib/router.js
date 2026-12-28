@@ -1,15 +1,15 @@
 /* Lottus Invest: roteador por hash. Guarda de rota real, retorno à origem (só em memória, lista branca), normalização do token do convite,
    tratamento do hash do Auth (simples e duplo), evento storage entre abas e foco/título a cada tela. */
-import { mount, spinner, focusH1, h } from './ui.js?v=7748ce79a9';
-import { isInviteToken } from './fmt.js?v=7748ce79a9';
-import { setToken, clearToken } from './token.js?v=7748ce79a9';
-import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=7748ce79a9';
-import { setTokens, limparTokens } from './recuperacao.js?v=7748ce79a9';
-import { AUTH_KEY } from './api.js?v=7748ce79a9';
-import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=7748ce79a9';
-import { cascaMontada, destruirCasca } from './casca.js?v=7748ce79a9';
-import { limparTudo } from './saida.js?v=7748ce79a9';
-import { evolucaoDisponivel } from './textos-evolucao.js?v=7748ce79a9';
+import { mount, spinner, focusH1, h } from './ui.js?v=24e1922c7f';
+import { isInviteToken } from './fmt.js?v=24e1922c7f';
+import { setToken, clearToken } from './token.js?v=24e1922c7f';
+import { setAviso, avisoDoHash, limparAviso, temAviso } from './aviso.js?v=24e1922c7f';
+import { setTokens, limparTokens } from './recuperacao.js?v=24e1922c7f';
+import { AUTH_KEY } from './api.js?v=24e1922c7f';
+import { limparEstado, getPerfil, setPerfil, setSemAcesso, setTermos } from './estado.js?v=24e1922c7f';
+import { cascaMontada, destruirCasca } from './casca.js?v=24e1922c7f';
+import { limparTudo } from './saida.js?v=24e1922c7f';
+import { evolucaoDisponivel } from './textos-evolucao.js?v=24e1922c7f';
 
 /* view: nome da view; pub: rota pública; casca: rota dentro da casca interna (sidenav + topbar), com a guarda de me() (seção 2.3). */
 const ROUTES = {

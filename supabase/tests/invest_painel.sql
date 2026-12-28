@@ -2,6 +2,8 @@
 -- Simula auth.uid() com 'test.uid', o claim aal com 'test.aal' e "hoje" com 'test.today' (ver _stub_invest.sql e _stub_invest_painel.sql). Não testa o Auth real nem produção.
 -- _positions e as helpers são cópia fiel dos corpos de produção, EXCETO _lot_pu (simplificada; ver cabeçalho do stub). Privilégios são provados com SET ROLE (authenticated/anon).
 begin;
+-- Estes testes montam as próprias versões de termos: desativa as de produção publicadas pela migração 20261228100000 (desfeito pelo rollback do teste).
+update public.invest_legal_versions set active = false where version = '2026-12-28';
 create temp table t_res (n serial, name text, ok boolean);
 create function pg_temp.t(p_name text, p_ok boolean) returns void language plpgsql as $$
 begin

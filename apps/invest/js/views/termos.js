@@ -4,14 +4,14 @@
    enviando SÓ os kinds pendentes e a versão que o servidor informou (aceite parcial; config.js não é fonte de versão do aceite).
    mfa_required (sessão aal1 com fator verificado) leva ao passo do código e repete a chamada; terms_pending no aceite recarrega os pendentes.
    Nenhum texto jurídico é escrito aqui. Dado do servidor entra só por nó de texto. Nada é registrado em console; nada novo vai a storage ou URL. */
-import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=7748ce79a9';
-import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso, perfilSemPendencia } from '../lib/estado.js?v=7748ce79a9';
-import { limparAceite } from '../lib/aceite.js?v=7748ce79a9';
-import { setAviso } from '../lib/aviso.js?v=7748ce79a9';
-import { alertBox, busy } from '../lib/campos.js?v=7748ce79a9';
-import { abrirModal } from '../lib/modal.js?v=7748ce79a9';
-import { safeReturn } from '../lib/router.js?v=7748ce79a9';
-import { mostrarCodigo } from './codigo.js?v=7748ce79a9';
+import { h, mount, setTitle, focusH1, pagina, cartaoI, spinner, link } from '../lib/ui.js?v=24e1922c7f';
+import { getTermos, setTermos, limparTermos, limparEstado, setSemAcesso, perfilSemPendencia } from '../lib/estado.js?v=24e1922c7f';
+import { limparAceite } from '../lib/aceite.js?v=24e1922c7f';
+import { setAviso } from '../lib/aviso.js?v=24e1922c7f';
+import { alertBox, busy } from '../lib/campos.js?v=24e1922c7f';
+import { abrirModal } from '../lib/modal.js?v=24e1922c7f';
+import { safeReturn } from '../lib/router.js?v=24e1922c7f';
+import { mostrarCodigo } from './codigo.js?v=24e1922c7f';
 
 const T = {
   titulo: 'Termos e Privacidade',
@@ -30,8 +30,8 @@ const T = {
   sairTexto: 'Você precisará entrar de novo para ver seus investimentos.',
 };
 const DOCS = {
-  terms: { titulo: 'Termos de uso', rota: '#/termos', url: 'termsUrl', versao: 'termsVersion' },
-  privacy: { titulo: 'Política de Privacidade', rota: '#/privacidade', url: 'privacyUrl', versao: 'privacyVersion' },
+  terms: { titulo: 'Termos de uso', rota: '#/termos', caminho: '/termos', url: 'termsUrl', versao: 'termsVersion' },
+  privacy: { titulo: 'Política de Privacidade', rota: '#/privacidade', caminho: '/privacidade', url: 'privacyUrl', versao: 'privacyVersion' },
 };
 const PAINEL = '#/painel';
 /* rotas para onde "Voltar" pode levar (lista branca); qualquer outra origem vira #/entrar */
@@ -51,7 +51,13 @@ export function urlHttps(u) {
     return x.protocol === 'https:' && hostOk && !x.username && !x.password ? x.href : '';
   } catch (e) { return ''; }
 }
-const urlDe = (cfg, kind) => (DOCS[kind] ? urlHttps(cfg && cfg[DOCS[kind].url]) : '');
+/* Texto jurídico próprio do Invest: só o caminho exato da página estática (/termos, /privacidade), mesma origem. Qualquer outro relativo continua rejeitado. */
+const urlDe = (cfg, kind) => {
+  if (!DOCS[kind]) return '';
+  const u = cfg && cfg[DOCS[kind].url];
+  if (typeof u === 'string' && u.trim() === DOCS[kind].caminho) return DOCS[kind].caminho;
+  return urlHttps(u);
+};
 const botaoLer = (url, cls) => h('a', { class: cls, href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': T.lerAba }, T.ler);
 
 export const termos = {

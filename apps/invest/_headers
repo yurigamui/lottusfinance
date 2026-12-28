@@ -21,6 +21,14 @@
 # 404 e robots: sem cache (a página de erro nunca fica presa no navegador).
 /404.html
   Cache-Control: no-store
+/termos
+  Cache-Control: no-store
+/termos.html
+  Cache-Control: no-store
+/privacidade
+  Cache-Control: no-store
+/privacidade.html
+  Cache-Control: no-store
 /robots.txt
   Cache-Control: public, max-age=3600
 

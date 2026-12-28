@@ -1,12 +1,12 @@
 /* Lottus Invest: casca interna (seção 2.3). Sidenav, topbar com identidade e menu do avatar, conteúdo e rodapé.
    Persiste entre rotas privadas: montarCasca() só troca o conteúdo de .page quando a casca já está na tela. Tudo por DOM (textContent), nunca HTML em texto.
    O nome do investidor e o fundo entram só por nó de texto. Itens da sidenav só de rotas que existem (Painel, Evolução quando liberada, e Conta). */
-import { h, setKids } from './ui.js?v=7748ce79a9';
-import { icone } from './icones.js?v=7748ce79a9';
-import { getPerfil } from './estado.js?v=7748ce79a9';
-import { evolucaoDisponivel, TXE } from './textos-evolucao.js?v=7748ce79a9';
-import { TXI } from './textos-informe.js?v=7748ce79a9';
-import { confirmarSaida } from './saida-ui.js?v=7748ce79a9';
+import { h, setKids } from './ui.js?v=24e1922c7f';
+import { icone } from './icones.js?v=24e1922c7f';
+import { getPerfil } from './estado.js?v=24e1922c7f';
+import { evolucaoDisponivel, TXE } from './textos-evolucao.js?v=24e1922c7f';
+import { TXI } from './textos-informe.js?v=24e1922c7f';
+import { confirmarSaida } from './saida-ui.js?v=24e1922c7f';
 
 let C = null; /* { root, shell, nav, orgName, orgSub, avatar, avatarTxt, menu, menuHead, profile, right, sel, page, off, aberto, modal } */
 

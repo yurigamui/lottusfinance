@@ -1,8 +1,8 @@
 /* Lottus Invest, Informe: blocos da tela (cartão por série e por fundo, totais). Só monta DOM a partir do que o servidor devolveu (invest_informe): NÃO soma nem recalcula.
    Todo texto do servidor entra por nó de texto; nenhum atributo de estilo. */
-import { h } from '../lib/ui.js?v=7748ce79a9';
-import { TXI } from '../lib/textos-informe.js?v=7748ce79a9';
-import { moeda, num, dataBr } from '../lib/painel-fmt.js?v=7748ce79a9';
+import { h } from '../lib/ui.js?v=24e1922c7f';
+import { TXI } from '../lib/textos-informe.js?v=24e1922c7f';
+import { moeda, num, dataBr } from '../lib/painel-fmt.js?v=24e1922c7f';
 
 const valor = (v) => {
   if (num(v) === null) return [h('span', { 'aria-hidden': 'true' }, '—'), h('span', { class: 'sr-only' }, 'Sem informação')];

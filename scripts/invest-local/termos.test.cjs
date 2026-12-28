@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = '7748ce79a9';
+const V = '24e1922c7f';
 const KEY_AUTH = 'lottus.invest.auth';
 const KEY_REC = 'lottus.invest.recuperar';
 const KEY_REENVIO = 'lottus.invest.reenvio';
@@ -143,10 +143,10 @@ async function open({ w = 390, h = 800, scheme = 'light', aal, factors = [], sem
   if (noLocal) await ctx.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('bloqueado'); } }); });
   await ctx.route('**/*', (route) => {
     const u = route.request().url();
-    if ((contato !== undefined || cfgOver) && /\/js\/config\.js/.test(u)) {
+    if (/\/js\/config\.js/.test(u)) { /* sempre: a config real (publicada em 28/12) tem URLs e versão; esta suíte parte do estado "nada publicado" e cada teste sobrescreve o que precisa (legal.test.cjs cobre a config real) */
       let body = fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8');
       if (contato !== undefined) body = body.replace(/contatoFundo: '[^']*'/, 'contatoFundo: ' + JSON.stringify(contato));
-      for (const [k, v] of Object.entries(cfgOver || {})) body = body.replace(new RegExp(k + ": '[^']*'"), k + ': ' + JSON.stringify(v));
+      for (const [k, v] of Object.entries({ termsUrl: '', privacyUrl: '', termsVersion: '[preencher]', privacyVersion: '[preencher]', ...(cfgOver || {}) })) body = body.replace(new RegExp(k + ": '[^']*'"), k + ': ' + JSON.stringify(v));
       return route.fulfill({ status: 200, contentType: 'text/javascript', body });
     }
     if (u.startsWith(ORIGIN)) return route.continue();

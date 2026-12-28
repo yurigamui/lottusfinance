@@ -13,7 +13,7 @@ const { execSync } = require('node:child_process');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
-const V = '7748ce79a9'; /* versão do ?v= (atualizada por scripts/invest-release.sh --aplicar) */
+const V = '24e1922c7f'; /* versão do ?v= (atualizada por scripts/invest-release.sh --aplicar) */
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
 const KEY_TOKEN = 'lottus.invest.convite';
@@ -344,7 +344,7 @@ const ALVOS = () => [...document.querySelectorAll('#invest a:not(.iv-check a), #
     check('AC4 ações: Reenviar, Entrar, Voltar ao convite com os destinos', JSON.stringify(await p.$$eval('#invest .iv-actions > *', (els) => els.map((e) => [e.textContent, e.getAttribute('href')]))) === JSON.stringify([['Reenviar em 60 s', null], ['Entrar', '#/entrar'], ['Voltar ao convite', '#/convite']]));
     check('AC4 título do documento e foco no h1', await p.title() === 'Verifique seu e-mail · Lottus Invest' && await focusedTag(p) === 'H1');
     const ac = await p.evaluate((k) => JSON.parse(sessionStorage.getItem(k)), KEY_ACEITE);
-    check('aceite registrado na aba (versões de config.js, [preencher]) sem chamar RPC', ac && ac.terms === '[preencher]' && ac.privacy === '[preencher]' && /^\d{4}-/.test(ac.at) && d.rpc.length === 1, ac);
+    check('aceite registrado na aba (versões de config.js, 2026-12-28) sem chamar RPC', ac && ac.terms === '2026-12-28' && ac.privacy === '2026-12-28' && /^\d{4}-/.test(ac.at) && d.rpc.length === 1, ac);
     check('AC4 nenhuma chamada inesperada (nada de invest_claim/accept) e sem erro', d.errors.length === 0, d.errors);
     await d.close();
   });

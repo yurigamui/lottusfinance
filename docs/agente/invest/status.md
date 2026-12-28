@@ -46,3 +46,7 @@ Relatório: `relatorio-parte-2.md` (aprovada com ressalvas, sem bloqueante nem a
 
 ## 28/12/2026 · Ajustes de UX do ciclo 1 (V4-M1, M2, B1, B2, B3) CONSTRUÍDOS, não reverificados por subagente
 Só front (nada de Supabase nem migração). Barra principal fixa embaixo até 640 px; tabelas de Aportes/Resgates/PU/Evolução em cartões de 241 a 640 px; foco visível no skip link e em campos de data; Informe com ano de Brasília e tratamento de invalid_year; rótulo "Resgates e juros pendentes" no Extrato. Suítes de `scripts/invest-local/` atualizadas e passando. Próximo passo exato: `verificador` (contexto limpo) nas telas afetadas, com a micro-especificação destes cinco itens; depois V4-B4 (aria-live) e a reavaliação de CLS/P11 com o app publicado (I-020); publicação continua dependendo do OK do Yuri.
+
+## 28/12/2026 · Textos jurídicos prontos para publicar (construída; verificação independente pendente)
+Páginas `/termos` e `/privacidade` (gerador `scripts/invest-legal-build.mjs`), `config.js` com URLs e versão `2026-12-28`, migração `20261228100000_invest_legal_versions_publicar.sql` (NÃO aplicada; teste local `supabase/tests/invest_legal_versions.sql`), suíte `scripts/invest-local/legal.test.cjs`. Decisão e risco em `decisoes.md`; J-xx seguem abertos (I-040). Próximo passo exato: `verificador` (contexto limpo) nas duas páginas e no fluxo de aceite; OK do Yuri para aplicar a migração junto com a publicação do front.
+

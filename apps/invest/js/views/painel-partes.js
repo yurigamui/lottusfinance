@@ -1,11 +1,11 @@
 /* Lottus Invest, Painel: as quatro partes (Resumo 2.4, Posições 2.5, Próximos pagamentos 2.6, Avisos 2.7) e os esqueletos.
    Só monta DOM a partir do que o servidor devolveu (invest_painel): NÃO soma, não reordena e não recalcula nada. Todo texto do servidor entra por nó de texto.
    Texto que depende de aprovação (TX.* = null) não gera bloco. */
-import { h, focusEl } from '../lib/ui.js?v=7748ce79a9';
-import { alertBox } from '../lib/campos.js?v=7748ce79a9';
-import { TX } from '../lib/textos-painel.js?v=7748ce79a9';
-import { TXE, evolucaoDisponivel } from '../lib/textos-evolucao.js?v=7748ce79a9';
-import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=7748ce79a9';
+import { h, focusEl } from '../lib/ui.js?v=24e1922c7f';
+import { alertBox } from '../lib/campos.js?v=24e1922c7f';
+import { TX } from '../lib/textos-painel.js?v=24e1922c7f';
+import { TXE, evolucaoDisponivel } from '../lib/textos-evolucao.js?v=24e1922c7f';
+import { moeda, pu, quantidade, negativo, zero, dataBr, dataIso } from '../lib/painel-fmt.js?v=24e1922c7f';
 
 const POR_VEZ_PROX = 10;
 const MAX_AVISOS = 3;

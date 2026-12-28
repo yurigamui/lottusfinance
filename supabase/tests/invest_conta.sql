@@ -2,6 +2,8 @@
 \set mig :ROOT '/supabase/migrations/20261223130000_invest_conta.sql'
 \set rb :ROOT '/supabase/rollback/20261223_invest_conta_reverter.sql'
 begin;
+-- Estes testes montam as próprias versões de termos: desativa as de produção publicadas pela migração 20261228100000 (desfeito pelo rollback do teste).
+update public.invest_legal_versions set active = false where version = '2026-12-28';
 create temp table t_res (n serial, name text, ok boolean);
 create function pg_temp.t(p_name text, p_ok boolean) returns void language plpgsql as $$
 begin
