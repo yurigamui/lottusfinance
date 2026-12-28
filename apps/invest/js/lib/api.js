@@ -176,7 +176,7 @@ export async function resend(email) {
 /* ---------- vínculo (seção 1.4) ---------- */
 /* Chamadas com a sessão (cliente `sb`). Nenhuma recebe id de usuário. O servidor responde só com a mensagem do erro (forbidden, invite_unavailable,
    email_not_confirmed, version_unavailable, mfa_required, terms_pending). Sessão recusada (401/JWT) vira 'sessao'; rede, 500, timeout e resposta fora do formato viram 'rede'. */
-const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable', 'mfa_required', 'terms_pending', 'terms_unavailable'];
+const MSGS = ['invite_unavailable', 'email_not_confirmed', 'forbidden', 'version_unavailable', 'mfa_required', 'terms_pending', 'terms_unavailable', 'invalid_year'];
 /* erros que as telas tratam à parte: o passo do código (aal2) e o aceite pendente */
 const EXTRA = ['mfa_required', 'terms_pending'];
 function rpcKind(e) {
@@ -328,7 +328,7 @@ export async function evolucao({ funder, period, series } = {}) {
   if (typeof funder === 'string' && funder) args.p_funder = funder;
   if (typeof series === 'string' && series) args.p_series = series;
   const r = await rpcSessao('invest_evolucao', args, { termosIndisponivel: true });
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', 'invalid_year', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!obj(d) || !dataIsoOk(d.as_of) || !obj(d.period) || !txt(d.period.key)) return { kind: 'invalido' };
   const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
@@ -360,7 +360,7 @@ export async function movimentos({ funder, series, from, to, tipo, limit, offset
   if (Number.isInteger(limit) && limit > 0) args.p_limit = Math.min(limit, 100);
   if (Number.isInteger(offset) && offset > 0) args.p_offset = offset;
   const r = await rpcSessao('invest_movimentos', args, { termosIndisponivel: true });
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', 'invalid_year', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!obj(d) || !dataIsoOk(d.as_of) || !Number.isInteger(d.total) || d.total < 0 || !Number.isInteger(d.limit) || !Number.isInteger(d.offset) || !obj(d.summary)) return { kind: 'invalido' };
   const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));
@@ -549,7 +549,7 @@ const listaOuNula = (arr, linha) => { if (!Array.isArray(arr)) return null; cons
 export async function serie(seriesId) {
   if (typeof seriesId !== 'string' || !UUID_RE.test(seriesId)) return { kind: 'forbidden' };
   const r = await rpcSessao('invest_serie', { p_series: seriesId }, { termosIndisponivel: true });
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', 'invalid_year', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!obj(d) || !dataIsoOk(d.as_of) || !obj(d.series) || !obj(d.position) || d.series.series_id !== seriesId) return { kind: 'invalido' };
   const s = d.series; const p = d.position;
@@ -581,13 +581,13 @@ function linhaInforme(x) {
   return o;
 }
 /* invest_informe(p_year, p_funder?): { kind: 'ok', data } | { kind } = 'sessao' | 'forbidden' | 'mfa_required' | 'terms_pending' | 'terms_unavailable' | 'rede' | 'invalido'.
-   p_funder é só filtro (o servidor confere contra os vínculos da sessão). 'invalid_year' e 'busy' viram 'rede'. Nada é guardado aqui. */
+   p_funder é só filtro (o servidor confere contra os vínculos da sessão). 'invalid_year' passa adiante (a tela volta ao ano anterior); 'busy' vira 'rede'. Nada é guardado aqui. */
 export async function informe({ year, funder } = {}) {
   if (!Number.isInteger(year)) return { kind: 'invalido' };
   const args = { p_year: year };
   if (typeof funder === 'string' && funder) args.p_funder = funder;
   const r = await rpcSessao('invest_informe', args, { termosIndisponivel: true });
-  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
+  if (r.kind !== 'ok') return { kind: ['forbidden', 'sessao', 'terms_unavailable', 'invalid_year', ...EXTRA].includes(r.kind) ? r.kind : 'rede', servidor: !!r.servidor };
   const d = r.data;
   if (!obj(d) || !dataIsoOk(d.as_of) || d.year !== year || !obj(d.period) || !dataIsoOk(d.period.to) || !dataIsoOk(d.period.prev_date)) return { kind: 'invalido' };
   const funds = lista(d.funds, (x) => (txt(x.id) && x.id && txt(x.name) ? { id: x.id, name: x.name } : null));

@@ -11,7 +11,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
-const V = 'b11646b22e';
+const V = '7748ce79a9';
 const KEY_AUTH = 'lottus.invest.auth';
 const WIDTHS = [160, 240, 320, 360, 390, 430, 768, 1024, 1100, 1280, 1440, 1920, 2560];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
@@ -290,6 +290,15 @@ const CONTRASTE = () => {
     await p.click('text=Tentar de novo'); await d.pronto();
     check('I3 depois de "Tentar de novo" mostra o informe', norm(await d.text()).includes(fm(12345.67)));
     await d.close();
+    // V4-B2: invalid_year do servidor não vira erro: volta ao ano anterior (padrão) e mostra o informe
+    d = await open({ inf: (n, rec) => (doBody(rec).p_year === new Date().getFullYear() ? ERRO_RPC('invalid_year') : { json: RESP_PADRAO }) }); p = d.page; await d.irInf();
+    await p.selectOption('#sel-ano', String(new Date().getFullYear())); await d.espera(async () => d.calls.inf.length >= 3); await d.pronto();
+    check('V4-B2 invalid_year: sem erro, ano anterior selecionado e informe exibido', await p.inputValue('#sel-ano') === String(ANO_PADRAO) && norm(await d.text()).includes(fm(12345.67)) && await p.locator('#invest [role=alert]').count() === 0, d.calls.inf.map((c) => c.body)); await d.close();
+    // V4-B2: lista de anos pela data de Brasília (relógio do navegador em outro dia/fuso não muda o ano corrente em Brasília)
+    d = await open({ inf: dinamico([FA], SERIES1) }); p = d.page; await d.irInf();
+    const anosOpt = await p.$$eval('#sel-ano option', (o) => o.map((x) => Number(x.value)));
+    const anoBr = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric' }).format(new Date()));
+    check('V4-B2 o primeiro ano da lista é o ano corrente em Brasília', anosOpt[0] === anoBr && anosOpt.every((a, i) => i === 0 || a === anosOpt[i - 1] - 1), anosOpt.slice(0, 3)); await d.close();
     d = await open({ inf: () => ({ json: { ...RESP_PADRAO, year: 1999 } }) }); p = d.page; await d.go('#/informe'); await p.waitForSelector('#invest [role=alert]');
     check('I3 eco de ano diferente do pedido: erro, nunca dado', !/R\$/.test(await d.text())); await d.close();
     d = await open({ inf: () => ({ json: { ...RESP_PADRAO, series: [{ fund_id: 'x' }] } }) }); p = d.page; await d.go('#/informe'); await p.waitForSelector('#invest [role=alert]');

@@ -1,17 +1,22 @@
 /* Informe de rendimentos (#/informe), dentro da casca. Uma chamada (invest_informe) por escolha de ano ou fundo. O front não soma nem calcula: desenha o que o servidor devolveu.
    Estados: carregando, vazio (ano sem saldo nem movimento), erro, sucesso; sem permissão é do roteador. O aviso "documento informativo, sem valor fiscal oficial" fica sempre visível.
    Toda troca de seletor vai primeiro ao esqueleto; resposta de uma escolha superada ou com eco diferente do pedido é descartada. */
-import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=b11646b22e';
-import { alertBox } from '../lib/campos.js?v=b11646b22e';
-import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=b11646b22e';
-import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=b11646b22e';
-import { setAviso } from '../lib/aviso.js?v=b11646b22e';
-import { TX, textoErro } from '../lib/textos-painel.js?v=b11646b22e';
-import { TXI } from '../lib/textos-informe.js?v=b11646b22e';
-import { mostrarCodigo } from './codigo.js?v=b11646b22e';
-import * as P from './informe-partes.js?v=b11646b22e';
+import { h, setKids, setTitle, focusEl } from '../lib/ui.js?v=7748ce79a9';
+import { alertBox } from '../lib/campos.js?v=7748ce79a9';
+import { montarCasca, seletorFundos, temSeletor, sincronizarSeletor, limparSeletor, atualizarPerfil, destruirCasca } from '../lib/casca.js?v=7748ce79a9';
+import { getFundoSelecionado, setFundoSelecionado, getPerfil, setPerfil, setSemAcesso, setTermos } from '../lib/estado.js?v=7748ce79a9';
+import { setAviso } from '../lib/aviso.js?v=7748ce79a9';
+import { TX, textoErro } from '../lib/textos-painel.js?v=7748ce79a9';
+import { TXI } from '../lib/textos-informe.js?v=7748ce79a9';
+import { mostrarCodigo } from './codigo.js?v=7748ce79a9';
+import * as P from './informe-partes.js?v=7748ce79a9';
 
 const PRIMEIRO_ANO = 2020;
+/* ano corrente pela data de Brasília (o servidor também usa a data de Brasília; perto da virada o relógio do aparelho pode estar em outro ano) */
+function anoBrasilia() {
+  try { const a = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric' }).format(new Date())); if (Number.isInteger(a) && a >= PRIMEIRO_ANO) return a; } catch (e) { /* cai no ano local */ }
+  return new Date().getFullYear();
+}
 let anoEscolhido = null; /* só nesta aba e só em memória */
 
 export const informe = {
@@ -19,8 +24,9 @@ export const informe = {
     setTitle(TXI.titulo);
     const page = montarCasca(ctx, 'informe');
     let dead = false; let seq = 0; let codigo = null;
-    const atual = new Date().getFullYear();
+    const atual = anoBrasilia();
     const anos = []; for (let a = atual; a >= PRIMEIRO_ANO; a--) anos.push(a);
+    const padrao = atual;
     if (anoEscolhido === null || !anos.includes(anoEscolhido)) anoEscolhido = anos.includes(atual - 1) ? atual - 1 : atual; /* padrão: último ano fechado */
     const selAno = h('select', { class: 'input input-sel', id: 'sel-ano', name: 'sel-ano' }, ...anos.map((a) => h('option', { value: String(a) }, String(a))));
     selAno.value = String(anoEscolhido);
@@ -49,6 +55,7 @@ export const informe = {
       const r = await ctx.api.informe({ year: ano, funder: id });
       if (dead || meu !== seq) return;
       if (r.kind === 'sessao') { setAviso('sessao'); await ctx.sair({ keepReturn: true }); return; }
+      if (r.kind === 'invalid_year' && ano !== padrao - 1 && anos.includes(padrao - 1)) { anoEscolhido = padrao - 1; selAno.value = String(anoEscolhido); return carregar(); } /* ano fora do que o servidor aceita: volta ao último ano fechado, uma tentativa */
       if (r.kind === 'forbidden') {
         if (id) { setFundoSelecionado(null); return carregar(); } /* fundo velho: uma tentativa sem filtro */
         setSemAcesso('padrao'); ctx.replace('#/sem-acesso'); return;
