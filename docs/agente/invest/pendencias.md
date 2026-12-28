@@ -96,10 +96,10 @@ Processo enxuto liberado pelo Yuri (sem ciclos de verificação por seção). Na
 - MOV-1 (Movimentações): migração 20261223100000_invest_movimentos.sql NÃO aplicada; precisa de OK do Yuri. Textos da tela são só rótulos de interface (sem texto jurídico). Decisão provisória: cancelados ficam fora do extrato; rótulo da sidenav e título "Extrato" (curto, cabe nos 84 px); exportação CSV limitada a 2.000 linhas; impressão sai com a página exibida (25 linhas). Ideias novas (PDF, exportar tudo sem teto) ficam fora do escopo.
 
 ## Verificação 23/12/2026 (ciclo 1, telas novas)
-- V4-M1: colunas "Valor" das tabelas Aportes/Resgates (Debênture) e Evolução ficam fora da vista a 390 px; avaliar cartões. Dono: Maestro/desenvolvedor.
-- V4-M2: barra de 5 itens no topo e só ícones a 320 px; confirmar com o Yuri se quer barra inferior.
-- V4-B1: foco visível em `input type=date` e skip link.
-- V4-B2: anos do Informe pela data de Brasília (ou tratar `invalid_year`).
-- V4-B3: rótulo "resgates pendentes" do Extrato inclui juros pendentes (C1 do auditor também).
+- ~~V4-M1~~ FEITO 28/12 (cartões até 640 px nas tabelas de Aportes, Resgates, PU e Evolução; de 160 a 240 px, zoom de 200%, volta a tabela com rolagem interna para os números não quebrarem). Original: colunas "Valor" das tabelas Aportes/Resgates (Debênture) e Evolução ficam fora da vista a 390 px; avaliar cartões. Dono: Maestro/desenvolvedor.
+- ~~V4-M2~~ FEITO 28/12 (barra inferior fixa até 640 px; Yuri aprovou; abaixo de 280 px só ícone). Original: barra de 5 itens no topo e só ícones a 320 px; confirmar com o Yuri se quer barra inferior.
+- ~~V4-B1~~ FEITO 28/12. Original: foco visível em `input type=date` e skip link.
+- ~~V4-B2~~ FEITO 28/12 (ano de Brasília via Intl; invalid_year volta ao ano anterior). Original: anos do Informe pela data de Brasília (ou tratar `invalid_year`).
+- ~~V4-B3~~ FEITO 28/12 (rótulo "Resgates e juros pendentes (líquido)"). Original: rótulo "resgates pendentes" do Extrato inclui juros pendentes (C1 do auditor também).
 - V4-B4: 18 achados aria-live.
 - Reavaliar CLS da Conta a 390 px e P11 do Painel com o app publicado (I-020).

@@ -13,7 +13,7 @@ const { execSync } = require('node:child_process');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '../../apps/invest');
-const V = 'b11646b22e'; /* versão do ?v= (atualizada por scripts/invest-release.sh --aplicar) */
+const V = '7748ce79a9'; /* versão do ?v= (atualizada por scripts/invest-release.sh --aplicar) */
 const REPO = path.resolve(__dirname, '../..');
 const SB_HOST = 'rowhslnnlzfbhmzbylbz.supabase.co';
 const KEY_TOKEN = 'lottus.invest.convite';

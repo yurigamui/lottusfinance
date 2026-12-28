@@ -1,28 +1,28 @@
 /* Lottus Invest: entrada. Cria o cliente e inicia as rotas. */
-import { createRouter } from './lib/router.js?v=b11646b22e';
-import * as api from './lib/api.js?v=b11646b22e';
-import { focusH1 } from './lib/ui.js?v=b11646b22e';
+import { createRouter } from './lib/router.js?v=7748ce79a9';
+import * as api from './lib/api.js?v=7748ce79a9';
+import { focusH1 } from './lib/ui.js?v=7748ce79a9';
 
 /* cada tela só é baixada quando a rota pede; depois de carregada, devolve a tela direto (sem esperar) */
 const lazy = (carregar, nome) => { let pronta = null; return () => pronta || carregar().then((m) => { pronta = m[nome]; return pronta; }); };
 const views = {
-  convite: lazy(() => import('./views/convite.js?v=b11646b22e'), 'convite'),
-  criar: lazy(() => import('./views/criar.js?v=b11646b22e'), 'criar'),
-  entrar: lazy(() => import('./views/entrar.js?v=b11646b22e'), 'entrar'),
-  vincular: lazy(() => import('./views/vincular.js?v=b11646b22e'), 'vincular'),
-  recuperar: lazy(() => import('./views/recuperar.js?v=b11646b22e'), 'recuperar'),
-  painel: lazy(() => import('./views/painel.js?v=b11646b22e'), 'painel'),
-  evolucao: lazy(() => import('./views/evolucao.js?v=b11646b22e'), 'evolucao'),
-  debenture: lazy(() => import('./views/debenture.js?v=b11646b22e'), 'debenture'),
-  informe: lazy(() => import('./views/informe.js?v=b11646b22e'), 'informe'),
-  movimentacoes: lazy(() => import('./views/movimentacoes.js?v=b11646b22e'), 'movimentacoes'),
-  codigoPasso: lazy(() => import('./views/codigo.js?v=b11646b22e'), 'codigoPasso'),
-  conta: lazy(() => import('./views/conta.js?v=b11646b22e'), 'conta'),
-  novaSenha: lazy(() => import('./views/nova-senha.js?v=b11646b22e'), 'novaSenha'),
-  semAcesso: lazy(() => import('./views/sem-acesso.js?v=b11646b22e'), 'semAcesso'),
-  termos: lazy(() => import('./views/termos.js?v=b11646b22e'), 'termos'),
-  emBreve: lazy(() => import('./views/em-breve.js?v=b11646b22e'), 'emBreve'),
-  naoEncontrada: lazy(() => import('./views/em-breve.js?v=b11646b22e'), 'naoEncontrada'),
+  convite: lazy(() => import('./views/convite.js?v=7748ce79a9'), 'convite'),
+  criar: lazy(() => import('./views/criar.js?v=7748ce79a9'), 'criar'),
+  entrar: lazy(() => import('./views/entrar.js?v=7748ce79a9'), 'entrar'),
+  vincular: lazy(() => import('./views/vincular.js?v=7748ce79a9'), 'vincular'),
+  recuperar: lazy(() => import('./views/recuperar.js?v=7748ce79a9'), 'recuperar'),
+  painel: lazy(() => import('./views/painel.js?v=7748ce79a9'), 'painel'),
+  evolucao: lazy(() => import('./views/evolucao.js?v=7748ce79a9'), 'evolucao'),
+  debenture: lazy(() => import('./views/debenture.js?v=7748ce79a9'), 'debenture'),
+  informe: lazy(() => import('./views/informe.js?v=7748ce79a9'), 'informe'),
+  movimentacoes: lazy(() => import('./views/movimentacoes.js?v=7748ce79a9'), 'movimentacoes'),
+  codigoPasso: lazy(() => import('./views/codigo.js?v=7748ce79a9'), 'codigoPasso'),
+  conta: lazy(() => import('./views/conta.js?v=7748ce79a9'), 'conta'),
+  novaSenha: lazy(() => import('./views/nova-senha.js?v=7748ce79a9'), 'novaSenha'),
+  semAcesso: lazy(() => import('./views/sem-acesso.js?v=7748ce79a9'), 'semAcesso'),
+  termos: lazy(() => import('./views/termos.js?v=7748ce79a9'), 'termos'),
+  emBreve: lazy(() => import('./views/em-breve.js?v=7748ce79a9'), 'emBreve'),
+  naoEncontrada: lazy(() => import('./views/em-breve.js?v=7748ce79a9'), 'naoEncontrada'),
 };
 const root = document.getElementById('invest');
 const cfg = window.LOTTUS_CONFIG || {};

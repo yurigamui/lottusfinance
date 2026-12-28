@@ -1,5 +1,5 @@
 /* Lottus Invest, Evolução: formatos de data e eixo por fatiamento de texto (sem new Date: sem deslocamento de fuso). Só formata; nunca calcula valores. */
-import { num } from './painel-fmt.js?v=b11646b22e';
+import { num } from './painel-fmt.js?v=7748ce79a9';
 
 const NBSP = '\u00a0';
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
