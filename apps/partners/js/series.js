@@ -629,10 +629,11 @@
     const mo = new MutationObserver(() => { if (!box.isConnected) { mo.disconnect(); if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus(); } });
     mo.observe(rootEl, { childList: true });
 
-    let pos = [];
+    let pos = [], bankAccs = [];
     const loadPos = async () => {
       ok.hidden = false; ok.disabled = true; cancel.textContent = 'Cancelar';
       host.innerHTML = `<div class="small muted" role="status">Carregando posições…</div><div class="rj-skel" aria-hidden="true"></div>`;
+      bankAccs = await rpc('partner_bank_accounts').catch(() => []);
       try { pos = await rpc('partner_positions'); } catch (_) {
         host.innerHTML = '<div class="error-box" role="alert">Não foi possível carregar as posições. Tente de novo.</div><div class="u-mt12"><button type="button" class="btn secondary" id="rb-retry">Tentar de novo</button></div>';
         host.querySelector('#rb-retry').onclick = loadPos; host.querySelector('#rb-retry').focus(); return;
@@ -658,6 +659,7 @@
             <div id="g-int"><label class="switch-row"><input type="checkbox" role="switch" name="all_int" id="rf-allint" checked><span class="switch" aria-hidden="true"></span><span><b>Pagar todo o rendimento disponível</b></span></label>
               <div class="field" id="g-amt" hidden><label for="rf-amt">Valor bruto a pagar (R$)</label>${B.affix('<input class="input" id="rf-amt" name="amount" data-mask="money" placeholder="0,00" aria-describedby="rf-amt-err">', { pre: 'R$' })}<div class="ferr" id="rf-amt-err" role="alert"></div></div></div>
             <div class="field"><label for="rf-date" id="rf-datel">Data do resgate</label><input class="input" id="rf-date" name="on_date" data-mask="date" value="${esc(B.mask.toBr(today()))}"></div>
+            <div class="field"><label for="rf-acc">Conta bancária que paga</label><select class="input" id="rf-acc" name="pay_acc"><option value="">Pagar depois, pela Tesouraria</option>${bankAccs.map((a) => `<option value="${esc(a.id)}">${esc(a.label || a.name || 'Conta')}</option>`).join('')}</select><div class="help">Com a conta escolhida, o pagamento ao investidor é registrado agora, na data do resgate, e o banco é movimentado. Sem conta, o pagamento fica pendente na Tesouraria.</div></div>
           </div></div>
         <div class="fsec"><h3>Prévia</h3><div class="sumcard rj-prev" id="rcalc" aria-live="polite"></div></div></form>`;
       B.mask.attach(host);
@@ -817,7 +819,12 @@
             if (l.amt != null) body.amount = l.amt;
             await rpc('partner_interest_create', { p: body }); toast('Pagamento de juros criado');
           } else {
-            await rpc('partner_redemption_create', { p: { series_id: l.p.series_id, investor_id: l.p.investor_id, quantity: l.q, date: l.d } }); toast('Resgate criado');
+            const made = await rpc('partner_redemption_create', { p: { series_id: l.p.series_id, investor_id: l.p.investor_id, quantity: l.q, date: l.d } });
+            const payAcc = f.pay_acc && f.pay_acc.value;
+            if (payAcc && made && made.id) {
+              try { await rpc('partner_treasury_pay', { p: { kind: 'resgate', ref_id: made.id, account_id: payAcc, date: l.d, event_id: null } }); toast('Resgate criado e pagamento registrado'); }
+              catch (pe) { toast('Resgate criado, mas o pagamento não foi registrado: ' + B.message(pe) + ' Pague pela Tesouraria.', true); }
+            } else toast('Resgate criado');
           }
           closeModal(); done();
         } catch (e) { busy = false; showErr(reasonMsg(e, card, sName()) || 'Não foi possível criar o resgate. Nada foi gravado.'); ok.disabled = false; }

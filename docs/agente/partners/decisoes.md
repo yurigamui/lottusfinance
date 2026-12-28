@@ -879,3 +879,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Causa do "Confira os valores informados": a prévia `partner_redemption_preview` recebia a quantidade como `bigint`, então o PostgREST recusava qualquer fração. A criação do resgate e o cálculo já aceitavam até 6 casas.
 - Correção: a prévia passou a receber `numeric` (migração `20261231220000_partners_resgate_quantidade_fracionada.sql`, já aplicada). Grants: só `authenticated`.
 - Verificado: o cálculo com 10,5 debêntures devolve valor bruto. Não testado: a tela no navegador.
+
+## 2026-12-28 · Notas TANTAN-01, PADRAO-01 e PADRAO-02 em bullet; conta bancária no resgate
+- O fluxo dessas 3 notas estava com principal diluído nas parcelas. Corrigido para bullet (como COMB-01): parcelas 1 a 7 só juros (`discount` = valor da parcela); a última parcela carrega o principal. O total de juros de cada nota não mudou. Contabilidade regenerada; resultado de mar/2025 a nov/2026 segue 0,00 e nenhum lançamento ficou desbalanceado.
+- Efeito: os R$ 304.203,76 que tinham ido ao principal no recebimento de 28/12 passaram a Juros Recebidos NC.
+- Novo resgate: campo "Conta bancária que paga". Com a conta, registra o pagamento na Tesouraria na data do resgate (movimenta o banco); sem conta, fica pendente como antes.
+- Pendência: a tela de baixa permite editar principal e juros, mas grava só o total. A divisão digitada ainda não é usada na contabilidade. Os 3 resgates de 28/12 seguem sem pagamento registrado (pagar pela Tesouraria).
