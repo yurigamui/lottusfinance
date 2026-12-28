@@ -190,10 +190,17 @@ begin
   where id = p_uid;
 end $$;
 
-/** Trava as empresas da pessoa e as equipes: ninguém sai nem muda de acesso enquanto o plano é conferido */
+/**
+ * Trava convites, empresas e equipes da pessoa: ninguém entra, sai nem muda de acesso enquanto o plano é conferido.
+ * Os convites vêm primeiro, na mesma ordem de accept_invite: aceitar e excluir juntos acontece um depois do outro.
+ */
 create or replace function public._account_lock_companies(p_uid uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform 1 from public.company_invites
+  where status = 'pending' and (company_id in (select company_id from public.company_members where user_id = p_uid)
+                                or email = (select lower(email) from auth.users where id = p_uid))
+  order by id for update;
   -- "no key": set_member_access e remove_member gravam no histórico, que referencia a empresa; com "for update" daria deadlock
   perform 1 from public.companies where id in (select company_id from public.company_members where user_id = p_uid) order by id for no key update;
   perform 1 from public.company_members where company_id in (select company_id from public.company_members where user_id = p_uid)
@@ -244,6 +251,7 @@ declare
   v_other  text[];
   v_keep   boolean;
   v_until  date;
+  v_alone  boolean;
 begin
   select * into r from public.account_deletions where id = p_request and status = 'scheduled' for update;
   if not found then return false; end if;
@@ -261,17 +269,29 @@ begin
   if cardinality(v_other) = 0 then perform public._account_scrub_history(r.user_id, p.full_name, u.email); end if;
 
   -- Empresas. O nome no histórico vem de _display_name, então some junto com o cadastro
-  for m in select company_id,
-                  not exists (select 1 from public.company_members o where o.company_id = x.company_id and o.user_id <> r.user_id) as alone
-           from public.company_members x where user_id = r.user_id loop
+  for m in select company_id, access from public.company_members where user_id = r.user_id order by company_id loop
+    v_alone := not exists (select 1 from public.company_members o where o.company_id = m.company_id and o.user_id <> r.user_id);
+    if v_alone then
+      -- Espera quem estiver entrando neste instante (cadastro, API) e confere de novo
+      perform 1 from public.companies where id = m.company_id for update;
+      v_alone := not exists (select 1 from public.company_members o where o.company_id = m.company_id and o.user_id <> r.user_id);
+    end if;
+    if not v_alone and m.access = 'admin'
+       and not exists (select 1 from public.company_members o where o.company_id = m.company_id and o.user_id <> r.user_id and o.access = 'admin') then
+      raise exception 'last_admin';
+    end if;
     insert into public.activity_log (company_id, actor_id, action, details)
     values (m.company_id, r.user_id, 'member_left', jsonb_build_object('via', 'account_deleted'));
     delete from public.company_members where company_id = m.company_id and user_id = r.user_id;
-    if m.alone then perform public._account_close_company(m.company_id); end if;
+    if v_alone then perform public._account_close_company(m.company_id); end if;
   end loop;
   delete from public.onboarding where user_id = r.user_id;
   delete from public.api_signers where user_id = r.user_id;
   delete from public.company_invites where accepted_by = r.user_id or email = lower(u.email);
+
+  -- A pessoa pode ter entrado em outra empresa, por outro aparelho, enquanto a exclusão rodava
+  perform 1 from auth.users where id = r.user_id for update;
+  if exists (select 1 from public.company_members where user_id = r.user_id) then raise exception 'try_again'; end if;
 
   -- Aparelhos (com o token de push), as sessões deles e os avisos
   delete from auth.sessions where id in (select session_id from public.user_devices where user_id = r.user_id);
@@ -335,7 +355,8 @@ begin
   if not public._password_just_typed() then raise exception 'reauth_required'; end if;
 
   -- Trava a pessoa e as empresas: dois administradores saindo juntos não deixam a equipe sem administrador
-  perform 1 from auth.users where id = v_uid and deleted_at is null for update;
+  -- "no key": o histórico e os convites referenciam a pessoa; com "for update" daria deadlock com outra ação dela
+  perform 1 from auth.users where id = v_uid and deleted_at is null for no key update;
   if not found then raise exception 'not_authenticated' using errcode = '28000'; end if;
   perform public._account_lock_companies(v_uid);
 
