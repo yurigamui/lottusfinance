@@ -67,3 +67,6 @@ Fase 5 (verificador): 15 rotas em 4 estados (anônimo, anônimo com convite, log
 - `#/painel` (Resumo) -> link "Ver evolução" -> `#/evolucao` (fundo escolhido segue pelo estado compartilhado). Sidenav: Painel, Evolução, Conta; marca -> `#/painel`.
 - `#/evolucao` -> `invest_evolucao(p_funder, p_period, p_series)` (aal2 + termos): `forbidden` com série guardada tenta sem série; com fundo guardado tenta sem filtro; depois `#/sem-acesso`. `terms_pending` -> `#/termos` (destino `#/evolucao`). `mfa_required` -> código -> `#/evolucao`. 401 -> `#/entrar` com retorno. Rota desligada (E-T01 nulo) -> `#/painel`.
 - Estado só em memória: `estado.evoFiltro` (período, série), apagado em `limparEstado`. Fundo = `fundoSelecionado` do Painel.
+
+## Páginas estáticas legais (28/12/2026)
+- `/termos` (termos.html) e `/privacidade` (privacidade.html): públicas, sem sessão, `noindex`. Cada uma tem "Voltar ao Lottus Invest" (`/`) e link para a outra. Entradas: link das telas `#/termos`/`#/privacidade` e do rodapé (nova aba, `rel="noopener noreferrer"`). Dados: `config.js` (`termsUrl`, `privacyUrl`, versões `2026-12-28`) e `invest_legal_versions`. Gerador: `scripts/invest-legal-build.mjs`.

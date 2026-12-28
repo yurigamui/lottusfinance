@@ -1,5 +1,5 @@
 -- Invest: publica as versões '2026-12-28' dos Termos de uso e da Política de Privacidade em invest_legal_versions (dados, sem mudar esquema).
--- STATUS: PREPARADA, NÃO APLICADA em produção. Só aplicar com OK explícito do Yuri, junto com a publicação do front (config.js com a mesma versão e /termos, /privacidade no ar).
+-- STATUS: APLICADA em produção em 28/12/2026 com OK do Yuri. Só aplicar com OK explícito do Yuri, junto com a publicação do front (config.js com a mesma versão e /termos, /privacidade no ar).
 -- Decisão do Yuri (28/12/2026): publicar as minutas COMO ESTÃO, com [preencher] visíveis (docs/agente/invest/decisoes.md). Preencher depois = nova versão e novo aceite de todos.
 -- content_hash = SHA-256 (hex) do texto-fonte que vai ao ar (markdown de docs/agente/invest/juridico/ sem o banner de minuta e sem o material interno: notas ao revisor, linha "Minuta v0.1", parágrafo "Versionamento", texto curto do aceite e itens de conformidade). Conferir com: node scripts/invest-legal-build.mjs --hashes
 -- EFEITO ao aplicar: _invest_require_terms() deixa de falhar com 'terms_unavailable'; cada investidor passa a receber 'terms_pending' até aceitar as duas versões (nada é aceito por ele).
