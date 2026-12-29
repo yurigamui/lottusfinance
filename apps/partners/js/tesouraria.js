@@ -85,7 +85,7 @@
     const needEv = () => { if (evSel && !evSel.value) { err.hidden = false; err.textContent = 'Escolha o evento contábil.'; return true; } return false; };
     box.querySelector('[data-act=manual]').onclick = async (ev) => {
       if (needEv()) return;
-      try { await run(ev.currentTarget, () => rpc('partner_treasury_pay', { p: { kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value, date: B.mask.iso(f.on), event_id: evSel ? evSel.value : null } }), 'Pagamento registrado'); await saveFee(); closeModal(); again(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
+      try { await run(ev.currentTarget, () => rpc('partner_treasury_pay', { p: { kind: x.kind, ref_id: x.ref_id, account_id: f.acc.value, date: B.mask.iso(f.on), event_id: evSel ? evSel.value : null } }), 'Pagamento registrado'); if (x.kind === 'operacao') await rpc('partner_set_pay_account', { p_kind: 'operacao', p_ref: x.ref_id, p_account: f.acc.value }).catch(() => null); await saveFee(); closeModal(); again(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
     api.onclick = async (ev) => {
       if (needEv()) return;

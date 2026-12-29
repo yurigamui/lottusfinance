@@ -885,3 +885,9 @@ Migrações `20261210100000` (estorno sem regate de aprovação), `2026121011000
 - Efeito: os R$ 304.203,76 que tinham ido ao principal no recebimento de 28/12 passaram a Juros Recebidos NC.
 - Novo resgate: campo "Conta bancária que paga". Com a conta, registra o pagamento na Tesouraria na data do resgate (movimenta o banco); sem conta, fica pendente como antes.
 - Pendência: a tela de baixa permite editar principal e juros, mas grava só o total. A divisão digitada ainda não é usada na contabilidade. Os 3 resgates de 28/12 seguem sem pagamento registrado (pagar pela Tesouraria).
+
+## 2026-12-29 · Conta bancária na integralização e no pagamento da operação
+- Novas colunas `debenture_subscriptions.bank_account_id` e `operations.pay_account_id` e RPC `partner_set_pay_account(kind, ref, conta)` (só quem assina; recalcula a contabilidade). Migração `20261231230000_partners_conta_integralizacao_e_pagamento_operacao.sql`, já aplicada.
+- O banco do lançamento segue esta ordem: extrato conciliado, depois a conta escolhida na tela, depois a conta padrão. Lançamentos existentes não mudam (nenhum tem conta escolhida).
+- Telas: Nova integralização e Adicionar/editar posição (campo "Conta que recebe"); Registrar pagamento ao cedente e pagamento da operação na Tesouraria (campo "Conta que pagou").
+- Não testado no navegador. Em edição, deixar o campo em branco não limpa a conta já escolhida.

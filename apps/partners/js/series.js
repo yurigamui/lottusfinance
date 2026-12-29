@@ -366,11 +366,13 @@
   }
 
   /* ---------------- Integralizações ---------------- */
+  const NOACC = 'Conta padrão do fundo (ou a do extrato conciliado)';
+  const setRcv = async (id, acc) => { if (!acc || !id) return; try { await rpc('partner_set_pay_account', { p_kind: 'integralizacao', p_ref: id, p_account: acc }); } catch (e) { toast('A integralização foi salva, mas a conta não: ' + B.message(e), true); } };
   const SUB = { pending: ['Aguardando pagamento', 'warning'], paid: ['Integralizada', 'success'], cancelled: ['Cancelada', ''] };
 
   async function newSub(done, pre) {
     pre = pre || {};
-    const [inv, ser, origs] = await Promise.all([rpc('partner_parties_list', { p_kind: 'investidor' }), rpc('partner_series_list'), rpc('partner_originators_list').catch(() => [])]);
+    const [inv, ser, origs, accs] = await Promise.all([rpc('partner_parties_list', { p_kind: 'investidor' }), rpc('partner_series_list'), rpc('partner_originators_list').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]);
     const open = ser.filter((s) => s.status === 'open');
     if (!inv.length) { toast('Cadastre o investidor antes de criar a integralização.'); location.hash = '#/cadastros/investidor/novo'; return; }
     if (!open.length) { toast('Crie uma série aberta antes.'); return; }
@@ -380,7 +382,7 @@
           <a class="linkbtn" href="#/cadastros/investidor/novo">+ Cadastrar novo investidor</a></div>
         <div class="fsec"><h3>Série</h3><select class="input" name="series">${open.map((s) => `<option value="${esc(s.id)}">${esc(serie(s.emission, s.series))} — P.U. R$ ${pu(s.unit_price)}</option>`).join('')}</select></div>
         <div class="fsec"><h3>Valor</h3>${B.affix('<input class="input" name="amount" data-mask="money" data-req="Informe o valor" placeholder="0,00">', { pre: 'R$' })}</div>
-        <div class="sumcard" id="calc" hidden></div>${B.commission.html(origs)}<div class="error-box" id="sb-err" hidden></div></form>`,
+        <div class="sumcard" id="calc" hidden></div><div class="fsec"><h3>Conta que recebe</h3><select class="input" name="rcv_acc"><option value="">${esc(NOACC)}</option>${(accs || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select><div class="help">O banco da integralização na contabilidade. Se houver extrato conciliado, vale o banco do extrato.</div></div>${B.commission.html(origs)}<div class="error-box" id="sb-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok" disabled>Criar integralização</button>' });
     box.querySelector('a.linkbtn').addEventListener('click', () => closeModal());
     const f = box.querySelector('#sb'), calc = box.querySelector('#calc'), err = box.querySelector('#sb-err'), ok = box.querySelector('[data-act=ok]');
@@ -408,6 +410,7 @@
       if (!last) return;
       try { const r = await run(ev.currentTarget, () => rpc('partner_sub_create', { p: { investor_id: f.investor.value, series_id: f.series.value, amount: B.mask.parse(f.amount.value) } }), 'Integralização criada');
         const c = B.commission.read(f); if (c.originator_id && r && r.id) await rpc('partner_sub_set_meta', { p_sub: r.id, p: c });
+        if (r && r.id) await setRcv(r.id, f.rcv_acc.value);
         closeModal(); done(r); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
   }
@@ -415,7 +418,7 @@
   /* Adicionar ou editar uma integralização (inclusive histórica): quantidade, P.U., data, situação e originador */
   async function subForm(x, done, pre) {
     x = x || {}; pre = pre || {};
-    const [inv, ser, origs] = await Promise.all([rpc('partner_parties_list', { p_kind: 'investidor' }), rpc('partner_series_list'), rpc('partner_originators_list').catch(() => [])]);
+    const [inv, ser, origs, accs] = await Promise.all([rpc('partner_parties_list', { p_kind: 'investidor' }), rpc('partner_series_list'), rpc('partner_originators_list').catch(() => []), rpc('partner_bank_accounts').catch(() => [])]);
     const isNew = !x.id;
     if (isNew && !inv.length) { toast('Cadastre o investidor antes.'); location.hash = '#/cadastros/investidor/novo'; return; }
     const box = B.drawer({ title: isNew ? 'Adicionar posição' : 'Editar integralização', subtitle: isNew ? 'Registre uma integralização que já aconteceu ou uma nova. Sem criar cobrança.' : 'As alterações recalculam o valor e a posição.',
@@ -426,7 +429,7 @@
           <div class="field"><label>P.U. na integralização</label>${B.affix(`<input class="input" name="pu" data-mask="pu" value="${x.unit_price ? esc(B.mask.fmtMoney(x.unit_price, 12, 2)) : ''}" placeholder="0,00">`, { pre: 'R$' })}</div></div>
           <div class="sumcard" id="tot"><span class="lbl">Valor total</span><span class="big">${brl(x.amount || 0)}</span></div></div>
         <div class="fsec"><h3>Data da integralização</h3><input class="input" name="pay_date" data-mask="date" value="${esc(B.mask.toBr(x.pay_date || today()))}"></div>
-        ${B.commission.html(origs, x)}<div class="error-box" id="sf-err" hidden></div></form>`,
+        <div class="fsec"><h3>Conta que recebe</h3><select class="input" name="rcv_acc"><option value="">${esc(NOACC)}</option>${(accs || []).map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}</select><div class="help">O banco da integralização na contabilidade. Se houver extrato conciliado, vale o banco do extrato.</div></div>${B.commission.html(origs, x)}<div class="error-box" id="sf-err" hidden></div></form>`,
       foot: '<button class="btn secondary" data-act="cancel">Cancelar</button><button class="btn" data-act="ok">Salvar</button>' });
     const f = box.querySelector('#sf'), err = box.querySelector('#sf-err');
     B.commission.bind(f, origs);
@@ -440,7 +443,7 @@
       if (isNew && !f.investor.value) { B.fieldError(f.investor, 'Escolha o investidor'); return; }
       if (!(q > 0) || !(p > 0)) { err.hidden = false; err.textContent = 'Informe a quantidade e o P.U.'; return; }
       const body = { id: x.id || null, investor_id: isNew ? f.investor.value : undefined, series_id: isNew ? f.series.value : undefined, quantity: q, unit_price: p, status: x.status === 'pending' ? 'pending' : 'paid', pay_date: x.status === 'pending' ? null : B.mask.iso(f.pay_date), ...B.commission.read(f) };
-      try { await run(ev.currentTarget, () => rpc('partner_sub_save', { p: body }), 'Integralização salva'); closeModal(); done && done(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
+      try { const sv = await run(ev.currentTarget, () => rpc('partner_sub_save', { p: body }), 'Integralização salva'); await setRcv((sv && sv.id) || x.id, f.rcv_acc.value); closeModal(); done && done(); } catch (e) { err.hidden = false; err.textContent = B.message(e); }
     };
   }
 

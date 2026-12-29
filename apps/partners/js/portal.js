@@ -859,6 +859,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
         <div class="field"><label>ID do Pix (E2E)</label><input class="input mono" name="ref" placeholder="E60701190202610161850…" autocomplete="off" maxlength="40">
           <div class="help">Está no comprovante do Pix, em "ID da transação" ou "Código de autenticação": começa com E e tem 32 caracteres. Conferimos o formato, o banco que pagou e a data, e o cedente vê o mesmo ID no app para achar no extrato.</div></div>
         <div class="field"><label>Data do pagamento</label><input class="input" name="on" data-mask="date" value="${esc(B.mask.toBr(todayIso()))}"><div class="help">Se o pagamento foi feito antes, informe a data real.</div></div>
+        <div class="field"><label>Conta que pagou</label><select class="input" name="pay_acc"><option value="">Conta padrão do fundo (ou a do extrato conciliado)</option></select><div class="help">O banco do pagamento na contabilidade. Se houver extrato conciliado, vale o banco do extrato.</div></div>
         <label class="check-row"><input type="checkbox" name="other"><span class="small">Paguei por TED ou de outro jeito (informe o número do comprovante acima)</span></label>
         <label class="check-row" id="oa" hidden><input type="checkbox" name="other_account"><span class="small">Paguei de outra conta do fundo (o banco do ID é diferente do cadastrado)</span></label>
         <div class="field"><label>Tarifa do banco <span class="small muted">(opcional)</span></label>${B.affix('<input class="input" name="fee" data-mask="money" placeholder="0,00" inputmode="decimal">', { pre: 'R$' })}</div>
@@ -868,7 +869,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
     B.mask.attach(box);
     let accs = [];
     const feeFill = () => { const a = accs[0] || {}, v = Number((a.fees || {})[box.querySelector('[name=other]').checked ? 'ted' : 'pix'] || 0), fi = box.querySelector('[name=fee]'); if (fi && !fi.dataset.touched) fi.value = v ? B.mask.fmtMoney(v) : ''; };
-    rpc('partner_bank_accounts').then((l) => { accs = l || []; feeFill(); }).catch(() => null);
+    rpc('partner_bank_accounts').then((l) => { accs = l || []; const sel = box.querySelector('[name=pay_acc]'); if (sel) sel.insertAdjacentHTML('beforeend', accs.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')); feeFill(); }).catch(() => null);
     box.querySelector('[name=fee]').addEventListener('input', (e) => { e.target.dataset.touched = '1'; });
     box.querySelector('[name=other]').addEventListener('change', feeFill);
     box.querySelector('[data-act=cancel]').onclick = () => closeModal();
@@ -881,6 +882,7 @@ const MANUAL_DOC = /^(NO|CC|CE)-[0-9a-f]{8}$/i;
       btn.disabled = true;
       try {
         await rpc('partner_register_payment', { p_id: id, p: { reference: ref, kind: other ? 'other' : 'pix', other_account: f.other_account.checked, date: B.mask.iso(f.on) || null } });
+        if (f.pay_acc.value) await rpc('partner_set_pay_account', { p_kind: 'operacao', p_ref: id, p_account: f.pay_acc.value }).catch(() => toast('Pagamento registrado, mas a conta não foi salva. Tente de novo pelo detalhe da operação.', true));
         const fee = B.mask.parse(f.fee.value) || 0;
         if (fee > 0) await rpc('partner_payment_fee_set', { p_kind: 'operacao', p_ref: id, p_account: (accs[0] || {}).id || null, p_method: other ? 'ted' : 'pix', p_fee: fee, p_who: c.legal_name }).catch(() => null);
         closeModal(); toast('Pagamento registrado. Cobranças Pix enviadas aos sacados.'); B.reload();
