@@ -4,6 +4,5 @@ Disallow: /pagar.html
 Disallow: /ciencia.html
 Disallow: /descadastrar.html
 Disallow: /conectar/
-Disallow: /wealth/
 
 Sitemap: https://lottusfinance.com.br/sitemap.xml

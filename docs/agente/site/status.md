@@ -1,4 +1,4 @@
-# STATUS: Site · atualizado em 07/12/2026
+# STATUS: Site · atualizado em 02/01/2027
 Modo: Beta · Fase: 3/4 (construção e verificação por seção) · Branch: `claude/funny-carson-f0lr9l`
 
 ## Painel
@@ -13,8 +13,10 @@ Modo: Beta · Fase: 3/4 (construção e verificação por seção) · Branch: `c
 | Site | Duas frentes (06/12): `/business/`, `/fundos/`, home com portas, formulário com Business | sim | sim | Aprovada com ressalvas | 1 |
 | Site | Rodada 08/12: menus Empresas/Fundos, hero com duas portas, Wealth fora, estilo único | sim | sim | Aprovada com ressalvas (correções de 09/12) | 1 |
 | Site | Rodada 07/12: cabeçalho único nas páginas legais e de API, alvos de 44 px, menu por teclado sem JS, metas sociais, rolagem de tabelas e código, contraste medido | sim (07/12) | não | aprovada com ressalvas (1ª reprovação por alvos do rodapé legal, corrigida e reverificada em 07/12) | 1 |
+| Site | Produto único (02/01/2027): home do app de antecipação, produtos internos fora do site | sim | sim | Aprovada com ressalvas; as de front foram corrigidas | 1 |
 
 ## Próximo passo exato
+0. (02/01/2027) Publicar o site de produto único com o OK do Yuri (merge em `main`) e fazer o teste de fumaça em produção: home, redirecionamentos e um envio do formulário. As "duas frentes" abaixo estão superadas. Regras em `especificacao-produto-unico.md`.
 1. (07/12) Rodada verificada (aprovada com ressalvas). Resta: Yuri fornecer links das lojas (S-027), jurídico (S-028, S-001), confirmar `site_lead` (S-029) e prints (S-030); depois trocar os botões de loja e o Yuri faz o merge. Abertos de baixo risco: contraste do botão fantasma por ferramenta externa, Tab imediato com JS (replicar `transition-delay:0s` em `.has-sub.open .sub`), breadcrumb "Início" de `/business/` com 35 px.
 2. Yuri: fornecer links das lojas (S-027), jurídico revisar (S-028, S-014) e preencher CNPJ, endereço, encarregado e comarca (S-001); confirmar `site_lead` (S-029).
 3. Merge e publicação são do Yuri, depois de S-001 e S-014. Não rodar `build.py`, `legal.py` nem `dev.py` (S-009, S-039).
