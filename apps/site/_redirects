@@ -1,0 +1,13 @@
+# Site com um único produto: o app de antecipação de recebíveis (decisão do Yuri, 02/01/2027).
+# A página do app passou a ser a própria home.
+/business / 301
+/business/* / 301
+# Páginas de produtos de uso interno: fora do site. 302 para poderem voltar. Os arquivos continuam no repositório.
+/fundos / 302
+/fundos/* / 302
+/partners / 302
+/partners/* / 302
+/sign / 302
+/sign/* / 302
+/wealth / 302
+/wealth/* / 302

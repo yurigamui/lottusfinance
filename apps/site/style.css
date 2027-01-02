@@ -564,7 +564,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border-radius
 /* foto de pessoa (arquivo opcional em img/) */
 .hero-photo {
   position: absolute; inset: 0 0 0 38%; border-radius: 0 36px 36px 0; z-index: 1; pointer-events: none;
-  background: url(img/pessoa-hero.jpg) right center / cover no-repeat;
+  background: url(img/pessoa-hero.webp) right center / cover no-repeat;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%); mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
 }
 .hero-card.home .site-header, .hero-card.home .hero-inner { position: relative; z-index: 2; }
@@ -648,7 +648,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border-radius
 
 /* faixa "veja como é simples" clara com foto */
 .how-art { background: #efe7dc; background-image: radial-gradient(50% 70% at 25% 40%, rgba(199, 48, 83, 0.16), transparent 70%); position: relative; }
-.how-photo { position: absolute; inset: 0; background: url(img/pessoa-app.jpg) left center / cover no-repeat; }
+.how-photo { position: absolute; inset: 0; background: url(img/pessoa-app.webp) left center / cover no-repeat; }
 .how-phones { position: relative; z-index: 1; }
 .how-dl { font-weight: 700; margin-top: 4px; }
 .how-card .badges .badge { height: 48px; }
@@ -807,7 +807,7 @@ html { scroll-padding-top: 16px; }
 :root { --hero-photo-pos: 70% center; }   /* ajuste aqui o enquadramento da foto */
 .hero-photo {
   inset: 0 0 0 34%;
-  background: url(img/pessoa-hero.jpg) var(--hero-photo-pos) / cover no-repeat;
+  background: url(img/pessoa-hero.webp) var(--hero-photo-pos) / cover no-repeat;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 22%, #000 48%);
   mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 22%, #000 48%);
   filter: saturate(0.92) sepia(0.12);
@@ -827,7 +827,7 @@ html { scroll-padding-top: 16px; }
    ===================================================================== */
 .hero-card.home {
   min-height: min(840px, calc(100svh - 28px));
-  background: #2b2321 url(img/pessoa-hero.jpg) var(--hero-photo-pos, 70% 30%) / cover no-repeat;
+  background: #2b2321 url(img/pessoa-hero.webp) var(--hero-photo-pos, 70% 30%) / cover no-repeat;
   color: #fff; margin-bottom: clamp(160px, 16vw, 240px);
   --fg: #fff; --muted: rgba(255, 255, 255, 0.86);
 }
@@ -884,7 +884,7 @@ html { scroll-padding-top: 16px; }
   min-height: clamp(560px, 46vw, 720px); padding: 0; border-radius: 36px; margin-inline: 14px; overflow: hidden;
   background: #efe7dc radial-gradient(60% 80% at 20% 40%, rgba(199, 48, 83, 0.18), transparent 70%);
 }
-.how-photo { inset: 0; background: url(img/pessoa-app.jpg) var(--how-photo-pos, 30% center) / cover no-repeat; }
+.how-photo { inset: 0; background: url(img/pessoa-app.webp) var(--how-photo-pos, 30% center) / cover no-repeat; }
 .how-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(23, 18, 16, 0) 45%, rgba(23, 18, 16, 0.18) 100%); }
 .how-card { right: max(48px, calc((100vw - var(--wrap)) / 2 + 24px)); }
 @media (max-width: 1040px) {

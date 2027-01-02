@@ -26,7 +26,7 @@
       const open = header.classList.toggle('open');
       toggle.setAttribute('aria-expanded', String(open));
     });
-    $$('.nav-links a', header).forEach((a) => a.addEventListener('click', () => header.classList.remove('open')));
+    $$('.nav-links a', header).forEach((a) => a.addEventListener('click', () => { header.classList.remove('open'); if (toggle) toggle.setAttribute('aria-expanded', 'false'); }));
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && header.classList.contains('open')) {
         header.classList.remove('open');
