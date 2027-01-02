@@ -20,6 +20,7 @@
 | **Business** | Cedentes antecipam recebíveis (app) | fora deste repositório | Pausado |
 | **Site** | Visitantes: institucional, termos, privacidade, desenvolvedores, pagamento e ciência de cessão | [`apps/site`](apps/site) | No ar |
 | **News** | Visitantes: previsões do mercado e notícias | [`apps/news`](apps/news) | No ar |
+| **Blog** | Empresas: matérias sobre caixa, crédito e gestão, com chamada para o app de antecipação | [`apps/blog`](apps/blog) | No ar |
 | **API** | Parceiros integram crédito e cadastro (documentação em `apps/site/desenvolvedores.html`) | Supabase (funções de borda) | Beta |
 
 ```mermaid

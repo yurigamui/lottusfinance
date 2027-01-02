@@ -18,7 +18,7 @@ try { ({ chromium } = require('playwright')); } catch { console.error('Playwrigh
 const args = process.argv.slice(2);
 const shotsIdx = args.indexOf('--shots');
 const SHOTS = shotsIdx >= 0 ? resolve(args[shotsIdx + 1]) : null;
-const apps = args.filter((a, i) => !a.startsWith('--') && i !== shotsIdx + 1);
+const apps = args.filter((a, i) => !a.startsWith('--') && (shotsIdx < 0 || i !== shotsIdx + 1));
 const WIDTHS = [320, 360, 390, 768, 1024, 1440, 1920];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.csv': 'text/csv' };
 

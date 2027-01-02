@@ -37,7 +37,7 @@ Se a plataforma já existe, use o **Modo Beta** (manual, seção 10): audite tud
 
 ## Onde fica cada coisa neste repositório
 
-- `apps/<plataforma>/`: front estático de cada plataforma (`admin`, `site`, `partners`, `sign`, `news`), cada uma com `README.md` de publicação e `_headers` (CSP).
+- `apps/<plataforma>/`: front estático de cada plataforma (`admin`, `site`, `partners`, `sign`, `news`, `blog`), cada uma com `README.md` de publicação e `_headers` (CSP).
 - `supabase/migrations/`: migrações novas, prontas e **não aplicadas** (ver o `README.md` da pasta).
 - `docs/manual-agente-desenvolvedor.md`: o manual. `docs/agente/`: progresso, controle de cada plataforma, relatórios e `depende-de-mim.md`.
 - `scripts/check.mjs`: verificação sem dependências (sintaxe JS, links locais, CSP, segredos). Rode `node scripts/check.mjs` antes de cada commit.
