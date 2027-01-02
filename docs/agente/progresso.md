@@ -36,6 +36,9 @@ Divisão em duas frentes construída (Business em `/business/`, Fundos em `/fund
 ## Site, 08/12/2026
 Rodada de ajustes do Yuri construída: menus suspensos Empresas e Fundos em todas as páginas, hero da home só com as duas portas, Wealth fora do ar (arquivo mantido, noindex, sem links), home e páginas de solução no mesmo estilo (faixas, cartões, topo com foto). Falta verificação independente. Próximo passo exato: chamar o `verificador` na seção; registro em `site/status.md` e `site/decisoes.md`.
 
+## Site, 02/01/2027
+Site com um único produto (app de antecipação), a pedido do Yuri. Construído e verificado (aprovado com ressalvas). Próximo passo exato: OK do Yuri para o merge e teste de fumaça em produção; ver `site/status.md`.
+
 ## Admin v2 (27/11/2026)
 Versão reformulada (upload do Yuri) adotada como base; auditada (B1), corrigida em 3 pacotes e verificada na Fase 6 (aprovada com ressalvas). Entregue: menu/gaveta, bloqueio por nível, telas divididas, aba Plano e preço (trocar plano, preço personalizado com validade, motivo e alçada de 20%), catálogo, em atraso, régua; 2 migrações novas (preços/cobrança automática e segurança do Sign) testadas só em Postgres local. **Nada em produção.** Ver `docs/agente/admin/status.md` e `release.md`.
 

@@ -4,7 +4,7 @@ Pedido do Yuri, 02/01/2027: o único produto do site é a Lottus, app de antecip
 
 ## Elementos
 - **Home (`/`)**, nesta ordem: topo, `#como-funciona`, `#app`, `#vantagens`, `#duvidas`, `#baixar` (formulário), rodapé `#contato`. As âncoras `#baixar`, `#como-funciona` e `#duvidas` são usadas pelo blog e não podem mudar.
-- **Menu** em todas as páginas: Como funciona, O app, Dúvidas, Contato e o botão "Baixar o app".
+- **Menu** em todas as páginas (menos `/excluir-conta.html`, página simples exigida pelas lojas, só com o logo): Como funciona, O app, Dúvidas, Contato e o botão "Baixar o app".
 - **Destino dos CTAs:** `#baixar` ("Antecipar agora", "Receber agora", "Baixar o app"). O app ainda não está nas lojas: a seção pede os dados e a equipe envia o link. Não usar selo de loja nem link genérico de loja.
 - **Formulário:** nome e e-mail obrigatórios, empresa, telefone, celular (Android ou iPhone), mensagem, consentimento obrigatório. Envia para `site_lead`; a mensagem começa com `[App de antecipação · Android|iPhone]`.
 - **Redirecionamentos (`_redirects`):** `/business/` 301 para `/`; `/fundos/`, `/partners/`, `/sign/` e `/wealth/` 302 para `/`.
