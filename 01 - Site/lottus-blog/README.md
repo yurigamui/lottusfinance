@@ -18,4 +18,6 @@ O formulário chama a função pública `site_lead` (a mesma do site), com `utm_
 
 ## Hospedagem
 
-Cloudflare Pages, projeto `lottus-blog`: sem comando de build, pasta publicada `apps/blog`, domínio `blog.lottusfinance.com.br`. O `_headers` define a CSP; o `404.html` responde a endereços inexistentes.
+Cloudflare Pages, projeto `lottus-blog`, sem comando de build, domínio `blog.lottusfinance.com.br`. O projeto ainda publica o caminho antigo `01 - Site/lottus-blog`, por isso o gerador copia esta pasta para lá a cada execução. Nunca edite a cópia. Para aposentá-la: no projeto, *Settings → Build → Root directory* = `apps/blog`; depois, apague `01 - Site/` e a constante `ESPELHO` do gerador (pendência B-001).
+
+O `_headers` define a CSP; o `404.html` responde a endereços inexistentes.

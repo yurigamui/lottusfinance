@@ -3,7 +3,7 @@
 // Uso: node scripts/blog/build.mjs           gera páginas, feed.xml, sitemap.xml e robots.txt
 //      node scripts/blog/build.mjs --capas   também gera as imagens de compartilhamento (precisa do Playwright)
 // Cada matéria começa com um comentário JSON (título, categoria, data, capa, resumo, fontes) seguido do corpo em HTML.
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -11,6 +11,8 @@ import { createRequire } from 'node:module';
 const AQUI = dirname(new URL(import.meta.url).pathname);
 const FONTE = join(AQUI, 'materias');
 const SAIDA = resolve(AQUI, '../../apps/blog');
+// O projeto lottus-blog da Cloudflare ainda publica este caminho antigo. Quando a pasta raiz dele passar a ser apps/blog, apague o espelho e esta linha (pendência B-001).
+const ESPELHO = resolve(AQUI, '../../01 - Site/lottus-blog');
 const BLOG = 'https://blog.lottusfinance.com.br';
 const SITE = 'https://lottusfinance.com.br';
 const LINKS = { antecipar: `${SITE}/#baixar`, como: `${SITE}/#como-funciona`, duvidas: `${SITE}/#duvidas` };
@@ -180,4 +182,6 @@ body{margin:0;background:#2b2321}.q{width:1200px;height:630px;padding:36px;displ
   for (const m of materias) await gerar(`img/og/${m.slug}.png`, m);
   await nav.close();
 }
+rmSync(ESPELHO, { recursive: true, force: true });
+cpSync(SAIDA, ESPELHO, { recursive: true });
 console.info(`${materias.length} matérias geradas em apps/blog`);
