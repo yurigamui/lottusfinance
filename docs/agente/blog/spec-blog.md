@@ -4,7 +4,7 @@
 
 **Regras**
 - RN1. O único produto citado é a antecipação de recebíveis. Nada de Partners, Sign, Wealth, Invest, fundos, API ou preços.
-- RN2. A ação principal de toda página é "Antecipar agora" (`https://lottusfinance.com.br/#baixar`). "Como funciona" e "Dúvidas" vão para as âncoras do site. As âncoras passam a existir com o novo site (outra frente); até lá abrem a home. Não há link de loja, porque o app ainda não está nas lojas.
+- RN2. A ação principal de toda página é "Antecipar agora" (`https://lottusfinance.com.br/#baixar`). "Como funciona" e "Dúvidas" vão para as âncoras do site. Não há link de loja, porque o app ainda não está nas lojas.
 - RN3. Sem promessa de aprovação: "sujeito à análise de crédito". Não chamar a Lottus de banco, correspondente ou instituição autorizada pelo Banco Central.
 - RN4. Matéria tem categoria, data real de publicação (nunca futura), resumo e fontes; quando é conta própria, "Como calculamos".
 - RN5. Busca ignora acentos e maiúsculas e exige todos os termos; soma com a categoria; o endereço guarda `?q=` e `?categoria=`.

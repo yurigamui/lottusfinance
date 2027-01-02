@@ -3,7 +3,7 @@
 // Uso: node scripts/blog/build.mjs           gera páginas, feed.xml, sitemap.xml e robots.txt
 //      node scripts/blog/build.mjs --capas   também gera as imagens de compartilhamento (precisa do Playwright)
 // Cada matéria começa com um comentário JSON (título, categoria, data, capa, resumo, fontes) seguido do corpo em HTML.
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -73,6 +73,7 @@ ${indexar ? `<link rel="canonical" href="${url}">\n` : ''}<meta name="theme-colo
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<script src="/js.js"></script>
 <link rel="stylesheet" href="/blog.css?v=${versao('blog.css')}">
 ${ld ? jsonLd(ld) + '\n' : ''}</head>
 <body>
@@ -81,7 +82,7 @@ ${ld ? jsonLd(ld) + '\n' : ''}</head>
   <div class="nav">
     <a class="logo" href="${SITE}/" aria-label="Lottus, ir para o site"><img src="/img/logo-creme.png" alt="Lottus" width="112" height="35"></a>
     <button type="button" class="nav-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
-    <nav class="menu" id="menu" aria-label="Principal"><ul><li><a href="/"${url === BLOG + '/' ? ' aria-current="page"' : ''}>Blog</a></li><li><a href="${LINKS.como}">Como funciona</a></li><li><a href="${LINKS.duvidas}">Dúvidas</a></li><li><a href="#contato">Contato</a></li></ul></nav>
+    <nav class="menu" id="menu" aria-label="Principal"><ul><li><a href="/"${url === BLOG + '/' ? ' aria-current="page"' : ''}>Blog</a></li><li><a href="${LINKS.como}">Como funciona</a></li><li><a href="${LINKS.duvidas}">Dúvidas</a></li><li><a href="#contato">Contato</a></li><li class="so-celular"><a class="btn btn-rosa" href="${LINKS.antecipar}">Antecipar agora</a></li></ul></nav>
     <a class="btn btn-rosa nav-cta" href="${LINKS.antecipar}">Antecipar agora</a>
   </div>
 </header>
@@ -91,7 +92,7 @@ ${corpo}
   <div class="base">
     <div class="linha"><a class="email" href="mailto:contato@lottusfinance.com.br"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>contato@lottusfinance.com.br</a>
       <div class="redes"><a href="https://www.instagram.com/lottusfinance" target="_blank" rel="noopener" aria-label="Instagram da Lottus"><img src="/img/icon-instagram.png" alt="" width="20" height="20"></a><a href="https://www.linkedin.com/company/lottusfinance" target="_blank" rel="noopener" aria-label="LinkedIn da Lottus"><img src="/img/icon-linkedin.png" alt="" width="20" height="20"></a></div></div>
-    <p class="legal">A Lottus Finance é uma marca da <b>Lottus Tecnologia LTDA</b>. A Lottus não é instituição financeira e não concede crédito: é uma plataforma de tecnologia para a antecipação de recebíveis de empresas. Toda operação está sujeita à análise. O conteúdo do blog é informativo e não substitui orientação contábil ou jurídica.</p>
+    <p class="legal">A Lottus Finance é uma marca da <b>Lottus Tecnologia LTDA</b>. A Lottus não é instituição financeira e não concede empréstimos: é uma plataforma de tecnologia que conecta empresas a fundos e securitizadoras, que compram os recebíveis. Toda antecipação depende de análise de crédito e é feita por cessão de direitos creditórios com coobrigação. O conteúdo do blog é informativo e não substitui orientação contábil ou jurídica.</p>
     <div class="links"><a href="${SITE}/termos.html">Termos de Uso</a><a href="${SITE}/privacidade.html">Política de Privacidade</a><a href="/feed.xml">RSS</a><span>© ${materias[0].data.slice(0, 4)} Lottus Finance</span></div>
   </div>
 </footer>
@@ -117,10 +118,10 @@ const home = pagina({
 <div><ul class="chamadas">${destaques.map((m, i) => `<li${i ? '' : ' class="on"'}><a href="/${m.slug}"><span class="tag">${m.categoria}</span><h2>${esc(m.titulo)}</h2><span class="go">Leia mais ${seta}</span></a></li>`).join('')}</ul></div>
 </section>
 <form class="assine" id="assine" novalidate><h2>Assine e receba a Lottus News.</h2>
-<label>Nome<input name="nome" autocomplete="name" maxlength="120" required placeholder="Digite seu nome"></label>
-<label>E-mail<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="Informe seu e-mail"></label>
+<label>Nome<input name="nome" autocomplete="name" maxlength="120" required placeholder="Digite seu nome"><span class="falha" id="f-nome"></span></label>
+<label>E-mail<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="Informe seu e-mail"><span class="falha" id="f-email"></span></label>
 <button class="btn btn-rosa">Assinar</button>
-<label class="aceite"><input type="checkbox" name="aceite" required><span>Quero receber conteúdos da Lottus por e-mail e concordo com a <a href="${SITE}/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+<label class="aceite"><input type="checkbox" name="aceite" required><span>Quero receber conteúdos da Lottus por e-mail e concordo com a <a href="${SITE}/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.<span class="falha" id="f-aceite"></span></span></label>
 <p class="aviso" id="assine-msg" role="status"></p></form>
 <section aria-label="Matérias" id="materias"><div class="abas" role="group" aria-label="Filtrar por categoria"><button type="button" data-f="" aria-pressed="true">Todos</button>${lista.map((c) => `<button type="button" data-f="${c}" aria-pressed="false">${CATEGORIAS[c]}</button>`).join('')}</div>
 <p class="total sr" id="total" role="status"></p>
@@ -150,7 +151,7 @@ ${m.corpo}
 
 writeFileSync(join(SAIDA, '404.html'), pagina({
   titulo: `Página não encontrada | ${NOME}`, descricao: DESCRICAO, url: `${BLOG}/404`, indexar: false,
-  corpo: '<main class="erro" id="conteudo" tabindex="-1"><h1>Esta página não existe.</h1><p>O endereço pode ter mudado. As matérias continuam no blog.</p><a class="btn btn-rosa" href="/">Ver todas as matérias</a></main>',
+  corpo: '<main class="perdida" id="conteudo" tabindex="-1"><h1>Esta página não existe.</h1><p>O endereço pode ter mudado. As matérias continuam no blog.</p><a class="btn btn-rosa" href="/">Ver todas as matérias</a></main>',
 }));
 
 writeFileSync(join(SAIDA, 'feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>
@@ -182,6 +183,5 @@ body{margin:0;background:#2b2321}.q{width:1200px;height:630px;padding:36px;displ
   for (const m of materias) await gerar(`img/og/${m.slug}.png`, m);
   await nav.close();
 }
-rmSync(ESPELHO, { recursive: true, force: true });
 cpSync(SAIDA, ESPELHO, { recursive: true });
 console.info(`${materias.length} matérias geradas em apps/blog`);

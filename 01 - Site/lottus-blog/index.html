@@ -25,7 +25,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<link rel="stylesheet" href="/blog.css?v=66142a42">
+<script src="/js.js"></script>
+<link rel="stylesheet" href="/blog.css?v=a023b605">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Blog","name":"Lottus News","url":"https://blog.lottusfinance.com.br/","description":"Notícias, dicas e curiosidades sobre caixa, crédito e gestão, explicadas sem complicação.","inLanguage":"pt-BR","publisher":{"@type":"Organization","name":"Lottus","url":"https://lottusfinance.com.br/","logo":{"@type":"ImageObject","url":"https://blog.lottusfinance.com.br/img/mark-rosa.png"}},"blogPost":[{"@type":"BlogPosting","headline":"Duplicata escritural: o que é e quando chega à sua empresa","url":"https://blog.lottusfinance.com.br/duplicata-escritural-quando-vale","datePublished":"2027-01-02"},{"@type":"BlogPosting","headline":"Depositaram o cheque pré-datado antes da data. Pode isso?","url":"https://blog.lottusfinance.com.br/cheque-pre-datado-depositado-antes","datePublished":"2027-01-02"},{"@type":"BlogPosting","headline":"Quanto dinheiro o prazo dos seus clientes prende no caixa?","url":"https://blog.lottusfinance.com.br/quanto-o-prazo-prende-no-caixa","datePublished":"2027-01-02"},{"@type":"BlogPosting","headline":"Boleto falso: como conferir antes que o dinheiro saia da empresa","url":"https://blog.lottusfinance.com.br/como-saber-se-boleto-e-falso","datePublished":"2027-01-02"},{"@type":"BlogPosting","headline":"CBS fica para março de 2027: o que muda (e o que não muda) na sua empresa","url":"https://blog.lottusfinance.com.br/cbs-adiada-marco-2027","datePublished":"2027-01-02"}]}</script>
 </head>
 <body>
@@ -34,7 +35,7 @@
   <div class="nav">
     <a class="logo" href="https://lottusfinance.com.br/" aria-label="Lottus, ir para o site"><img src="/img/logo-creme.png" alt="Lottus" width="112" height="35"></a>
     <button type="button" class="nav-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button>
-    <nav class="menu" id="menu" aria-label="Principal"><ul><li><a href="/" aria-current="page">Blog</a></li><li><a href="https://lottusfinance.com.br/#como-funciona">Como funciona</a></li><li><a href="https://lottusfinance.com.br/#duvidas">Dúvidas</a></li><li><a href="#contato">Contato</a></li></ul></nav>
+    <nav class="menu" id="menu" aria-label="Principal"><ul><li><a href="/" aria-current="page">Blog</a></li><li><a href="https://lottusfinance.com.br/#como-funciona">Como funciona</a></li><li><a href="https://lottusfinance.com.br/#duvidas">Dúvidas</a></li><li><a href="#contato">Contato</a></li><li class="so-celular"><a class="btn btn-rosa" href="https://lottusfinance.com.br/#baixar">Antecipar agora</a></li></ul></nav>
     <a class="btn btn-rosa nav-cta" href="https://lottusfinance.com.br/#baixar">Antecipar agora</a>
   </div>
 </header>
@@ -47,10 +48,10 @@
 <div><ul class="chamadas"><li class="on"><a href="/duplicata-escritural-quando-vale"><span class="tag">Notícia</span><h2>Duplicata escritural: o que é e quando chega à sua empresa</h2><span class="go">Leia mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></span></a></li><li><a href="/cheque-pre-datado-depositado-antes"><span class="tag">Curiosidade</span><h2>Depositaram o cheque pré-datado antes da data. Pode isso?</h2><span class="go">Leia mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></span></a></li><li><a href="/quanto-o-prazo-prende-no-caixa"><span class="tag">Dica</span><h2>Quanto dinheiro o prazo dos seus clientes prende no caixa?</h2><span class="go">Leia mais <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg></span></a></li></ul></div>
 </section>
 <form class="assine" id="assine" novalidate><h2>Assine e receba a Lottus News.</h2>
-<label>Nome<input name="nome" autocomplete="name" maxlength="120" required placeholder="Digite seu nome"></label>
-<label>E-mail<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="Informe seu e-mail"></label>
+<label>Nome<input name="nome" autocomplete="name" maxlength="120" required placeholder="Digite seu nome"><span class="falha" id="f-nome"></span></label>
+<label>E-mail<input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="Informe seu e-mail"><span class="falha" id="f-email"></span></label>
 <button class="btn btn-rosa">Assinar</button>
-<label class="aceite"><input type="checkbox" name="aceite" required><span>Quero receber conteúdos da Lottus por e-mail e concordo com a <a href="https://lottusfinance.com.br/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+<label class="aceite"><input type="checkbox" name="aceite" required><span>Quero receber conteúdos da Lottus por e-mail e concordo com a <a href="https://lottusfinance.com.br/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.<span class="falha" id="f-aceite"></span></span></label>
 <p class="aviso" id="assine-msg" role="status"></p></form>
 <section aria-label="Matérias" id="materias"><div class="abas" role="group" aria-label="Filtrar por categoria"><button type="button" data-f="" aria-pressed="true">Todos</button><button type="button" data-f="Notícia" aria-pressed="false">Notícias</button><button type="button" data-f="Dica" aria-pressed="false">Dicas</button><button type="button" data-f="Curiosidade" aria-pressed="false">Curiosidades</button></div>
 <p class="total sr" id="total" role="status"></p>
@@ -67,10 +68,10 @@
   <div class="base">
     <div class="linha"><a class="email" href="mailto:contato@lottusfinance.com.br"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg>contato@lottusfinance.com.br</a>
       <div class="redes"><a href="https://www.instagram.com/lottusfinance" target="_blank" rel="noopener" aria-label="Instagram da Lottus"><img src="/img/icon-instagram.png" alt="" width="20" height="20"></a><a href="https://www.linkedin.com/company/lottusfinance" target="_blank" rel="noopener" aria-label="LinkedIn da Lottus"><img src="/img/icon-linkedin.png" alt="" width="20" height="20"></a></div></div>
-    <p class="legal">A Lottus Finance é uma marca da <b>Lottus Tecnologia LTDA</b>. A Lottus não é instituição financeira e não concede crédito: é uma plataforma de tecnologia para a antecipação de recebíveis de empresas. Toda operação está sujeita à análise. O conteúdo do blog é informativo e não substitui orientação contábil ou jurídica.</p>
+    <p class="legal">A Lottus Finance é uma marca da <b>Lottus Tecnologia LTDA</b>. A Lottus não é instituição financeira e não concede empréstimos: é uma plataforma de tecnologia que conecta empresas a fundos e securitizadoras, que compram os recebíveis. Toda antecipação depende de análise de crédito e é feita por cessão de direitos creditórios com coobrigação. O conteúdo do blog é informativo e não substitui orientação contábil ou jurídica.</p>
     <div class="links"><a href="https://lottusfinance.com.br/termos.html">Termos de Uso</a><a href="https://lottusfinance.com.br/privacidade.html">Política de Privacidade</a><a href="/feed.xml">RSS</a><span>© 2027 Lottus Finance</span></div>
   </div>
 </footer>
-<script src="/blog.js?v=46ff47f2" defer></script>
+<script src="/blog.js?v=50c1479b" defer></script>
 </body>
 </html>

@@ -1,7 +1,5 @@
 /* Lottus News: menu, destaques, busca com categorias e assinatura */
 (function () {
-  var html = document.documentElement;
-  html.classList.add('js');
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
 
@@ -9,7 +7,11 @@
   function menu(abrir) { topo.classList.toggle('aberto', abrir); tg.setAttribute('aria-expanded', String(abrir)); tg.setAttribute('aria-label', abrir ? 'Fechar menu' : 'Abrir menu'); }
   tg.addEventListener('click', function () { menu(!topo.classList.contains('aberto')); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && topo.classList.contains('aberto')) { menu(false); tg.focus(); } });
-  document.addEventListener('click', function (e) { if (!topo.contains(e.target) || e.target.closest('.menu a')) menu(false); });
+  document.addEventListener('click', function (e) {
+    if (!topo.classList.contains('aberto')) return;
+    if (!topo.contains(e.target)) { e.preventDefault(); e.stopPropagation(); menu(false); } /* o toque fora só fecha o menu */
+    else if (e.target.closest('.menu a')) menu(false);
+  }, true);
 
   var q = $('#q');
   if (!q) return;
@@ -23,7 +25,7 @@
 
   var cat = '', abas = $$('.abas button'), cards = $$('#lista .card'), nada = $('#nada'), total = $('#total');
   function norm(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
-  var textos = cards.map(function (c) { return norm(c.textContent); });
+  var textos = cards.map(function (c) { return norm($$('.tag, h2, .body > p', c).map(function (x) { return x.textContent; }).join(' ')); });
   function filtrar(primeira) {
     var termos = norm(q.value).split(/\s+/).filter(Boolean), n = 0;
     cards.forEach(function (c, i) {
@@ -52,12 +54,12 @@
   /* Assinatura: usa a mesma função pública do formulário do site (site_lead), com a origem "blog" */
   var f = $('#assine'), msg = $('#assine-msg'), bt = $('button', f), enviando = false;
   function aviso(t, c) { msg.textContent = t; msg.className = 'aviso ' + (c || ''); }
-  function invalido(campo, texto) { campo.setAttribute('aria-invalid', 'true'); campo.setAttribute('aria-describedby', 'assine-msg'); aviso(texto, 'erro'); campo.focus(); }
+  function invalido(campo, texto) { campo.setAttribute('aria-invalid', 'true'); campo.setAttribute('aria-describedby', 'f-' + campo.name); $('#f-' + campo.name).textContent = texto; campo.focus(); }
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     if (enviando) return;
     var nome = f.elements.nome, email = f.elements.email, aceite = f.elements.aceite;
-    [nome, email, aceite].forEach(function (c) { c.removeAttribute('aria-invalid'); c.removeAttribute('aria-describedby'); });
+    [nome, email, aceite].forEach(function (c) { c.removeAttribute('aria-invalid'); c.removeAttribute('aria-describedby'); $('#f-' + c.name).textContent = ''; }); aviso('');
     if (nome.value.trim().length < 2) return invalido(nome, 'Digite seu nome.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.value.trim())) return invalido(email, 'Confira o e-mail: o formato é nome@empresa.com.br.');
     if (!aceite.checked) return invalido(aceite, 'Marque a autorização para receber os conteúdos.');
