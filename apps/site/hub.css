@@ -341,3 +341,13 @@ html:not(.js) .has-sub:focus-within .sub { opacity: 1; visibility: visible; tran
 /* v6: alvos de 44 px no rodapé das páginas legais e no "Veja também"; foco sem atraso sem JS */
 .legal-top a, .legal-meta a { display: inline-flex; align-items: center; min-height: 44px; }
 html:not(.js) .has-sub:focus-within .sub { transition-delay: 0s; transition-duration: 0s; }
+
+/* v7 (02/01/2027): site de um produto só, o app de antecipação */
+.hero-card.home .hero-note { margin-top: 18px; font-size: 14.5px; line-height: 1.5; color: rgba(255, 255, 255, 0.9); }
+@media (max-width: 480px) { .hero-card.home .hero-actions .btn { flex: 1 1 100%; } }
+.how-card .how-steps { margin-top: 22px; }
+.app-sec { scroll-margin-top: 16px; }
+.faq-split + .lead-sec.band { margin-bottom: 14px; }
+.feat-sec > .wrap > .row-cta { margin-top: 28px; }
+.hero-card.home .hero-actions .btn-outline-light { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
+.hub-grid > .stack-lg > .about-list { align-self: stretch; margin-inline: 0; padding-inline: 0; }

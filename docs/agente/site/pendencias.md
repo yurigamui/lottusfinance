@@ -64,3 +64,10 @@
 - Reprovada por R2 (links do rodapé das páginas legais com 16 px). Corrigido com `.legal-top a, .legal-meta a { min-height: 44px }`, e o submenu sem JS sem atraso de transição (Tab rápido). `hub.css` em `?v=20261211`.
 - Datas: as versões `?v=20261209` a `20261211` são rótulos de cache sequenciais, não datas de calendário; a rodada é de 07/12/2026.
 - Aberto: breadcrumb "Início" de `/business/` com 35×44 px (anterior). Contraste do botão fantasma sobre a foto: a medição automática foi inconclusiva em duas tentativas (cantos arredondados); conferir com ferramenta externa.
+
+## Produto único (02/01/2027)
+- S-027 passa a ser: quando houver link da Google Play ou da App Store, colocar os selos na seção `#baixar` da home. Os outros botões não mudam. Alta, Yuri (links).
+- S-030 resolvida: telas novas, com dados fictícios.
+- S-040: a função `site_lead` guarda o produto do app como "ambos" (Partners e Sign), que é como aparece no funil do Admin. Por ora o interesse vai escrito no começo da mensagem. Correção: aceitar um valor próprio na função e no Admin. Média, Agente, com OK do Yuri para a migração.
+- S-041: o formulário promete o link do app em até um dia útil; alguém da Lottus precisa responder aos contatos com o instalador atual. Alta, Yuri.
+- S-042: textos da home sobre cessão, coobrigação, recompra e aviso ao cliente vêm do contrato em vigor; passar pelo jurídico junto com S-028. Média, Yuri / jurídico.
